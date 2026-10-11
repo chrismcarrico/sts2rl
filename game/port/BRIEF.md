@@ -304,6 +304,31 @@ impl PotionBehavior for X {
 | `creature.HpDisplay.IsInfinite()` / `HpDisplay = X` | `cx.creature(c).hp_display.is_infinite()` / `cx.creature_mut(c).hp_display = HpDisplay::X` |
 | `Rng.NextItem(HittableEnemies)` | bind the list first: `let e = cx.hittable_enemies(); cx.rng(S).next_item(&e)` |
 
+| `GetWithModifiers(CostModifiers.Local)`, `CostsX`, `EnergyCost.SetThisCombat(0)` | `card::cost_with_modifiers(g, c, true, false)`, `cost.costs_x`, `cost.set_this_combat(0, false)` |
+| `CanonicalStarCost`, `HasStarCostX`, `ResolveStarXValue()` | `def().star_cost`, `def().star_x`, `card::resolve_star_x_value` |
+| `Monster.IntendsToAttack` | `monster::intends_to_attack` |
+| `CardCmd.Discard(ctx, cards)`, `CardPileCmd.Shuffle`, `CardSelectCmd.FromHandForDiscard` | `CardCmd::discard_many`, `CardPileCmd::shuffle`, `CardSelectCmd::from_hand_for_discard` |
+| `CardCmd.Enchant<T>`, `ApplyKeyword`, `ApplySingleTurnSly`, `ClearAffliction`, `GiveSingleTurnRetain()` | `CardCmd::enchant(g, id, c, amt)`, same names in `cmd/card.rs`, `single_turn_retain = true` |
+| `CardCmd.TransformTo<T>(card)` | `combat::create_card` (or `run::create_card` out of combat) + `CardCmd::transform` |
+| `PowerCmd.Remove<T>(c)`, `PowerCmd.Decrement(p)` | `PowerCmd::remove_by_id`, `PowerCmd::decrement` |
+| `PlayerCombatState.TurnNumber`, `e.HappenedLastPlayerTurn(..)` | `cx.combat().turn_number`, `entry.happened_last_player_turn(g)` |
+| `PlayerCmd.EndTurn(Owner, canBackOut: false)` | `PlayerCmd::end_turn(cx)` (the turn ends after the current action) |
+| `override GetResultPileTypeForCardPlay()` | `fn result_pile_type_for_card_play(&self, g, me, base) -> PileType` on `CardBehavior` |
+| `combatRoom.AddExtraReward(player, reward)` | `run::add_extra_reward(cx.g, Reward::gold(40))` (no-op in a sandbox) |
+| `ModelDb.CardPool<X>().GetUnlockedCards(..)` | `CardFactory::unlocked_cards(CardPoolId::X)` |
+| `Owner.Pets.Contains(c)` | pets exist only for the player: `g.creature(owner).is_player && g.combat().pets.contains(&c)` |
+| `DisplayAmount` (powers and relics with a counter) | `fn display_amount(..)` on the behaviour trait (an `Option` for relics: `None` when `ShowCounter` is false) |
+| static factory on another class built only from commands (`Shiv.CreateInHand`) | port it literally into your `helpers_<pkg>.rs` with a comment naming the C# method |
+
+Orbs (`orbs.rs`): `OrbCmd::{channel, evoke_next, evoke_last, passive, add_slots, remove_slots, get_random_orb}`,
+`hook::modify_orb_value`, `cx.orb(r)` / `cx.orb_mut(r)` (`OrbInst::value`, `initial_value`),
+`cx.combat().orbs` / `.orb_capacity`; an orb class implements `OrbBehavior` (`passive_val`, `evoke_val`, `passive`, `evoke`, turn triggers).
+
+A wrong value in a generated table (`sts2-core/src/gen/`) is a core request like any other.
+Test pitfalls: `AfterCardDrawn` fires for the opening hand; reward flows only run from a real
+root action (`sim.step`), not inside `with_cx`; state set on `sim.g` while a choice is pending is
+lost when the choice is answered (set it before the action that raises the choice).
+
 `PowerCmd::apply` returns `R<Option<PowerRef>>`. `CardFactory::get_for_combat` /
 `get_distinct_for_combat` / `add_generated_card(s)_to_combat` all exist; check `factory.rs`.
 
