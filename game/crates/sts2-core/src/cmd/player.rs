@@ -6,6 +6,13 @@ use crate::dotnet::Dec;
 use crate::exec::{Cx, LogEvent, R};
 use crate::state::*;
 
+/// `PlayerCmd.EndTurn(player, canBackOut: false)`: the turn ends after the current action.
+pub fn end_turn(cx: &mut Cx) {
+    if let Some(c) = cx.combat.as_deref_mut() {
+        c.ready_to_end_turn = true;
+    }
+}
+
 /// `PlayerCmd.GainEnergy`
 pub fn gain_energy(cx: &mut Cx, amount: Dec) -> R {
     if amount > Dec::ZERO && !hook::is_ending(cx.g) {

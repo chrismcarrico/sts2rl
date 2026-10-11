@@ -1,4 +1,4 @@
-// PORT-STATUS: blocked
+// PORT-STATUS: done
 //! `VoidForm` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/VoidForm.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -34,15 +34,9 @@ pub struct VoidForm;
 impl Hooks<CardUid> for VoidForm {}
 
 impl CardBehavior for VoidForm {
-    fn ported(&self) -> bool {
-        false
-    }
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         apply_self(cx, me, PowerId::VoidFormPower, cx.card(me).var(Var::VoidFormPower))?;
-        // BLOCKED(core): player-cmd-end-turn
-        // `PlayerCmd.EndTurn(Owner, canBackOut: false)` marks the player ready to end the turn; the
-        // turn then ends once this card play has finished. `combat::end_player_turn` runs the whole
-        // end of turn synchronously and cannot be called from inside a card play.
+        PlayerCmd::end_turn(cx);
         Ok(())
     }
 }

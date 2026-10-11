@@ -544,6 +544,8 @@ pub struct Combat {
     pub in_progress: bool,
     pub is_starting: bool,
     pub pending_loss: bool,
+    /// `PlayerCmd.EndTurn` was called: the turn ends once the current action has finished.
+    pub ready_to_end_turn: bool,
     pub is_enemy_turn_started: bool,
     pub taking_extra_turn: bool,
     pub effect_depth: i32,

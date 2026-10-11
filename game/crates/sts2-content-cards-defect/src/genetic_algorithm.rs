@@ -1,4 +1,4 @@
-// PORT-STATUS: blocked
+// PORT-STATUS: done
 //! `GeneticAlgorithm` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/GeneticAlgorithm.cs`
 //
 // Other overrides: GainsBlock, CanonicalKeywords, OnPlay, OnUpgrade, AfterDowngraded
@@ -96,13 +96,6 @@ fn buff_from_play(g: &mut Game, c: CardUid, extra_block: i32) {
 impl Hooks<CardUid> for GeneticAlgorithm {}
 
 impl CardBehavior for GeneticAlgorithm {
-    // BLOCKED(core): genetic-algorithm-block-base. The C# var is `new BlockVar(CurrentBlock, ..)` with
-    // `_currentBlock = 1`, but the generated card table has `Block` base 0, so a card that has never been
-    // played grants 0 block instead of 1. Everything after the first `UpdateBlock()` is exact.
-    fn ported(&self) -> bool {
-        false
-    }
-
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
         let int_value = cx.card(me).var_int(Var::Increase);

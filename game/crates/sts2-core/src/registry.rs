@@ -44,6 +44,11 @@ pub trait CardBehavior: Hooks<CardUid> {
     fn after_created(&self, g: &mut Game, me: CardUid) {}
     /// `AfterDowngraded`
     fn after_downgraded(&self, g: &mut Game, me: CardUid) {}
+    /// Override of `GetResultPileTypeForCardPlay()`; `base` is what `CardModel` would return
+    /// (never called for dupes and Power cards, which the base sends nowhere).
+    fn result_pile_type_for_card_play(&self, g: &Game, me: CardUid, base: PileType) -> PileType {
+        base
+    }
     /// `AfterTransformedTo`
     fn after_transformed_to(&self, g: &mut Game, me: CardUid) {}
     /// `GainsBlock` when dynamic.

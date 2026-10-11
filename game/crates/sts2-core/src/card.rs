@@ -402,11 +402,13 @@ fn result_pile_type_for_card_play(g: &mut Game, card: CardUid) -> PileType {
     if g.card(card).is_dupe || g.card(card).ty() == CardType::Power {
         return PileType::None;
     }
-    if g.card(card).exhaust_on_next_play || has_keyword(g, card, Keywords::EXHAUST) {
+    let base = if g.card(card).exhaust_on_next_play || has_keyword(g, card, Keywords::EXHAUST) {
         g.card_mut(card).exhaust_on_next_play = false;
-        return PileType::Exhaust;
-    }
-    PileType::Discard
+        PileType::Exhaust
+    } else {
+        PileType::Discard
+    };
+    card_b(g.card(card).id).result_pile_type_for_card_play(g, card, base)
 }
 
 /// `CardModel.OnPlayWrapper(ctx, target, isAutoPlay, resources)`

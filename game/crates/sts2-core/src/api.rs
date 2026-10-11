@@ -472,6 +472,7 @@ impl Sim {
 
     fn execute(cx: &mut Cx, root: &Root) -> R {
         Self::execute_root(cx, root)?;
+        combat::end_turn_if_requested(cx)?;
         // A combat that just ended continues into its rewards and the rest of the room.
         run::pump(cx)
     }

@@ -124,9 +124,16 @@ def props_expr(props):
     return ".union(".join("ValueProp::" + p.upper() for p in props) + ")" * (len(props) - 1)
 
 
-def var_defs(vs):
+# Canonical vars whose base is a field initializer rather than a literal: `private int _currentBlock = 1` etc.
+FIELD_BASES = {"CurrentBlock": {"GeneticAlgorithm": 1}, "CurrentDamage": {"TheScythe": 13},
+               "CombatsLeft": {"BoneTea": 1, "EmberTea": 5, "TeaOfDiscourtesy": 1}}
+
+
+def var_defs(vs, cls=None):
     items = []
     for x in vs or []:
+        if x.get("base_value") is None and x.get("base_value_expr") in FIELD_BASES:
+            x = dict(x, base_value=FIELD_BASES[x["base_value_expr"]][cls])
         kind = var_kind(x["var_type"])
         assert kind in VAR_KINDS, x
         chain = x.get("chain") or []
@@ -274,7 +281,7 @@ for k in keys("cards"):
         f"star_cost: {c.get('star_cost', -1)}, star_x: {str(bool(c.get('has_star_cost_x'))).lower()}, max_upgrade: {c.get('max_upgrade_level', 1)}, "
         f"pool: {('Some(CardPoolId::' + pool + ')') if pool else 'None'}, mp: MpConstraint::{c['multiplayer_constraint']}, "
         f"gen_in_combat: {str(bool(c.get('can_be_generated_in_combat', True))).lower()}, gains_block: {str(bool(c.get('gains_block'))).lower()}, "
-        f"turn_end_in_hand: {str(bool(c.get('has_turn_end_in_hand_effect'))).lower()}, orb_evoke: OrbEvokeType::{c.get('orb_evoke_type', 'None')}, vars: {var_defs(c['canonical_vars'])}, "
+        f"turn_end_in_hand: {str(bool(c.get('has_turn_end_in_hand_effect'))).lower()}, orb_evoke: OrbEvokeType::{c.get('orb_evoke_type', 'None')}, vars: {var_defs(c['canonical_vars'], k)}, "
         f"up_vars: &[{deltas}], up_cost: {up.get('cost_delta', 0) or 0}, up_kw_add: Keywords::from_bits_retain({kwa}), up_kw_remove: Keywords::from_bits_retain({kwr}) }},")
 o.append(f"pub static CARDS: [CardDef; {len(rows)}] = [\n" + "\n".join(rows) + "\n];\n")
 write("cards.rs", "\n".join(o))
@@ -308,7 +315,7 @@ for k in keys("relics"):
     rows.append(
         f"    RelicDef {{ id: RelicId::{k}, rarity: RelicRarity::{r.get('rarity', 'None')}, pool: {('Some(RelicPoolId::' + pool + ')') if pool else 'None'}, "
         f"allowed_in_shops: {str(bool(r.get('is_allowed_in_shops', True))).lower()}, upon_pickup: {str(bool(r.get('has_upon_pickup_effect'))).lower()}, "
-        f"stackable: {str(bool(r.get('is_stackable'))).lower()}, merchant_cost: {mc if isinstance(mc, int) else -1}, vars: {var_defs(r.get('canonical_vars'))} }},")
+        f"stackable: {str(bool(r.get('is_stackable'))).lower()}, merchant_cost: {mc if isinstance(mc, int) else -1}, vars: {var_defs(r.get('canonical_vars'), k)} }},")
 o.append(f"pub static RELICS: [RelicDef; {len(rows)}] = [\n" + "\n".join(rows) + "\n];\n")
 
 rows = []

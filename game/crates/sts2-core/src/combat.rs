@@ -320,6 +320,7 @@ fn new_combat(encounter: Option<EncounterId>, room_type: RoomType) -> Combat {
         in_progress: false,
         is_starting: false,
         pending_loss: false,
+        ready_to_end_turn: false,
         is_enemy_turn_started: false,
         taking_extra_turn: false,
         effect_depth: 0,
@@ -607,6 +608,7 @@ pub fn end_player_turn(cx: &mut Cx) -> R {
     if !hook::in_progress(cx.g) {
         return Ok(());
     }
+    cx.combat_mut().ready_to_end_turn = false;
     end_player_turn_phase_one(cx)?;
     if hook::in_progress(cx.g) {
         // ReadyToBeginEnemyTurnAction -> AfterAllPlayersReadyToBeginEnemyTurn
@@ -848,5 +850,15 @@ pub fn play_card_action(cx: &mut Cx, card_uid: CardUid, target: Option<CreatureI
 /// Applies a power directly (tests and sandbox setup).
 pub fn debug_apply_power(cx: &mut Cx, id: PowerId, target: CreatureId, amount: i32) -> R {
     power::apply(cx, id, target, Dec::from_i32(amount), None, None)?;
+    Ok(())
+}
+
+/// Ends the turn if `PlayerCmd.EndTurn` was called during the action that just finished
+/// (the C# marks the player ready and the turn ends when the action queue drains).
+pub fn end_turn_if_requested(cx: &mut Cx) -> R {
+    let Some(c) = cx.combat.as_deref() else { return Ok(()) };
+    if c.ready_to_end_turn && c.in_progress && !c.ended && c.phase == TurnPhase::Play && c.side == CombatSide::Player {
+        end_player_turn(cx)?;
+    }
     Ok(())
 }

@@ -685,3 +685,13 @@ pub fn debug_enter_event(cx: &mut Cx, id: EventId) -> R {
     }
     Ok(())
 }
+
+/// `CombatRoom.AddExtraReward(player, reward)`: an extra reward for the combat in progress.
+/// Does nothing outside a run (sandbox combats have no rewards).
+pub fn add_extra_reward(g: &mut Game, reward: Reward) {
+    let Some(run) = g.run.as_deref_mut() else { return };
+    match run.after_combat.as_mut() {
+        Some(AfterCombat::Event { extra_rewards, .. }) => extra_rewards.push(reward),
+        _ => run.extra_rewards.push(reward),
+    }
+}

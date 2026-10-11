@@ -250,6 +250,7 @@ fn kill_without_checking_win_condition(cx: &mut Cx, creature: CreatureId, force:
             } else if is_player {
                 if let Some(c) = cx.combat.as_deref_mut() {
                     c.orbs.clear();
+                    c.orb_capacity = 0;
                 }
                 if let Some(osty) = cx.osty() {
                     if cx.is_alive(osty) {

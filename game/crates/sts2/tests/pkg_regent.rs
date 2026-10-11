@@ -1169,8 +1169,9 @@ fn particle_wall_block() {
     let s = played(CardId::ParticleWall, 0);
     assert_eq!((block(&s, P), stars(&s)), (9, 18));
     assert_eq!(block(&played(CardId::ParticleWall, 1), P), 12);
-    // Blocked on a core request: the card should return to the hand instead of being discarded.
-    assert!(!sts2::core::registry::card_b(CardId::ParticleWall).ported());
+    // It returns to the hand instead of being discarded.
+    assert_eq!(count_in_pile(&s, PileType::Hand, CardId::ParticleWall), 1);
+    assert_eq!(count_in_pile(&s, PileType::Discard, CardId::ParticleWall), 0);
 }
 
 #[test]
@@ -1614,18 +1615,13 @@ fn void_form_and_power() {
     let s = solo(CardId::VoidForm, 1);
     assert!(!has_kw(&s, find(&s, PileType::Hand, CardId::VoidForm), Keywords::ETHEREAL));
     assert_eq!(power(&played(CardId::VoidForm, 1), P, PowerId::VoidFormPower), 2);
-    // Blocked on a core request: playing the card should also end the turn.
-    assert!(!sts2::core::registry::card_b(CardId::VoidForm).ported());
 
     let deck = [(CardId::VoidForm, 0), (DEF, 0), (DEF, 0), (CardId::CloakOfStars, 0), (CardId::Comet, 0)];
     let mut s = start("RG", &deck, &[], &[DUMMY]);
     go(&mut s, CardId::VoidForm);
     assert_eq!(power(&s, P, PowerId::VoidFormPower), 2);
-    // Nothing is free in the turn the power arrives.
-    let d = find(&s, PileType::Hand, DEF);
-    let comet = find(&s, PileType::Hand, CardId::Comet);
-    assert_eq!((cost(&s, d), card::star_cost_with_modifiers(&s.g, comet)), (1, 5));
-    end_turns(&mut s, 1);
+    // Playing it ends the turn.
+    assert_eq!(s.g.combat().turn_number, 2);
     // Next turn: the first two cards are free, energy and stars alike.
     let d = find(&s, PileType::Hand, DEF);
     let comet = find(&s, PileType::Hand, CardId::Comet);
@@ -1841,4 +1837,8 @@ fn vitruvian_minion_doubles_minion_cards() {
     let mut s = relic_fight(&[], &[(DEF, 0); 5]);
     let ms = give(&mut s, CardId::MinionStrike, 0);
     assert_eq!(dmg(&s, Some(ms)), Dec::from_i32(7));
+}
+
+fn count_in_pile(s: &Sim, pile: PileType, id: CardId) -> usize {
+    s.g.combat().pile(pile).iter().filter(|c| s.g.card(**c).id == id).count()
 }
