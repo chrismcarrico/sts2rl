@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `InfestedAutomaton` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/InfestedAutomaton.cs`
 //
 //
@@ -43,13 +43,40 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_events_a::zero_cost_not_x_filter;
+
 pub struct InfestedAutomaton;
 
-impl EventBehavior for InfestedAutomaton {
-    fn ported(&self) -> bool {
-        false
+/// The shared tail of `Study` / `TouchCore`: create one reward card and add it to the deck.
+fn add_one(cx: &mut Cx, options: CardCreationOptions) -> R {
+    let card_model = rewards::create_for_reward(cx, 1, &options)?.first().copied();
+    if let Some(c) = card_model {
+        CardPileCmd::add_to(cx, c, PileType::Deck)?;
     }
+    Ok(())
+}
+
+impl EventBehavior for InfestedAutomaton {
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        let options = [
+            EventOption::new("INFESTED_AUTOMATON.pages.INITIAL.options.STUDY"),
+            EventOption::new("INFESTED_AUTOMATON.pages.INITIAL.options.TOUCH_CORE"),
+        ];
+        let pool = cx.player.character.def().card_pool.expect("character has a card pool");
+        match event::choose_option(cx, "INFESTED_AUTOMATON.pages.INITIAL.description", &options)? {
+            0 => {
+                // Study
+                let options = CardCreationOptions::for_non_combat_with_default_odds(vec![pool], CardFilter::Type(CardType::Power));
+                add_one(cx, options)?;
+                event::finish(cx, "INFESTED_AUTOMATON.pages.STUDY.description")
+            }
+            _ => {
+                // TouchCore
+                let options = CardCreationOptions::for_non_combat_with_default_odds(vec![pool], zero_cost_not_x_filter())
+                    .with_flags(CardCreationFlags::NO_CARD_POOL_MODIFICATIONS);
+                add_one(cx, options)?;
+                event::finish(cx, "INFESTED_AUTOMATON.pages.TOUCH_CORE.description")
+            }
+        }
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FieldOfManSizedHoles` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/FieldOfManSizedHoles.cs`
 //
 //
@@ -53,10 +53,39 @@ use sts2_core::prelude::*;
 pub struct FieldOfManSizedHoles;
 
 impl EventBehavior for FieldOfManSizedHoles {
-    fn ported(&self) -> bool {
-        false
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        event::set_var(cx.g, "Gold", dec!(75));
+        event::set_var(cx.g, "Cards", dec!(2));
+        // `ResistCurse` and `Enchantment` are StringVars (titles): presentation only.
+        Ok(())
     }
+
+    fn is_allowed(&self, g: &Game) -> bool {
+        g.player.deck.iter().any(|c| CardCmd::can_enchant(g, EnchantmentId::PerfectFit, *c))
+    }
+
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        let options = [
+            EventOption::new("FIELD_OF_MAN_SIZED_HOLES.pages.INITIAL.options.RESIST"),
+            EventOption::new("FIELD_OF_MAN_SIZED_HOLES.pages.INITIAL.options.ENTER_YOUR_HOLE"),
+        ];
+        match event::choose_option(cx, "FIELD_OF_MAN_SIZED_HOLES.pages.INITIAL.description", &options)? {
+            0 => {
+                // Resist
+                let count = event::var_int(cx.g, "Cards");
+                let cards = CardSelectCmd::from_deck_for_removal(cx, Prefs::remove(count), None)?;
+                CardPileCmd::remove_from_deck(cx, &cards)?;
+                CardPileCmd::add_curses_to_deck(cx, &[CardId::Normality])?;
+                event::finish(cx, "FIELD_OF_MAN_SIZED_HOLES.pages.RESIST.description")
+            }
+            _ => {
+                // EnterYourHole
+                let card_model = CardSelectCmd::from_deck_for_enchantment(cx, EnchantmentId::PerfectFit, None, Prefs::enchant(1))?.first().copied();
+                if let Some(c) = card_model {
+                    CardCmd::enchant(cx.g, EnchantmentId::PerfectFit, c, dec!(1));
+                }
+                event::finish(cx, "FIELD_OF_MAN_SIZED_HOLES.pages.ENTER_YOUR_HOLE.description")
+            }
+        }
     }
 }

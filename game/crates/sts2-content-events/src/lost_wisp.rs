@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `LostWisp` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/LostWisp.cs`
 //
 //
@@ -48,11 +48,36 @@ use sts2_core::prelude::*;
 
 pub struct LostWisp;
 
+/// `_baseGold`
+const BASE_GOLD: i32 = 60;
+/// `_goldVariance`
+const GOLD_VARIANCE: i32 = 15;
+
 impl EventBehavior for LostWisp {
-    fn ported(&self) -> bool {
-        false
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        event::set_var(cx.g, "Gold", Dec::from_i32(BASE_GOLD));
+        // `Relic` and `Curse` are StringVars (titles): presentation only.
+        // CalculateVars
+        let d = event::with_rng(cx, |r| r.next_int_range(-GOLD_VARIANCE, GOLD_VARIANCE + 1));
+        event::set_var(cx.g, "Gold", Dec::from_i32(BASE_GOLD + d));
+        Ok(())
     }
+
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        let options = [EventOption::new("LOST_WISP.pages.INITIAL.options.CLAIM"), EventOption::new("LOST_WISP.pages.INITIAL.options.SEARCH")];
+        match event::choose_option(cx, "LOST_WISP.pages.INITIAL.description", &options)? {
+            0 => {
+                // Claim
+                CardPileCmd::add_curses_to_deck(cx, &[CardId::Decay])?;
+                RelicCmd::obtain(cx, RelicId::LostWisp)?;
+                event::finish(cx, "LOST_WISP.pages.CLAIM.description")
+            }
+            _ => {
+                // Search
+                let gold = event::var_int(cx.g, "Gold");
+                PlayerCmd::gain_gold(cx, Dec::from_i32(gold))?;
+                event::finish(cx, "LOST_WISP.pages.SEARCH.description")
+            }
+        }
     }
 }

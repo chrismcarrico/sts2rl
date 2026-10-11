@@ -1,4 +1,4 @@
-// PORT-STATUS: done
+// PORT-STATUS: blocked
 //! `ByrdonisNest` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/ByrdonisNest.cs`
 //
 //
@@ -50,7 +50,14 @@ impl EventBehavior for ByrdonisNest {
         Ok(())
     }
 
+    fn ported(&self) -> bool {
+        false
+    }
+
     fn is_allowed(&self, g: &Game) -> bool {
+        // BLOCKED(core): player-has-event-pet
+        // `Player.HasEventPet()` / `RelicModel.AddsPet` are not in the engine; a literal copy lives in
+        // `helpers_events_a::has_event_pet` until they are, so the condition is live.
         !has_event_pet(g)
     }
 

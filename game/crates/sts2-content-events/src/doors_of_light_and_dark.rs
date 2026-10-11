@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DoorsOfLightAndDark` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/DoorsOfLightAndDark.cs`
 //
 //
@@ -36,13 +36,34 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_events_a::upgrade_random_deck_cards;
+
 pub struct DoorsOfLightAndDark;
 
 impl EventBehavior for DoorsOfLightAndDark {
-    fn ported(&self) -> bool {
-        false
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        event::set_var(cx.g, "Cards", dec!(2));
+        Ok(())
     }
+
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        let options = [
+            EventOption::new("DOORS_OF_LIGHT_AND_DARK.pages.INITIAL.options.LIGHT"),
+            EventOption::new("DOORS_OF_LIGHT_AND_DARK.pages.INITIAL.options.DARK"),
+        ];
+        match event::choose_option(cx, "DOORS_OF_LIGHT_AND_DARK.pages.INITIAL.description", &options)? {
+            0 => {
+                // Light
+                let cards = event::var_int(cx.g, "Cards");
+                upgrade_random_deck_cards(cx, cards as usize);
+                event::finish(cx, "DOORS_OF_LIGHT_AND_DARK.pages.LIGHT.description")
+            }
+            _ => {
+                // Dark
+                let cards = CardSelectCmd::from_deck_for_removal(cx, Prefs::remove(1), None)?;
+                CardPileCmd::remove_from_deck(cx, &cards)?;
+                event::finish(cx, "DOORS_OF_LIGHT_AND_DARK.pages.DARK.description")
+            }
+        }
     }
 }

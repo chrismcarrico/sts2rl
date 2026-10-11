@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `JungleMazeAdventure` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/JungleMazeAdventure.cs`
 //
 //
@@ -78,10 +78,42 @@ use sts2_core::prelude::*;
 pub struct JungleMazeAdventure;
 
 impl EventBehavior for JungleMazeAdventure {
-    fn ported(&self) -> bool {
-        false
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        event::set_var(cx.g, "SoloGold", dec!(150));
+        event::set_var(cx.g, "SoloHp", dec!(18));
+        event::set_var(cx.g, "JoinForcesGold", dec!(50));
+        // CalculateVars
+        let d = Dec::from_f32(event::with_rng(cx, |r| r.next_float_range(-15.0, 15.0)));
+        event::set_var(cx.g, "SoloGold", dec!(150) + d);
+        let d = Dec::from_f32(event::with_rng(cx, |r| r.next_float_range(-15.0, 15.0)));
+        event::set_var(cx.g, "JoinForcesGold", dec!(50) + d);
+        Ok(())
     }
+
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        let options = [
+            EventOption::new("JUNGLE_MAZE_ADVENTURE.pages.INITIAL.options.SOLO_QUEST"),
+            EventOption::new("JUNGLE_MAZE_ADVENTURE.pages.INITIAL.options.JOIN_FORCES"),
+        ];
+        match event::choose_option(cx, "JUNGLE_MAZE_ADVENTURE.pages.INITIAL.description", &options)? {
+            0 => {
+                // DontNeedHelp
+                // `_fx.ToList().StableShuffle(Rng)`: the three effects are only played, but the
+                // shuffle draws from the event's Rng.
+                let mut shuffled_fx = [0u8, 1, 2];
+                event::with_rng(cx, |r| r.shuffle(&mut shuffled_fx));
+                let hp = event::var(cx.g, "SoloHp");
+                CreatureCmd::damage_one(cx, cx.player_creature(), hp, ValueProp::UNBLOCKABLE | ValueProp::UNPOWERED, None, None)?;
+                let gold = event::var(cx.g, "SoloGold");
+                PlayerCmd::gain_gold(cx, gold)?;
+                event::finish(cx, "JUNGLE_MAZE_ADVENTURE.pages.SOLO_QUEST.description")
+            }
+            _ => {
+                // SafetyInNumbers
+                let gold = event::var(cx.g, "JoinForcesGold");
+                PlayerCmd::gain_gold(cx, gold)?;
+                event::finish(cx, "JUNGLE_MAZE_ADVENTURE.pages.JOIN_FORCES.description")
+            }
+        }
     }
 }

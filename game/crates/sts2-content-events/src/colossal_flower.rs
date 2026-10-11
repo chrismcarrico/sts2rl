@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ColossalFlower` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/ColossalFlower.cs`
 //
 //
@@ -87,11 +87,83 @@ use sts2_core::prelude::*;
 
 pub struct ColossalFlower;
 
+/// `_prizeKeys`
+const PRIZE_KEYS: [&str; 3] = ["Prize1", "Prize2", "Prize3"];
+/// `_prizeCosts`
+const PRIZE_COSTS: [i32; 3] = [35, 75, 135];
+/// `_prizeDamage`
+const PRIZE_DAMAGE: [i32; 3] = [5, 6, 7];
+
+/// `_numberOfDigs`
+const NUMBER_OF_DIGS: usize = 0;
+
+fn digs(cx: &Cx) -> usize {
+    event::state(cx.g).state[NUMBER_OF_DIGS] as usize
+}
+
+/// `DealReachDeeperDamage()`
+fn deal_reach_deeper_damage(cx: &mut Cx) -> R {
+    let damage = Dec::from_i32(PRIZE_DAMAGE[digs(cx)]);
+    CreatureCmd::damage_one(cx, cx.player_creature(), damage, ValueProp::UNBLOCKABLE | ValueProp::UNPOWERED, None, None)?;
+    Ok(())
+}
+
 impl EventBehavior for ColossalFlower {
-    fn ported(&self) -> bool {
-        false
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        for i in 0..3 {
+            event::set_var(cx.g, PRIZE_KEYS[i], Dec::from_i32(PRIZE_COSTS[i]));
+        }
+        Ok(())
     }
+
+    fn is_allowed(&self, g: &Game) -> bool {
+        g.creature(CreatureId::PLAYER).hp >= 19
+    }
+
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        let mut page = "COLOSSAL_FLOWER.pages.INITIAL.description".to_string();
+        let mut prefix = "COLOSSAL_FLOWER.pages.INITIAL.options".to_string();
+        loop {
+            let n = digs(cx);
+            if n >= 2 {
+                break;
+            }
+            let options = [
+                EventOption::new(format!("{prefix}.EXTRACT_CURRENT_PRIZE_{}", n + 1)),
+                EventOption::new(format!("{prefix}.REACH_DEEPER_{}", n + 1)),
+            ];
+            if event::choose_option(cx, &page, &options)? == 0 {
+                // ExtractCurrentPrize
+                PlayerCmd::gain_gold(cx, Dec::from_i32(PRIZE_COSTS[n]))?;
+                return event::finish(cx, "COLOSSAL_FLOWER.pages.EXTRACT_CURRENT_PRIZE.description");
+            }
+            // ReachDeeper
+            deal_reach_deeper_damage(cx)?;
+            event::state_mut(cx.g).state[NUMBER_OF_DIGS] += 1;
+            // The run is over once the flower has killed the player: no further page is shown.
+            if cx.is_dead(CreatureId::PLAYER) {
+                return Ok(());
+            }
+            let n = digs(cx);
+            page = format!("COLOSSAL_FLOWER.pages.REACH_DEEPER_{n}.description");
+            prefix = format!("COLOSSAL_FLOWER.pages.REACH_DEEPER_{n}.options");
+        }
+        let options = [
+            EventOption::new("COLOSSAL_FLOWER.pages.REACH_DEEPER_2.options.EXTRACT_INSTEAD"),
+            EventOption::new("COLOSSAL_FLOWER.pages.REACH_DEEPER_2.options.POLLINOUS_CORE"),
+        ];
+        match event::choose_option(cx, "COLOSSAL_FLOWER.pages.REACH_DEEPER_2.description", &options)? {
+            0 => {
+                // ExtractInstead
+                PlayerCmd::gain_gold(cx, Dec::from_i32(PRIZE_COSTS[digs(cx)]))?;
+                event::finish(cx, "COLOSSAL_FLOWER.pages.EXTRACT_INSTEAD.description")
+            }
+            _ => {
+                // ObtainPollinousCore
+                deal_reach_deeper_damage(cx)?;
+                RelicCmd::obtain(cx, RelicId::PollinousCore)?;
+                event::finish(cx, "COLOSSAL_FLOWER.pages.POLLINOUS_CORE.description")
+            }
+        }
     }
 }

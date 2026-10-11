@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `HungryForMushrooms` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/HungryForMushrooms.cs`
 //
 //
@@ -31,10 +31,22 @@ use sts2_core::prelude::*;
 pub struct HungryForMushrooms;
 
 impl EventBehavior for HungryForMushrooms {
-    fn ported(&self) -> bool {
-        false
-    }
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        let options = [
+            event::relic_option(EventId::HungryForMushrooms, RelicId::BigMushroom, "INITIAL"),
+            event::relic_option(EventId::HungryForMushrooms, RelicId::FragrantMushroom, "INITIAL"),
+        ];
+        match event::choose_option(cx, "HUNGRY_FOR_MUSHROOMS.pages.INITIAL.description", &options)? {
+            0 => {
+                // BigMushroom
+                RelicCmd::obtain(cx, RelicId::BigMushroom)?;
+                event::finish(cx, "HUNGRY_FOR_MUSHROOMS.pages.BIG_MUSHROOM.description")
+            }
+            _ => {
+                // FragrantMushroom (the 15 damage shown on the option is the relic's own pickup effect)
+                RelicCmd::obtain(cx, RelicId::FragrantMushroom)?;
+                event::finish(cx, "HUNGRY_FOR_MUSHROOMS.pages.FRAGRANT_MUSHROOM.description")
+            }
+        }
     }
 }
