@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `NeowsTalisman` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/NeowsTalisman.cs`
 //
 // Other overrides: Rarity, HasUponPickupEffect, AfterObtained
@@ -35,7 +35,15 @@ pub struct NeowsTalisman;
 impl Hooks<RelicRef> for NeowsTalisman {}
 
 impl RelicBehavior for NeowsTalisman {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let source: Vec<CardUid> = cx.player.deck.iter().copied().filter(|c| cx.card(*c).rarity() == CardRarity::Basic).collect();
+        let enumerable = [
+            source.iter().copied().rfind(|c| cx.card(*c).tags().contains(Tags::STRIKE)),
+            source.iter().copied().rfind(|c| cx.card(*c).tags().contains(Tags::DEFEND)),
+        ];
+        for item in enumerable.into_iter().flatten() {
+            CardCmd::upgrade(cx.g, item);
+        }
+        Ok(())
     }
 }

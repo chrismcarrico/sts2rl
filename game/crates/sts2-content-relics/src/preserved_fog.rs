@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PreservedFog` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/PreservedFog.cs`
 //
 // Other overrides: Rarity, AfterObtained
@@ -27,7 +27,13 @@ pub struct PreservedFog;
 impl Hooks<RelicRef> for PreservedFog {}
 
 impl RelicBehavior for PreservedFog {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let n = cx.relic_var(RelicId::PreservedFog, Var::Cards).trunc_i32();
+        let list = CardSelectCmd::from_deck_for_removal(cx, Prefs::remove(n), None)?;
+        for item in list {
+            CardPileCmd::remove_from_deck(cx, &[item])?;
+        }
+        CardPileCmd::add_curse_to_deck(cx, CardId::Folly)?;
+        Ok(())
     }
 }

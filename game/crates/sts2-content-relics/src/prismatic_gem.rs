@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PrismaticGem` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/PrismaticGem.cs`
 //
 // Hooks overridden in C#: ModifyMaxEnergy, ModifyCardRewardCreationOptions
@@ -48,12 +48,40 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_relics_event_b::is_colorless_pool;
+
 pub struct PrismaticGem;
 
-impl Hooks<RelicRef> for PrismaticGem {}
-
-impl RelicBehavior for PrismaticGem {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for PrismaticGem {
+    fn modify_max_energy(&self, g: &Game, _me: RelicRef, amount: Dec) -> Dec {
+        amount + Dec::from_i32(g.relic_var(RelicId::PrismaticGem, Var::Energy).trunc_i32())
     }
-}
+    fn modify_card_reward_creation_options(&self, _cx: &mut Cx, _me: RelicRef, options: &mut CardCreationOptions) -> R {
+        if options.flags.contains(CardCreationFlags::NO_CARD_POOL_MODIFICATIONS) {
+            return Ok(());
+        }
+        if !options.flags.contains(CardCreationFlags::IS_CARD_REWARD) {
+            return Ok(());
+        }
+        if options.custom_pool.is_some() {
+            return Ok(());
+        }
+        if options.card_pools.iter().all(|p| is_colorless_pool(*p)) {
+            return Ok(());
+        }
+        // `player.UnlockState.CharacterCardPools.Union(options.CardPools)`: every character's pool
+        // (`ModelDb.AllCharacters` order, everything unlocked), then the remaining pools; distinct.
+        let mut pools: Vec<CardPoolId> = Vec::new();
+        for p in CHARACTER_ORDER.iter().filter_map(|c| c.def().card_pool).chain(options.card_pools.iter().copied()) {
+            if !pools.contains(&p) {
+                pools.push(p);
+            }
+        }
+        // `WithCardPools(pools, options.CardPoolFilter)`
+        options.card_pools = pools;
+        options.custom_pool = None;
+        Ok(())
+    }
+}}
+
+impl RelicBehavior for PrismaticGem {}

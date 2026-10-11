@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PollinousCore` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/PollinousCore.cs`
 //
 // Hooks overridden in C#: BeforeSideTurnStart, AfterCombatEnd, ModifyHandDraw, AfterModifyingHandDraw
@@ -114,10 +114,33 @@ use sts2_core::prelude::*;
 
 pub struct PollinousCore;
 
-impl Hooks<RelicRef> for PollinousCore {}
+/// `TurnsSeen` (`[SavedProperty]`)
+const TURNS_SEEN: usize = 0;
+
+// DROPPED: `IsActivating` / `DoActivateVisuals` / `UpdateDisplay` / `AfterCombatEnd` (status and counter display only).
+
+hooks! { impl Hooks<RelicRef> for PollinousCore {
+    fn before_side_turn_start(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if !participants.contains(&cx.player_creature()) {
+            return Ok(());
+        }
+        cx.relic_mut(me).unwrap().state[TURNS_SEEN] += 1;
+        Ok(())
+    }
+    fn modify_hand_draw(&self, g: &Game, me: RelicRef, count: Dec) -> Dec {
+        if g.relic(me).unwrap().state[TURNS_SEEN] != g.relic_var(RelicId::PollinousCore, Var::Turns).trunc_i32() {
+            return count;
+        }
+        count + g.relic_var(RelicId::PollinousCore, Var::Cards)
+    }
+    fn after_modifying_hand_draw(&self, cx: &mut Cx, me: RelicRef) -> R {
+        cx.relic_mut(me).unwrap().state[TURNS_SEEN] = 0;
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for PollinousCore {
-    fn ported(&self) -> bool {
-        false
+    fn display_amount(&self, g: &Game, me: RelicRef) -> Option<i32> {
+        Some(g.relic(me).unwrap().state[TURNS_SEEN])
     }
 }

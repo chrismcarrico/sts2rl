@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PreciseScissors` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/PreciseScissors.cs`
 //
 // Other overrides: Rarity, HasUponPickupEffect, AfterObtained
@@ -26,7 +26,12 @@ pub struct PreciseScissors;
 impl Hooks<RelicRef> for PreciseScissors {}
 
 impl RelicBehavior for PreciseScissors {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let n = cx.relic_var(RelicId::PreciseScissors, Var::Cards).trunc_i32();
+        let list = CardSelectCmd::from_deck_for_removal(cx, Prefs::remove(n), None)?;
+        for item in list {
+            CardPileCmd::remove_from_deck(cx, &[item])?;
+        }
+        Ok(())
     }
 }

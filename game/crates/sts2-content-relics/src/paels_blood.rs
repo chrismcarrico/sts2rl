@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PaelsBlood` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/PaelsBlood.cs`
 //
 // Hooks overridden in C#: ModifyHandDraw
@@ -24,10 +24,10 @@ use sts2_core::prelude::*;
 
 pub struct PaelsBlood;
 
-impl Hooks<RelicRef> for PaelsBlood {}
-
-impl RelicBehavior for PaelsBlood {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for PaelsBlood {
+    fn modify_hand_draw(&self, g: &Game, _me: RelicRef, count: Dec) -> Dec {
+        count + Dec::from_i32(g.relic_var(RelicId::PaelsBlood, Var::Cards).trunc_i32())
     }
-}
+}}
+
+impl RelicBehavior for PaelsBlood {}

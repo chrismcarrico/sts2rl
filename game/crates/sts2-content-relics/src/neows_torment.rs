@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `NeowsTorment` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/NeowsTorment.cs`
 //
 // Other overrides: Rarity, HasUponPickupEffect, AfterObtained
@@ -24,7 +24,9 @@ pub struct NeowsTorment;
 impl Hooks<RelicRef> for NeowsTorment {}
 
 impl RelicBehavior for NeowsTorment {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let card = run::create_card(cx.g, CardId::NeowsFury);
+        CardPileCmd::add_to(cx, card, PileType::Deck)?;
+        Ok(())
     }
 }

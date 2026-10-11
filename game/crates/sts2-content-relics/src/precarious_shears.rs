@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PrecariousShears` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/PrecariousShears.cs`
 //
 // Other overrides: Rarity, HasUponPickupEffect, AfterObtained
@@ -26,12 +26,21 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_relics_event_b::var_props;
+
 pub struct PrecariousShears;
 
 impl Hooks<RelicRef> for PrecariousShears {}
 
 impl RelicBehavior for PrecariousShears {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let n = cx.relic_var(RelicId::PrecariousShears, Var::Cards).trunc_i32();
+        let list = CardSelectCmd::from_deck_for_removal(cx, Prefs::remove(n), None)?;
+        for item in list {
+            CardPileCmd::remove_from_deck(cx, &[item])?;
+        }
+        let amount = cx.relic_var(RelicId::PrecariousShears, Var::Damage);
+        CreatureCmd::damage_one(cx, cx.player_creature(), amount, var_props(RelicId::PrecariousShears, Var::Damage), None, None)?;
+        Ok(())
     }
 }

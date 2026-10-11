@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PaelsTears` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/PaelsTears.cs`
 //
 // Hooks overridden in C#: BeforeSideTurnEnd, AfterSideTurnStart, AfterCombatEnd
@@ -52,10 +52,28 @@ use sts2_core::prelude::*;
 
 pub struct PaelsTears;
 
-impl Hooks<RelicRef> for PaelsTears {}
+/// `_hadLeftoverEnergy`
+const HAD_LEFTOVER_ENERGY: usize = 0;
 
-impl RelicBehavior for PaelsTears {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for PaelsTears {
+    fn before_side_turn_end(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if !participants.contains(&cx.player_creature()) {
+            return Ok(());
+        }
+        let v = (cx.combat().energy > 0) as i32;
+        cx.relic_mut(me).unwrap().state[HAD_LEFTOVER_ENERGY] = v;
+        Ok(())
     }
-}
+    fn after_side_turn_start(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&cx.player_creature()) && cx.relic(me).unwrap().state[HAD_LEFTOVER_ENERGY] != 0 {
+            PlayerCmd::gain_energy(cx, cx.relic_var(RelicId::PaelsTears, Var::Energy))?;
+        }
+        Ok(())
+    }
+    fn after_combat_end(&self, cx: &mut Cx, me: RelicRef, _room: &RoomInfo) -> R {
+        cx.relic_mut(me).unwrap().state[HAD_LEFTOVER_ENERGY] = 0;
+        Ok(())
+    }
+}}
+
+impl RelicBehavior for PaelsTears {}

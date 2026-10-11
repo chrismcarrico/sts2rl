@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Pomander` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Pomander.cs`
 //
 // Other overrides: Rarity, AfterObtained
@@ -26,7 +26,12 @@ pub struct Pomander;
 impl Hooks<RelicRef> for Pomander {}
 
 impl RelicBehavior for Pomander {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let n = cx.relic_var(RelicId::Pomander, Var::Cards).trunc_i32();
+        let list = CardSelectCmd::from_deck_for_upgrade(cx, Prefs::upgrade(n))?;
+        for item in list {
+            CardCmd::upgrade(cx.g, item);
+        }
+        Ok(())
     }
 }

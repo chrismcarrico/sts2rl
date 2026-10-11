@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `NutritiousSoup` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/NutritiousSoup.cs`
 //
 // Other overrides: Rarity, AfterObtained
@@ -35,7 +35,14 @@ pub struct NutritiousSoup;
 impl Hooks<RelicRef> for NutritiousSoup {}
 
 impl RelicBehavior for NutritiousSoup {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let enumerable: Vec<CardUid> = cx.player.deck.clone();
+        for item in enumerable {
+            let c = cx.card(item);
+            if c.rarity() == CardRarity::Basic && c.tags().contains(Tags::STRIKE) && CardCmd::can_enchant(cx.g, EnchantmentId::TezcatarasEmber, item) {
+                CardCmd::enchant(cx.g, EnchantmentId::TezcatarasEmber, item, Dec::ONE);
+            }
+        }
+        Ok(())
     }
 }

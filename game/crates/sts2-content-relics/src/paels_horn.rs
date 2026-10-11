@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PaelsHorn` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/PaelsHorn.cs`
 //
 // Other overrides: Rarity, AfterObtained
@@ -28,7 +28,11 @@ pub struct PaelsHorn;
 impl Hooks<RelicRef> for PaelsHorn {}
 
 impl RelicBehavior for PaelsHorn {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        for _ in 0..2 {
+            let card = run::create_card(cx.g, CardId::Relax);
+            CardPileCmd::add_to(cx, card, PileType::Deck)?;
+        }
+        Ok(())
     }
 }
