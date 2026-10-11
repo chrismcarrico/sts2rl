@@ -270,6 +270,7 @@ fn why_not(sim: &Sim, e: &Entry) -> Option<String> {
         }
         Thing::Item(i) => match sim.pending_choice().and_then(|(req, _)| req.items.get(*i)) {
             Some(ChoiceItem::ShopEntry { affordable: false, .. }) => Some(plain("merchant_room", "MERCHANT.talk.purchaseFailureGold.line1")),
+            Some(ChoiceItem::EventOption { locked: true, .. }) => Some("This option is locked.".to_string()),
             _ => Some(if e.picked { "Already picked.".to_string() } else { "Not available.".to_string() }),
         },
         Thing::Bundle(_) | Thing::Button(_) => Some("Not available.".to_string()),

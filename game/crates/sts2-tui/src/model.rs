@@ -113,6 +113,27 @@ fn act_of(mut actions: Vec<Action>) -> Act {
     }
 }
 
+/// One entry per held potion, with a use / discard menu built from the legal actions.
+fn potion_entries(g: &Game, legal: &[Action]) -> Vec<Entry> {
+    g.player
+        .potions
+        .iter()
+        .enumerate()
+        .filter_map(|(slot, p)| p.as_ref().map(|p| (slot, p)))
+        .map(|(slot, p)| {
+            let uses: Vec<Action> = legal.iter().copied().filter(|a| matches!(a, Action::UsePotion { slot: s, .. } if *s as usize == slot)).collect();
+            let mut menu = Vec::new();
+            if !uses.is_empty() {
+                menu.push((potion_use_label(g, p.id), act_of(uses)));
+            }
+            if let Some(d) = legal.iter().copied().find(|a| matches!(a, Action::DiscardPotion { slot: s } if *s as usize == slot)) {
+                menu.push((crate::loc::raw("gameplay_ui", "POTION_POPUP.discard").to_string(), Act::Do(d)));
+            }
+            Entry { thing: Thing::Potion(p.id), act: if menu.is_empty() { Act::None } else { Act::Menu(menu) }, picked: false }
+        })
+        .collect()
+}
+
 /// True for kinds whose options are cards chosen from `ChoiceRequest.cards`.
 pub fn is_card_choice(req: &ChoiceRequest) -> bool {
     !req.cards.is_empty()
@@ -151,6 +172,7 @@ impl Screen {
                         .map(|c| Entry { thing: Thing::MapNode(c), act: Act::Do(Action::Travel { col: c.col as i8, row: c.row as i8 }), picked: false })
                         .collect(),
                 });
+                regions.push(Region { kind: RegionKind::Potions, entries: potion_entries(g, legal) });
                 ScreenKind::Map
             }
             Context::CombatPlay => {
@@ -173,24 +195,7 @@ impl Screen {
                     kind: RegionKind::Allies,
                     entries: c.allies.iter().map(|&a| Entry { thing: Thing::Creature(a), act: Act::None, picked: false }).collect(),
                 });
-                let potions = g
-                    .player
-                    .potions
-                    .iter()
-                    .enumerate()
-                    .filter_map(|(slot, p)| p.as_ref().map(|p| (slot, p)))
-                    .map(|(slot, p)| {
-                        let uses: Vec<Action> = legal.iter().copied().filter(|a| matches!(a, Action::UsePotion { slot: s, .. } if *s as usize == slot)).collect();
-                        let mut menu = Vec::new();
-                        if !uses.is_empty() {
-                            menu.push((potion_use_label(g, p.id), act_of(uses)));
-                        }
-                        if let Some(d) = legal.iter().copied().find(|a| matches!(a, Action::DiscardPotion { slot: s } if *s as usize == slot)) {
-                            menu.push((crate::loc::raw("gameplay_ui", "POTION_POPUP.discard").to_string(), Act::Do(d)));
-                        }
-                        Entry { thing: Thing::Potion(p.id), act: if menu.is_empty() { Act::None } else { Act::Menu(menu) }, picked: false }
-                    })
-                    .collect();
+                let potions = potion_entries(g, legal);
                 regions.push(Region { kind: RegionKind::Potions, entries: potions });
                 let end = if legal.contains(&Action::EndTurn) { Act::Do(Action::EndTurn) } else { Act::None };
                 regions.push(Region { kind: RegionKind::Buttons, entries: vec![Entry { thing: Thing::Button("End Turn".into()), act: end, picked: false }] });
