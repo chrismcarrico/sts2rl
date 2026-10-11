@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Rattle` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Rattle.cs`
 //
 // Other overrides: ShouldGlowRedInternal, CanonicalTags, OnPlay, OnUpgrade
@@ -45,7 +45,19 @@ pub struct Rattle;
 impl Hooks<CardUid> for Rattle {}
 
 impl CardBehavior for Rattle {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        if !crate::helpers_necrobinder::osty_check_missing(cx.g) {
+            let osty = cx.osty().expect("Owner.Osty");
+            let hits = vars::calculate_int(cx.g, me, Var::CalculatedHits, Some(target));
+            DamageCmd::attack(cx.card(me).var(Var::OstyDamage)).from_osty(osty, me).targeting(cx.g, target).with_hit_count(hits).execute(cx)?;
+        }
+        Ok(())
+    }
+
+    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        let osty = g.osty();
+        let n = g.history().iter().filter(|e| matches!(e.kind, HistoryKind::CreatureAttacked { .. }) && e.actor == osty && e.happened_this_turn(g)).count();
+        Dec::from_i32(1 + n as i32)
     }
 }

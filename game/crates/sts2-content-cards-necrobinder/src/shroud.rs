@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Shroud` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Shroud.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -35,7 +35,8 @@ pub struct Shroud;
 impl Hooks<CardUid> for Shroud {}
 
 impl CardBehavior for Shroud {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        PowerCmd::apply(cx, PowerId::ShroudPower, cx.player_creature(), cx.card(me).var(Var::Block), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

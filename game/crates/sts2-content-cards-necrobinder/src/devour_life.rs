@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DevourLife` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/DevourLife.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -35,7 +35,8 @@ pub struct DevourLife;
 impl Hooks<CardUid> for DevourLife {}
 
 impl CardBehavior for DevourLife {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        PowerCmd::apply(cx, PowerId::DevourLifePower, cx.player_creature(), cx.card(me).var(Var::DevourLifePower), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

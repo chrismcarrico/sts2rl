@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BoneFlute` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/BoneFlute.cs`
 //
 // Hooks overridden in C#: AfterAttack
@@ -29,10 +29,21 @@ use sts2_core::prelude::*;
 
 pub struct BoneFlute;
 
-impl Hooks<RelicRef> for BoneFlute {}
-
-impl RelicBehavior for BoneFlute {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for BoneFlute {
+    fn after_attack(&self, cx: &mut Cx, _me: RelicRef, command: &DamageCmd::AttackCommand) -> R {
+        // !(command.Attacker?.Monster is Osty)
+        let Some(attacker) = command.attacker else { return Ok(()) };
+        if cx.creature(attacker).monster_id() != Some(MonsterId::Osty) {
+            return Ok(());
+        }
+        if crate::helpers_necrobinder::pet_owner_creature(cx.g, attacker) != Some(cx.player_creature()) {
+            return Ok(());
+        }
+        // `CreatureCmd.GainBlock(creature, DynamicVars.Block, null)`: `BlockVar(2m, ValueProp.Unpowered)`.
+        let block = cx.relic_var(RelicId::BoneFlute, Var::Block);
+        CreatureCmd::gain_block(cx, cx.player_creature(), block, ValueProp::UNPOWERED, None)?;
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for BoneFlute {}

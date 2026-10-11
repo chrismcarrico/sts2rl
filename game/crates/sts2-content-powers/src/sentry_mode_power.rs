@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SentryModePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/SentryModePower.cs`
 //
 // Hooks overridden in C#: BeforeHandDraw
@@ -28,10 +28,17 @@ use sts2_core::prelude::*;
 
 pub struct SentryModePower;
 
-impl Hooks<PowerRef> for SentryModePower {}
-
-impl PowerBehavior for SentryModePower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for SentryModePower {
+    fn before_hand_draw(&self, cx: &mut Cx, me: PowerRef) -> R {
+        // player == Owner.Player
+        if cx.creature(me.owner).is_player {
+            for _ in 0..cx.power(me).amount {
+                let card = combat::create_card(cx.g, CardId::SweepingGaze);
+                CardPileCmd::add_generated_card_to_combat(cx, card, PileType::Hand, true, CardPilePosition::Bottom)?;
+            }
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for SentryModePower {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Cleanse` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Cleanse.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -40,7 +40,12 @@ pub struct Cleanse;
 impl Hooks<CardUid> for Cleanse {}
 
 impl CardBehavior for Cleanse {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        OstyCmd::summon(cx, cx.card(me).var(Var::Summon), Some(ModelRef::Card(me)))?;
+        let sel = CardSelectCmd::from_combat_pile(cx, PileType::Draw, Prefs::exhaust(1), None)?;
+        if let Some(&c) = sel.first() {
+            CardCmd::exhaust(cx, c, false)?;
+        }
+        Ok(())
     }
 }

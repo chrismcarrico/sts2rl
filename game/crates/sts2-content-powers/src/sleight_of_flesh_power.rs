@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SleightOfFleshPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/SleightOfFleshPower.cs`
 //
 // Hooks overridden in C#: AfterPowerAmountChanged
@@ -25,10 +25,20 @@ use sts2_core::prelude::*;
 
 pub struct SleightOfFleshPower;
 
-impl Hooks<PowerRef> for SleightOfFleshPower {}
-
-impl PowerBehavior for SleightOfFleshPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for SleightOfFleshPower {
+    fn after_power_amount_changed(&self, cx: &mut Cx, me: PowerRef, power: PowerRef, amount: Dec, applier: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
+        if !(amount == Dec::ZERO)
+            && crate::helpers_necrobinder::type_for_amount(cx.g, power, amount) == PowerType::Debuff
+            && cx.creature(power.owner).is_enemy()
+            && applier == Some(me.owner)
+            // !(power is ITemporaryPower)
+            && cx.power(power).id.def().base == PowerBase::None
+        {
+            let dmg = Dec::from_i32(cx.power(me).amount);
+            CreatureCmd::damage_one(cx, power.owner, dmg, ValueProp::UNPOWERED, Some(me.owner), None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for SleightOfFleshPower {}

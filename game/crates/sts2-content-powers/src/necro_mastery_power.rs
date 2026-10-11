@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `NecroMasteryPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/NecroMasteryPower.cs`
 //
 // Hooks overridden in C#: AfterCurrentHpChanged
@@ -23,10 +23,16 @@ use sts2_core::prelude::*;
 
 pub struct NecroMasteryPower;
 
-impl Hooks<PowerRef> for NecroMasteryPower {}
-
-impl PowerBehavior for NecroMasteryPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for NecroMasteryPower {
+    fn after_current_hp_changed(&self, cx: &mut Cx, me: PowerRef, creature: CreatureId, delta: Dec) -> R {
+        // creature.PetOwner == Owner.Player
+        if !(delta >= Dec::ZERO) && cx.creature(creature).monster_id() == Some(MonsterId::Osty) && cx.creature(creature).is_pet && cx.creature(me.owner).is_player {
+            let enemies = cx.hittable_enemies();
+            let amount = -delta * Dec::from_i32(cx.power(me).amount);
+            CreatureCmd::damage(cx, &enemies, amount, ValueProp::UNBLOCKABLE | ValueProp::UNPOWERED, Some(me.owner), None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for NecroMasteryPower {}

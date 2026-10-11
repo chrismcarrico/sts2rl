@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SleightOfFlesh` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/SleightOfFlesh.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -30,7 +30,8 @@ pub struct SleightOfFlesh;
 impl Hooks<CardUid> for SleightOfFlesh {}
 
 impl CardBehavior for SleightOfFlesh {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        PowerCmd::apply(cx, PowerId::SleightOfFleshPower, cx.player_creature(), cx.card(me).var(Var::SleightOfFleshPower), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

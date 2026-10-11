@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `NoEscape` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/NoEscape.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -45,7 +45,16 @@ pub struct NoEscape;
 impl Hooks<CardUid> for NoEscape {}
 
 impl CardBehavior for NoEscape {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        let amount = vars::calculate(cx.g, me, Var::CalculatedDoom, Some(target));
+        PowerCmd::apply(cx, PowerId::DoomPower, target, amount, Some(cx.player_creature()), Some(me))?;
+        Ok(())
+    }
+
+    fn calc_multiplier(&self, g: &Game, me: CardUid, _key: Var, target: Option<CreatureId>) -> Dec {
+        let num = target.map_or(0, |t| g.power_amount(t, PowerId::DoomPower));
+        let base_value = g.card(me).var(Var::DoomThreshold);
+        (Dec::from_i32(num) / base_value).floor()
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `LethalityPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/LethalityPower.cs`
 //
 // Hooks overridden in C#: ModifyDamageMultiplicative
@@ -48,10 +48,27 @@ use sts2_core::prelude::*;
 
 pub struct LethalityPower;
 
-impl Hooks<PowerRef> for LethalityPower {}
-
-impl PowerBehavior for LethalityPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for LethalityPower {
+    fn modify_damage_multiplicative(&self, g: &Game, me: PowerRef, _target: Option<CreatureId>, _amount: Dec, props: ValueProp, _dealer: Option<CreatureId>, card_source: Option<CardUid>) -> Dec {
+        if !props.is_powered_attack() {
+            return Dec::ONE;
+        }
+        let Some(card_source) = card_source else { return Dec::ONE };
+        // cardSource.Owner.Creature != Owner
+        if g.player_creature() != me.owner {
+            return Dec::ONE;
+        }
+        let in_play = g.card(card_source).pile == PileType::Play;
+        if in_play && g.card(card_source).current_play_index > 0 {
+            return Dec::ONE;
+        }
+        let num = g.card_plays_started().filter(|(e, play)| e.happened_this_turn(g) && g.card(play.card).ty() == CardType::Attack).count() as i32;
+        let num2 = if in_play { 1 } else { 0 };
+        if num > num2 {
+            return Dec::ONE;
+        }
+        Dec::ONE + Dec::from_i32(g.power(me).amount) / dec!(100)
     }
-}
+}}
+
+impl PowerBehavior for LethalityPower {}

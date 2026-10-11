@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DanseMacabre` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/DanseMacabre.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -35,7 +35,8 @@ pub struct DanseMacabre;
 impl Hooks<CardUid> for DanseMacabre {}
 
 impl CardBehavior for DanseMacabre {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        PowerCmd::apply(cx, PowerId::DanseMacabrePower, cx.player_creature(), cx.card(me).var(Var::DanseMacabrePower), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

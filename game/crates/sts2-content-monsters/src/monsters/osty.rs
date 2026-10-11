@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Osty` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/Osty.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, DeathSfx, HasDeathSfx, IsHealthBarVisible, GenerateMoveStateMachine, GenerateAnimator
@@ -67,10 +67,18 @@ pub struct Osty;
 impl Hooks<CreatureId> for Osty {}
 
 impl MonsterBehavior for Osty {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let nothing = b.mv("NOTHING_MOVE", nothing_move, vec![]);
+            b.follow(nothing, nothing);
+            b.initial(nothing);
+        })
     }
+}
+
+// `Osty.CheckMissingWithAnim(owner)` is `owner.IsOstyMissing` plus a shake animation; the cards that call it use
+// `Game::is_osty_missing` (see the cards crate's `helpers_necrobinder.rs`).
+
+fn nothing_move(_cx: &mut Cx, _me: CreatureId, _targets: &[CreatureId]) -> R {
+    Ok(())
 }

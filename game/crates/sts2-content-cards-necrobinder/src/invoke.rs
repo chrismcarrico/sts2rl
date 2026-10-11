@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Invoke` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Invoke.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -41,7 +41,11 @@ pub struct Invoke;
 impl Hooks<CardUid> for Invoke {}
 
 impl CardBehavior for Invoke {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let summon = Dec::from_i32(cx.card(me).var_int(Var::Summon));
+        PowerCmd::apply(cx, PowerId::SummonNextTurnPower, cx.player_creature(), summon, Some(cx.player_creature()), Some(me))?;
+        let energy = Dec::from_i32(cx.card(me).var_int(Var::Energy));
+        PowerCmd::apply(cx, PowerId::EnergyNextTurnPower, cx.player_creature(), energy, Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

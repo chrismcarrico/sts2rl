@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Defy` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Defy.cs`
 //
 // Other overrides: GainsBlock, CanonicalKeywords, OnPlay, OnUpgrade
@@ -39,7 +39,10 @@ pub struct Defy;
 impl Hooks<CardUid> for Defy {}
 
 impl CardBehavior for Defy {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        PowerCmd::apply(cx, PowerId::WeakPower, target, cx.card(me).var(Var::WeakPower), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Unleash` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Unleash.cs`
 //
 // Other overrides: ShouldGlowRedInternal, CanonicalTags, OnPlay, OnUpgrade
@@ -46,7 +46,19 @@ pub struct Unleash;
 impl Hooks<CardUid> for Unleash {}
 
 impl CardBehavior for Unleash {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        if !crate::helpers_necrobinder::osty_check_missing(cx.g) {
+            let osty = cx.osty().expect("Owner.Osty");
+            DamageCmd::attack_calculated(me, Var::CalculatedDamage).from_osty(osty, me).targeting(cx.g, target).execute(cx)?;
+        }
+        Ok(())
+    }
+
+    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        match g.osty() {
+            Some(osty) if g.is_alive(osty) => Dec::from_i32(g.creature(osty).hp),
+            _ => Dec::ZERO,
+        }
     }
 }

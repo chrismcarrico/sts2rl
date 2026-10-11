@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DeathMarch` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/DeathMarch.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -38,7 +38,20 @@ pub struct DeathMarch;
 impl Hooks<CardUid> for DeathMarch {}
 
 impl CardBehavior for DeathMarch {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack_calculated(me, Var::CalculatedDamage).from_card(me).targeting(cx.g, target).execute(cx)?;
+        Ok(())
+    }
+
+    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        let n = g
+            .history()
+            .iter()
+            .filter(|e| {
+                matches!(e.kind, HistoryKind::CardDrawn { from_hand_draw: false, .. }) && e.happened_this_turn(g) && e.actor == Some(g.player_creature())
+            })
+            .count();
+        Dec::from_i32(n as i32)
     }
 }

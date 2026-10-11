@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Bodyguard` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Bodyguard.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -31,7 +31,8 @@ pub struct Bodyguard;
 impl Hooks<CardUid> for Bodyguard {}
 
 impl CardBehavior for Bodyguard {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        OstyCmd::summon(cx, cx.card(me).var(Var::Summon), Some(ModelRef::Card(me)))?;
+        Ok(())
     }
 }

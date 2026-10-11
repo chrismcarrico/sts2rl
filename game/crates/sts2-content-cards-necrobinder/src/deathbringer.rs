@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Deathbringer` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Deathbringer.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -40,7 +40,12 @@ pub struct Deathbringer;
 impl Hooks<CardUid> for Deathbringer {}
 
 impl CardBehavior for Deathbringer {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let enemies = cx.hittable_enemies();
+        PowerCmd::apply_all(cx, PowerId::DoomPower, &enemies, cx.card(me).var(Var::DoomPower), Some(cx.player_creature()), Some(me))?;
+        // `CombatState.HittableEnemies` is evaluated again for the second call.
+        let enemies = cx.hittable_enemies();
+        PowerCmd::apply_all(cx, PowerId::WeakPower, &enemies, cx.card(me).var(Var::WeakPower), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

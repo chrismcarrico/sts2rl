@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DevourLifePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/DevourLifePower.cs`
 //
 // Hooks overridden in C#: AfterCardPlayed
@@ -28,10 +28,14 @@ use sts2_core::prelude::*;
 
 pub struct DevourLifePower;
 
-impl Hooks<PowerRef> for DevourLifePower {}
-
-impl PowerBehavior for DevourLifePower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for DevourLifePower {
+    fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        if cx.card(play.card).id == CardId::Soul && cx.player_creature() == me.owner {
+            let amount = Dec::from_i32(cx.power(me).amount);
+            OstyCmd::summon(cx, amount, Some(ModelRef::Power(me)))?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for DevourLifePower {}

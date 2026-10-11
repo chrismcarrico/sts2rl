@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DemesnePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/DemesnePower.cs`
 //
 // Hooks overridden in C#: ModifyHandDraw, ModifyMaxEnergy
@@ -33,10 +33,21 @@ use sts2_core::prelude::*;
 
 pub struct DemesnePower;
 
-impl Hooks<PowerRef> for DemesnePower {}
-
-impl PowerBehavior for DemesnePower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for DemesnePower {
+    fn modify_hand_draw(&self, g: &Game, me: PowerRef, count: Dec) -> Dec {
+        // player != Owner.Player
+        if !g.creature(me.owner).is_player {
+            return count;
+        }
+        count + Dec::from_i32(g.power(me).amount)
     }
-}
+
+    fn modify_max_energy(&self, g: &Game, me: PowerRef, amount: Dec) -> Dec {
+        if !g.creature(me.owner).is_player {
+            return amount;
+        }
+        amount + Dec::from_i32(g.power(me).amount)
+    }
+}}
+
+impl PowerBehavior for DemesnePower {}

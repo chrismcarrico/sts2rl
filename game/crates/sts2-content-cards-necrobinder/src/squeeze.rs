@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Squeeze` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Squeeze.cs`
 //
 // Other overrides: ShouldGlowRedInternal, CanonicalTags, OnPlay, OnUpgrade
@@ -43,7 +43,19 @@ pub struct Squeeze;
 impl Hooks<CardUid> for Squeeze {}
 
 impl CardBehavior for Squeeze {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        if !crate::helpers_necrobinder::osty_check_missing(cx.g) {
+            let osty = cx.osty().expect("Owner.Osty");
+            DamageCmd::attack_calculated(me, Var::CalculatedDamage).from_osty(osty, me).targeting(cx.g, target).execute(cx)?;
+        }
+        Ok(())
+    }
+
+    fn calc_multiplier(&self, g: &Game, me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        // `PlayerCombatState.AllCards`: every card in the five combat piles.
+        let c = g.combat();
+        let n = ALL_PILES.iter().flat_map(|p| c.pile(*p).iter()).filter(|u| g.card(**u).tags().contains(Tags::OSTY_ATTACK) && **u != me).count();
+        Dec::from_i32(n as i32)
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SicEm` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/SicEm.cs`
 //
 // Other overrides: ShouldGlowRedInternal, CanonicalTags, OnPlay, OnUpgrade
@@ -44,7 +44,13 @@ pub struct SicEm;
 impl Hooks<CardUid> for SicEm {}
 
 impl CardBehavior for SicEm {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        if !crate::helpers_necrobinder::osty_check_missing(cx.g) {
+            let osty = cx.osty().expect("Owner.Osty");
+            DamageCmd::attack(cx.card(me).var(Var::OstyDamage)).from_osty(osty, me).targeting(cx.g, target).execute(cx)?;
+        }
+        PowerCmd::apply(cx, PowerId::SicEmPower, target, cx.card(me).var(Var::SicEmPower), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

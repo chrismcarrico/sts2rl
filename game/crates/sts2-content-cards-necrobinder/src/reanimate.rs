@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Reanimate` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Reanimate.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -32,7 +32,8 @@ pub struct Reanimate;
 impl Hooks<CardUid> for Reanimate {}
 
 impl CardBehavior for Reanimate {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        OstyCmd::summon(cx, cx.card(me).var(Var::Summon), Some(ModelRef::Card(me)))?;
+        Ok(())
     }
 }

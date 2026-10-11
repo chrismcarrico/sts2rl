@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Hang` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Hang.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -39,7 +39,16 @@ pub struct Hang;
 impl Hooks<CardUid> for Hang {}
 
 impl CardBehavior for Hang {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        let power_amount = cx.power_amount(target, PowerId::HangPower);
+        let mut num = 2.max(power_amount);
+        // `powerAmount + num > 999999999` (checked in i64: the C# int sum cannot overflow at these magnitudes either).
+        if power_amount as i64 + num as i64 > 999_999_999 {
+            num = 0.max(999_999_999 - power_amount);
+        }
+        PowerCmd::apply(cx, PowerId::HangPower, target, Dec::from_i32(num), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

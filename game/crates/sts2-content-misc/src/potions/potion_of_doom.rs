@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PotionOfDoom` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/PotionOfDoom.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -27,7 +27,10 @@ pub struct PotionOfDoom;
 impl Hooks<PotionRef> for PotionOfDoom {}
 
 impl PotionBehavior for PotionOfDoom {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
+        let target = target.expect("target");
+        let amount = cx.potion_var(PotionId::PotionOfDoom, Var::DoomPower);
+        PowerCmd::apply(cx, PowerId::DoomPower, target, amount, Some(cx.player_creature()), None)?;
+        Ok(())
     }
 }

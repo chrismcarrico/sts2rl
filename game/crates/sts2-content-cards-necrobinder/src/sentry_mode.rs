@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SentryMode` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/SentryMode.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -31,7 +31,8 @@ pub struct SentryMode;
 impl Hooks<CardUid> for SentryMode {}
 
 impl CardBehavior for SentryMode {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        PowerCmd::apply(cx, PowerId::SentryModePower, cx.player_creature(), cx.card(me).var(Var::SentryModePower), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

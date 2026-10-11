@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PotOfGhouls` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/PotOfGhouls.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -25,7 +25,14 @@ pub struct PotOfGhouls;
 impl Hooks<PotionRef> for PotOfGhouls {}
 
 impl PotionBehavior for PotOfGhouls {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
+        // `Soul.CreateInHand(owner, amount, combatState)`: `Soul.Create` then `AddGeneratedCardsToCombat(souls, Hand, owner)`.
+        let amount = cx.potion_var(PotionId::PotOfGhouls, Var::Cards).trunc_i32();
+        let mut souls = Vec::new();
+        for _ in 0..amount {
+            souls.push(combat::create_card(cx.g, CardId::Soul));
+        }
+        CardPileCmd::add_generated_cards_to_combat(cx, &souls, PileType::Hand, true, CardPilePosition::Bottom)?;
+        Ok(())
     }
 }

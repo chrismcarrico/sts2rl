@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `NeurosurgePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/NeurosurgePower.cs`
 //
 // Hooks overridden in C#: AfterSideTurnStart
@@ -24,10 +24,14 @@ use sts2_core::prelude::*;
 
 pub struct NeurosurgePower;
 
-impl Hooks<PowerRef> for NeurosurgePower {}
-
-impl PowerBehavior for NeurosurgePower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for NeurosurgePower {
+    fn after_side_turn_start(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) {
+            let amount = Dec::from_i32(cx.power(me).amount);
+            PowerCmd::apply(cx, PowerId::DoomPower, me.owner, amount, Some(me.owner), None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for NeurosurgePower {}

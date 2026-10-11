@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CaptureSpirit` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/CaptureSpirit.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -39,7 +39,13 @@ pub struct CaptureSpirit;
 impl Hooks<CardUid> for CaptureSpirit {}
 
 impl CardBehavior for CaptureSpirit {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        // `CreatureCmd.Damage(ctx, target, DynamicVars.Damage, this)`: the var's own props (Unblockable | Unpowered | Move).
+        let (amount, props) = (cx.card(me).var(Var::Damage), cx.card(me).var_def(Var::Damage).props);
+        CreatureCmd::damage_one(cx, target, amount, props, Some(cx.player_creature()), Some(me))?;
+        let cards = crate::helpers_necrobinder::soul_create(cx.g, cx.card(me).var_int(Var::Cards));
+        CardPileCmd::add_generated_cards_to_combat(cx, &cards, PileType::Draw, true, CardPilePosition::Random)?;
+        Ok(())
     }
 }

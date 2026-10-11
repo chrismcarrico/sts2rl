@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DeathsDoor` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/DeathsDoor.cs`
 //
 // Other overrides: GainsBlock, ShouldGlowGoldInternal, OnPlay, OnUpgrade
@@ -45,8 +45,23 @@ pub struct DeathsDoor;
 
 impl Hooks<CardUid> for DeathsDoor {}
 
+/// `WasDoomAppliedThisTurn`
+fn was_doom_applied_this_turn(g: &Game) -> bool {
+    g.history().iter().any(|e| {
+        e.happened_this_turn(g)
+            && matches!(e.kind, HistoryKind::PowerReceived { power: PowerId::DoomPower, applier, .. } if applier == Some(g.player_creature()))
+    })
+}
+
 impl CardBehavior for DeathsDoor {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let mut block_gains = 1;
+        if was_doom_applied_this_turn(cx.g) {
+            block_gains += cx.card(me).var_int(Var::Repeat);
+        }
+        for _ in 0..block_gains {
+            CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        }
+        Ok(())
     }
 }

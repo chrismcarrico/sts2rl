@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `RightHandHand` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/RightHandHand.cs`
 //
 // Hooks overridden in C#: AfterCardPlayedLate
@@ -51,10 +51,22 @@ use sts2_core::prelude::*;
 
 pub struct RightHandHand;
 
-impl Hooks<CardUid> for RightHandHand {}
+hooks! { impl Hooks<CardUid> for RightHandHand {
+    fn after_card_played_late(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        if play.resources.energy_value >= cx.card(me).var_int(Var::Energy) && cx.card(me).pile == PileType::Discard {
+            CardPileCmd::add_to(cx, me, PileType::Hand)?;
+        }
+        Ok(())
+    }
+}}
 
 impl CardBehavior for RightHandHand {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        if !crate::helpers_necrobinder::osty_check_missing(cx.g) {
+            let osty = cx.osty().expect("Owner.Osty");
+            DamageCmd::attack(cx.card(me).var(Var::OstyDamage)).from_osty(osty, me).targeting(cx.g, target).execute(cx)?;
+        }
+        Ok(())
     }
 }

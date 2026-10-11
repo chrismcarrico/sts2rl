@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BookRepairKnife` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/BookRepairKnife.cs`
 //
 // Hooks overridden in C#: AfterDiedToDoom
@@ -27,10 +27,18 @@ use sts2_core::prelude::*;
 
 pub struct BookRepairKnife;
 
-impl Hooks<RelicRef> for BookRepairKnife {}
-
-impl RelicBehavior for BookRepairKnife {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for BookRepairKnife {
+    fn after_died_to_doom(&self, cx: &mut Cx, _me: RelicRef, creatures: &[CreatureId]) -> R {
+        let num = creatures
+            .iter()
+            .filter(|&&c| c != cx.player_creature() && cx.powers_of(c).all(|p| power_b(cx.power(p).id).should_owner_death_trigger_fatal(cx.g, p)))
+            .count();
+        if num == 0 {
+            return Ok(());
+        }
+        let heal = cx.relic_var(RelicId::BookRepairKnife, Var::Heal) * Dec::from_i32(num as i32);
+        CreatureCmd::heal(cx, cx.player_creature(), heal)
     }
-}
+}}
+
+impl RelicBehavior for BookRepairKnife {}

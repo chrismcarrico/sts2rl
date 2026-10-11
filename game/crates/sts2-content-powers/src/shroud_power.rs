@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ShroudPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/ShroudPower.cs`
 //
 // Hooks overridden in C#: AfterPowerAmountChanged
@@ -24,10 +24,14 @@ use sts2_core::prelude::*;
 
 pub struct ShroudPower;
 
-impl Hooks<PowerRef> for ShroudPower {}
-
-impl PowerBehavior for ShroudPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for ShroudPower {
+    fn after_power_amount_changed(&self, cx: &mut Cx, me: PowerRef, power: PowerRef, _amount: Dec, applier: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
+        if applier == Some(me.owner) && cx.power(power).id == PowerId::DoomPower {
+            let amount = Dec::from_i32(cx.power(me).amount);
+            CreatureCmd::gain_block(cx, me.owner, amount, ValueProp::UNPOWERED, None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for ShroudPower {}

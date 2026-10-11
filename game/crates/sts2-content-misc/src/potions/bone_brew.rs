@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BoneBrew` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/BoneBrew.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -26,7 +26,9 @@ pub struct BoneBrew;
 impl Hooks<PotionRef> for BoneBrew {}
 
 impl PotionBehavior for BoneBrew {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
+        let amount = cx.potion_var(PotionId::BoneBrew, Var::Summon);
+        OstyCmd::summon(cx, amount, Some(ModelRef::Potion(me)))?;
+        Ok(())
     }
 }

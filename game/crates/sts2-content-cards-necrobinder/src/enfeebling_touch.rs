@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `EnfeeblingTouch` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/EnfeeblingTouch.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -34,7 +34,9 @@ pub struct EnfeeblingTouch;
 impl Hooks<CardUid> for EnfeeblingTouch {}
 
 impl CardBehavior for EnfeeblingTouch {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        PowerCmd::apply(cx, PowerId::EnfeeblingTouchPower, target, cx.card(me).var(Var::StrengthLoss), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

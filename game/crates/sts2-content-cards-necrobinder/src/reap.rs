@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Reap` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Reap.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -33,7 +33,9 @@ pub struct Reap;
 impl Hooks<CardUid> for Reap {}
 
 impl CardBehavior for Reap {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        Ok(())
     }
 }

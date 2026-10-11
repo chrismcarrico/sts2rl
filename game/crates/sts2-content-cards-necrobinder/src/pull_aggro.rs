@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PullAggro` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/PullAggro.cs`
 //
 // Other overrides: GainsBlock, OnPlay, OnUpgrade
@@ -38,7 +38,9 @@ pub struct PullAggro;
 impl Hooks<CardUid> for PullAggro {}
 
 impl CardBehavior for PullAggro {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        OstyCmd::summon(cx, cx.card(me).var(Var::Summon), Some(ModelRef::Card(me)))?;
+        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Sow` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Sow.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -32,7 +32,8 @@ pub struct Sow;
 impl Hooks<CardUid> for Sow {}
 
 impl CardBehavior for Sow {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting_all_opponents(cx.g).execute(cx)?;
+        Ok(())
     }
 }

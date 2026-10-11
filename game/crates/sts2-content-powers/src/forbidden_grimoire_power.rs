@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ForbiddenGrimoirePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/ForbiddenGrimoirePower.cs`
 //
 // Hooks overridden in C#: AfterCombatEnd
@@ -24,10 +24,17 @@ use sts2_core::prelude::*;
 
 pub struct ForbiddenGrimoirePower;
 
-impl Hooks<PowerRef> for ForbiddenGrimoirePower {}
-
-impl PowerBehavior for ForbiddenGrimoirePower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for ForbiddenGrimoirePower {
+    fn after_combat_end(&self, cx: &mut Cx, me: PowerRef, _room: &RoomInfo) -> R {
+        // `room.AddExtraReward(Owner.Player, new CardRemovalReward(Owner.Player))`. A sandbox combat has no room.
+        if !cx.in_run() {
+            return Ok(());
+        }
+        for _ in 0..cx.power(me).amount {
+            crate::helpers_necrobinder::add_extra_reward(cx.g, sts2_core::run::types::Reward::CardRemoval);
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for ForbiddenGrimoirePower {}

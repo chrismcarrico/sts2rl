@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Melancholy` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Melancholy.cs`
 //
 // Hooks overridden in C#: AfterDeath
@@ -47,10 +47,23 @@ use sts2_core::prelude::*;
 
 pub struct Melancholy;
 
-impl Hooks<CardUid> for Melancholy {}
+hooks! { impl Hooks<CardUid> for Melancholy {
+    fn after_death(&self, cx: &mut Cx, me: CardUid, _creature: CreatureId, was_removal_prevented: bool) -> R {
+        if was_removal_prevented {
+            return Ok(());
+        }
+        if !cx.card(me).pile.is_combat_pile() {
+            return Ok(());
+        }
+        let energy = cx.card(me).var_int(Var::Energy);
+        cx.card_mut(me).cost.add_this_combat(-energy);
+        Ok(())
+    }
+}}
 
 impl CardBehavior for Melancholy {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        Ok(())
     }
 }

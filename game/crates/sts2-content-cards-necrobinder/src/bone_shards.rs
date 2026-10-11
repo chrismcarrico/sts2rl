@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BoneShards` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/BoneShards.cs`
 //
 // Other overrides: ShouldGlowRedInternal, GainsBlock, CanonicalTags, OnPlay, OnUpgrade
@@ -47,7 +47,16 @@ pub struct BoneShards;
 impl Hooks<CardUid> for BoneShards {}
 
 impl CardBehavior for BoneShards {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        if !crate::helpers_necrobinder::osty_check_missing(cx.g) {
+            let osty = cx.osty().expect("Owner.Osty");
+            DamageCmd::attack(cx.card(me).var(Var::OstyDamage)).from_osty(osty, me).targeting_all_opponents(cx.g).execute(cx)?;
+            CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+            if cx.is_osty_alive() {
+                let osty = cx.osty().expect("Owner.Osty");
+                CreatureCmd::kill(cx, osty, false)?;
+            }
+        }
+        Ok(())
     }
 }

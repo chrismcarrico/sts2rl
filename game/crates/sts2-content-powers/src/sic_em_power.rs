@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SicEmPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/SicEmPower.cs`
 //
 // Hooks overridden in C#: AfterDamageGiven, AfterSideTurnEnd
@@ -31,10 +31,28 @@ use sts2_core::prelude::*;
 
 pub struct SicEmPower;
 
-impl Hooks<PowerRef> for SicEmPower {}
-
-impl PowerBehavior for SicEmPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for SicEmPower {
+    fn after_damage_given(&self, cx: &mut Cx, me: PowerRef, dealer: Option<CreatureId>, _result: &DamageResult, _props: ValueProp, target: CreatureId, _card_source: Option<CardUid>) -> R {
+        let Some(dealer) = dealer else { return Ok(()) };
+        if cx.creature(dealer).monster_id() != Some(MonsterId::Osty) {
+            return Ok(());
+        }
+        // osty.Creature.PetOwner != null && Applier != null && PetOwner.Creature == Applier && target == Owner
+        let pet_owner = crate::helpers_necrobinder::pet_owner_creature(cx.g, dealer);
+        let applier = cx.power(me).applier;
+        if pet_owner.is_some() && applier.is_some() && pet_owner == applier && target == me.owner {
+            let amount = Dec::from_i32(cx.power(me).amount);
+            OstyCmd::summon(cx, amount, Some(ModelRef::Power(me)))?;
+        }
+        Ok(())
     }
-}
+
+    fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) {
+            PowerCmd::remove(cx, me)?;
+        }
+        Ok(())
+    }
+}}
+
+impl PowerBehavior for SicEmPower {}
