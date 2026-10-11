@@ -302,7 +302,10 @@ fn populate_card_reward(cx: &mut Cx, c: &mut CardReward) -> R {
 }
 
 /// `EncounterModel.MinGoldReward` / `MaxGoldReward`
-pub fn encounter_gold_range(g: &Game, room_type: RoomType) -> (i32, i32) {
+pub fn encounter_gold_range(g: &Game, room_type: RoomType, encounter: Option<EncounterId>) -> (i32, i32) {
+    if let Some(r) = encounter.and_then(|e| crate::registry::encounter_b(e).gold_reward_range(g)) {
+        return r;
+    }
     let (mut lo, mut hi): (f64, f64) = match room_type {
         RoomType::Monster => (10.0, 20.0),
         RoomType::Elite => (35.0, 45.0),
@@ -317,9 +320,9 @@ pub fn encounter_gold_range(g: &Game, room_type: RoomType) -> (i32, i32) {
 }
 
 /// `RewardsSet.GenerateRewardsFor(player, room)` for a combat room.
-fn generate_rewards_for_combat(g: &mut Game, room_type: RoomType, gold_proportion: f32) -> Vec<Reward> {
+fn generate_rewards_for_combat(g: &mut Game, room_type: RoomType, encounter: Option<EncounterId>, gold_proportion: f32) -> Vec<Reward> {
     let mut list = Vec::new();
-    let (lo, hi) = encounter_gold_range(g, room_type);
+    let (lo, hi) = encounter_gold_range(g, room_type, encounter);
     match room_type {
         RoomType::Monster => {
             if gold_proportion > 0.0 {
@@ -380,7 +383,7 @@ pub fn offer_for_combat_room_end(cx: &mut Cx, room: &RoomInfo, gives_rewards: bo
     if gives_rewards {
         let last_act = cx.act_index >= cx.run().acts.len() as i32 - 1;
         if !(room.room_type == RoomType::Boss && last_act) {
-            rewards = generate_rewards_for_combat(cx.g, room.room_type, gold_proportion);
+            rewards = generate_rewards_for_combat(cx.g, room.room_type, room.encounter, gold_proportion);
         }
         rewards.extend(extra);
     }

@@ -163,6 +163,8 @@ pub fn new_run_game(seed: &str, character: CharacterId, ascension: u8) -> Game {
         shared_bag: RelicGrabBag { refresh_allowed: true, ..Default::default() },
         player_bag: RelicGrabBag::default(),
         started_with_neow: true,
+        pending_encounter_state: None,
+        last_encounter_state: [0; 4],
         card_shop_removals_used: 0,
         phase: Phase::NotStarted,
         room_type: RoomType::Unassigned,
@@ -591,6 +593,7 @@ pub fn pump(cx: &mut Cx) -> R {
         return Ok(());
     }
     cx.run_mut().phase = Phase::Room;
+    cx.run_mut().last_encounter_state = cx.combat().encounter_state;
     let room = combat::room_info(cx.g);
     let gold_proportion = f32::from_bits(gold_bits);
     let gives = room.encounter.is_none_or(|e| encounter_b(e).should_give_rewards());

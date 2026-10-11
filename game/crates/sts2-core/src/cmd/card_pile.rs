@@ -73,6 +73,15 @@ pub fn remove_from_deck(cx: &mut Cx, cards: &[CardUid]) -> R {
     Ok(())
 }
 
+/// `CardPileCmd.RemoveFromDeck(card)` for a card the caller keeps a reference to (a stolen
+/// card that may come back): the card leaves the deck but stays allocated.
+pub fn remove_from_deck_keeping(cx: &mut Cx, card: CardUid) -> R {
+    assert!(cx.card(card).pile == PileType::Deck, "You cannot remove a card that is not in the deck.");
+    hook::before_card_removed(cx, card)?;
+    remove_from_state(cx.g, card);
+    Ok(())
+}
+
 /// `CardPileCmd.RemoveFromCombat(cards)`
 pub fn remove_from_combat(cx: &mut Cx, cards: &[CardUid]) -> R {
     if cards.is_empty() {

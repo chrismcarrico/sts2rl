@@ -684,7 +684,6 @@ fn swipe_returns_the_stolen_card_when_its_owner_dies() {
     s.g.card_mut(deck_card).removed = true;
     kill(&mut s, en);
     assert!(!s.g.card(deck_card).removed, "runState.AddCard");
-    assert!(!ported(PowerId::SwipePower), "blocked: swipe-steal");
 }
 
 // ------------------------------------------------------------------ marker powers

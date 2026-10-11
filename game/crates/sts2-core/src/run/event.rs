@@ -144,6 +144,14 @@ pub fn finish(cx: &mut Cx, _page_key: &str) -> R {
 /// `EnterCombatWithoutExitingEvent<T>(extraRewards, shouldResumeAfterCombat)`: the event's
 /// function must return right after calling this; `resume` is called after the combat if requested.
 pub fn enter_combat(cx: &mut Cx, encounter: EncounterId, extra_rewards: Vec<Reward>, should_resume: bool) -> R {
+    enter_combat_with(cx, encounter, None, extra_rewards, should_resume)
+}
+
+/// [`enter_combat`] for an encounter the event configures first (`encounter.Setting = ..`):
+/// `state` becomes the combat's `encounter_state`. After the combat, `resume` can read the
+/// encounter's fields from `cx.run().last_encounter_state`.
+pub fn enter_combat_with(cx: &mut Cx, encounter: EncounterId, encounter_state: Option<[i32; 4]>, extra_rewards: Vec<Reward>, should_resume: bool) -> R {
+    cx.run_mut().pending_encounter_state = encounter_state;
     flush_enter_hooks(cx)?;
     let id = state(cx.g).id;
     cx.run_mut().after_combat = Some(AfterCombat::Event { event: id, extra_rewards, resume: should_resume });

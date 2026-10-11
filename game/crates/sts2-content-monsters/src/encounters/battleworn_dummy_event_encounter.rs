@@ -1,4 +1,4 @@
-// PORT-STATUS: blocked
+// PORT-STATUS: done
 //! `BattlewornDummyEventEncounter` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/BattlewornDummyEventEncounter.cs`
 //
 // Other overrides: RoomType, ShouldGiveRewards, AllPossibleMonsters, GenerateMonsters, SaveCustomState, LoadCustomState
@@ -85,14 +85,9 @@ pub const SETTING: usize = 0;
 pub const RAN_OUT_OF_TIME: usize = 1;
 
 impl EncounterBehavior for BattlewornDummyEventEncounter {
-    fn ported(&self) -> bool {
-        false
-    }
-
     fn generate_monsters(&self, g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        // BLOCKED(core): encounter-instance-state. The event sets `Setting` on the encounter instance before the
-        // combat starts and reads `RanOutOfTime` after it ends; `Combat::encounter_state` is created zeroed inside
-        // `start_combat`, so nothing can set it before this call and the C# "Setting must be set!" throw is reached.
+        // The event passes `Setting` through `event::enter_combat_with` and reads `RanOutOfTime` from
+        // `cx.run().last_encounter_state` when it resumes.
         let monster = match g.combat().encounter_state[SETTING] {
             1 => MonsterId::BattleFriendV1,
             2 => MonsterId::BattleFriendV2,

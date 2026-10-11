@@ -3,4 +3,5 @@
 
 pub mod multipliers;
 pub mod reattach;
+pub mod swipe;
 pub mod temporary;

@@ -348,6 +348,10 @@ pub fn start_combat(cx: &mut Cx, setup: CombatSetup) -> R {
     // Drop anything left over from a previous combat.
     dispose(cx.g);
     cx.g.combat = Some(Box::new(new_combat(encounter, room_type)));
+    // Fields the caller set on the mutable encounter before the combat (events).
+    if let Some(state) = cx.g.run.as_deref_mut().and_then(|r| r.pending_encounter_state.take()) {
+        cx.combat_mut().encounter_state = state;
+    }
     // CombatState.AddPlayer
     {
         let cb = cx.combat_mut();

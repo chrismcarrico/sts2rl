@@ -313,6 +313,11 @@ pub trait EncounterBehavior: Sync + 'static {
     fn should_give_rewards(&self) -> bool {
         true
     }
+    /// Override of `MinGoldReward` / `MaxGoldReward` (which then bypasses the ascension scaling
+    /// done by the base getters).
+    fn gold_reward_range(&self, g: &Game) -> Option<(i32, i32)> {
+        None
+    }
     /// `CalculateGoldProportion`
     fn gold_proportion(&self, g: &Game) -> f32 {
         crate::combat::default_gold_proportion(g)

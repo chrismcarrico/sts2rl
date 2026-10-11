@@ -185,6 +185,10 @@ pub struct Run {
     pub shared_bag: RelicGrabBag,
     pub player_bag: RelicGrabBag,
     pub started_with_neow: bool,
+    /// Encounter fields to install when the next combat starts (`event::enter_combat_with`).
+    pub pending_encounter_state: Option<[i32; 4]>,
+    /// `Combat::encounter_state` of the combat that just ended, for an event resuming after it.
+    pub last_encounter_state: [i32; 4],
     /// `ExtraPlayerFields.CardShopRemovalsUsed`
     pub card_shop_removals_used: i32,
     pub phase: Phase,

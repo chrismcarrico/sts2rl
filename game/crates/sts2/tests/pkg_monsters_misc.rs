@@ -176,7 +176,8 @@ fn fake_merchant_intents() {
     let en = enemy(&s, 0);
     let intents = monster::intents(&s.g, en);
     assert!(matches!(intents[..], [Intent::SingleAttack(a)] if a.get(&s.g, en) == 15));
-    assert!(!encounter_b(EncounterId::FakeMerchantEventEncounter).ported(), "blocked: encounter-gold-reward");
+    // MinGoldReward/MaxGoldReward are overridden to 300 (no Poverty scaling).
+    assert_eq!(encounter_b(EncounterId::FakeMerchantEventEncounter).gold_reward_range(&s.g), Some((300, 300)));
 }
 
 // ------------------------------------------------------------------ test monsters
@@ -270,10 +271,8 @@ fn battleworn_dummy_killed_in_time_does_not_run_out() {
 #[test]
 #[should_panic(expected = "Setting must be set!")]
 fn battleworn_dummy_encounter_needs_its_setting() {
-    // Blocked (encounter-instance-state): nothing can set `Setting` before the combat starts, which is the
-    // C# `InvalidOperationException("Setting must be set!")` path.
+    // Started without the event setting `Setting`: the C# `InvalidOperationException("Setting must be set!")`.
     sts2::init();
-    assert!(!encounter_b(EncounterId::BattlewornDummyEventEncounter).ported());
     encounter("MM", EncounterId::BattlewornDummyEventEncounter, 0);
 }
 

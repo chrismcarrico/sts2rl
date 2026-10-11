@@ -325,6 +325,14 @@ Orbs (`orbs.rs`): `OrbCmd::{channel, evoke_next, evoke_last, passive, add_slots,
 
 `ReattachPower.DoReattach()` -> `shared::reattach::do_reattach(cx, power_ref)`.
 
+`SwipePower.Steal(card)` -> `shared::swipe::steal(cx, power_ref, card)`.
+Encounter fields set by an event before combat (`encounter.Setting = x`) -> `event::enter_combat_with(cx, id, Some([..]), rewards, resume)`
+(they arrive in `cx.combat().encounter_state`); fields read after it -> `cx.run().last_encounter_state`.
+`MinGoldReward`/`MaxGoldReward` overrides -> `fn gold_reward_range` on `EncounterBehavior`.
+`CreatureCmd.Add(preconfiguredMonster, ..)` -> `combat::create_creature`, set its `state` slots, then `CreatureCmd::add_created`.
+`AddBranch(state, int, MoveRepeatType)` is a cooldown; `AddBranch(state, int)` is maxRepeats.
+`Sim::with_cx` does not run the win check: tests that kill through it call `combat::check_win_condition`.
+
 A wrong value in a generated table (`sts2-core/src/gen/`) is a core request like any other.
 Test pitfalls: `AfterCardDrawn` fires for the opening hand; reward flows only run from a real
 root action (`sim.step`), not inside `with_cx`; state set on `sim.g` while a choice is pending is

@@ -5,7 +5,6 @@ use crate::dotnet::Dec;
 use crate::exec::{Cx, R};
 use crate::gen::PowerId;
 use crate::state::*;
-use crate::types::*;
 
 /// `Data.isReviving` (slot of `PowerInst::data`).
 pub const IS_REVIVING: usize = 0;
