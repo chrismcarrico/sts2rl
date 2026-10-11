@@ -115,6 +115,12 @@ fn played(c: CardId, up: u8) -> Sim {
     s
 }
 
+/// Plays a specific card from the hand.
+fn play_uid(sim: &mut Sim, c: CardUid, target: Option<CreatureId>) {
+    let hand = sim.g.combat().hand.iter().position(|x| *x == c).expect("card in hand") as u8;
+    sim.step(Action::PlayCard { hand, target });
+}
+
 fn cost(sim: &Sim, c: CardUid) -> i32 {
     card::cost(&sim.g, c)
 }
@@ -1041,4 +1047,677 @@ fn fuel_production_luminesce_give_energy() {
         assert_eq!(s.g.card(u).pile, PileType::Exhaust);
     }
     assert_eq!(kws(CardId::Luminesce, 0), Keywords::EXHAUST | Keywords::RETAIN);
+}
+
+// ------------------------------------------------------------------ cards: G..R
+
+#[test]
+fn gold_axe_counts_cards_played_this_combat() {
+    let mut s = solo(CardId::GoldAxe, 0);
+    let e = e0(&s);
+    let u = find(&s, PileType::Hand, CardId::GoldAxe);
+    assert_eq!(vars::calculate(&s.g, u, Var::CalculatedDamage, Some(e)), Dec::from_i32(0));
+    go(&mut s, DEF);
+    go(&mut s, DEF);
+    go(&mut s, DEF);
+    assert_eq!(vars::calculate(&s.g, u, Var::CalculatedDamage, Some(e)), Dec::from_i32(3));
+    let h = hp(&s, e);
+    go(&mut s, CardId::GoldAxe);
+    assert_eq!(h - hp(&s, e), 3, "its own play is not finished yet");
+    assert_eq!(kws(CardId::GoldAxe, 0), Keywords::empty());
+    assert_eq!(kws(CardId::GoldAxe, 1), Keywords::RETAIN);
+    // Plays from earlier turns count: 4 so far (three Defends and the axe), plus one more Defend.
+    end_turns(&mut s, 1);
+    go(&mut s, DEF);
+    let h = hp(&s, e);
+    if hand_ids(&s).contains(&CardId::GoldAxe) {
+        go(&mut s, CardId::GoldAxe);
+        assert_eq!(h - hp(&s, e), 5);
+    }
+}
+
+#[test]
+fn guilty_leaves_the_deck_after_five_combats() {
+    use sts2_content_cards_shared::guilty::COMBATS_SEEN;
+    let mut s = game("CS", CharacterId::Ironclad, &[(CardId::Guilty, 0), (STRIKE, 0)], &[]);
+    let g = s.g.player.deck[0];
+    assert_eq!(s.g.card(g).id, CardId::Guilty);
+    assert_eq!(s.g.card(g).var_int(Var::Combats), 5);
+    let room = sts2::core::hooks::RoomInfo { room_type: RoomType::Monster, encounter: None, is_combat: true };
+    for i in 1..=4 {
+        s.with_cx(|cx| hook::after_combat_end(cx, &room));
+        assert_eq!(s.g.card(g).state[COMBATS_SEEN], i);
+        assert_eq!(s.g.card(g).var_int(Var::Combats), 5 - i);
+        assert_eq!(s.g.player.deck.len(), 2);
+    }
+    s.with_cx(|cx| hook::after_combat_end(cx, &room));
+    assert_eq!(s.g.player.deck.len(), 1);
+    assert_eq!(s.g.card(s.g.player.deck[0]).id, STRIKE);
+    assert_eq!(CardId::Guilty.def().keywords, Keywords::UNPLAYABLE);
+}
+
+#[test]
+fn guilty_counts_a_real_combat_once() {
+    use sts2_content_cards_shared::guilty::COMBATS_SEEN;
+    let mut s = start("CS", &[(CardId::Guilty, 0), (STRIKE, 0)], &[MonsterId::OneHpMonster]);
+    let e = e0(&s);
+    play(&mut s, STRIKE, Some(e));
+    assert!(!s.in_combat());
+    let g = s.g.player.deck.iter().copied().find(|c| s.g.card(*c).id == CardId::Guilty).unwrap();
+    assert_eq!(s.g.card(g).state[COMBATS_SEEN], 1, "only the deck copy counts");
+}
+
+#[test]
+fn hand_of_greed_pays_out_on_a_kill() {
+    assert_eq!(dealt(CardId::HandOfGreed, 0), 20);
+    assert_eq!(dealt(CardId::HandOfGreed, 1), 25);
+    for (up, gold) in [(0u8, 20), (1, 25)] {
+        let mut s = start("CS", &[(CardId::HandOfGreed, up), (DEF, 0)], &[MonsterId::TenHpMonster, DUMMY]);
+        let g0 = s.g.player.gold;
+        let e = e0(&s);
+        play(&mut s, CardId::HandOfGreed, Some(e));
+        assert_eq!(s.g.player.gold - g0, gold);
+    }
+    // No kill, no gold.
+    let mut s = solo(CardId::HandOfGreed, 0);
+    let g0 = s.g.player.gold;
+    go(&mut s, CardId::HandOfGreed);
+    assert_eq!(s.g.player.gold, g0);
+    assert!(!CardId::HandOfGreed.def().gen_in_combat);
+}
+
+#[test]
+fn hidden_gem_adds_replays_to_a_card_in_the_draw_pile() {
+    for (up, n) in [(0u8, 2), (1, 3)] {
+        let mut s = solo(CardId::HiddenGem, up);
+        let strike = put(&mut s, STRIKE, PileType::Draw);
+        put(&mut s, CardId::Wound, PileType::Draw);
+        put(&mut s, CardId::Slimed, PileType::Draw);
+        put(&mut s, CardId::Injury, PileType::Draw);
+        let before = rng_counter(&s, Stream::CombatCardSelection);
+        go(&mut s, CardId::HiddenGem);
+        assert_eq!(s.g.card(strike).base_replay_count, n, "the only Attack/Skill/Power");
+        assert_eq!(rng_counter(&s, Stream::CombatCardSelection) - before, 1);
+    }
+    // No Attack/Skill/Power: any playable non-curse card (a Slimed here).
+    let mut s = solo(CardId::HiddenGem, 0);
+    let slimed = put(&mut s, CardId::Slimed, PileType::Draw);
+    let wound = put(&mut s, CardId::Wound, PileType::Draw);
+    let curse = put(&mut s, CardId::SporeMind, PileType::Draw);
+    go(&mut s, CardId::HiddenGem);
+    assert_eq!((s.g.card(slimed).base_replay_count, s.g.card(wound).base_replay_count, s.g.card(curse).base_replay_count), (2, 0, 0));
+    // A card that already replays is skipped; an empty draw pile draws no random number.
+    let mut s = solo(CardId::HiddenGem, 0);
+    let a = put(&mut s, STRIKE, PileType::Draw);
+    s.g.card_mut(a).base_replay_count = 1;
+    go(&mut s, CardId::HiddenGem);
+    assert_eq!(s.g.card(a).base_replay_count, 1);
+    let mut s = solo(CardId::HiddenGem, 0);
+    let before = rng_counter(&s, Stream::CombatCardSelection);
+    go(&mut s, CardId::HiddenGem);
+    assert_eq!(rng_counter(&s, Stream::CombatCardSelection), before);
+}
+
+#[test]
+fn hidden_gem_replay_actually_replays() {
+    let mut s = solo(CardId::HiddenGem, 0);
+    let strike = put(&mut s, STRIKE, PileType::Draw);
+    go(&mut s, CardId::HiddenGem);
+    draw(&mut s, 1);
+    assert_eq!(s.g.card(strike).pile, PileType::Hand);
+    let e = e0(&s);
+    let h = hp(&s, e);
+    go(&mut s, STRIKE);
+    assert_eq!(h - hp(&s, e), 18, "played three times");
+}
+
+#[test]
+fn impatience_draws_without_attacks_in_hand() {
+    for (up, n) in [(0u8, 2usize), (1, 3)] {
+        let mut s = solo(CardId::Impatience, up);
+        for _ in 0..4 {
+            put(&mut s, CardId::Bash, PileType::Draw);
+        }
+        go(&mut s, CardId::Impatience);
+        assert_eq!(count_in(&s, PileType::Hand, CardId::Bash), n);
+    }
+    let mut s = mixed(CardId::Impatience, 0);
+    for _ in 0..4 {
+        put(&mut s, CardId::Bash, PileType::Draw);
+    }
+    go(&mut s, CardId::Impatience);
+    assert_eq!(count_in(&s, PileType::Hand, CardId::Bash), 0);
+}
+
+#[test]
+fn jack_of_all_trades_adds_colorless_cards() {
+    for (up, n) in [(0u8, 1usize), (1, 2)] {
+        let mut s = solo(CardId::JackOfAllTrades, up);
+        go(&mut s, CardId::JackOfAllTrades);
+        let hand = hand_ids(&s);
+        assert_eq!(hand.len(), 4 + n);
+        let new: Vec<CardId> = hand[4..].to_vec();
+        for id in &new {
+            assert_eq!(id.def().pool, Some(CardPoolId::ColorlessCardPool));
+            assert_ne!(*id, CardId::JackOfAllTrades);
+            assert!(id.def().gen_in_combat && id.def().mp != MpConstraint::MultiplayerOnly);
+        }
+        if n == 2 {
+            assert_ne!(new[0], new[1], "distinct");
+        }
+        assert_eq!(pile_ids(&s, PileType::Exhaust), vec![CardId::JackOfAllTrades]);
+    }
+}
+
+#[test]
+fn jackpot_adds_zero_cost_cards() {
+    for (up, dmg) in [(0u8, 25), (1, 30)] {
+        let mut s = solo(CardId::Jackpot, up);
+        let e = e0(&s);
+        let h = hp(&s, e);
+        let c0 = rng_counter(&s, Stream::CombatCardGeneration);
+        go(&mut s, CardId::Jackpot);
+        assert_eq!(h - hp(&s, e), dmg);
+        assert_eq!(rng_counter(&s, Stream::CombatCardGeneration) - c0, 3, "three independent picks");
+        let hand = s.g.combat().hand.clone();
+        assert_eq!(hand.len(), 7);
+        for c in &hand[4..] {
+            let ci = s.g.card(*c);
+            assert_eq!((ci.def().cost, ci.def().cost_x), (0, false));
+            assert_eq!(ci.def().pool, Some(CardPoolId::IroncladCardPool));
+            if up == 1 {
+                assert!(ci.is_upgraded() || ci.def().max_upgrade == 0);
+            } else {
+                assert!(!ci.is_upgraded());
+            }
+        }
+    }
+}
+
+#[test]
+fn lantern_key_forces_the_war_historian_in_act_three() {
+    let mut s = game("CS", CharacterId::Ironclad, &[(CardId::LanternKey, 0), (STRIKE, 0)], &[]);
+    let all = vec![RoomType::Monster, RoomType::Shop, RoomType::Event];
+    s.g.act_index = 1;
+    assert_eq!(hook::modify_unknown_map_point_room_types(&s.g, all.clone()), all);
+    assert_eq!(hook::modify_next_event(&s.g, EventId::Wellspring), EventId::Wellspring);
+    s.g.act_index = 2;
+    assert_eq!(hook::modify_unknown_map_point_room_types(&s.g, all.clone()), vec![RoomType::Event]);
+    assert_eq!(hook::modify_next_event(&s.g, EventId::Wellspring), EventId::WarHistorianRepy);
+    // Without the key nothing changes.
+    let mut s = game("CS", CharacterId::Ironclad, &[(STRIKE, 0)], &[]);
+    s.g.act_index = 2;
+    assert_eq!(hook::modify_next_event(&s.g, EventId::Wellspring), EventId::Wellspring);
+    assert_eq!(CardId::LanternKey.def().keywords, Keywords::UNPLAYABLE);
+}
+
+/// A Mad Science configured as the `TinkerTime` event would.
+fn mad(ty: i32, rider: i32, up: u8) -> (Sim, CardUid) {
+    use sts2_content_cards_shared::mad_science as ms;
+    let mut s = solo(STRIKE, 0);
+    for _ in 0..4 {
+        put(&mut s, CardId::Bash, PileType::Draw);
+    }
+    let c = s.with_cx(|cx| {
+        let c = combat::create_card(cx.g, CardId::MadScience);
+        for _ in 0..up {
+            card::upgrade_internal(cx.g, c);
+        }
+        cx.card_mut(c).state[ms::TINKER_TIME_TYPE] = ty;
+        cx.card_mut(c).state[ms::TINKER_TIME_RIDER] = rider;
+        CardPileCmd::add(cx, c, PileType::Hand, CardPilePosition::Bottom, None)?;
+        Ok(c)
+    });
+    (s, c)
+}
+
+#[test]
+fn mad_science_base_effects() {
+    use sts2_content_cards_shared::mad_science as ms;
+    // Attack: 12 damage, targets an enemy.
+    let (mut s, c) = mad(ms::TYPE_ATTACK, ms::RIDER_NONE, 0);
+    assert_eq!(card::target_type(&s.g, c), TargetType::AnyEnemy);
+    let e = e0(&s);
+    let h = hp(&s, e);
+    go(&mut s, CardId::MadScience);
+    assert_eq!(h - hp(&s, e), 12);
+    // Violence: three hits.
+    let (mut s, _) = mad(ms::TYPE_ATTACK, ms::RIDER_VIOLENCE, 0);
+    let e = e0(&s);
+    let h = hp(&s, e);
+    go(&mut s, CardId::MadScience);
+    assert_eq!(h - hp(&s, e), 36);
+    // Skill: 8 block, targets self.
+    let (mut s, c) = mad(ms::TYPE_SKILL, ms::RIDER_NONE, 0);
+    assert_eq!(card::target_type(&s.g, c), TargetType::Self_);
+    assert!(sts2::core::registry::card_b(CardId::MadScience).gains_block(&s.g, c));
+    go(&mut s, CardId::MadScience);
+    assert_eq!(block(&s, P), 8);
+    // Upgrade only adds Innate.
+    let (s, c) = mad(ms::TYPE_SKILL, ms::RIDER_NONE, 1);
+    assert!(has_kw(&s, c, Keywords::INNATE));
+}
+
+#[test]
+fn mad_science_riders() {
+    use sts2_content_cards_shared::mad_science as ms;
+    let (mut s, _) = mad(ms::TYPE_ATTACK, ms::RIDER_SAPPING, 0);
+    let e = e0(&s);
+    go(&mut s, CardId::MadScience);
+    assert_eq!((power(&s, e, PowerId::WeakPower), power(&s, e, PowerId::VulnerablePower)), (2, 2));
+    let (mut s, _) = mad(ms::TYPE_ATTACK, ms::RIDER_CHOKING, 0);
+    let e = e0(&s);
+    go(&mut s, CardId::MadScience);
+    assert_eq!(power(&s, e, PowerId::StranglePower), 6);
+    let (mut s, _) = mad(ms::TYPE_SKILL, ms::RIDER_ENERGIZED, 0);
+    go(&mut s, CardId::MadScience);
+    assert_eq!((en(&s), block(&s, P)), (20 - 1 + 2, 8));
+    let (mut s, _) = mad(ms::TYPE_SKILL, ms::RIDER_WISDOM, 0);
+    go(&mut s, CardId::MadScience);
+    assert_eq!(count_in(&s, PileType::Hand, CardId::Bash), 3);
+    let (mut s, _) = mad(ms::TYPE_SKILL, ms::RIDER_CHAOS, 0);
+    let n = s.g.combat().hand.len();
+    go(&mut s, CardId::MadScience);
+    assert_eq!(s.g.combat().hand.len(), n);
+    let new = *s.g.combat().hand.last().unwrap();
+    assert!(cost(&s, new) <= 0);
+    assert_eq!(s.g.card(new).def().pool, Some(CardPoolId::IroncladCardPool));
+    // Power riders.
+    let (mut s, _) = mad(ms::TYPE_POWER, ms::RIDER_EXPERTISE, 0);
+    go(&mut s, CardId::MadScience);
+    assert_eq!((power(&s, P, PowerId::StrengthPower), power(&s, P, PowerId::DexterityPower)), (2, 2));
+    let (mut s, _) = mad(ms::TYPE_POWER, ms::RIDER_CURIOUS, 0);
+    go(&mut s, CardId::MadScience);
+    assert_eq!(power(&s, P, PowerId::CuriousPower), 1);
+    let (mut s, _) = mad(ms::TYPE_POWER, ms::RIDER_IMPROVEMENT, 0);
+    go(&mut s, CardId::MadScience);
+    assert_eq!(power(&s, P, PowerId::ImprovementPower), 1);
+}
+
+#[test]
+fn master_of_strategy_draws() {
+    for (up, n) in [(0u8, 3usize), (1, 4)] {
+        let mut s = solo(CardId::MasterOfStrategy, up);
+        for _ in 0..5 {
+            put(&mut s, STRIKE, PileType::Draw);
+        }
+        go(&mut s, CardId::MasterOfStrategy);
+        assert_eq!(count_in(&s, PileType::Hand, STRIKE), n);
+        assert_eq!(pile_ids(&s, PileType::Exhaust), vec![CardId::MasterOfStrategy]);
+        assert_eq!(en(&s), 20, "costs 0");
+    }
+}
+
+#[test]
+fn maul_buffs_every_maul() {
+    let mut s = start("CS", &[(CardId::Maul, 0), (CardId::Maul, 0), (CardId::Maul, 1), (DEF, 0), (DEF, 0)], &[DUMMY]);
+    let e = e0(&s);
+    let mut mauls: Vec<CardUid> = s.g.combat().hand.iter().copied().filter(|c| s.g.card(*c).id == CardId::Maul).collect();
+    mauls.sort_by_key(|c| s.g.card(*c).upgrade);
+    let dmg = |s: &Sim, c: CardUid| s.g.card(c).var_int(Var::Damage);
+    assert_eq!((dmg(&s, mauls[0]), dmg(&s, mauls[1]), dmg(&s, mauls[2])), (5, 5, 6));
+    let h = hp(&s, e);
+    play_uid(&mut s, mauls[0], Some(e));
+    assert_eq!(h - hp(&s, e), 10, "two hits of 5");
+    assert_eq!((dmg(&s, mauls[0]), dmg(&s, mauls[1]), dmg(&s, mauls[2])), (6, 6, 7), "every Maul, the played one included");
+    let h = hp(&s, e);
+    play_uid(&mut s, mauls[1], Some(e));
+    assert_eq!(h - hp(&s, e), 12);
+    // The upgraded one increases by 2.
+    let h = hp(&s, e);
+    play_uid(&mut s, mauls[2], Some(e));
+    assert_eq!(h - hp(&s, e), 16, "two hits of 6 + 1 + 1");
+    assert_eq!((dmg(&s, mauls[0]), dmg(&s, mauls[1]), dmg(&s, mauls[2])), (9, 9, 10));
+    // A downgrade keeps the damage gained from plays: 5 + 4.
+    CardCmd::downgrade(&mut s.g, mauls[2]);
+    assert_eq!(dmg(&s, mauls[2]), 9);
+    assert_eq!(s.g.card(mauls[2]).var_int(Var::Increase), 1);
+}
+
+#[test]
+fn metamorphosis_shuffles_free_attacks_into_the_draw_pile() {
+    for (up, n) in [(0u8, 3usize), (1, 5)] {
+        let mut s = solo(CardId::Metamorphosis, up);
+        go(&mut s, CardId::Metamorphosis);
+        let dp = s.g.combat().draw.clone();
+        assert_eq!(dp.len(), n);
+        for c in dp {
+            assert_eq!(s.g.card(c).ty(), CardType::Attack);
+            assert!(cost(&s, c) <= 0, "free this combat");
+        }
+        assert_eq!(pile_ids(&s, PileType::Exhaust), vec![CardId::Metamorphosis]);
+    }
+}
+
+#[test]
+fn mind_blast_hits_for_the_draw_pile_size() {
+    let mut s = solo(CardId::MindBlast, 0);
+    for _ in 0..7 {
+        put(&mut s, STRIKE, PileType::Draw);
+    }
+    let e = e0(&s);
+    let h = hp(&s, e);
+    go(&mut s, CardId::MindBlast);
+    assert_eq!(h - hp(&s, e), 7);
+    assert_eq!(dealt(CardId::MindBlast, 0), 0);
+    assert_eq!(kws(CardId::MindBlast, 0), Keywords::INNATE);
+    assert_eq!(upgrade_cost_delta(CardId::MindBlast), -1);
+}
+
+#[test]
+fn minion_cards() {
+    assert_eq!(block(&played(CardId::MinionSacrifice, 0), P), 8);
+    assert_eq!(block(&played(CardId::MinionSacrifice, 1), P), 11);
+    for (up, d) in [(0u8, 6), (1, 9)] {
+        let mut s = solo(CardId::MinionStrike, up);
+        put(&mut s, CardId::Bash, PileType::Draw);
+        put(&mut s, CardId::Bash, PileType::Draw);
+        let e = e0(&s);
+        let h = hp(&s, e);
+        go(&mut s, CardId::MinionStrike);
+        assert_eq!((h - hp(&s, e), count_in(&s, PileType::Hand, CardId::Bash)), (d, 1));
+        assert_eq!(pile_ids(&s, PileType::Exhaust), vec![CardId::MinionStrike]);
+    }
+    for id in [CardId::MinionSacrifice, CardId::MinionStrike, CardId::MinionDiveBomb] {
+        assert!(id.def().tags.contains(Tags::MINION));
+        assert_eq!(id.def().keywords, Keywords::EXHAUST);
+    }
+    assert!(CardId::MinionStrike.def().tags.contains(Tags::STRIKE));
+}
+
+#[test]
+fn neows_fury_returns_cards_from_the_discard_pile() {
+    for (up, dmg, n) in [(0u8, 10, 2u16), (1, 14, 3)] {
+        let mut s = solo(CardId::NeowsFury, up);
+        for _ in 0..4 {
+            put(&mut s, CardId::Bash, PileType::Discard);
+        }
+        let e = e0(&s);
+        let h = hp(&s, e);
+        go(&mut s, CardId::NeowsFury);
+        assert_eq!(h - hp(&s, e), dmg);
+        assert_eq!(s.context(), Context::Choice(SelectKind::CombatPile));
+        let (req, _) = s.pending_choice().unwrap();
+        assert_eq!((req.min, req.max, req.cards.len()), (0, n, 4));
+        s.step(Action::Select { idx: 0 });
+        s.step(Action::Select { idx: 1 });
+        s.step(Action::Confirm);
+        assert_eq!(s.context(), Context::CombatPlay);
+        assert_eq!(count_in(&s, PileType::Hand, CardId::Bash), 2);
+        assert_eq!(count_in(&s, PileType::Discard, CardId::Bash), 2);
+        assert_eq!(pile_ids(&s, PileType::Exhaust), vec![CardId::NeowsFury]);
+    }
+}
+
+#[test]
+fn neows_fury_is_limited_by_hand_space() {
+    let mut s = solo(CardId::NeowsFury, 0);
+    for _ in 0..5 {
+        give(&mut s, STRIKE, 0);
+    }
+    for _ in 0..3 {
+        put(&mut s, CardId::Bash, PileType::Discard);
+    }
+    assert_eq!(s.g.combat().hand.len(), 10);
+    go(&mut s, CardId::NeowsFury);
+    // Nine cards left in hand: room for one.
+    let (req, _) = s.pending_choice().unwrap();
+    assert_eq!((req.min, req.max), (0, 1));
+    s.step(Action::Confirm);
+    assert_eq!(count_in(&s, PileType::Hand, CardId::Bash), 0);
+}
+
+#[test]
+fn normality_stops_the_fourth_card() {
+    let mut s = start("CS", &[(CardId::Normality, 0), (DEF, 0), (DEF, 0), (DEF, 0), (DEF, 0)], &[DUMMY]);
+    let u = find(&s, PileType::Hand, CardId::Normality);
+    let calc = |s: &Sim| vars::calculate(&s.g, u, Var::CalculatedCards, None);
+    assert_eq!(calc(&s), Dec::from_i32(3));
+    go(&mut s, DEF);
+    go(&mut s, DEF);
+    assert_eq!(calc(&s), Dec::from_i32(1));
+    assert!(playable(&s, DEF));
+    go(&mut s, DEF);
+    assert_eq!(calc(&s), Dec::from_i32(0));
+    assert!(!playable(&s, DEF), "three cards played this turn");
+    // A new turn resets the count.
+    end_turns(&mut s, 1);
+    if s.g.card(u).pile == PileType::Hand {
+        assert!(playable(&s, DEF));
+    }
+    // Not in hand: no limit.
+    let mut s = solo(DEF, 0);
+    put(&mut s, CardId::Normality, PileType::Draw);
+    for _ in 0..4 {
+        go(&mut s, DEF);
+    }
+    assert!(playable(&s, DEF));
+    assert_eq!(CardId::Normality.def().keywords, Keywords::UNPLAYABLE);
+}
+
+#[test]
+fn omnislice_spreads_the_damage_dealt() {
+    for (up, dmg) in [(0u8, 8), (1, 11)] {
+        let mut s = start("CS", &[(CardId::Omnislice, up), (DEF, 0)], &[DUMMY, DUMMY, DUMMY]);
+        let es: Vec<CreatureId> = (0..3).map(|i| enemy(&s, i)).collect();
+        let hs: Vec<i32> = es.iter().map(|e| hp(&s, *e)).collect();
+        play(&mut s, CardId::Omnislice, Some(es[1]));
+        for i in 0..3 {
+            assert_eq!(hs[i] - hp(&s, es[i]), dmg);
+        }
+    }
+    // The splash is the damage actually dealt (Vulnerable target: 12), unpowered: the other
+    // enemy's own Vulnerable does not increase it, and blocked damage on the target still counts.
+    let mut s = start("CS", &[(CardId::Omnislice, 0), (DEF, 0)], &[DUMMY, DUMMY]);
+    let (a, b) = (enemy(&s, 0), enemy(&s, 1));
+    apply_power(&mut s, a, PowerId::VulnerablePower, 1);
+    apply_power(&mut s, b, PowerId::VulnerablePower, 1);
+    s.with_cx(|cx| CreatureCmd::gain_block(cx, a, Dec::from_i32(5), ValueProp::UNPOWERED, None).map(|_| ()));
+    let (ha, hb) = (hp(&s, a), hp(&s, b));
+    play(&mut s, CardId::Omnislice, Some(a));
+    assert_eq!((ha - hp(&s, a), hb - hp(&s, b)), (7, 12));
+    // Alone: just the hit.
+    assert_eq!(dealt(CardId::Omnislice, 0), 8);
+}
+
+#[test]
+fn panic_button_blocks_then_forbids_card_block() {
+    for (up, b) in [(0u8, 30), (1, 40)] {
+        let mut s = solo(CardId::PanicButton, up);
+        go(&mut s, CardId::PanicButton);
+        assert_eq!((block(&s, P), power(&s, P, PowerId::NoBlockPower)), (b, 2));
+        go(&mut s, DEF);
+        assert_eq!(block(&s, P), b, "card block is zeroed");
+        // Unpowered block and block without a card source still work.
+        gain_block(&mut s, 3);
+        s.with_cx(|cx| CreatureCmd::gain_block(cx, P, Dec::from_i32(2), ValueProp::MOVE, None).map(|_| ()));
+        assert_eq!(block(&s, P), b + 5);
+        assert_eq!(pile_ids(&s, PileType::Exhaust), vec![CardId::PanicButton]);
+        end_turns(&mut s, 1);
+        assert_eq!(power(&s, P, PowerId::NoBlockPower), 1);
+        go(&mut s, DEF);
+        assert_eq!(block(&s, P), 0);
+        end_turns(&mut s, 1);
+        assert_eq!(power(&s, P, PowerId::NoBlockPower), 0);
+        go(&mut s, DEF);
+        assert_eq!(block(&s, P), 5);
+    }
+}
+
+#[test]
+fn prolong_carries_block_to_next_turn() {
+    let mut s = solo(CardId::Prolong, 0);
+    go(&mut s, DEF);
+    go(&mut s, DEF);
+    go(&mut s, CardId::Prolong);
+    assert_eq!(power(&s, P, PowerId::BlockNextTurnPower), 10);
+    assert_eq!(pile_ids(&s, PileType::Exhaust), vec![CardId::Prolong]);
+    // No block: nothing is applied.
+    let s = played(CardId::Prolong, 1);
+    assert_eq!(power(&s, P, PowerId::BlockNextTurnPower), 0);
+    assert_eq!(pile_ids(&s, PileType::Discard), vec![CardId::Prolong], "upgraded: no Exhaust");
+}
+
+#[test]
+fn prowess_gives_strength_and_dexterity() {
+    let s = played(CardId::Prowess, 0);
+    assert_eq!((power(&s, P, PowerId::StrengthPower), power(&s, P, PowerId::DexterityPower)), (1, 1));
+    let s = played(CardId::Prowess, 1);
+    assert_eq!((power(&s, P, PowerId::StrengthPower), power(&s, P, PowerId::DexterityPower)), (2, 2));
+}
+
+#[test]
+fn purity_exhausts_up_to_n_cards() {
+    for (up, n) in [(0u8, 3u16), (1, 5)] {
+        let mut s = solo(CardId::Purity, up);
+        go(&mut s, CardId::Purity);
+        assert_eq!(s.context(), Context::Choice(SelectKind::Hand));
+        let (req, _) = s.pending_choice().unwrap();
+        assert_eq!((req.min, req.max), (0, n.min(4)));
+        s.step(Action::Select { idx: 0 });
+        s.step(Action::Select { idx: 1 });
+        s.step(Action::Confirm);
+        assert_eq!(count_in(&s, PileType::Exhaust, DEF), 2);
+        assert_eq!(count_in(&s, PileType::Exhaust, CardId::Purity), 1);
+        assert_eq!(s.g.combat().hand.len(), 2);
+    }
+    assert_eq!(kws(CardId::Purity, 0), Keywords::RETAIN | Keywords::EXHAUST);
+    // Choosing nothing is allowed.
+    let mut s = solo(CardId::Purity, 0);
+    go(&mut s, CardId::Purity);
+    s.step(Action::Confirm);
+    assert_eq!(s.g.combat().hand.len(), 4);
+}
+
+#[test]
+fn rebound_puts_the_next_card_on_top_of_the_draw_pile() {
+    assert_eq!(dealt(CardId::Rebound, 0), 9);
+    assert_eq!(dealt(CardId::Rebound, 1), 12);
+    let mut s = solo(CardId::Rebound, 0);
+    put(&mut s, STRIKE, PileType::Draw);
+    go(&mut s, CardId::Rebound);
+    assert_eq!(power(&s, P, PowerId::ReboundPower), 1);
+    assert_eq!(pile_ids(&s, PileType::Discard), vec![CardId::Rebound], "the Rebound itself is discarded");
+    go(&mut s, DEF);
+    assert_eq!(pile_ids(&s, PileType::Draw), vec![DEF, STRIKE]);
+    assert_eq!(power(&s, P, PowerId::ReboundPower), 0);
+    go(&mut s, DEF);
+    assert_eq!(pile_ids(&s, PileType::Discard), vec![CardId::Rebound, DEF]);
+    // Unused, it is gone at the end of the turn.
+    let mut s = solo(CardId::Rebound, 0);
+    go(&mut s, CardId::Rebound);
+    end_turns(&mut s, 1);
+    assert_eq!(power(&s, P, PowerId::ReboundPower), 0);
+}
+
+#[test]
+fn rebound_power_ignores_exhausting_cards() {
+    let mut s = start("CS", &[(CardId::Rebound, 0), (CardId::Luminesce, 0), (DEF, 0)], &[DUMMY]);
+    go(&mut s, CardId::Rebound);
+    go(&mut s, CardId::Luminesce);
+    assert_eq!(pile_ids(&s, PileType::Exhaust), vec![CardId::Luminesce]);
+    assert_eq!(power(&s, P, PowerId::ReboundPower), 1, "not consumed");
+}
+
+#[test]
+fn regret_costs_hp_per_card_in_hand() {
+    let mut s = solo(CardId::Regret, 0);
+    gain_block(&mut s, 50);
+    let h = player_hp(&s);
+    end_turns(&mut s, 1);
+    assert_eq!(h - player_hp(&s), 5, "five cards in hand, unblockable");
+    let mut s = solo(CardId::Regret, 0);
+    go(&mut s, DEF);
+    go(&mut s, DEF);
+    let h = player_hp(&s);
+    end_turns(&mut s, 1);
+    assert_eq!(h - player_hp(&s), 3);
+    assert_eq!(kws(CardId::Regret, 0), Keywords::UNPLAYABLE);
+}
+
+#[test]
+fn relax() {
+    for (up, b, n) in [(0u8, 15, 2), (1, 17, 3)] {
+        let s = played(CardId::Relax, up);
+        assert_eq!(block(&s, P), b);
+        assert_eq!((power(&s, P, PowerId::DrawCardsNextTurnPower), power(&s, P, PowerId::EnergyNextTurnPower)), (n, n));
+        assert_eq!(pile_ids(&s, PileType::Exhaust), vec![CardId::Relax]);
+    }
+}
+
+#[test]
+fn rend_scales_with_debuffs_on_the_target() {
+    assert_eq!(dealt(CardId::Rend, 0), 15);
+    assert_eq!(dealt(CardId::Rend, 1), 18);
+    for (up, base, extra) in [(0u8, 15, 5), (1, 18, 8)] {
+        let mut s = solo(CardId::Rend, up);
+        let e = e0(&s);
+        let u = find(&s, PileType::Hand, CardId::Rend);
+        apply_power(&mut s, e, PowerId::WeakPower, 2);
+        apply_power(&mut s, e, PowerId::PoisonPower, 1);
+        // Buffs do not count; negative Strength is a debuff.
+        apply_power(&mut s, e, PowerId::ArtifactPower, 1);
+        assert_eq!(vars::calculate(&s.g, u, Var::CalculatedDamage, Some(e)), Dec::from_i32(base + 2 * extra));
+        s.with_cx(|cx| PowerCmd::apply(cx, PowerId::StrengthPower, e, Dec::from_i32(3), None, None).map(|_| ()));
+        assert_eq!(vars::calculate(&s.g, u, Var::CalculatedDamage, Some(e)), Dec::from_i32(base + 2 * extra));
+        s.with_cx(|cx| PowerCmd::apply(cx, PowerId::StrengthPower, e, Dec::from_i32(-5), None, None).map(|_| ()));
+        assert_eq!(power(&s, e, PowerId::StrengthPower), -2);
+        assert_eq!(vars::calculate(&s.g, u, Var::CalculatedDamage, Some(e)), Dec::from_i32(base + 3 * extra));
+        assert_eq!(vars::calculate(&s.g, u, Var::CalculatedDamage, None), Dec::from_i32(base));
+        let h = hp(&s, e);
+        go(&mut s, CardId::Rend);
+        assert_eq!(h - hp(&s, e), base + 3 * extra);
+    }
+}
+
+#[test]
+fn rend_ignores_temporary_debuffs_and_rounds_down() {
+    // Dark Shackles' temporary Strength loss is an ITemporaryPower; the Strength it removes is a debuff.
+    let mut s = start("CS", &[(CardId::Rend, 0), (CardId::DarkShackles, 0), (DEF, 0)], &[DUMMY]);
+    let e = e0(&s);
+    play(&mut s, CardId::DarkShackles, Some(e));
+    assert!(s.g.has_power(e, PowerId::DarkShacklesPower));
+    let u = find(&s, PileType::Hand, CardId::Rend);
+    assert_eq!(vars::calculate(&s.g, u, Var::CalculatedDamage, Some(e)), Dec::from_i32(20), "only the negative Strength counts");
+    // Vulnerable: (15 + 5) * 1.5 = 30; with Weak on the attacker 30 * 0.75 = 22.5 -> 22.
+    let mut s = solo(CardId::Rend, 0);
+    let e = e0(&s);
+    apply_power(&mut s, e, PowerId::VulnerablePower, 1);
+    apply_power(&mut s, P, PowerId::WeakPower, 1);
+    let h = hp(&s, e);
+    go(&mut s, CardId::Rend);
+    assert_eq!(h - hp(&s, e), 22);
+}
+
+#[test]
+fn restlessness_needs_an_otherwise_empty_hand() {
+    for (up, n) in [(0u8, 2), (1, 3)] {
+        let mut s = start("CS", &[(CardId::Restlessness, up)], &[DUMMY]);
+        for _ in 0..4 {
+            put(&mut s, STRIKE, PileType::Draw);
+        }
+        let c = cost(&s, find(&s, PileType::Hand, CardId::Restlessness));
+        go(&mut s, CardId::Restlessness);
+        assert_eq!(count_in(&s, PileType::Hand, STRIKE) as i32, n);
+        assert_eq!(en(&s), 20 - c + n);
+    }
+    let mut s = solo(CardId::Restlessness, 0);
+    put(&mut s, STRIKE, PileType::Draw);
+    let c = cost(&s, find(&s, PileType::Hand, CardId::Restlessness));
+    go(&mut s, CardId::Restlessness);
+    assert_eq!((count_in(&s, PileType::Hand, STRIKE), en(&s)), (0, 20 - c));
+    assert_eq!(kws(CardId::Restlessness, 0), Keywords::RETAIN);
+}
+
+#[test]
+fn rip_and_tear_hits_random_enemies_twice() {
+    assert_eq!(dealt(CardId::RipAndTear, 0), 14);
+    assert_eq!(dealt(CardId::RipAndTear, 1), 18);
+    let mut s = duo(CardId::RipAndTear, 0);
+    let (a, b) = (enemy(&s, 0), enemy(&s, 1));
+    let total = hp(&s, a) + hp(&s, b);
+    let before = rng_counter(&s, Stream::CombatTargets);
+    go(&mut s, CardId::RipAndTear);
+    assert_eq!(total - hp(&s, a) - hp(&s, b), 14);
+    assert_eq!(rng_counter(&s, Stream::CombatTargets) - before, 2, "one target roll per hit");
 }
