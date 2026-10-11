@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `RubyRaidersNormal` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/RubyRaidersNormal.cs`
 //
 // Other overrides: RoomType, AllPossibleMonsters, GenerateMonsters
@@ -51,11 +51,26 @@ use sts2_core::prelude::*;
 
 pub struct RubyRaidersNormal;
 
+/// `_raiderValidCounts` (keys in insertion order, with the allowed count of each).
+const RAIDER_VALID_COUNTS: [(MonsterId, usize); 5] = [
+    (MonsterId::AxeRubyRaider, 1),
+    (MonsterId::AssassinRubyRaider, 1),
+    (MonsterId::BruteRubyRaider, 1),
+    (MonsterId::CrossbowRubyRaider, 1),
+    (MonsterId::TrackerRubyRaider, 1),
+];
+
 impl EncounterBehavior for RubyRaidersNormal {
-    fn ported(&self) -> bool {
-        false
-    }
-    fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+    fn generate_monsters(&self, _g: &Game, rng: &mut Rng) -> Vec<Spawn> {
+        let mut current_raiders: Vec<MonsterId> = Vec::new();
+        let mut list = Vec::new();
+        for _ in 0..3 {
+            let items: Vec<MonsterId> =
+                RAIDER_VALID_COUNTS.iter().filter(|(r, max)| current_raiders.iter().filter(|c| *c == r).count() < *max).map(|(r, _)| *r).collect();
+            let monster = rng.next_item(&items).expect("a raider");
+            current_raiders.push(monster);
+            list.push(Spawn::new(monster));
+        }
+        list
     }
 }

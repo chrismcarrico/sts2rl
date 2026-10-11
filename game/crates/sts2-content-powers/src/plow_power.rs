@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PlowPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/PlowPower.cs`
 //
 // Hooks overridden in C#: AfterDamageReceived
@@ -47,10 +47,37 @@ use sts2_core::prelude::*;
 
 pub struct PlowPower;
 
-impl Hooks<PowerRef> for PlowPower {}
+/// `CeremonialBeast.IsInSecondPhase`: monster state slot written by `CeremonialBeast.SetStunned()`
+/// (`ceremonial_beast::IS_IN_SECOND_PHASE` in the monsters crate).
+const CEREMONIAL_BEAST_IS_IN_SECOND_PHASE: usize = 0;
+/// Registered name of `CeremonialBeast.StunnedMove` (`ceremonial_beast::STUNNED_MOVE`).
+const CEREMONIAL_BEAST_STUNNED_MOVE: &str = "CeremonialBeast.StunnedMove";
+/// `CeremonialBeast.BeastCryState.StateId`
+const CEREMONIAL_BEAST_BEAST_CRY_STATE_ID: &str = "BEAST_CRY_MOVE";
 
-impl PowerBehavior for PlowPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for PlowPower {
+    fn after_damage_received(&self, cx: &mut Cx, me: PowerRef, target: CreatureId, result: &DamageResult, _props: ValueProp, _dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
+        if target != me.owner || result.unblocked_damage <= 0 || cx.creature(target).hp > cx.power(me).amount {
+            return Ok(());
+        }
+        // Owner.GetPowerInstances<TemporaryStrengthPower>().ToList()
+        let list: Vec<PowerRef> = cx.powers_of(me.owner).filter(|p| cx.power(*p).id.def().base == PowerBase::TemporaryStrength).collect();
+        for item in list {
+            PowerCmd::remove(cx, item)?;
+        }
+        PowerCmd::remove_by_id(cx, me.owner, PowerId::StrengthPower)?;
+        if cx.creature(me.owner).monster_id() == Some(MonsterId::CeremonialBeast) {
+            // ceremonialBeast.SetStunned(): IsStunnedByPlowRemoval (animation only) and IsInSecondPhase.
+            cx.monster_mut(me.owner).state[CEREMONIAL_BEAST_IS_IN_SECOND_PHASE] = 1;
+            // CreatureCmd.Stun(Owner, ceremonialBeast.StunnedMove, ceremonialBeast.BeastCryState.StateId)
+            monster::stun_internal_with(cx.g, me.owner, Some(CEREMONIAL_BEAST_STUNNED_MOVE), Some(CEREMONIAL_BEAST_BEAST_CRY_STATE_ID));
+        } else {
+            CreatureCmd::stun(cx, me.owner, None)?;
+        }
+        PowerCmd::remove(cx, me)?;
+        Ok(())
     }
-}
+}}
+
+// DROPPED: ShouldScaleInMultiplayer: one player.
+impl PowerBehavior for PlowPower {}

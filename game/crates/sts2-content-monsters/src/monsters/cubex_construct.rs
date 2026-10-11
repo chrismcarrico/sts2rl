@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CubexConstruct` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/CubexConstruct.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, SetupSkins, AfterAddedToRoom, BeforeRemovedFromRoom, GenerateMoveStateMachine, GenerateAnimator
@@ -165,15 +165,53 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_overgrowth::{attack, multi_attack};
+
 pub struct CubexConstruct;
+
+const BLAST_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 8, 7);
+const EXPEL_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 6, 5);
+/// `_expelRepeats`
+const EXPEL_REPEATS: i32 = 2;
+
+// DROPPED: `_isBurrowed`, `_isCharging`: only read by the animator's "Hit" conditions.
+// DROPPED: `OnHpChanged` / `BeforeRemovedFromRoom`: only drive a looping SFX.
 
 impl Hooks<CreatureId> for CubexConstruct {}
 
 impl MonsterBehavior for CubexConstruct {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let charge_up = b.mv("CHARGE_UP_MOVE", charge_up_move, vec![Intent::Buff]);
+            let blast = b.mv("REPEATER_BLAST_MOVE", repeater_blast_move, vec![Intent::SingleAttack(BLAST_DAMAGE.into()), Intent::Buff]);
+            let blast2 = b.mv("REPEATER_BLAST_MOVE_2", repeater_blast_move, vec![Intent::SingleAttack(BLAST_DAMAGE.into()), Intent::Buff]);
+            let expel = b.mv("EXPEL_MOVE", expel_blast_move, vec![Intent::MultiAttack(EXPEL_DAMAGE.into(), EXPEL_REPEATS.into())]);
+            b.follow(charge_up, blast);
+            b.follow(blast, blast2);
+            b.follow(blast2, expel);
+            b.follow(expel, blast);
+            b.initial(charge_up);
+        })
     }
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        CreatureCmd::gain_block(cx, me, Dec::from_i32(13), ValueProp::MOVE, None)?;
+        PowerCmd::apply(cx, PowerId::ArtifactPower, me, Dec::ONE, Some(me), None)?;
+        Ok(())
+    }
+}
+
+fn charge_up_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(2), Some(me), None)?;
+    Ok(())
+}
+
+fn repeater_blast_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(BLAST_DAMAGE))?;
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(2), Some(me), None)?;
+    Ok(())
+}
+
+fn expel_blast_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    multi_attack(cx, me, cx.asc(EXPEL_DAMAGE), EXPEL_REPEATS)
 }

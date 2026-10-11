@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MultiAttackMoveMonster` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/MultiAttackMoveMonster.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, GenerateMoveStateMachine
@@ -30,13 +30,22 @@ use sts2_core::prelude::*;
 
 pub struct MultiAttackMoveMonster;
 
+/// `repeat`
+pub const REPEAT: i32 = 5;
+
 impl Hooks<CreatureId> for MultiAttackMoveMonster {}
 
 impl MonsterBehavior for MultiAttackMoveMonster {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let poke = b.mv("POKE", poke_move, vec![Intent::MultiAttack(1.into(), REPEAT.into())]);
+            b.follow(poke, poke);
+            b.initial(poke);
+        })
     }
+}
+
+fn poke_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::ONE).with_hit_count(REPEAT).from_monster(me).execute(cx)?;
+    Ok(())
 }

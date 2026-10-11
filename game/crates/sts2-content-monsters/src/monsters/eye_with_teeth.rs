@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `EyeWithTeeth` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/EyeWithTeeth.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, ShouldDisappearFromDoom, AfterAddedToRoom, GenerateMoveStateMachine, GenerateAnimator
@@ -49,13 +49,31 @@ use sts2_core::prelude::*;
 
 pub struct EyeWithTeeth;
 
+/// `_distractAmount`
+const DISTRACT_AMOUNT: i32 = 3;
+
 impl Hooks<CreatureId> for EyeWithTeeth {}
 
 impl MonsterBehavior for EyeWithTeeth {
-    fn ported(&self) -> bool {
+    fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
+        graph!(|b| {
+            let distract = b.mv("DISTRACT_MOVE", distract_move, vec![Intent::Status(DISTRACT_AMOUNT)]);
+            b.follow(distract, distract);
+            b.initial(distract);
+        })
+    }
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        PowerCmd::apply(cx, PowerId::IllusionPower, me, Dec::ONE, Some(me), None)?;
+        Ok(())
+    }
+
+    fn should_disappear_from_doom(&self) -> bool {
         false
     }
-    fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
-    }
+}
+
+fn distract_move(cx: &mut Cx, _me: CreatureId, _targets: &[CreatureId]) -> R {
+    CardPileCmd::add_to_combat_and_preview(cx, CardId::Dazed, PileType::Discard, DISTRACT_AMOUNT, false, CardPilePosition::Bottom)?;
+    Ok(())
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SlimesNormal` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/SlimesNormal.cs`
 //
 // Other overrides: RoomType, Tags, AllPossibleMonsters, GetCameraScaling, GetCameraOffset, GenerateMonsters
@@ -44,10 +44,10 @@ use sts2_core::prelude::*;
 pub struct SlimesNormal;
 
 impl EncounterBehavior for SlimesNormal {
-    fn ported(&self) -> bool {
-        false
-    }
-    fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+    fn generate_monsters(&self, _g: &Game, rng: &mut Rng) -> Vec<Spawn> {
+        let flag = rng.next_bool();
+        let first = if flag { MonsterId::LeafSlimeS } else { MonsterId::TwigSlimeS };
+        let second = if flag { MonsterId::TwigSlimeS } else { MonsterId::LeafSlimeS };
+        vec![Spawn::new(MonsterId::TwigSlimeM), Spawn::new(MonsterId::LeafSlimeM), Spawn::new(first), Spawn::new(second)]
     }
 }

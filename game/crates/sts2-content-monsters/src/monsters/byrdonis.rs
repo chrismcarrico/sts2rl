@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Byrdonis` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/Byrdonis.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, DeathSfx, TakeDamageSfx, AfterAddedToRoom, GenerateMoveStateMachine, GenerateAnimator
@@ -68,15 +68,37 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_overgrowth::{attack, multi_attack};
+
 pub struct Byrdonis;
+
+const PECK_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 4, 3);
+const PECK_REPEAT: AscValue = AscValue::new(Ascension::DeadlyEnemies, 3, 3);
+const SWOOP_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 19, 17);
 
 impl Hooks<CreatureId> for Byrdonis {}
 
 impl MonsterBehavior for Byrdonis {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let peck = b.mv("PECK_MOVE", peck_move, vec![Intent::MultiAttack(PECK_DAMAGE.into(), PECK_REPEAT.into())]);
+            let swoop = b.mv("SWOOP_MOVE", swoop_move, vec![Intent::SingleAttack(SWOOP_DAMAGE.into())]);
+            b.follow(peck, swoop);
+            b.follow(swoop, peck);
+            b.initial(swoop);
+        })
     }
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        PowerCmd::apply(cx, PowerId::TerritorialPower, me, Dec::ONE, Some(me), None)?;
+        Ok(())
+    }
+}
+
+fn peck_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    multi_attack(cx, me, cx.asc(PECK_DAMAGE), cx.asc(PECK_REPEAT))
+}
+
+fn swoop_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(SWOOP_DAMAGE))
 }

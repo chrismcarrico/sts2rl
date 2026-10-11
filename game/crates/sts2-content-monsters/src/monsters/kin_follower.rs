@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `KinFollower` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/KinFollower.cs`
 //
 // Other overrides: AssetPaths, DeathSfx, HurtSfx, MinInitialHp, MaxInitialHp, TakeDamageSfxType, SetupSkins, AfterAddedToRoom, GenerateMoveStateMachine, GenerateAnimator
@@ -143,15 +143,55 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_overgrowth::{attack, multi_attack};
+
 pub struct KinFollower;
+
+/// `_startsWithDance` (set by the encounter).
+pub const STARTS_WITH_DANCE: usize = 0;
+
+const QUICK_SLASH_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 5, 5);
+const BOOMERANG_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 2, 2);
+const DANCE_STRENGTH: AscValue = AscValue::new(Ascension::DeadlyEnemies, 3, 2);
+/// `_boomerangRepeat`
+const BOOMERANG_REPEAT: i32 = 2;
 
 impl Hooks<CreatureId> for KinFollower {}
 
+fn build(b: &mut GraphBuilder, starts_with_dance: bool) {
+    let quick_slash = b.mv("QUICK_SLASH_MOVE", quick_slash_move, vec![Intent::SingleAttack(QUICK_SLASH_DAMAGE.into())]);
+    let boomerang = b.mv("BOOMERANG_MOVE", boomerang_move, vec![Intent::MultiAttack(BOOMERANG_DAMAGE.into(), BOOMERANG_REPEAT.into())]);
+    let power_dance = b.mv("POWER_DANCE_MOVE", power_dance_move, vec![Intent::Buff]);
+    b.follow(quick_slash, boomerang);
+    b.follow(boomerang, power_dance);
+    b.follow(power_dance, quick_slash);
+    b.initial(if starts_with_dance { power_dance } else { quick_slash });
+}
+
 impl MonsterBehavior for KinFollower {
-    fn ported(&self) -> bool {
-        false
+    fn graph(&self, g: &Game, me: CreatureId) -> &'static MoveGraph {
+        if g.monster(me).state[STARTS_WITH_DANCE] != 0 {
+            graph!(|b| { build(b, true) })
+        } else {
+            graph!(|b| { build(b, false) })
+        }
     }
-    fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        PowerCmd::apply(cx, PowerId::MinionPower, me, Dec::ONE, Some(me), None)?;
+        Ok(())
     }
+}
+
+fn quick_slash_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(QUICK_SLASH_DAMAGE))
+}
+
+fn power_dance_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(cx.asc(DANCE_STRENGTH)), Some(me), None)?;
+    Ok(())
+}
+
+fn boomerang_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    multi_attack(cx, me, cx.asc(BOOMERANG_DAMAGE), BOOMERANG_REPEAT)
 }

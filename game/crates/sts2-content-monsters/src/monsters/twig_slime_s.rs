@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TwigSlimeS` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/TwigSlimeS.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, GenerateMoveStateMachine
@@ -30,15 +30,24 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_overgrowth::attack;
+
 pub struct TwigSlimeS;
+
+const TACKLE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 5, 4);
 
 impl Hooks<CreatureId> for TwigSlimeS {}
 
 impl MonsterBehavior for TwigSlimeS {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let tackle = b.mv("TACKLE_MOVE", tackle_move, vec![Intent::SingleAttack(TACKLE_DAMAGE.into())]);
+            b.follow(tackle, tackle);
+            b.initial(tackle);
+        })
     }
+}
+
+fn tackle_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(TACKLE_DAMAGE))
 }

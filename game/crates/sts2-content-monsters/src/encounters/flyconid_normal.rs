@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FlyconidNormal` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/FlyconidNormal.cs`
 //
 // Other overrides: RoomType, Tags, AllPossibleMonsters, GenerateMonsters
@@ -48,11 +48,11 @@ use sts2_core::prelude::*;
 
 pub struct FlyconidNormal;
 
+/// `_mediumSlimes`
+const MEDIUM_SLIMES: [MonsterId; 2] = [MonsterId::LeafSlimeM, MonsterId::TwigSlimeM];
+
 impl EncounterBehavior for FlyconidNormal {
-    fn ported(&self) -> bool {
-        false
-    }
-    fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+    fn generate_monsters(&self, _g: &Game, rng: &mut Rng) -> Vec<Spawn> {
+        vec![Spawn::new(rng.next_item(&MEDIUM_SLIMES).expect("medium slime")), Spawn::new(MonsterId::Flyconid)]
     }
 }

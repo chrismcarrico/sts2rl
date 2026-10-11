@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TwigSlimeM` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/TwigSlimeM.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, HasPhobiaSpineSkin, TakeDamageSfxType, GenerateMoveStateMachine
@@ -61,15 +61,37 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_overgrowth::attack;
+
 pub struct TwigSlimeM;
+
+const CLUMP_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 12, 11);
+/// `_stickyAmount`
+const STICKY_AMOUNT: i32 = 1;
 
 impl Hooks<CreatureId> for TwigSlimeM {}
 
 impl MonsterBehavior for TwigSlimeM {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let pokey_pounce = b.mv("POKEY_POUNCE_MOVE", clump_shot_move, vec![Intent::SingleAttack(CLUMP_DAMAGE.into())]);
+            let sticky_shot = b.mv("STICKY_SHOT_MOVE", sticky_shot_move, vec![Intent::Status(STICKY_AMOUNT)]);
+            let rand = b.random("RAND");
+            b.follow(pokey_pounce, rand);
+            b.follow(sticky_shot, rand);
+            // AddBranch(state, maxRepeats: 2)
+            b.branch_times(rand, pokey_pounce, 2, 1.0);
+            b.branch(rand, sticky_shot, MoveRepeatType::CannotRepeat, 1.0);
+            b.initial(sticky_shot);
+        })
     }
+}
+
+fn clump_shot_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(CLUMP_DAMAGE))
+}
+
+fn sticky_shot_move(cx: &mut Cx, _me: CreatureId, _targets: &[CreatureId]) -> R {
+    CardPileCmd::add_to_combat_and_preview(cx, CardId::Slimed, PileType::Discard, STICKY_AMOUNT, false, CardPilePosition::Bottom)?;
+    Ok(())
 }

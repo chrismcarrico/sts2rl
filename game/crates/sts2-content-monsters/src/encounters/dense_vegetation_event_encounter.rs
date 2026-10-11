@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DenseVegetationEventEncounter` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/DenseVegetationEventEncounter.cs`
 //
 // Other overrides: RoomType, Slots, HasScene, AllPossibleMonsters, GenerateMonsters
@@ -27,13 +27,13 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::monsters::wriggler;
+
 pub struct DenseVegetationEventEncounter;
 
 impl EncounterBehavior for DenseVegetationEventEncounter {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        // foreach (string slot in Slots) { wriggler.StartStunned = false; }
+        EncounterId::DenseVegetationEventEncounter.def().slots.iter().map(|slot| Spawn::at(MonsterId::Wriggler, slot).with(wriggler::START_STUNNED, 0)).collect()
     }
 }

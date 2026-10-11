@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CrossbowRubyRaider` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/CrossbowRubyRaider.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, GenerateMoveStateMachine, GenerateAnimator
@@ -80,15 +80,33 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_overgrowth::attack;
+
 pub struct CrossbowRubyRaider;
+
+const FIRE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 16, 14);
+
+// DROPPED: `_isCrossbowReloaded`: written by both moves, read only by the animator.
 
 impl Hooks<CreatureId> for CrossbowRubyRaider {}
 
 impl MonsterBehavior for CrossbowRubyRaider {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let fire = b.mv("FIRE_MOVE", fire_move, vec![Intent::SingleAttack(FIRE_DAMAGE.into())]);
+            let reload = b.mv("RELOAD_MOVE", reload_move, vec![Intent::Defend]);
+            b.follow(fire, reload);
+            b.follow(reload, fire);
+            b.initial(reload);
+        })
     }
+}
+
+fn fire_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(FIRE_DAMAGE))
+}
+
+fn reload_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    CreatureCmd::gain_block(cx, me, Dec::from_i32(3), ValueProp::MOVE, None)?;
+    Ok(())
 }

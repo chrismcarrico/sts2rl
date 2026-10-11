@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TheKinBoss` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/TheKinBoss.cs`
 //
 // Other overrides: RoomType, HasScene, HasCustomBackground, CustomBgm, BossNodePath, BossNodeSpineResource, Slots, AllPossibleMonsters, GetCameraScaling, GetCameraOffset, GenerateMonsters
@@ -42,13 +42,16 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::monsters::kin_follower;
+
 pub struct TheKinBoss;
 
 impl EncounterBehavior for TheKinBoss {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![
+            Spawn::at(MonsterId::KinFollower, "slot1").with(kin_follower::STARTS_WITH_DANCE, 1),
+            Spawn::at(MonsterId::KinFollower, "slot2"),
+            Spawn::at(MonsterId::KinPriest, "leaderSlot"),
+        ]
     }
 }

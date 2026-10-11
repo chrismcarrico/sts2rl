@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `InkletsNormal` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/InkletsNormal.cs`
 //
 // Other overrides: RoomType, AllPossibleMonsters, GenerateMonsters
@@ -26,13 +26,12 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::monsters::inklet;
+
 pub struct InkletsNormal;
 
 impl EncounterBehavior for InkletsNormal {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::new(MonsterId::Inklet), Spawn::new(MonsterId::Inklet).with(inklet::MIDDLE_INKLET, 1), Spawn::new(MonsterId::Inklet)]
     }
 }

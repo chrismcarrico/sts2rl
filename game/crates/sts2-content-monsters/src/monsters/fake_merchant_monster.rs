@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FakeMerchantMonster` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/FakeMerchantMonster.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, DeathSfx, HurtSfx, GenerateMoveStateMachine, GenerateAnimator
@@ -122,13 +122,59 @@ use sts2_core::prelude::*;
 
 pub struct FakeMerchantMonster;
 
+const SWIPE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 15, 13);
+const THROW_RELIC_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 10, 9);
+/// `_spewCoinsDamage`
+const SPEW_COINS_DAMAGE: i32 = 2;
+/// `_spewCoinsRepeat`
+const SPEW_COINS_REPEAT: i32 = 8;
+
 impl Hooks<CreatureId> for FakeMerchantMonster {}
 
 impl MonsterBehavior for FakeMerchantMonster {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let swipe = b.mv("SWIPE_MOVE", swipe_move, vec![Intent::SingleAttack(SWIPE_DAMAGE.into())]);
+            let spew = b.mv("SPEW_COINS_MOVE", spew_coins_move, vec![Intent::MultiAttack(SPEW_COINS_DAMAGE.into(), SPEW_COINS_REPEAT.into())]);
+            let throw = b.mv("THROW_RELIC_MOVE", throw_relic_move, vec![Intent::SingleAttack(THROW_RELIC_DAMAGE.into()), Intent::Debuff]);
+            let enrage = b.mv("ENRAGE_MOVE", enrage_move, vec![Intent::Buff]);
+            let rand = b.random("RAND_MOVE");
+            b.branch(rand, swipe, MoveRepeatType::CannotRepeat, 1.0);
+            b.branch(rand, spew, MoveRepeatType::CannotRepeat, 1.0);
+            b.branch(rand, throw, MoveRepeatType::CannotRepeat, 1.0);
+            b.branch_cooldown(rand, enrage, 3, MoveRepeatType::CannotRepeat, 1.0);
+            b.follow(swipe, rand);
+            b.follow(spew, rand);
+            b.follow(enrage, rand);
+            let rand_attack = b.random("RAND_ATTACK_MOVE");
+            b.branch(rand_attack, swipe, MoveRepeatType::CannotRepeat, 1.0);
+            b.branch(rand_attack, spew, MoveRepeatType::CannotRepeat, 1.0);
+            b.branch(rand_attack, throw, MoveRepeatType::CannotRepeat, 1.0);
+            b.follow(throw, rand_attack);
+            b.initial(swipe);
+        })
     }
+}
+
+// DROPPED: ShowDialogueForMove / GetLinesForMove: speech bubbles picked with `Rng.Chaotic`.
+
+fn swipe_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(cx.asc(SWIPE_DAMAGE))).from_monster(me).execute(cx)?;
+    Ok(())
+}
+
+fn spew_coins_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(SPEW_COINS_DAMAGE)).from_monster(me).with_hit_count(SPEW_COINS_REPEAT).execute(cx)?;
+    Ok(())
+}
+
+fn throw_relic_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(cx.asc(THROW_RELIC_DAMAGE))).from_monster(me).execute(cx)?;
+    PowerCmd::apply_all(cx, PowerId::FrailPower, targets, Dec::ONE, Some(me), None)?;
+    Ok(())
+}
+
+fn enrage_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(2), Some(me), None)?;
+    Ok(())
 }

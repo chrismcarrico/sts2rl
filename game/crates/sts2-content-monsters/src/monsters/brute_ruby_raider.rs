@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BruteRubyRaider` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/BruteRubyRaider.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, GenerateMoveStateMachine, ShouldShowMoveInBestiary
@@ -44,15 +44,33 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_overgrowth::attack;
+
 pub struct BruteRubyRaider;
+
+const BEAT_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 8, 7);
+/// `_roarStrength`
+const ROAR_STRENGTH: i32 = 3;
 
 impl Hooks<CreatureId> for BruteRubyRaider {}
 
 impl MonsterBehavior for BruteRubyRaider {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let beat = b.mv("BEAT_MOVE", beat_move, vec![Intent::SingleAttack(BEAT_DAMAGE.into())]);
+            let roar = b.mv("ROAR_MOVE", roar_move, vec![Intent::Buff]);
+            b.follow(beat, roar);
+            b.follow(roar, beat);
+            b.initial(beat);
+        })
     }
+}
+
+fn beat_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(BEAT_DAMAGE))
+}
+
+fn roar_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(ROAR_STRENGTH), Some(me), None)?;
+    Ok(())
 }

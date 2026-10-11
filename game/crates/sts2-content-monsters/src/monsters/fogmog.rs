@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Fogmog` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/Fogmog.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, GenerateMoveStateMachine, GenerateAnimator, ShouldShowMoveInBestiary
@@ -90,15 +90,46 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_overgrowth::attack;
+
 pub struct Fogmog;
+
+const SWIPE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 9, 8);
+const HEADBUTT_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 16, 14);
 
 impl Hooks<CreatureId> for Fogmog {}
 
 impl MonsterBehavior for Fogmog {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let illusion = b.mv("ILLUSION_MOVE", illusion_move, vec![Intent::Summon]);
+            let swipe = b.mv("SWIPE_MOVE", swipe_move, vec![Intent::SingleAttack(SWIPE_DAMAGE.into()), Intent::Buff]);
+            let swipe_random = b.mv("SWIPE_RANDOM_MOVE", swipe_move, vec![Intent::SingleAttack(SWIPE_DAMAGE.into()), Intent::Buff]);
+            let headbutt = b.mv("HEADBUTT_MOVE", headbutt_move, vec![Intent::SingleAttack(HEADBUTT_DAMAGE.into())]);
+            let branch = b.random("BRANCH");
+            b.branch(branch, swipe_random, MoveRepeatType::CannotRepeat, 0.4);
+            b.branch(branch, headbutt, MoveRepeatType::CannotRepeat, 0.6);
+            b.follow(illusion, swipe);
+            b.follow(swipe, branch);
+            b.follow(swipe_random, headbutt);
+            b.follow(headbutt, swipe);
+            b.initial(illusion);
+        })
     }
+}
+
+fn illusion_move(cx: &mut Cx, _me: CreatureId, _targets: &[CreatureId]) -> R {
+    // FogmogNormal.illusionSlot
+    CreatureCmd::add(cx, MonsterId::EyeWithTeeth, Some("illusion"))?;
+    Ok(())
+}
+
+fn swipe_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(SWIPE_DAMAGE))?;
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::ONE, Some(me), None)?;
+    Ok(())
+}
+
+fn headbutt_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(HEADBUTT_DAMAGE))
 }

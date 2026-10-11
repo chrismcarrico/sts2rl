@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FogmogNormal` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/FogmogNormal.cs`
 //
 // Other overrides: RoomType, Slots, HasScene, AllPossibleMonsters, GenerateMonsters
@@ -28,10 +28,7 @@ use sts2_core::prelude::*;
 pub struct FogmogNormal;
 
 impl EncounterBehavior for FogmogNormal {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::at(MonsterId::Fogmog, "fogmog")]
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TheAdversaryMkOne` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/TheAdversaryMkOne.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, AfterAddedToRoom, GenerateMoveStateMachine
@@ -62,13 +62,46 @@ use sts2_core::prelude::*;
 
 pub struct TheAdversaryMkOne;
 
+const SMASH_DAMAGE: i32 = 12;
+const BEAM_DAMAGE: i32 = 15;
+const BARRAGE_DAMAGE: i32 = 8;
+const BARRAGE_REPEAT: i32 = 2;
+
 impl Hooks<CreatureId> for TheAdversaryMkOne {}
 
 impl MonsterBehavior for TheAdversaryMkOne {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let first = b.mv("SMASH_MOVE", smash_move, vec![Intent::SingleAttack(SMASH_DAMAGE.into())]);
+            let second = b.mv("BEAM_MOVE", beam_move, vec![Intent::SingleAttack(BEAM_DAMAGE.into())]);
+            let barrage = b.mv("BARRAGE_MOVE", barrage_move, vec![Intent::MultiAttack(BARRAGE_DAMAGE.into(), BARRAGE_REPEAT.into()), Intent::Buff]);
+            b.follow(first, second);
+            b.follow(second, barrage);
+            b.follow(barrage, first);
+            b.initial(first);
+        })
     }
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        // base.AfterAddedToRoom() is a no-op.
+        // Amount 0: `PowerCmd.Apply` does nothing for a zero amount (kept literally).
+        PowerCmd::apply(cx, PowerId::ArtifactPower, me, Dec::from_i32(0), Some(me), None)?;
+        Ok(())
+    }
+}
+
+fn smash_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(SMASH_DAMAGE)).from_monster(me).execute(cx)?;
+    Ok(())
+}
+
+fn beam_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(BEAM_DAMAGE)).from_monster(me).execute(cx)?;
+    Ok(())
+}
+
+fn barrage_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(BARRAGE_DAMAGE)).with_hit_count(BARRAGE_REPEAT).from_monster(me).execute(cx)?;
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(2), Some(me), None)?;
+    Ok(())
 }

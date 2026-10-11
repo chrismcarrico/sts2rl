@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ShrinkerBeetleWeak` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/ShrinkerBeetleWeak.cs`
 //
 // Other overrides: RoomType, Tags, IsWeak, AllPossibleMonsters, GenerateMonsters
@@ -22,10 +22,7 @@ use sts2_core::prelude::*;
 pub struct ShrinkerBeetleWeak;
 
 impl EncounterBehavior for ShrinkerBeetleWeak {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::new(MonsterId::ShrinkerBeetle)]
     }
 }

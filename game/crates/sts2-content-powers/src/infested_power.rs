@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `InfestedPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/InfestedPower.cs`
 //
 // Hooks overridden in C#: AfterDeath, ShouldStopCombatFromEnding
@@ -37,10 +37,29 @@ use sts2_core::prelude::*;
 
 pub struct InfestedPower;
 
-impl Hooks<PowerRef> for InfestedPower {}
+/// `Wriggler.StartStunned`: monster state slot (`wriggler::START_STUNNED` in the monsters crate).
+const WRIGGLER_START_STUNNED: usize = 0;
 
-impl PowerBehavior for InfestedPower {
-    fn ported(&self) -> bool {
-        false
+/// `PhrogParasiteElite.GetWrigglerSlotName(index)`: `"wriggler{index + 1}"`.
+const WRIGGLER_SLOT_NAMES: [&str; 4] = ["wriggler1", "wriggler2", "wriggler3", "wriggler4"];
+
+hooks! { impl Hooks<PowerRef> for InfestedPower {
+    fn after_death(&self, cx: &mut Cx, me: PowerRef, target: CreatureId, was_removal_prevented: bool) -> R {
+        if !was_removal_prevented && me.owner == target {
+            for slot in WRIGGLER_SLOT_NAMES {
+                // wriggler.StartStunned = true; CreatureCmd.Add(wriggler, CombatState, Owner.Side, slot)
+                let side = cx.creature(me.owner).side;
+                let wriggler = combat::create_creature(cx.g, MonsterId::Wriggler, side, Some(slot));
+                cx.monster_mut(wriggler).state[WRIGGLER_START_STUNNED] = 1;
+                CreatureCmd::add_created(cx, wriggler)?;
+            }
+        }
+        Ok(())
     }
-}
+
+    fn should_stop_combat_from_ending(&self, _g: &Game, _me: PowerRef) -> bool {
+        true
+    }
+}}
+
+impl PowerBehavior for InfestedPower {}
