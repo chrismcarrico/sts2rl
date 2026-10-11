@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `HelloWorld` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/HelloWorld.cs`
 //
 // Other overrides: VisualCardPool, OnPlay, OnUpgrade
@@ -30,7 +30,8 @@ pub struct HelloWorld;
 impl Hooks<CardUid> for HelloWorld {}
 
 impl CardBehavior for HelloWorld {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        crate::helpers_cards_shared::apply_self(cx, me, PowerId::HelloWorldPower, Dec::ONE)?;
+        Ok(())
     }
 }

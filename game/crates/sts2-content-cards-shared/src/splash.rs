@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Splash` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Splash.cs`
 //
 // Other overrides: OnPlay
@@ -60,10 +60,37 @@ use sts2_core::prelude::*;
 
 pub struct Splash;
 
+/// `ModelDb.AllCharacters` order, which `UnlockState.Characters` keeps (every character is
+/// treated as unlocked).
+const ALL_CHARACTERS: [CharacterId; 5] =
+    [CharacterId::Ironclad, CharacterId::Silent, CharacterId::Regent, CharacterId::Necrobinder, CharacterId::Defect];
+
 impl Hooks<CardUid> for Splash {}
 
+// DROPPED: `_mockGeneratedCard` / `MockGeneratedCard` (test injection only).
 impl CardBehavior for Splash {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        // Owner.UnlockState.CharacterCardPools
+        let mut list: Vec<CardPoolId> = ALL_CHARACTERS.iter().filter_map(|c| c.def().card_pool).collect();
+        if list.len() > 1 {
+            let own = cx.player.character.def().card_pool;
+            if let Some(i) = list.iter().position(|p| Some(*p) == own) {
+                list.remove(i);
+            }
+        }
+        let cards: Vec<CardId> =
+            list.iter().flat_map(|p| CardFactory::unlocked_cards(*p)).filter(|c| c.def().ty == CardType::Attack).collect();
+        let list2 = CardFactory::get_distinct_for_combat(cx.g, &cards, 3, Stream::CombatCardGeneration);
+        if cx.card(me).is_upgraded() {
+            for &item in &list2 {
+                CardCmd::upgrade(cx.g, item);
+            }
+        }
+        let card_model = CardSelectCmd::from_choose_a_card_screen(cx, &list2, true)?;
+        if let Some(c) = card_model {
+            cx.card_mut(c).set_to_free_this_turn();
+            CardPileCmd::add_generated_card_to_combat(cx, c, PileType::Hand, true, CardPilePosition::Bottom)?;
+        }
+        Ok(())
     }
 }

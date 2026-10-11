@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Stratagem` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Stratagem.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -28,7 +28,8 @@ pub struct Stratagem;
 impl Hooks<CardUid> for Stratagem {}
 
 impl CardBehavior for Stratagem {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        crate::helpers_cards_shared::apply_self(cx, me, PowerId::StratagemPower, Dec::ONE)?;
+        Ok(())
     }
 }

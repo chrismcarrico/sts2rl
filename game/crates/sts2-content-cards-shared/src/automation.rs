@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Automation` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Automation.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -30,7 +30,9 @@ pub struct Automation;
 impl Hooks<CardUid> for Automation {}
 
 impl CardBehavior for Automation {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let amount = Dec::from_i32(cx.card(me).var_int(Var::Energy));
+        crate::helpers_cards_shared::apply_self(cx, me, PowerId::AutomationPower, amount)?;
+        Ok(())
     }
 }

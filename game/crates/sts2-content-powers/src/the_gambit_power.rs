@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TheGambitPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/TheGambitPower.cs`
 //
 // Hooks overridden in C#: AfterDamageReceived
@@ -25,10 +25,15 @@ use sts2_core::prelude::*;
 
 pub struct TheGambitPower;
 
-impl Hooks<PowerRef> for TheGambitPower {}
-
-impl PowerBehavior for TheGambitPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for TheGambitPower {
+    fn after_damage_received(&self, cx: &mut Cx, me: PowerRef, target: CreatureId, result: &DamageResult, props: ValueProp,
+                             _dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
+        if target == me.owner && props.is_powered_attack() && result.unblocked_damage > 0 {
+            PowerCmd::remove(cx, me)?;
+            CreatureCmd::kill(cx, me.owner, false)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for TheGambitPower {}

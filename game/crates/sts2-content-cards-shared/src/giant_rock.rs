@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `GiantRock` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/GiantRock.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -32,7 +32,8 @@ pub struct GiantRock;
 impl Hooks<CardUid> for GiantRock {}
 
 impl CardBehavior for GiantRock {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        crate::helpers_cards_shared::attack_target(cx, me, play)?;
+        Ok(())
     }
 }

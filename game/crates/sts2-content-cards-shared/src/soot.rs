@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Soot` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Soot.cs`
 //
 // Other overrides: CanBeGeneratedInCombat, MaxUpgradeLevel, CanonicalKeywords
@@ -20,10 +20,7 @@ use sts2_core::prelude::*;
 
 pub struct Soot;
 
+// No behaviour: Unplayable (table-driven keyword).
 impl Hooks<CardUid> for Soot {}
 
-impl CardBehavior for Soot {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+impl CardBehavior for Soot {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PanachePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/PanachePower.cs`
 //
 // Hooks overridden in C#: AfterCardPlayed, AfterSideTurnEnd
@@ -58,12 +58,54 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+/// `_baseCardsLeft`
+const BASE_CARDS_LEFT: i32 = 5;
+/// `Data.alreadyApplied`
+pub const ALREADY_APPLIED: usize = 0;
+/// `DynamicVars["CardsLeft"].BaseValue` of this instance, as a delta over the canonical 5.
+pub const CARDS_LEFT_DELTA: usize = 1;
+
+fn cards_left(g: &Game, me: PowerRef) -> i32 {
+    g.power_var(PowerId::PanachePower, Var::CardsLeft).trunc_i32() + g.power(me).data[CARDS_LEFT_DELTA]
+}
+
+/// `DynamicVars["CardsLeft"].BaseValue = 5m`
+fn reset_cards_left(g: &mut Game, me: PowerRef) {
+    let base = g.power_var(PowerId::PanachePower, Var::CardsLeft).trunc_i32();
+    g.power_mut(me).data[CARDS_LEFT_DELTA] = BASE_CARDS_LEFT - base;
+}
+
 pub struct PanachePower;
 
-impl Hooks<PowerRef> for PanachePower {}
+hooks! { impl Hooks<PowerRef> for PanachePower {
+    fn after_card_played(&self, cx: &mut Cx, me: PowerRef, _play: &CardPlay) -> R {
+        // `cardPlay.Card.Owner != Owner.Player`
+        if !cx.creature(me.owner).is_player {
+            return Ok(());
+        }
+        if cx.power(me).data[ALREADY_APPLIED] != 0 {
+            cx.power_mut(me).data[CARDS_LEFT_DELTA] -= 1;
+            if cards_left(cx.g, me) <= 0 {
+                let enemies = cx.hittable_enemies();
+                let amount = Dec::from_i32(cx.power(me).amount);
+                CreatureCmd::damage(cx, &enemies, amount, ValueProp::UNPOWERED, Some(me.owner), None)?;
+                reset_cards_left(cx.g, me);
+            }
+        }
+        cx.power_mut(me).data[ALREADY_APPLIED] = 1;
+        Ok(())
+    }
+    fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if !participants.contains(&me.owner) {
+            return Ok(());
+        }
+        reset_cards_left(cx.g, me);
+        Ok(())
+    }
+}}
 
 impl PowerBehavior for PanachePower {
-    fn ported(&self) -> bool {
-        false
+    fn display_amount(&self, g: &Game, me: PowerRef) -> i32 {
+        cards_left(g, me)
     }
 }

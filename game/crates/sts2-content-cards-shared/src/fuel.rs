@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Fuel` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Fuel.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -36,7 +36,9 @@ pub struct Fuel;
 impl Hooks<CardUid> for Fuel {}
 
 impl CardBehavior for Fuel {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        PlayerCmd::gain_energy(cx, cx.card(me).var(Var::Energy))?;
+        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `AutomationPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/AutomationPower.cs`
 //
 // Hooks overridden in C#: AfterCardDrawn
@@ -43,12 +43,34 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+/// `_baseCardsLeft`
+const BASE_CARDS_LEFT: i32 = 10;
+/// `Data.cardsLeft`, as a delta over its initial value 10.
+pub const CARDS_LEFT_DELTA: usize = 0;
+
+fn cards_left(g: &Game, me: PowerRef) -> i32 {
+    BASE_CARDS_LEFT + g.power(me).data[CARDS_LEFT_DELTA]
+}
+
 pub struct AutomationPower;
 
-impl Hooks<PowerRef> for AutomationPower {}
+hooks! { impl Hooks<PowerRef> for AutomationPower {
+    fn after_card_drawn(&self, cx: &mut Cx, me: PowerRef, _card: CardUid, _from_hand_draw: bool) -> R {
+        // `card.Owner == Owner.Player`
+        if cx.creature(me.owner).is_player {
+            cx.power_mut(me).data[CARDS_LEFT_DELTA] -= 1;
+            if cards_left(cx.g, me) <= 0 {
+                let amount = Dec::from_i32(cx.power(me).amount);
+                PlayerCmd::gain_energy(cx, amount)?;
+                cx.power_mut(me).data[CARDS_LEFT_DELTA] = 0;
+            }
+        }
+        Ok(())
+    }
+}}
 
 impl PowerBehavior for AutomationPower {
-    fn ported(&self) -> bool {
-        false
+    fn display_amount(&self, g: &Game, me: PowerRef) -> i32 {
+        cards_left(g, me)
     }
 }

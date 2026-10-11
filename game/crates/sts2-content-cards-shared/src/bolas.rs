@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Bolas` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Bolas.cs`
 //
 // Hooks overridden in C#: BeforeHandDraw
@@ -43,10 +43,22 @@ use sts2_core::prelude::*;
 
 pub struct Bolas;
 
-impl Hooks<CardUid> for Bolas {}
+hooks! { impl Hooks<CardUid> for Bolas {
+    fn before_hand_draw(&self, cx: &mut Cx, me: CardUid) -> R {
+        let played_last_turn = {
+            let g: &Game = cx.g;
+            g.card_plays_finished().any(|(e, p)| e.happened_last_player_turn(g) && p.card == me)
+        };
+        if played_last_turn && cx.card(me).pile != PileType::Hand {
+            CardPileCmd::add_to(cx, me, PileType::Hand)?;
+        }
+        Ok(())
+    }
+}}
 
 impl CardBehavior for Bolas {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        crate::helpers_cards_shared::attack_target(cx, me, play)?;
+        Ok(())
     }
 }

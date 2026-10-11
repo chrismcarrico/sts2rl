@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Fisticuffs` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Fisticuffs.cs`
 //
 // Other overrides: GainsBlock, OnPlay, OnUpgrade
@@ -34,7 +34,11 @@ pub struct Fisticuffs;
 impl Hooks<CardUid> for Fisticuffs {}
 
 impl CardBehavior for Fisticuffs {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let attack_command = crate::helpers_cards_shared::attack_target(cx, me, play)?;
+        let sum: i32 = attack_command.all_results().map(|r| r.total_damage() + r.overkill_damage).sum();
+        let p = cx.player_creature();
+        CreatureCmd::gain_block(cx, p, Dec::from_i32(sum), ValueProp::MOVE, Some(play))?;
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CuriousPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/CuriousPower.cs`
 //
 // Hooks overridden in C#: TryModifyEnergyCostInCombat
@@ -38,10 +38,23 @@ use sts2_core::prelude::*;
 
 pub struct CuriousPower;
 
-impl Hooks<PowerRef> for CuriousPower {}
-
-impl PowerBehavior for CuriousPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for CuriousPower {
+    fn try_modify_energy_cost_in_combat(&self, g: &Game, me: PowerRef, card: CardUid, original_cost: Dec) -> Option<Dec> {
+        if g.player_creature() != me.owner {
+            return None;
+        }
+        if g.card(card).ty() != CardType::Power {
+            return None;
+        }
+        if original_cost <= Dec::ZERO {
+            return None;
+        }
+        let mut modified_cost = original_cost - Dec::from_i32(g.power(me).amount);
+        if modified_cost < Dec::ZERO {
+            modified_cost = Dec::ZERO;
+        }
+        Some(modified_cost)
     }
-}
+}}
+
+impl PowerBehavior for CuriousPower {}

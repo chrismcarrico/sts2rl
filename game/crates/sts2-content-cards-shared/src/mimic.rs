@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Mimic` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Mimic.cs`
 //
 // Other overrides: MultiplayerConstraint, CanonicalKeywords, GainsBlock, OnPlay, OnUpgrade
@@ -37,8 +37,17 @@ pub struct Mimic;
 
 impl Hooks<CardUid> for Mimic {}
 
+// Multiplayer only (`MultiplayerConstraint`): cannot appear in single player; ported literally.
 impl CardBehavior for Mimic {
-    fn ported(&self) -> bool {
-        false
+    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, target: Option<CreatureId>) -> Dec {
+        Dec::from_i32(target.map_or(0, |t| g.creature(t).block))
+    }
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        let amount = vars::calculate(cx.g, me, Var::CalculatedBlock, Some(target));
+        let props = cx.card(me).var_def(Var::CalculatedBlock).props;
+        let p = cx.player_creature();
+        CreatureCmd::gain_block(cx, p, amount, props, Some(play))?;
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Void` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Void.cs`
 //
 // Hooks overridden in C#: AfterCardDrawn
@@ -33,10 +33,14 @@ use sts2_core::prelude::*;
 
 pub struct Void;
 
-impl Hooks<CardUid> for Void {}
-
-impl CardBehavior for Void {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<CardUid> for Void {
+    fn after_card_drawn(&self, cx: &mut Cx, me: CardUid, card: CardUid, _from_hand_draw: bool) -> R {
+        if card == me {
+            let amount = Dec::from_i32(cx.card(me).var_int(Var::Energy));
+            PlayerCmd::lose_energy(cx, amount)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl CardBehavior for Void {}

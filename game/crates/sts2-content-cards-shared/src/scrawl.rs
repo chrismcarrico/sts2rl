@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Scrawl` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Scrawl.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -30,7 +30,9 @@ pub struct Scrawl;
 impl Hooks<CardUid> for Scrawl {}
 
 impl CardBehavior for Scrawl {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, _me: CardUid, _play: &CardPlay) -> R {
+        let num = crate::helpers_cards_shared::free_hand_slots(cx.g);
+        CardPileCmd::draw(cx, Dec::from_i32(num), false)?;
+        Ok(())
     }
 }

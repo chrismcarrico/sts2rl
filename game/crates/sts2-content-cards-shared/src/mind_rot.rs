@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MindRot` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/MindRot.cs`
 //
 // Other overrides: CanBeGeneratedInCombat, MaxUpgradeLevel
@@ -26,8 +26,12 @@ pub struct MindRot;
 
 impl Hooks<CardUid> for MindRot {}
 
-impl CardBehavior for MindRot {
-    fn ported(&self) -> bool {
-        false
-    }
+// No `OnPlay`: the card is only offered by `KnowledgeDemon` (`KnowledgeDemon.IChoosable`).
+impl CardBehavior for MindRot {}
+
+/// `OnChosen()` (`KnowledgeDemon.IChoosable`); see `port/core_requests/cards-shared.md` (`ichoosable-on-chosen`).
+pub fn on_chosen(cx: &mut Cx, me: CardUid) -> R {
+    let amount = Dec::from_i32(cx.card(me).var_int(Var::MindRotPower));
+    crate::helpers_cards_shared::apply_self(cx, me, PowerId::MindRotPower, amount)?;
+    Ok(())
 }

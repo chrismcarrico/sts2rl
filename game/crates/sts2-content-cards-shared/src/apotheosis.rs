@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Apotheosis` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Apotheosis.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -40,7 +40,12 @@ pub struct Apotheosis;
 impl Hooks<CardUid> for Apotheosis {}
 
 impl CardBehavior for Apotheosis {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        for all_card in crate::helpers_cards_shared::all_cards(cx.g) {
+            if all_card != me && cx.card(all_card).is_upgradable() {
+                CardCmd::upgrade(cx.g, all_card);
+            }
+        }
+        Ok(())
     }
 }

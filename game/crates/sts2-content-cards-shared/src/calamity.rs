@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Calamity` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Calamity.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -28,7 +28,8 @@ pub struct Calamity;
 impl Hooks<CardUid> for Calamity {}
 
 impl CardBehavior for Calamity {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        crate::helpers_cards_shared::apply_self(cx, me, PowerId::CalamityPower, Dec::ONE)?;
+        Ok(())
     }
 }

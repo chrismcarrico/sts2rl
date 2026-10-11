@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Decay` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Decay.cs`
 //
 // Other overrides: MaxUpgradeLevel, CanonicalKeywords, HasTurnEndInHandEffect, OnTurnEndInHand
@@ -28,7 +28,7 @@ pub struct Decay;
 impl Hooks<CardUid> for Decay {}
 
 impl CardBehavior for Decay {
-    fn ported(&self) -> bool {
-        false
+    fn on_turn_end_in_hand(&self, cx: &mut Cx, me: CardUid) -> R {
+        crate::helpers_cards_shared::damage_self_var(cx, me, Var::Damage)
     }
 }

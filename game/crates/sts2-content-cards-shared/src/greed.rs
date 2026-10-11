@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Greed` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Greed.cs`
 //
 // Other overrides: MaxUpgradeLevel, CanBeGeneratedByModifiers, CanonicalKeywords
@@ -24,10 +24,7 @@ use sts2_core::prelude::*;
 
 pub struct Greed;
 
+// No behaviour: Eternal, Unplayable (table-driven keywords).
 impl Hooks<CardUid> for Greed {}
 
-impl CardBehavior for Greed {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+impl CardBehavior for Greed {}

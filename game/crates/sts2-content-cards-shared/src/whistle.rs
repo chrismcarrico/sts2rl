@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Whistle` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Whistle.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -35,7 +35,9 @@ pub struct Whistle;
 impl Hooks<CardUid> for Whistle {}
 
 impl CardBehavior for Whistle {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        crate::helpers_cards_shared::attack_target(cx, me, play)?;
+        CreatureCmd::stun(cx, target, None)
     }
 }

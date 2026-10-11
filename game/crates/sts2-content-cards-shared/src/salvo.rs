@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Salvo` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Salvo.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -34,7 +34,9 @@ pub struct Salvo;
 impl Hooks<CardUid> for Salvo {}
 
 impl CardBehavior for Salvo {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        crate::helpers_cards_shared::attack_target(cx, me, play)?;
+        crate::helpers_cards_shared::apply_self(cx, me, PowerId::RetainHandPower, Dec::ONE)?;
+        Ok(())
     }
 }

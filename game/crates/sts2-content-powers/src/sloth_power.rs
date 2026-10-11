@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SlothPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/SlothPower.cs`
 //
 // Hooks overridden in C#: ShouldPlay, BeforeCardPlayed, BeforeSideTurnStart
@@ -44,12 +44,37 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+/// `_cardsPlayedThisTurn`
+pub const CARDS_PLAYED_THIS_TURN: usize = 0;
+
 pub struct SlothPower;
 
-impl Hooks<PowerRef> for SlothPower {}
+hooks! { impl Hooks<PowerRef> for SlothPower {
+    fn should_play(&self, g: &Game, me: PowerRef, _card: CardUid, _auto_play_type: AutoPlayType) -> bool {
+        if g.player_creature() != me.owner {
+            return true;
+        }
+        g.power(me).data[CARDS_PLAYED_THIS_TURN] < g.power(me).amount
+    }
+    fn before_card_played(&self, cx: &mut Cx, me: PowerRef, _play: &CardPlay) -> R {
+        // `cardPlay.Card.Owner != Owner.Player`
+        if !cx.creature(me.owner).is_player {
+            return Ok(());
+        }
+        cx.power_mut(me).data[CARDS_PLAYED_THIS_TURN] += 1;
+        Ok(())
+    }
+    fn before_side_turn_start(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if !participants.contains(&me.owner) {
+            return Ok(());
+        }
+        cx.power_mut(me).data[CARDS_PLAYED_THIS_TURN] = 0;
+        Ok(())
+    }
+}}
 
 impl PowerBehavior for SlothPower {
-    fn ported(&self) -> bool {
-        false
+    fn display_amount(&self, g: &Game, me: PowerRef) -> i32 {
+        g.power(me).data[CARDS_PLAYED_THIS_TURN]
     }
 }

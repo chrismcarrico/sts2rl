@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Wither` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Wither.cs`
 //
 // Other overrides: MaxUpgradeLevel, CanonicalKeywords, HasTurnEndInHandEffect, ExtraRunAssetPaths, OnTurnEndInHand
@@ -56,10 +56,21 @@ use sts2_core::prelude::*;
 
 pub struct Wither;
 
+/// `_fakeUpgradeLevel` (only shown in the title).
+pub const FAKE_UPGRADE_LEVEL: usize = 0;
+
 impl Hooks<CardUid> for Wither {}
 
 impl CardBehavior for Wither {
-    fn ported(&self) -> bool {
-        false
+    fn on_turn_end_in_hand(&self, cx: &mut Cx, me: CardUid) -> R {
+        crate::helpers_cards_shared::damage_self_var(cx, me, Var::Damage)
     }
+}
+
+/// `FakeUpgrade()`: called by the class that creates the card; callers in other crates do the same
+/// two writes directly (`state[FAKE_UPGRADE_LEVEL] += 1`, `Damage += 3`).
+pub fn fake_upgrade(g: &mut Game, me: CardUid) {
+    let c = g.card_mut(me);
+    c.state[FAKE_UPGRADE_LEVEL] += 1;
+    c.add_var(Var::Damage, dec!(3));
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SecretWeapon` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/SecretWeapon.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -33,7 +33,12 @@ pub struct SecretWeapon;
 impl Hooks<CardUid> for SecretWeapon {}
 
 impl CardBehavior for SecretWeapon {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, _me: CardUid, _play: &CardPlay) -> R {
+        let filter = |g: &Game, c: CardUid| g.card(c).ty() == CardType::Attack;
+        let card_model = CardSelectCmd::from_combat_pile(cx, PileType::Draw, Prefs::source(1), Some(&filter))?.first().copied();
+        if let Some(c) = card_model {
+            CardPileCmd::add_to(cx, c, PileType::Hand)?;
+        }
+        Ok(())
     }
 }

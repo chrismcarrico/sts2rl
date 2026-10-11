@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `GangUp` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/GangUp.cs`
 //
 // Other overrides: MultiplayerConstraint, OnPlay, OnUpgrade
@@ -37,8 +37,28 @@ pub struct GangUp;
 
 impl Hooks<CardUid> for GangUp {}
 
+// Multiplayer only (`MultiplayerConstraint`): cannot appear in single player; ported literally.
 impl CardBehavior for GangUp {
-    fn ported(&self) -> bool {
-        false
+    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, target: Option<CreatureId>) -> Dec {
+        let owner = g.player_creature();
+        let n = g
+            .history()
+            .iter()
+            .filter(|e| match &e.kind {
+                HistoryKind::DamageReceived { result, dealer, .. } => {
+                    Some(result.receiver) == target
+                        && result.props.is_powered_attack()
+                        && e.happened_this_turn(g)
+                        && dealer.is_some_and(|d| d != owner && g.creature(d).side == g.creature(owner).side)
+                }
+                _ => false,
+            })
+            .count();
+        Dec::from_i32(n as i32)
+    }
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack_calculated(me, Var::CalculatedDamage).from_card(me).targeting(cx.g, target).execute(cx)?;
+        Ok(())
     }
 }

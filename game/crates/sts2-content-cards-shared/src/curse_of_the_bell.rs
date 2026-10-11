@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CurseOfTheBell` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/CurseOfTheBell.cs`
 //
 // Other overrides: CanBeGeneratedByModifiers, MaxUpgradeLevel, CanonicalKeywords
@@ -24,10 +24,7 @@ use sts2_core::prelude::*;
 
 pub struct CurseOfTheBell;
 
+// No behaviour: Eternal, Unplayable (table-driven keywords).
 impl Hooks<CardUid> for CurseOfTheBell {}
 
-impl CardBehavior for CurseOfTheBell {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+impl CardBehavior for CurseOfTheBell {}

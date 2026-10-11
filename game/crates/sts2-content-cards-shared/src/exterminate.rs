@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Exterminate` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Exterminate.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -36,7 +36,12 @@ pub struct Exterminate;
 impl Hooks<CardUid> for Exterminate {}
 
 impl CardBehavior for Exterminate {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let (damage, repeat) = {
+            let c = cx.card(me);
+            (c.var(Var::Damage), c.var_int(Var::Repeat))
+        };
+        DamageCmd::attack(damage).with_hit_count(repeat).from_card(me).targeting_all_opponents(cx.g).execute(cx)?;
+        Ok(())
     }
 }

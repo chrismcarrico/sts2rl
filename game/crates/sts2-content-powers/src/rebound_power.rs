@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ReboundPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/ReboundPower.cs`
 //
 // Hooks overridden in C#: ModifyCardPlayResultPileTypeAndPosition, AfterModifyingCardPlayResultPileOrPosition, AfterSideTurnEnd
@@ -43,10 +43,29 @@ use sts2_core::prelude::*;
 
 pub struct ReboundPower;
 
-impl Hooks<PowerRef> for ReboundPower {}
-
-impl PowerBehavior for ReboundPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for ReboundPower {
+    fn modify_card_play_result_pile_type_and_position(&self, g: &Game, me: PowerRef, _card: CardUid, _is_auto_play: bool,
+                                                      _resources: &ResourceInfo, pile: PileType, position: CardPilePosition) -> (PileType, CardPilePosition) {
+        if g.player_creature() != me.owner {
+            return (pile, position);
+        }
+        if pile != PileType::Discard {
+            return (pile, position);
+        }
+        (PileType::Draw, CardPilePosition::Top)
     }
-}
+    fn after_modifying_card_play_result_pile_or_position(&self, cx: &mut Cx, me: PowerRef, _card: CardUid, _pile: PileType, _position: CardPilePosition) -> R {
+        if cx.player_creature() == me.owner {
+            PowerCmd::decrement(cx, me)?;
+        }
+        Ok(())
+    }
+    fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) {
+            PowerCmd::remove(cx, me)?;
+        }
+        Ok(())
+    }
+}}
+
+impl PowerBehavior for ReboundPower {}

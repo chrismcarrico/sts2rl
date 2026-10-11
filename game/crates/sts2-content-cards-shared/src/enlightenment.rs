@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Enlightenment` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Enlightenment.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay
@@ -36,7 +36,15 @@ pub struct Enlightenment;
 impl Hooks<CardUid> for Enlightenment {}
 
 impl CardBehavior for Enlightenment {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let upgraded = cx.card(me).is_upgraded();
+        for card in cx.combat().hand.clone() {
+            if upgraded {
+                cx.card_mut(card).cost.set_this_combat(1, true);
+            } else {
+                cx.card_mut(card).cost.set_this_turn_or_until_played(1, true);
+            }
+        }
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FeedingFrenzy` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/FeedingFrenzy.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -32,7 +32,9 @@ pub struct FeedingFrenzy;
 impl Hooks<CardUid> for FeedingFrenzy {}
 
 impl CardBehavior for FeedingFrenzy {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let base_value = cx.card(me).var(Var::StrengthPower);
+        crate::helpers_cards_shared::apply_self(cx, me, PowerId::FeedingFrenzyPower, base_value)?;
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Clash` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Clash.cs`
 //
 // Other overrides: VisualCardPool, IsPlayable, ShouldGlowGoldInternal, OnPlay, OnUpgrade
@@ -35,7 +35,11 @@ pub struct Clash;
 impl Hooks<CardUid> for Clash {}
 
 impl CardBehavior for Clash {
-    fn ported(&self) -> bool {
-        false
+    fn is_playable(&self, g: &Game, _me: CardUid) -> bool {
+        g.combat().hand.iter().all(|&c| g.card(c).ty() == CardType::Attack)
+    }
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        crate::helpers_cards_shared::attack_target(cx, me, play)?;
+        Ok(())
     }
 }

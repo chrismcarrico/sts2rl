@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Guilty` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Guilty.cs`
 //
 // Hooks overridden in C#: AfterCombatEnd
@@ -50,10 +50,27 @@ use sts2_core::prelude::*;
 
 pub struct Guilty;
 
-impl Hooks<CardUid> for Guilty {}
+/// `maxCombats`
+pub const MAX_COMBATS: i32 = 5;
+/// `_combatsSeen` (`[SavedProperty] CombatsSeen`); the setter also writes `DynamicVars["Combats"]`.
+pub const COMBATS_SEEN: usize = 0;
 
-impl CardBehavior for Guilty {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<CardUid> for Guilty {
+    fn after_combat_end(&self, cx: &mut Cx, me: CardUid, _room: &RoomInfo) -> R {
+        if cx.card(me).pile == PileType::Deck {
+            let seen = {
+                let c = cx.card_mut(me);
+                c.state[COMBATS_SEEN] += 1;
+                let seen = c.state[COMBATS_SEEN];
+                c.set_var(Var::Combats, Dec::from_i32(MAX_COMBATS - seen));
+                seen
+            };
+            if seen >= MAX_COMBATS && cx.card(me).pile == PileType::Deck {
+                CardPileCmd::remove_from_deck(cx, &[me])?;
+            }
+        }
+        Ok(())
     }
-}
+}}
+
+impl CardBehavior for Guilty {}

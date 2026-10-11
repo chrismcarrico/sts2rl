@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Debris` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Debris.cs`
 //
 // Other overrides: MaxUpgradeLevel, CanonicalKeywords, OnPlay
@@ -26,7 +26,8 @@ pub struct Debris;
 impl Hooks<CardUid> for Debris {}
 
 impl CardBehavior for Debris {
-    fn ported(&self) -> bool {
-        false
+    /// `OnPlay` does nothing (the card only exhausts).
+    fn on_play(&self, _cx: &mut Cx, _me: CardUid, _play: &CardPlay) -> R {
+        Ok(())
     }
 }

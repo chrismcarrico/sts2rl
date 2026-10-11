@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `UltimateDefend` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/UltimateDefend.cs`
 //
 // Other overrides: GainsBlock, CanonicalTags, OnUpgrade, OnPlay
@@ -31,7 +31,9 @@ pub struct UltimateDefend;
 impl Hooks<CardUid> for UltimateDefend {}
 
 impl CardBehavior for UltimateDefend {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let p = cx.player_creature();
+        CreatureCmd::gain_block_var(cx, p, me, Var::Block, Some(play))?;
+        Ok(())
     }
 }

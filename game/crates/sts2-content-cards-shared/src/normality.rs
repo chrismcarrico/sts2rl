@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Normality` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Normality.cs`
 //
 // Hooks overridden in C#: ShouldPlay
@@ -44,10 +44,32 @@ use sts2_core::prelude::*;
 
 pub struct Normality;
 
-impl Hooks<CardUid> for Normality {}
+/// `_numOfCardsPerTurn`
+const NUM_OF_CARDS_PER_TURN: i32 = 3;
+
+/// `CardsPlayedThisTurn`
+fn cards_played_this_turn(g: &Game) -> i32 {
+    g.card_plays_started().filter(|(e, _)| e.happened_this_turn(g)).count() as i32
+}
+
+/// `ShouldPreventCardPlay`
+fn should_prevent_card_play(g: &Game) -> bool {
+    cards_played_this_turn(g) >= NUM_OF_CARDS_PER_TURN
+}
+
+hooks! { impl Hooks<CardUid> for Normality {
+    fn should_play(&self, g: &Game, me: CardUid, _card: CardUid, _auto_play_type: AutoPlayType) -> bool {
+        // `card.Owner != Owner`: always the same player.
+        if g.card(me).pile != PileType::Hand {
+            return true;
+        }
+        !should_prevent_card_play(g)
+    }
+}}
 
 impl CardBehavior for Normality {
-    fn ported(&self) -> bool {
-        false
+    /// `CalculatedCards` (description only): `3 - min(3, CardsPlayedThisTurn)`.
+    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        Dec::from_i32(NUM_OF_CARDS_PER_TURN.min(cards_played_this_turn(g)))
     }
 }

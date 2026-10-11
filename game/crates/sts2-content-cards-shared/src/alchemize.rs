@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Alchemize` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Alchemize.cs`
 //
 // Other overrides: CanBeGeneratedInCombat, CanonicalKeywords, OnPlay, OnUpgrade
@@ -31,7 +31,11 @@ pub struct Alchemize;
 impl Hooks<CardUid> for Alchemize {}
 
 impl CardBehavior for Alchemize {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, _me: CardUid, _play: &CardPlay) -> R {
+        let potion = run::with_rng(cx.g, RngSel::Run(Stream::CombatPotionGeneration), |g, r| relic_bag::create_random_potion_in_combat(g, r, &[]));
+        // `.ToMutable()` on a null potion throws in C#.
+        let potion = potion.expect("PotionFactory.CreateRandomPotionInCombat");
+        PotionCmd::try_to_procure(cx, potion)?;
+        Ok(())
     }
 }

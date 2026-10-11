@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Stack` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Stack.cs`
 //
 // Other overrides: VisualCardPool, GainsBlock, OnPlay, OnUpgrade
@@ -36,7 +36,14 @@ pub struct Stack;
 impl Hooks<CardUid> for Stack {}
 
 impl CardBehavior for Stack {
-    fn ported(&self) -> bool {
-        false
+    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        Dec::from_i32(g.combat().discard.len() as i32)
+    }
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let amount = vars::calculate(cx.g, me, Var::CalculatedBlock, play.target);
+        let props = cx.card(me).var_def(Var::CalculatedBlock).props;
+        let p = cx.player_creature();
+        CreatureCmd::gain_block(cx, p, amount, props, Some(play))?;
+        Ok(())
     }
 }

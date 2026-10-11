@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DramaticEntrance` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/DramaticEntrance.cs`
 //
 // Other overrides: ExtraRunAssetPaths, CanonicalKeywords, OnUpgrade, OnPlay
@@ -40,7 +40,8 @@ pub struct DramaticEntrance;
 impl Hooks<CardUid> for DramaticEntrance {}
 
 impl CardBehavior for DramaticEntrance {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting_all_opponents(cx.g).execute(cx)?;
+        Ok(())
     }
 }

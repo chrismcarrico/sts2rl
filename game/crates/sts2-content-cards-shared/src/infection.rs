@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Infection` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Infection.cs`
 //
 // Other overrides: MaxUpgradeLevel, HasBuiltInOverlay, CanonicalKeywords, HasTurnEndInHandEffect, OnTurnEndInHand
@@ -35,7 +35,7 @@ pub struct Infection;
 impl Hooks<CardUid> for Infection {}
 
 impl CardBehavior for Infection {
-    fn ported(&self) -> bool {
-        false
+    fn on_turn_end_in_hand(&self, cx: &mut Cx, me: CardUid) -> R {
+        crate::helpers_cards_shared::damage_self_var(cx, me, Var::Damage)
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SovereignBlade` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/SovereignBlade.cs`
 //
 // Hooks overridden in C#: AfterCardChangedPiles
@@ -212,10 +212,78 @@ use sts2_core::prelude::*;
 
 pub struct SovereignBlade;
 
+/// `_baseDamage`
+const BASE_DAMAGE: i32 = 10;
+/// Whether `_currentDamage` has been written (`AddDamage` ran); until then it is its initialiser, 10.
+/// The value itself is the card's `dec_state`.
+pub const HAS_CURRENT_DAMAGE: usize = 0;
+
+/// `HasSeekingEdge`
+fn has_seeking_edge(g: &Game) -> bool {
+    g.in_combat() && g.has_power(g.player_creature(), PowerId::SeekingEdgePower)
+}
+
+/// `GetOwnerParryAmount(card)`
+fn get_owner_parry_amount(g: &Game, card: CardUid) -> Dec {
+    if !g.card(card).pile.is_combat_pile() {
+        return Dec::ZERO;
+    }
+    Dec::from_i32(g.power_amount(g.player_creature(), PowerId::ParryPower))
+}
+
+// DROPPED(AfterCardChangedPiles): only plays the forge VFX and removes the blade's VFX node.
+// DROPPED: `CreatedThroughForge` (read only by that hook), `AfterCloned` (resets it),
+// `AfterTransformedFrom`, `GetVfxNode`, `RemoveSovereignBladeNode` (presentation).
+// `SetRepeats` has no callers, so `_currentRepeats` is always its initialiser 1: the table-driven
+// downgrade already restores `Repeat` to 1.
 impl Hooks<CardUid> for SovereignBlade {}
 
 impl CardBehavior for SovereignBlade {
-    fn ported(&self) -> bool {
-        false
+    fn target_type(&self, g: &Game, _me: CardUid) -> TargetType {
+        if !has_seeking_edge(g) {
+            return TargetType::AnyEnemy;
+        }
+        TargetType::AllEnemies
     }
+    fn gains_block(&self, g: &Game, me: CardUid) -> bool {
+        get_owner_parry_amount(g, me) > Dec::ZERO
+    }
+    fn calc_multiplier(&self, g: &Game, me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        get_owner_parry_amount(g, me)
+    }
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let (damage, repeat) = {
+            let c = cx.card(me);
+            (c.var(Var::Damage), c.var_int(Var::Repeat))
+        };
+        let mut attack_command = DamageCmd::attack(damage).from_card(me).with_hit_count(repeat);
+        if has_seeking_edge(cx.g) {
+            attack_command = attack_command.targeting_all_opponents(cx.g);
+        } else {
+            let target = play.target.expect("cardPlay.Target");
+            attack_command = attack_command.targeting(cx.g, target);
+        }
+        attack_command.execute(cx)?;
+        if get_owner_parry_amount(cx.g, me) > Dec::ZERO {
+            let amount = vars::calculate(cx.g, me, Var::CalculatedBlock, play.target);
+            let props = cx.card(me).var_def(Var::CalculatedBlock).props;
+            let p = cx.player_creature();
+            CreatureCmd::gain_block(cx, p, amount, props, Some(play))?;
+        }
+        Ok(())
+    }
+    fn after_downgraded(&self, g: &mut Game, me: CardUid) {
+        let c = g.card_mut(me);
+        let current_damage = if c.state[HAS_CURRENT_DAMAGE] != 0 { c.dec_state } else { Dec::from_i32(BASE_DAMAGE) };
+        c.set_var(Var::Damage, current_damage);
+    }
+    /// `AddDamage(amount)` + `AfterForged()` (the latter only raises a UI event).
+    fn on_forged(&self, g: &mut Game, me: CardUid, amount: Dec) {
+        let c = g.card_mut(me);
+        c.add_var(Var::Damage, amount);
+        c.dec_state = c.var(Var::Damage);
+        c.state[HAS_CURRENT_DAMAGE] = 1;
+    }
+    /// `CreatedThroughForge = true`: presentation only (see above).
+    fn on_created_through_forge(&self, _g: &mut Game, _me: CardUid) {}
 }

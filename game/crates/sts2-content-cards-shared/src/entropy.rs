@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Entropy` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Entropy.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -30,7 +30,9 @@ pub struct Entropy;
 impl Hooks<CardUid> for Entropy {}
 
 impl CardBehavior for Entropy {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let amount = Dec::from_i32(cx.card(me).var_int(Var::Cards));
+        crate::helpers_cards_shared::apply_self(cx, me, PowerId::EntropyPower, amount)?;
+        Ok(())
     }
 }

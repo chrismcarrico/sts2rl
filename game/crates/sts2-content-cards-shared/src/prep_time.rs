@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PrepTime` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/PrepTime.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -30,7 +30,9 @@ pub struct PrepTime;
 impl Hooks<CardUid> for PrepTime {}
 
 impl CardBehavior for PrepTime {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let amount = cx.card(me).var(Var::PrepTimePower);
+        crate::helpers_cards_shared::apply_self(cx, me, PowerId::PrepTimePower, amount)?;
+        Ok(())
     }
 }

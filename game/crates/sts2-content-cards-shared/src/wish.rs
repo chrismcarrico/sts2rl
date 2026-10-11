@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Wish` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Wish.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -33,7 +33,11 @@ pub struct Wish;
 impl Hooks<CardUid> for Wish {}
 
 impl CardBehavior for Wish {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, _me: CardUid, _play: &CardPlay) -> R {
+        let card_model = CardSelectCmd::from_combat_pile(cx, PileType::Draw, Prefs::source(1), None)?.first().copied();
+        if let Some(c) = card_model {
+            CardPileCmd::add_to(cx, c, PileType::Hand)?;
+        }
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: blocked
 //! `MadScience` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/MadScience.cs`
 //
 // Other overrides: PortraitPath, BetaPortraitPath, AllPortraitPaths, Type, TargetType, GainsBlock, OnPlay, OnUpgrade, AddExtraArgsToDescription
@@ -245,10 +245,130 @@ use sts2_core::prelude::*;
 
 pub struct MadScience;
 
+/// `_tinkerTimeType` (`[SavedProperty] TinkerTimeType`): a `CardType` as its discriminant
+/// (`TYPE_ATTACK` / `TYPE_SKILL` / `TYPE_POWER`; 0 = `CardType.None`, the state of a card the
+/// `TinkerTime` event has not configured). The event writes this slot.
+pub const TINKER_TIME_TYPE: usize = 0;
+/// `_tinkerTimeRider` (`[SavedProperty] TinkerTimeRider`): a `TinkerTime.RiderEffect` discriminant.
+pub const TINKER_TIME_RIDER: usize = 1;
+
+pub const TYPE_ATTACK: i32 = CardType::Attack as i32;
+pub const TYPE_SKILL: i32 = CardType::Skill as i32;
+pub const TYPE_POWER: i32 = CardType::Power as i32;
+
+/// `TinkerTime.RiderEffect`
+pub const RIDER_NONE: i32 = 0;
+pub const RIDER_SAPPING: i32 = 1;
+pub const RIDER_VIOLENCE: i32 = 2;
+pub const RIDER_CHOKING: i32 = 3;
+pub const RIDER_ENERGIZED: i32 = 4;
+pub const RIDER_WISDOM: i32 = 5;
+pub const RIDER_CHAOS: i32 = 6;
+pub const RIDER_EXPERTISE: i32 = 7;
+pub const RIDER_CURIOUS: i32 = 8;
+pub const RIDER_IMPROVEMENT: i32 = 9;
+
 impl Hooks<CardUid> for MadScience {}
 
+// BLOCKED(core): card-dynamic-type. `Type => TinkerTimeType` cannot be expressed: `CardInst::ty()`
+// reads the table (Attack), so the engine and other classes see an Attack whatever the slot says.
+// DROPPED: `_mockedChaosCard` / `MockChaosCard` (test injection only), portrait paths,
+// `AddExtraArgsToDescription`.
 impl CardBehavior for MadScience {
     fn ported(&self) -> bool {
         false
     }
+    fn target_type(&self, g: &Game, me: CardUid) -> TargetType {
+        if g.card(me).state[TINKER_TIME_TYPE] != TYPE_ATTACK {
+            return TargetType::Self_;
+        }
+        TargetType::AnyEnemy
+    }
+    fn gains_block(&self, g: &Game, me: CardUid) -> bool {
+        g.card(me).state[TINKER_TIME_TYPE] == TYPE_SKILL
+    }
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        if card::target_type(cx.g, me) == TargetType::AnyEnemy && play.target.is_none() {
+            panic!("cardPlay.Target");
+        }
+        let ty = cx.card(me).state[TINKER_TIME_TYPE];
+        let rider = cx.card(me).state[TINKER_TIME_RIDER];
+        if ty == TYPE_ATTACK {
+            execute_attack(cx, me, play.target.expect("cardPlay.Target"), rider)?;
+        } else if ty == TYPE_SKILL {
+            // ExecuteSkill
+            let p = cx.player_creature();
+            CreatureCmd::gain_block_var(cx, p, me, Var::Block, Some(play))?;
+        } else if ty == TYPE_POWER {
+            execute_power(cx, me, rider)?;
+        } else {
+            panic!("ArgumentOutOfRangeException: Mad Science has no TinkerTimeType");
+        }
+        // `rider == Sapping || (uint)(rider - 3) <= 3u`: Sapping, Choking, Energized, Wisdom, Chaos.
+        if rider == RIDER_SAPPING || (RIDER_CHOKING..=RIDER_CHAOS).contains(&rider) {
+            execute_rider(cx, me, rider, play.target)?;
+        }
+        Ok(())
+    }
+}
+
+/// `ExecuteAttack(choiceContext, target)`
+fn execute_attack(cx: &mut Cx, me: CardUid, target: CreatureId, rider: i32) -> R {
+    let hits = if rider != RIDER_VIOLENCE { 1 } else { cx.card(me).var_int(Var::ViolenceHits) };
+    for _ in 0..hits {
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+    }
+    Ok(())
+}
+
+/// `ExecutePower(choiceContext)`
+fn execute_power(cx: &mut Cx, me: CardUid, rider: i32) -> R {
+    use crate::helpers_cards_shared::apply_self;
+    if rider == RIDER_EXPERTISE {
+        let (s, d) = (cx.card(me).var(Var::ExpertiseStrength), cx.card(me).var(Var::ExpertiseDexterity));
+        apply_self(cx, me, PowerId::StrengthPower, s)?;
+        apply_self(cx, me, PowerId::DexterityPower, d)?;
+    } else if rider == RIDER_CURIOUS {
+        let a = cx.card(me).var(Var::CuriousReduction);
+        apply_self(cx, me, PowerId::CuriousPower, a)?;
+    } else if rider == RIDER_IMPROVEMENT {
+        apply_self(cx, me, PowerId::ImprovementPower, Dec::ONE)?;
+    }
+    Ok(())
+}
+
+/// `ExecuteRider(rider, target, choiceContext)`
+fn execute_rider(cx: &mut Cx, me: CardUid, rider: i32, target: Option<CreatureId>) -> R {
+    let owner = cx.player_creature();
+    match rider {
+        RIDER_SAPPING => {
+            let target = target.expect("target");
+            let (w, v) = (cx.card(me).var(Var::SappingWeak), cx.card(me).var(Var::SappingVulnerable));
+            PowerCmd::apply(cx, PowerId::WeakPower, target, w, Some(owner), Some(me))?;
+            PowerCmd::apply(cx, PowerId::VulnerablePower, target, v, Some(owner), Some(me))?;
+        }
+        RIDER_CHOKING => {
+            let target = target.expect("target");
+            let a = cx.card(me).var(Var::ChokingDamage);
+            PowerCmd::apply(cx, PowerId::StranglePower, target, a, Some(owner), Some(me))?;
+        }
+        RIDER_ENERGIZED => {
+            let a = Dec::from_i32(cx.card(me).var_int(Var::EnergizedEnergy));
+            PlayerCmd::gain_energy(cx, a)?;
+        }
+        RIDER_WISDOM => {
+            let a = Dec::from_i32(cx.card(me).var_int(Var::WisdomCards));
+            CardPileCmd::draw(cx, a, false)?;
+        }
+        RIDER_CHAOS => {
+            let pool = CardFactory::character_cards(cx.g);
+            let card_model =
+                CardFactory::get_distinct_for_combat(cx.g, &pool, 1, Stream::CombatCardGeneration).first().copied().expect("Sequence contains no elements");
+            cx.card_mut(card_model).set_to_free_this_turn();
+            // `CardPileCmd.Add`, not `AddGeneratedCardToCombat`, as in C#.
+            CardPileCmd::add_to(cx, card_model, PileType::Hand)?;
+        }
+        _ => panic!("ArgumentOutOfRangeException: rider"),
+    }
+    Ok(())
 }

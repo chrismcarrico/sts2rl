@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TheBombPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/TheBombPower.cs`
 //
 // Hooks overridden in C#: BeforeSideTurnEnd
@@ -42,12 +42,27 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+/// `DynamicVars.Damage.BaseValue` of this instance, as a delta over the canonical 40
+/// (`SetDamage(damage)`: the `TheBomb` card writes this slot right after applying the power).
+pub const DAMAGE_DELTA: usize = 0;
+
 pub struct TheBombPower;
 
-impl Hooks<PowerRef> for TheBombPower {}
-
-impl PowerBehavior for TheBombPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for TheBombPower {
+    fn before_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if !participants.contains(&me.owner) {
+            return Ok(());
+        }
+        if cx.power(me).amount > 1 {
+            PowerCmd::decrement(cx, me)?;
+            return Ok(());
+        }
+        let enemies = cx.hittable_enemies();
+        // CreatureCmd.Damage(ctx, HittableEnemies, DynamicVars.Damage, Owner): `DamageVar(40m, ValueProp.Unpowered)`.
+        let damage = cx.power_var(PowerId::TheBombPower, Var::Damage) + Dec::from_i32(cx.power(me).data[DAMAGE_DELTA]);
+        CreatureCmd::damage(cx, &enemies, damage, ValueProp::UNPOWERED, Some(me.owner), None)?;
+        PowerCmd::remove(cx, me)
     }
-}
+}}
+
+impl PowerBehavior for TheBombPower {}

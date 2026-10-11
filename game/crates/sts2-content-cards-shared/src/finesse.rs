@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Finesse` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Finesse.cs`
 //
 // Other overrides: GainsBlock, OnUpgrade, OnPlay
@@ -35,7 +35,10 @@ pub struct Finesse;
 impl Hooks<CardUid> for Finesse {}
 
 impl CardBehavior for Finesse {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let p = cx.player_creature();
+        CreatureCmd::gain_block_var(cx, p, me, Var::Block, Some(play))?;
+        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        Ok(())
     }
 }

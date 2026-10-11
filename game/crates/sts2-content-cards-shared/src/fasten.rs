@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Fasten` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Fasten.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -50,7 +50,9 @@ pub struct Fasten;
 impl Hooks<CardUid> for Fasten {}
 
 impl CardBehavior for Fasten {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let amount = cx.card(me).var(Var::ExtraBlock);
+        crate::helpers_cards_shared::apply_self(cx, me, PowerId::FastenPower, amount)?;
+        Ok(())
     }
 }

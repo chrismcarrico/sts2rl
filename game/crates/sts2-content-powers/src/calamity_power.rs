@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CalamityPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/CalamityPower.cs`
 //
 // Hooks overridden in C#: BeforeCardPlayed, AfterCardPlayed
@@ -49,12 +49,36 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+// `Data.amountsForPlayedCards` (a `Dictionary<CardModel, int>`) is `cards`.
+
 pub struct CalamityPower;
 
-impl Hooks<PowerRef> for CalamityPower {}
-
-impl PowerBehavior for CalamityPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for CalamityPower {
+    fn before_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        if cx.player_creature() != me.owner {
+            return Ok(());
+        }
+        if cx.card(play.card).ty() != CardType::Attack {
+            return Ok(());
+        }
+        // `Dictionary.Add` throws on a duplicate key.
+        assert!(!cx.power(me).cards.iter().any(|(c, _)| *c == play.card), "An item with the same key has already been added.");
+        let amount = cx.power(me).amount;
+        cx.power_mut(me).cards.push((play.card, amount));
+        Ok(())
     }
-}
+    fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        let Some(i) = cx.power(me).cards.iter().position(|(k, _)| *k == play.card) else { return Ok(()) };
+        cx.power_mut(me).cards.remove(i);
+        let pool: Vec<CardId> = CardFactory::character_cards(cx.g).into_iter().filter(|c| c.def().ty == CardType::Attack).collect();
+        // The current `Amount`, not the value remembered for the card.
+        let count = cx.power(me).amount.max(0) as usize;
+        let list = CardFactory::get_for_combat(cx.g, &pool, count, Stream::CombatCardGeneration);
+        for item in list {
+            CardPileCmd::add_generated_card_to_combat(cx, item, PileType::Hand, true, CardPilePosition::Bottom)?;
+        }
+        Ok(())
+    }
+}}
+
+impl PowerBehavior for CalamityPower {}

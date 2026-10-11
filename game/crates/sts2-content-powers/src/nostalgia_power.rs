@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `NostalgiaPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/NostalgiaPower.cs`
 //
 // Hooks overridden in C#: ModifyCardPlayResultPileTypeAndPosition, AfterModifyingCardPlayResultPileOrPosition
@@ -58,10 +58,29 @@ use sts2_core::prelude::*;
 
 pub struct NostalgiaPower;
 
-impl Hooks<PowerRef> for NostalgiaPower {}
-
-impl PowerBehavior for NostalgiaPower {
-    fn ported(&self) -> bool {
-        false
+// DROPPED(AfterModifyingCardPlayResultPileOrPosition): only `Flash()`.
+hooks! { impl Hooks<PowerRef> for NostalgiaPower {
+    fn modify_card_play_result_pile_type_and_position(&self, g: &Game, me: PowerRef, card: CardUid, _is_auto_play: bool,
+                                                      _resources: &ResourceInfo, pile: PileType, position: CardPilePosition) -> (PileType, CardPilePosition) {
+        if g.player_creature() != me.owner {
+            return (pile, position);
+        }
+        // `(uint)(type - 1) > 1u`: neither Attack nor Skill.
+        if !matches!(g.card(card).ty(), CardType::Attack | CardType::Skill) {
+            return (pile, position);
+        }
+        if pile != PileType::Discard {
+            return (pile, position);
+        }
+        let num = g
+            .card_plays_started()
+            .filter(|(e, p)| e.happened_this_turn(g) && matches!(g.card(p.card).ty(), CardType::Attack | CardType::Skill))
+            .count() as i32;
+        if num >= g.power(me).amount {
+            return (pile, position);
+        }
+        (PileType::Draw, CardPilePosition::Top)
     }
-}
+}}
+
+impl PowerBehavior for NostalgiaPower {}

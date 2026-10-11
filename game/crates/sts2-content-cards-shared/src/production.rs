@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Production` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Production.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -31,7 +31,7 @@ pub struct Production;
 impl Hooks<CardUid> for Production {}
 
 impl CardBehavior for Production {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        PlayerCmd::gain_energy(cx, cx.card(me).var(Var::Energy))
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Regret` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Regret.cs`
 //
 // Hooks overridden in C#: BeforeSideTurnEnd
@@ -52,10 +52,28 @@ use sts2_core::prelude::*;
 
 pub struct Regret;
 
-impl Hooks<CardUid> for Regret {}
+/// `_cardsInHand`
+const CARDS_IN_HAND: usize = 0;
+
+hooks! { impl Hooks<CardUid> for Regret {
+    fn before_side_turn_end(&self, cx: &mut Cx, me: CardUid, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if !participants.contains(&cx.player_creature()) {
+            return Ok(());
+        }
+        if cx.card(me).pile != PileType::Hand {
+            return Ok(());
+        }
+        let n = cx.combat().hand.len() as i32;
+        cx.card_mut(me).state[CARDS_IN_HAND] = n;
+        Ok(())
+    }
+}}
 
 impl CardBehavior for Regret {
-    fn ported(&self) -> bool {
-        false
+    fn on_turn_end_in_hand(&self, cx: &mut Cx, me: CardUid) -> R {
+        let amount = Dec::from_i32(cx.card(me).state[CARDS_IN_HAND]);
+        crate::helpers_cards_shared::damage_self(cx, me, amount, ValueProp::UNBLOCKABLE | ValueProp::UNPOWERED | ValueProp::MOVE)?;
+        cx.card_mut(me).state[CARDS_IN_HAND] = 0;
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `GoldAxe` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/GoldAxe.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -37,7 +37,12 @@ pub struct GoldAxe;
 impl Hooks<CardUid> for GoldAxe {}
 
 impl CardBehavior for GoldAxe {
-    fn ported(&self) -> bool {
-        false
+    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        Dec::from_i32(g.card_plays_finished().count() as i32)
+    }
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack_calculated(me, Var::CalculatedDamage).from_card(me).targeting(cx.g, target).execute(cx)?;
+        Ok(())
     }
 }

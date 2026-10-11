@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MinionStrike` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/MinionStrike.cs`
 //
 // Other overrides: CanonicalTags, CanonicalKeywords, OnPlay, OnUpgrade
@@ -43,7 +43,9 @@ pub struct MinionStrike;
 impl Hooks<CardUid> for MinionStrike {}
 
 impl CardBehavior for MinionStrike {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        crate::helpers_cards_shared::attack_target(cx, me, play)?;
+        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        Ok(())
     }
 }

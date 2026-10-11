@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MasterOfStrategy` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/MasterOfStrategy.cs`
 //
 // Other overrides: CanonicalKeywords, OnUpgrade, OnPlay
@@ -30,7 +30,8 @@ pub struct MasterOfStrategy;
 impl Hooks<CardUid> for MasterOfStrategy {}
 
 impl CardBehavior for MasterOfStrategy {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        Ok(())
     }
 }

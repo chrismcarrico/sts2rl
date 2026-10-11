@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Shame` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Shame.cs`
 //
 // Other overrides: MaxUpgradeLevel, CanonicalKeywords, HasTurnEndInHandEffect, OnTurnEndInHand
@@ -35,7 +35,16 @@ pub struct Shame;
 impl Hooks<CardUid> for Shame {}
 
 impl CardBehavior for Shame {
-    fn ported(&self) -> bool {
-        false
+    fn on_turn_end_in_hand(&self, cx: &mut Cx, me: CardUid) -> R {
+        let p = cx.player_creature();
+        let already_has_frail = cx.has_power(p, PowerId::FrailPower);
+        let amount = cx.card(me).var(Var::Frail);
+        let power_model = PowerCmd::apply(cx, PowerId::FrailPower, p, amount, None, Some(me))?;
+        if let Some(pm) = power_model {
+            if !already_has_frail {
+                cx.power_mut(pm).skip_next_duration_tick = true;
+            }
+        }
+        Ok(())
     }
 }

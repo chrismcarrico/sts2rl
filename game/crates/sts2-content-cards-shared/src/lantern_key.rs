@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `LanternKey` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/LanternKey.cs`
 //
 // Hooks overridden in C#: ModifyUnknownMapPointRoomTypes, ModifyNextEvent
@@ -37,10 +37,22 @@ use sts2_core::prelude::*;
 
 pub struct LanternKey;
 
-impl Hooks<CardUid> for LanternKey {}
+/// `_gloryActIndex`
+const GLORY_ACT_INDEX: i32 = 2;
 
-impl CardBehavior for LanternKey {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<CardUid> for LanternKey {
+    fn modify_unknown_map_point_room_types(&self, g: &Game, _me: CardUid, types: Vec<RoomType>) -> Vec<RoomType> {
+        if GLORY_ACT_INDEX != g.act_index {
+            return types;
+        }
+        vec![RoomType::Event]
     }
-}
+    fn modify_next_event(&self, g: &Game, _me: CardUid, event: EventId) -> EventId {
+        if GLORY_ACT_INDEX != g.act_index {
+            return event;
+        }
+        EventId::WarHistorianRepy
+    }
+}}
+
+impl CardBehavior for LanternKey {}

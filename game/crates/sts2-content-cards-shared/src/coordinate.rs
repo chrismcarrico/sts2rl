@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Coordinate` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Coordinate.cs`
 //
 // Other overrides: MultiplayerConstraint, OnPlay, OnUpgrade
@@ -32,8 +32,12 @@ pub struct Coordinate;
 
 impl Hooks<CardUid> for Coordinate {}
 
+// Multiplayer only (`MultiplayerConstraint`): cannot appear in single player; ported literally.
 impl CardBehavior for Coordinate {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        let base_value = cx.card(me).var(Var::StrengthPower);
+        PowerCmd::apply(cx, PowerId::CoordinatePower, target, base_value, Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

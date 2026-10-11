@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Soul` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Soul.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -44,8 +44,11 @@ pub struct Soul;
 
 impl Hooks<CardUid> for Soul {}
 
+// `Soul.CreateInHand` / `Soul.Create` (static factories) are used by the Necrobinder package only;
+// see `port/core_requests/cards-shared.md` (`static-card-factories`).
 impl CardBehavior for Soul {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        Ok(())
     }
 }

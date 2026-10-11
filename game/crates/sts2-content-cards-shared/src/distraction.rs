@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Distraction` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Distraction.cs`
 //
 // Other overrides: VisualCardPool, CanonicalKeywords, OnPlay, OnUpgrade
@@ -37,7 +37,13 @@ pub struct Distraction;
 impl Hooks<CardUid> for Distraction {}
 
 impl CardBehavior for Distraction {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, _me: CardUid, _play: &CardPlay) -> R {
+        let pool: Vec<CardId> = CardFactory::character_cards(cx.g).into_iter().filter(|c| c.def().ty == CardType::Skill).collect();
+        let card_model = CardFactory::get_distinct_for_combat(cx.g, &pool, 1, Stream::CombatCardGeneration).first().copied();
+        if let Some(c) = card_model {
+            cx.card_mut(c).set_to_free_this_turn();
+            CardPileCmd::add_generated_card_to_combat(cx, c, PileType::Hand, true, CardPilePosition::Bottom)?;
+        }
+        Ok(())
     }
 }

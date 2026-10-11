@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BelieveInYou` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/BelieveInYou.cs`
 //
 // Other overrides: MultiplayerConstraint, OnPlay, OnUpgrade
@@ -31,8 +31,12 @@ pub struct BelieveInYou;
 
 impl Hooks<CardUid> for BelieveInYou {}
 
+// Multiplayer only (`MultiplayerConstraint`, targets another player): ported literally; the only
+// player a target can resolve to in this engine is the owner.
 impl CardBehavior for BelieveInYou {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let _target = play.target.expect("cardPlay.Target");
+        let amount = Dec::from_i32(cx.card(me).var_int(Var::Energy));
+        PlayerCmd::gain_energy(cx, amount)
     }
 }

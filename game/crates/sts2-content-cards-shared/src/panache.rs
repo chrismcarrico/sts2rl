@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Panache` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Panache.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -30,7 +30,9 @@ pub struct Panache;
 impl Hooks<CardUid> for Panache {}
 
 impl CardBehavior for Panache {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let amount = cx.card(me).var(Var::PanacheDamage);
+        crate::helpers_cards_shared::apply_self(cx, me, PowerId::PanachePower, amount)?;
+        Ok(())
     }
 }

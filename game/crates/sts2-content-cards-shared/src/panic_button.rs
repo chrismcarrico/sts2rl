@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PanicButton` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/PanicButton.cs`
 //
 // Other overrides: GainsBlock, CanonicalKeywords, OnPlay, OnUpgrade
@@ -37,7 +37,11 @@ pub struct PanicButton;
 impl Hooks<CardUid> for PanicButton {}
 
 impl CardBehavior for PanicButton {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let p = cx.player_creature();
+        CreatureCmd::gain_block_var(cx, p, me, Var::Block, Some(play))?;
+        let amount = cx.card(me).var(Var::Turns);
+        crate::helpers_cards_shared::apply_self(cx, me, PowerId::NoBlockPower, amount)?;
+        Ok(())
     }
 }
