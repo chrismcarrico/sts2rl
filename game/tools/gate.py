@@ -22,7 +22,9 @@ hard, soft = [], []
 
 # ---- 1. ownership of changes
 if base:
-    out = subprocess.run(["git", "diff", "--name-only", base], cwd=ROOT, capture_output=True, text=True).stdout.split()
+    # Compare against the fork point so later commits on the base branch do not count.
+    fork = subprocess.run(["git", "merge-base", base, "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip() or base
+    out = subprocess.run(["git", "diff", "--name-only", fork], cwd=ROOT, capture_output=True, text=True).stdout.split()
     out += subprocess.run(["git", "ls-files", "--others", "--exclude-standard"], cwd=ROOT, capture_output=True, text=True).stdout.split()
     for f in sorted(set(out)):
         rel = f[len("game/"):] if f.startswith("game/") else f
