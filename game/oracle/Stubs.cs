@@ -2,22 +2,68 @@
 using System;
 using System.Text.RegularExpressions;
 
+namespace Godot
+{
+    public static class Mathf
+    {
+        public static int Max(int a, int b) => Math.Max(a, b);
+        public static int Min(int a, int b) => Math.Min(a, b);
+    }
+}
+namespace MegaCrit.Sts2.Core.Multiplayer.Serialization
+{
+    public class PacketWriter { public void WriteByte(byte b) { } }
+    public class PacketReader { public byte ReadByte() => 0; }
+    public interface IPacketSerializable { void Serialize(PacketWriter writer); void Deserialize(PacketReader reader); }
+}
+namespace MegaCrit.Sts2.Core.Entities.Ascension
+{
+    public enum AscensionLevel { None, SwarmingElites, WearyTraveler, Poverty, TightBelt, AscendersBane, Inflation, Scarcity, ToughEnemies, DeadlyEnemies, DoubleBoss }
+}
+namespace MegaCrit.Sts2.Core.Helpers
+{
+    public static class AscensionHelper
+    {
+        public static int Level;
+        public static bool HasAscension(MegaCrit.Sts2.Core.Entities.Ascension.AscensionLevel level) => Level >= (int)level;
+    }
+}
 namespace MegaCrit.Sts2.Core.Models
 {
     public class ModelId { public string Category; public string Entry; }
+    public class AbstractModel { }
+    // Stand-in for the four acts: room count and GetMapPointTypes copied from Models.Acts/*.cs.
+    public class ActModel
+    {
+        public string Name; public int BaseRooms; public bool SecondBoss;
+        public bool HasSecondBoss => SecondBoss;
+        public int GetNumberOfRooms(bool isMultiplayer) { int num = BaseRooms; if (isMultiplayer) { num--; } return num; }
+        public MegaCrit.Sts2.Core.Map.MapPointTypeCounts GetMapPointTypes(MegaCrit.Sts2.Core.Random.Rng mapRng)
+        {
+            switch (Name)
+            {
+                case "Hive": { int restCount = mapRng.NextGaussianInt(6, 1, 6, 7); int unknownCount = MegaCrit.Sts2.Core.Map.MapPointTypeCounts.StandardRandomUnknownCount(mapRng) - 1; return new MegaCrit.Sts2.Core.Map.MapPointTypeCounts(unknownCount, restCount); }
+                case "Glory": { int restCount = mapRng.NextInt(5, 7); int unknownCount = MegaCrit.Sts2.Core.Map.MapPointTypeCounts.StandardRandomUnknownCount(mapRng) - 1; return new MegaCrit.Sts2.Core.Map.MapPointTypeCounts(unknownCount, restCount); }
+                default: { int restCount = mapRng.NextGaussianInt(7, 1, 6, 7); int unknownCount = MegaCrit.Sts2.Core.Map.MapPointTypeCounts.StandardRandomUnknownCount(mapRng); return new MegaCrit.Sts2.Core.Map.MapPointTypeCounts(unknownCount, restCount); }
+            }
+        }
+    }
 }
 namespace MegaCrit.Sts2.Core.Runs
 {
     public class StubRngSet { public uint Seed; }
-    public class StubRunState
+    public class RunState
     {
         public StubRngSet Rng = new StubRngSet();
+        public int CurrentActIndex;
+        public MegaCrit.Sts2.Core.Models.ActModel Act;
+        public System.Collections.Generic.List<MegaCrit.Sts2.Core.Entities.Players.Player> Players = new System.Collections.Generic.List<MegaCrit.Sts2.Core.Entities.Players.Player>();
         public int GetPlayerSlotIndex(MegaCrit.Sts2.Core.Entities.Players.Player p) => 0;
     }
 }
 namespace MegaCrit.Sts2.Core.Entities.Players
 {
-    public class Player { public MegaCrit.Sts2.Core.Runs.StubRunState RunState = new MegaCrit.Sts2.Core.Runs.StubRunState(); }
+    public class Player { public MegaCrit.Sts2.Core.Runs.RunState RunState = new MegaCrit.Sts2.Core.Runs.RunState(); }
 }
 namespace MegaCrit.Sts2.Core.Helpers
 {

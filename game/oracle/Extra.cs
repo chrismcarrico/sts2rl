@@ -1,6 +1,67 @@
-// Further golden generators are added here as engine milestones need them (maps, etc.).
+// Golden generators for engine milestones beyond the base shims.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Text.Json;
+using MegaCrit.Sts2.Core.Helpers;
+using MegaCrit.Sts2.Core.Map;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Random;
+
 public static partial class Extra
 {
-    public static void Run(string outDir, JsonSerializerOptions opts) { }
+    public static void Run(string outDir, JsonSerializerOptions opts)
+    {
+        File.WriteAllText(Path.Combine(outDir, "maps.json"), JsonSerializer.Serialize(Maps(), opts));
+    }
+
+    // Full act maps: for each seed/act/ascension, every point with type, parents and children
+    // (in HashSet enumeration order), plus the map rng counter at the end.
+    static object Maps()
+    {
+        var acts = new[] { ("Overgrowth", 15, 0), ("Underdocks", 15, 0), ("Hive", 14, 1), ("Glory", 13, 2) };
+        var list = new List<object>();
+        var seedStrings = new List<string> { "ABCDEFGHJK", "0000000000", "7K2MPQ9XA4", "STS2RL0001", "ZZZZZZZZZZ" };
+        for (int i = 0; i < 60; i++) seedStrings.Add("MAP" + i.ToString("D7"));
+        foreach (string seedString in seedStrings)
+        {
+            uint seed = (uint)StringHelper.GetDeterministicHashCode(seedString);
+            foreach (var (name, rooms, actIndex) in acts)
+            {
+                foreach (int asc in new[] { 0, 1, 10 })
+                {
+                    foreach (bool replace in new[] { false, true })
+                    {
+                        if (replace && asc != 0) continue;
+                        bool secondBoss = asc >= 10 && actIndex == 2;
+                        AscensionHelper.Level = asc;
+                        var act = new ActModel { Name = name, BaseRooms = rooms, SecondBoss = secondBoss };
+                        var rng = new Rng(seed, $"act_{actIndex + 1}_map");
+                        var map = new StandardActMap(rng, act, false, replace, secondBoss);
+                        list.Add(Dump(map, seedString, name, actIndex, asc, replace, secondBoss, rng.Counter));
+                    }
+                }
+            }
+        }
+        return list;
+    }
+
+    static int[] C(MapPoint p) => new[] { p.coord.col, p.coord.row };
+
+    static object Dump(ActMap map, string seed, string act, int actIndex, int asc, bool replace, bool secondBoss, int counter)
+    {
+        var pts = new List<object>();
+        var all = map.GetAllMapPoints().ToList();
+        all.Add(map.StartingMapPoint);
+        all.Add(map.BossMapPoint);
+        if (map.SecondBossMapPoint != null) all.Add(map.SecondBossMapPoint);
+        foreach (var p in all)
+            pts.Add(new object[] { p.coord.col, p.coord.row, (int)p.PointType, p.CanBeModified ? 1 : 0, p.parents.Select(C).ToArray(), p.Children.Select(C).ToArray() });
+        return new Dictionary<string, object>
+        {
+            ["seed"] = seed, ["act"] = act, ["act_index"] = actIndex, ["ascension"] = asc, ["replace_treasure"] = replace, ["second_boss"] = secondBoss,
+            ["rows"] = map.GetRowCount(), ["counter"] = counter, ["start_points"] = map.startMapPoints.Select(C).ToArray(), ["points"] = pts,
+        };
+    }
 }

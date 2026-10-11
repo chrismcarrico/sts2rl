@@ -12,6 +12,7 @@ pub mod exec;
 pub mod factory;
 pub mod gen;
 pub mod hooks;
+pub mod map;
 pub mod monster;
 pub mod orbs;
 pub mod potion;
