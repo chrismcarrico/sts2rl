@@ -30,10 +30,24 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-/// Multiplayer only (`CardMultiplayerConstraint.MultiplayerOnly`, targets another player).
+use crate::helpers_regent::colorless_cards;
+
+/// Multiplayer only (`CardMultiplayerConstraint.MultiplayerOnly`, `TargetType.AnyAlly`): it cannot be
+/// obtained or targeted in single player. Ported literally with `cardPlay.Target.Player` as the player.
 pub struct Largesse;
 
 impl Hooks<CardUid> for Largesse {}
 
-// DROPPED: multiplayer only (`OnPlay` generates a colorless card for `cardPlay.Target.Player`).
-impl CardBehavior for Largesse {}
+impl CardBehavior for Largesse {
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let _target = play.target.expect("cardPlay.Target");
+        let card_model = CardFactory::get_distinct_for_combat(cx.g, &colorless_cards(), 1, Stream::CombatCardGeneration).first().copied();
+        if let Some(card_model) = card_model {
+            if cx.card(me).is_upgraded() {
+                CardCmd::upgrade(cx.g, card_model);
+            }
+            CardPileCmd::add_generated_card_to_combat(cx, card_model, PileType::Hand, true, CardPilePosition::Bottom)?;
+        }
+        Ok(())
+    }
+}

@@ -940,3 +940,905 @@ fn know_thy_place() {
     let s = played(CardId::KnowThyPlace, 1);
     assert_eq!(count_in(&s, PileType::Discard, CardId::KnowThyPlace), 1);
 }
+
+// ------------------------------------------------------------------ cards: L..W
+
+#[test]
+fn lunar_blast_hits_once_per_skill_played() {
+    for (up, per) in [(0u8, 4), (1, 5)] {
+        let mut s = solo(CardId::LunarBlast, up);
+        let e = e0(&s);
+        let h = hp(&s, e);
+        go(&mut s, DEF);
+        go(&mut s, DEF);
+        go(&mut s, CardId::LunarBlast);
+        assert_eq!(h - hp(&s, e), 2 * per);
+    }
+    // No skill played: no hits at all.
+    assert_eq!(dealt(CardId::LunarBlast, 0), 0);
+    // Attacks do not count, and neither do last turn's skills.
+    let mut s = start("RG", &[(CardId::LunarBlast, 0), (STRIKE, 0), (DEF, 0), (DEF, 0), (DEF, 0)], &[], &[DUMMY]);
+    go(&mut s, STRIKE);
+    go(&mut s, DEF);
+    let u = find(&s, PileType::Hand, CardId::LunarBlast);
+    assert_eq!(vars::calculate_int(&s.g, u, Var::CalculatedHits, None), 1);
+    end_turns(&mut s, 1);
+    if s.g.card(u).pile == PileType::Hand {
+        assert_eq!(vars::calculate_int(&s.g, u, Var::CalculatedHits, None), 0);
+    }
+}
+
+#[test]
+fn make_it_so_returns_after_every_third_skill() {
+    assert_eq!(dealt(CardId::MakeItSo, 0), 6);
+    assert_eq!(dealt(CardId::MakeItSo, 1), 9);
+    let mut s = solo(CardId::MakeItSo, 0);
+    go(&mut s, CardId::MakeItSo);
+    assert_eq!(count_in(&s, PileType::Discard, CardId::MakeItSo), 1);
+    go(&mut s, DEF);
+    go(&mut s, DEF);
+    assert_eq!(count_in(&s, PileType::Hand, CardId::MakeItSo), 0);
+    go(&mut s, DEF);
+    assert_eq!(count_in(&s, PileType::Hand, CardId::MakeItSo), 1);
+    // Attacks are not counted.
+    let mut s = start("RG", &[(CardId::MakeItSo, 0), (STRIKE, 0), (DEF, 0), (DEF, 0), (DEF, 0)], &[], &[DUMMY]);
+    go(&mut s, CardId::MakeItSo);
+    go(&mut s, DEF);
+    go(&mut s, DEF);
+    go(&mut s, STRIKE);
+    assert_eq!(count_in(&s, PileType::Hand, CardId::MakeItSo), 0);
+    go(&mut s, DEF);
+    assert_eq!(count_in(&s, PileType::Hand, CardId::MakeItSo), 1);
+}
+
+#[test]
+fn make_it_so_stays_put_while_in_hand() {
+    let mut s = solo(CardId::MakeItSo, 0);
+    go(&mut s, DEF);
+    go(&mut s, DEF);
+    go(&mut s, DEF);
+    assert_eq!(count_in(&s, PileType::Hand, CardId::MakeItSo), 1);
+    assert_eq!(s.g.combat().hand.len(), 2);
+}
+
+#[test]
+fn manifest_authority() {
+    for (up, b) in [(0u8, 7), (1, 8)] {
+        let mut s = solo(CardId::ManifestAuthority, up);
+        go(&mut s, CardId::ManifestAuthority);
+        assert_eq!(block(&s, P), b);
+        let new: Vec<CardUid> = s.g.combat().hand.iter().copied().filter(|c| s.g.card(*c).id != DEF).collect();
+        assert_eq!(new.len(), 1);
+        assert!(colorless().contains(&s.g.card(new[0]).id));
+        assert_eq!(s.g.card(new[0]).upgrade, up);
+    }
+}
+
+#[test]
+fn meteor_shower() {
+    assert_eq!(star_cost(CardId::MeteorShower), 2);
+    for (up, dmg) in [(0u8, 14), (1, 21)] {
+        let mut s = duo(CardId::MeteorShower, up);
+        let (a, b) = (enemy(&s, 0), enemy(&s, 1));
+        let (ha, hb) = (hp(&s, a), hp(&s, b));
+        go(&mut s, CardId::MeteorShower);
+        assert_eq!((ha - hp(&s, a), hb - hp(&s, b)), (dmg, dmg));
+        for e in [a, b] {
+            assert_eq!((power(&s, e, PowerId::WeakPower), power(&s, e, PowerId::VulnerablePower)), (2, 2));
+        }
+    }
+}
+
+#[test]
+fn monarchs_gaze_and_power() {
+    let s = solo(CardId::MonarchsGaze, 0);
+    assert_eq!(cost(&s, find(&s, PileType::Hand, CardId::MonarchsGaze)), 2);
+    let s = solo(CardId::MonarchsGaze, 1);
+    assert_eq!(cost(&s, find(&s, PileType::Hand, CardId::MonarchsGaze)), 1);
+    let mut s = start("RG", &[(CardId::MonarchsGaze, 0), (STRIKE, 0), (CardId::AstralPulse, 0), (DEF, 0), (DEF, 0)], &[], &[DUMMY, DUMMY]);
+    go(&mut s, CardId::MonarchsGaze);
+    assert_eq!(power(&s, P, PowerId::MonarchsGazePower), 1);
+    let (a, b) = (enemy(&s, 0), enemy(&s, 1));
+    go(&mut s, STRIKE);
+    assert_eq!((power(&s, a, PowerId::MonarchsGazeStrengthDownPower), power(&s, b, PowerId::MonarchsGazeStrengthDownPower)), (1, 0));
+    // Once per hit: two hits on each enemy.
+    go(&mut s, CardId::AstralPulse);
+    assert_eq!((power(&s, a, PowerId::MonarchsGazeStrengthDownPower), power(&s, b, PowerId::MonarchsGazeStrengthDownPower)), (3, 2));
+    // Unpowered damage does not count.
+    s.with_cx(|cx| CreatureCmd::damage_one(cx, b, Dec::from_i32(1), ValueProp::UNPOWERED, Some(P), None).map(|_| ()));
+    assert_eq!(power(&s, b, PowerId::MonarchsGazeStrengthDownPower), 2);
+}
+
+#[test]
+fn monologue_and_power() {
+    let mut s = mixed(CardId::Monologue, 0);
+    go(&mut s, CardId::Monologue);
+    assert_eq!(power(&s, P, PowerId::MonologuePower), 1);
+    // The Monologue play itself is not counted.
+    assert_eq!(power(&s, P, PowerId::StrengthPower), 0);
+    go(&mut s, DEF);
+    go(&mut s, STRIKE);
+    assert_eq!(power(&s, P, PowerId::StrengthPower), 2);
+    let p = s.g.get_power(P, PowerId::MonologuePower).unwrap();
+    assert_eq!(sts2::core::registry::power_b(PowerId::MonologuePower).display_amount(&s.g, p), 2);
+    end_turns(&mut s, 1);
+    assert_eq!(power(&s, P, PowerId::StrengthPower), 0);
+    assert_eq!(power(&s, P, PowerId::MonologuePower), 0);
+    // Upgrade adds Retain.
+    let s = solo(CardId::Monologue, 1);
+    assert!(has_kw(&s, find(&s, PileType::Hand, CardId::Monologue), Keywords::RETAIN));
+}
+
+#[test]
+fn monologue_instances_stack_separately() {
+    let mut s = start("RG", &[(CardId::Monologue, 0), (CardId::Monologue, 0), (DEF, 0), (DEF, 0), (STRIKE, 0)], &[], &[DUMMY]);
+    go(&mut s, CardId::Monologue);
+    go(&mut s, CardId::Monologue);
+    assert_eq!(s.g.get_power_instances(P, PowerId::MonologuePower).len(), 2);
+    // The second Monologue was a card play for the first instance.
+    assert_eq!(power(&s, P, PowerId::StrengthPower), 1);
+    go(&mut s, DEF);
+    assert_eq!(power(&s, P, PowerId::StrengthPower), 3);
+    end_turns(&mut s, 1);
+    assert_eq!(power(&s, P, PowerId::StrengthPower), 0);
+    assert!(s.g.get_power_instances(P, PowerId::MonologuePower).is_empty());
+}
+
+#[test]
+fn neutron_aegis_parry_patter_terraforming() {
+    assert_eq!(star_cost(CardId::NeutronAegis), 5);
+    assert_eq!(power(&played(CardId::NeutronAegis, 0), P, PowerId::PlatingPower), 8);
+    assert_eq!(power(&played(CardId::NeutronAegis, 1), P, PowerId::PlatingPower), 11);
+    assert_eq!(power(&played(CardId::Parry, 0), P, PowerId::ParryPower), 10);
+    assert_eq!(power(&played(CardId::Parry, 1), P, PowerId::ParryPower), 14);
+    let s = played(CardId::Patter, 0);
+    assert_eq!((block(&s, P), power(&s, P, PowerId::VigorPower)), (8, 2));
+    let s = played(CardId::Patter, 1);
+    assert_eq!((block(&s, P), power(&s, P, PowerId::VigorPower)), (10, 3));
+    assert_eq!(power(&played(CardId::Terraforming, 0), P, PowerId::VigorPower), 6);
+    assert_eq!(power(&played(CardId::Terraforming, 1), P, PowerId::VigorPower), 8);
+}
+
+#[test]
+fn orbit_and_power() {
+    let s = solo(CardId::Orbit, 1);
+    assert_eq!(cost(&s, find(&s, PileType::Hand, CardId::Orbit)), 1);
+    let mut s = start("RG", &[(CardId::Orbit, 0), (CardId::Bulwark, 0), (CardId::Glitterstream, 0), (CardId::Prophesize, 0), (DEF, 0)], &[], &[DUMMY]);
+    go(&mut s, CardId::Orbit);
+    assert_eq!((power(&s, P, PowerId::OrbitPower), en(&s)), (1, 18));
+    let p = s.g.get_power(P, PowerId::OrbitPower).unwrap();
+    let shown = |s: &Sim| sts2::core::registry::power_b(PowerId::OrbitPower).display_amount(&s.g, p);
+    assert_eq!(shown(&s), 4);
+    go(&mut s, CardId::Bulwark);
+    assert_eq!((en(&s), shown(&s)), (16, 2));
+    go(&mut s, CardId::Glitterstream);
+    // 4 energy spent: +1.
+    assert_eq!((en(&s), shown(&s)), (15, 4));
+    go(&mut s, DEF);
+    assert_eq!((en(&s), shown(&s)), (14, 3));
+    // 5 spent so far (Orbit's own cost was paid before the power existed); 2 more is still short of 8.
+    go(&mut s, CardId::Prophesize);
+    assert_eq!((en(&s), shown(&s)), (12, 1));
+}
+
+#[test]
+fn orbit_power_can_trigger_twice_at_once() {
+    let mut s = solo(CardId::HeavenlyDrill, 0);
+    apply_by_player(&mut s, P, PowerId::OrbitPower, 2);
+    energy(&mut s, 9);
+    go(&mut s, CardId::HeavenlyDrill);
+    // 9 spent: two thresholds, 2 energy each.
+    assert_eq!(en(&s), 4);
+}
+
+#[test]
+fn pale_blue_dot_and_power() {
+    for (up, extra) in [(0u8, 1usize), (1, 2)] {
+        // Five cards played: draw more next turn.
+        let mut s = solo(CardId::PaleBlueDot, up);
+        for _ in 0..10 {
+            top_of_draw(&mut s, STRIKE);
+        }
+        go(&mut s, CardId::PaleBlueDot);
+        assert_eq!(power(&s, P, PowerId::PaleBlueDotPower), extra as i32);
+        for _ in 0..4 {
+            go(&mut s, DEF);
+        }
+        end_turns(&mut s, 1);
+        assert_eq!(s.g.combat().hand.len(), 5 + extra);
+        // Nothing played that turn: the normal draw.
+        end_turns(&mut s, 1);
+        assert_eq!(s.g.combat().hand.len(), 5);
+    }
+    // Four cards are not enough.
+    let mut s = solo(CardId::PaleBlueDot, 0);
+    for _ in 0..10 {
+        top_of_draw(&mut s, STRIKE);
+    }
+    go(&mut s, CardId::PaleBlueDot);
+    for _ in 0..3 {
+        go(&mut s, DEF);
+    }
+    end_turns(&mut s, 1);
+    assert_eq!(s.g.combat().hand.len(), 5);
+}
+
+#[test]
+fn particle_wall_block() {
+    assert_eq!(star_cost(CardId::ParticleWall), 2);
+    let s = played(CardId::ParticleWall, 0);
+    assert_eq!((block(&s, P), stars(&s)), (9, 18));
+    assert_eq!(block(&played(CardId::ParticleWall, 1), P), 12);
+    // Blocked on a core request: the card should return to the hand instead of being discarded.
+    assert!(!sts2::core::registry::card_b(CardId::ParticleWall).ported());
+}
+
+#[test]
+fn photon_cut() {
+    for (up, dmg, n) in [(0u8, 10, 1usize), (1, 13, 2)] {
+        let mut s = solo(CardId::PhotonCut, up);
+        for _ in 0..3 {
+            top_of_draw(&mut s, STRIKE);
+        }
+        let e = e0(&s);
+        let h = hp(&s, e);
+        go(&mut s, CardId::PhotonCut);
+        assert_eq!(h - hp(&s, e), dmg);
+        assert_eq!(count_in(&s, PileType::Hand, STRIKE), n);
+        pick_card(&mut s, DEF);
+        assert_eq!(s.g.card(s.g.combat().draw[0]).id, DEF);
+        assert_eq!(s.g.combat().hand.len(), 4 + n - 1);
+    }
+}
+
+#[test]
+fn pillar_of_creation_and_power() {
+    assert_eq!(power(&played(CardId::PillarOfCreation, 1), P, PowerId::PillarOfCreationPower), 4);
+    let mut s = played(CardId::PillarOfCreation, 0);
+    assert_eq!(power(&s, P, PowerId::PillarOfCreationPower), 3);
+    apply_power(&mut s, P, PowerId::FrailPower, 1);
+    give(&mut s, CardId::Debris, 0);
+    assert_eq!(block(&s, P), 3);
+    give(&mut s, CardId::Debris, 0);
+    assert_eq!(block(&s, P), 6);
+    put(&mut s, STRIKE, PileType::Hand);
+    assert_eq!(block(&s, P), 6);
+}
+
+#[test]
+fn prophesize() {
+    for (up, n) in [(0u8, 6usize), (1, 9)] {
+        let mut s = solo(CardId::Prophesize, up);
+        for _ in 0..12 {
+            top_of_draw(&mut s, STRIKE);
+        }
+        go(&mut s, CardId::Prophesize);
+        // Hand limit is 10: 4 Defends + up to 6.
+        assert_eq!(count_in(&s, PileType::Hand, STRIKE), n.min(6));
+    }
+    let mut s = start("RG", &[(CardId::Prophesize, 1)], &[], &[DUMMY]);
+    for _ in 0..12 {
+        top_of_draw(&mut s, STRIKE);
+    }
+    go(&mut s, CardId::Prophesize);
+    assert_eq!(count_in(&s, PileType::Hand, STRIKE), 9);
+}
+
+#[test]
+fn quasar_offers_three_colorless_cards() {
+    assert_eq!(star_cost(CardId::Quasar), 2);
+    for up in [0u8, 1] {
+        let mut s = solo(CardId::Quasar, up);
+        go(&mut s, CardId::Quasar);
+        let (req, _) = s.pending_choice().expect("a choice");
+        let opts = req.cards.clone();
+        assert_eq!(opts.len(), 3);
+        assert!(req.can_skip);
+        let pool = colorless();
+        assert!(opts.iter().all(|c| pool.contains(&s.g.card(*c).id) && s.g.card(*c).upgrade == up));
+        let chosen = s.g.card(opts[1]).id;
+        s.step(Action::Select { idx: 1 });
+        assert_eq!(count_in(&s, PileType::Hand, chosen), 1);
+        assert_eq!(s.g.combat().hand.len(), 5);
+    }
+    // Skipping adds nothing.
+    let mut s = solo(CardId::Quasar, 0);
+    go(&mut s, CardId::Quasar);
+    s.step(Action::Skip);
+    assert_eq!(s.g.combat().hand.len(), 4);
+}
+
+#[test]
+fn radiate_hits_once_per_star_gained_this_turn() {
+    for (up, per) in [(0u8, 3), (1, 4)] {
+        let mut s = start("RG", &[(CardId::Radiate, up), (CardId::Venerate, 0), (CardId::GatherLight, 0), (CardId::Alignment, 0), (DEF, 0)], &[], &[DUMMY, DUMMY]);
+        let (a, b) = (enemy(&s, 0), enemy(&s, 1));
+        let (ha, hb) = (hp(&s, a), hp(&s, b));
+        go(&mut s, CardId::Venerate);
+        go(&mut s, CardId::GatherLight);
+        // Spending stars is a negative entry and is ignored.
+        go(&mut s, CardId::Alignment);
+        go(&mut s, CardId::Radiate);
+        assert_eq!((ha - hp(&s, a), hb - hp(&s, b)), (3 * per, 3 * per));
+    }
+    assert_eq!(dealt(CardId::Radiate, 0), 0);
+}
+
+#[test]
+fn refine_blade_seeking_edge_the_smith_wrought_in_war() {
+    let s = played(CardId::RefineBlade, 0);
+    assert_eq!((blades(&s), power(&s, P, PowerId::EnergyNextTurnPower)), (1, 1));
+    assert_eq!((var_of(CardId::RefineBlade, 0, Var::Forge), var_of(CardId::RefineBlade, 1, Var::Forge)), (9, 13));
+    let s = played(CardId::SeekingEdge, 0);
+    assert_eq!((blades(&s), power(&s, P, PowerId::SeekingEdgePower)), (1, 1));
+    assert_eq!((var_of(CardId::SeekingEdge, 0, Var::Forge), var_of(CardId::SeekingEdge, 1, Var::Forge)), (7, 11));
+    let s = played(CardId::TheSmith, 0);
+    assert_eq!((blades(&s), stars(&s)), (1, 16));
+    assert_eq!((var_of(CardId::TheSmith, 0, Var::Forge), var_of(CardId::TheSmith, 1, Var::Forge)), (30, 40));
+    assert_eq!(dealt(CardId::WroughtInWar, 0), 7);
+    assert_eq!(dealt(CardId::WroughtInWar, 1), 9);
+    assert_eq!(blades(&played(CardId::WroughtInWar, 0)), 1);
+    assert_eq!((var_of(CardId::WroughtInWar, 0, Var::Forge), var_of(CardId::WroughtInWar, 1, Var::Forge)), (7, 9));
+}
+
+#[test]
+fn reflect_and_power() {
+    assert_eq!(star_cost(CardId::Reflect), 3);
+    assert_eq!(block(&played(CardId::Reflect, 1), P), 20);
+    let deck = [(CardId::Reflect, 0), (DEF, 0), (DEF, 0), (DEF, 0), (DEF, 0)];
+    let mut s = start("RG", &deck, &[], &[MonsterId::SingleAttackMoveMonster]);
+    go(&mut s, CardId::Reflect);
+    assert_eq!((block(&s, P), power(&s, P, PowerId::ReflectPower)), (15, 1));
+    let e = e0(&s);
+    let (h, ph) = (hp(&s, e), player_hp(&s));
+    end_turns(&mut s, 1);
+    // The 1 blocked damage is dealt back; the power then ticks down at the start of the player's turn.
+    assert_eq!((h - hp(&s, e), player_hp(&s)), (1, ph));
+    assert_eq!(power(&s, P, PowerId::ReflectPower), 0);
+    end_turns(&mut s, 1);
+    assert_eq!(h - hp(&s, e), 1);
+}
+
+#[test]
+fn reflect_power_ignores_unblocked_and_unpowered_damage() {
+    let mut s = start("RG", &[(DEF, 0); 5], &[], &[MonsterId::SingleAttackMoveMonster]);
+    apply_by_player(&mut s, P, PowerId::ReflectPower, 2);
+    let e = e0(&s);
+    let h = hp(&s, e);
+    // No block: nothing is reflected.
+    s.with_cx(|cx| CreatureCmd::damage_one(cx, P, Dec::from_i32(3), ValueProp::MOVE, Some(e), None).map(|_| ()));
+    assert_eq!(hp(&s, e), h);
+    s.with_cx(|cx| CreatureCmd::gain_block(cx, P, Dec::from_i32(5), ValueProp::UNPOWERED, None).map(|_| ()));
+    s.with_cx(|cx| CreatureCmd::damage_one(cx, P, Dec::from_i32(2), ValueProp::UNPOWERED, Some(e), None).map(|_| ()));
+    assert_eq!(hp(&s, e), h);
+    // Partly blocked powered attack: only the blocked part (3 left) comes back.
+    s.with_cx(|cx| CreatureCmd::damage_one(cx, P, Dec::from_i32(7), ValueProp::MOVE, Some(e), None).map(|_| ()));
+    assert_eq!(h - hp(&s, e), 3);
+    end_turns(&mut s, 1);
+    assert_eq!(power(&s, P, PowerId::ReflectPower), 1);
+}
+
+#[test]
+fn resonance() {
+    assert_eq!(star_cost(CardId::Resonance), 3);
+    for (up, n) in [(0u8, 1), (1, 2)] {
+        let mut s = duo(CardId::Resonance, up);
+        go(&mut s, CardId::Resonance);
+        assert_eq!(power(&s, P, PowerId::StrengthPower), n);
+        assert_eq!((power(&s, enemy(&s, 0), PowerId::StrengthPower), power(&s, enemy(&s, 1), PowerId::StrengthPower)), (-1, -1));
+    }
+}
+
+#[test]
+fn royal_gamble_and_venerate() {
+    let s = played(CardId::RoyalGamble, 0);
+    assert_eq!(stars(&s), 20 - 5 + 9);
+    assert_eq!(count_in(&s, PileType::Exhaust, CardId::RoyalGamble), 1);
+    let s = solo(CardId::RoyalGamble, 1);
+    assert!(has_kw(&s, find(&s, PileType::Hand, CardId::RoyalGamble), Keywords::RETAIN));
+    assert_eq!(stars(&played(CardId::Venerate, 0)), 22);
+    assert_eq!(stars(&played(CardId::Venerate, 1)), 23);
+}
+
+#[test]
+fn royalties_power_amount() {
+    assert_eq!(power(&played(CardId::Royalties, 0), P, PowerId::RoyaltiesPower), 30);
+    assert_eq!(power(&played(CardId::Royalties, 1), P, PowerId::RoyaltiesPower), 40);
+    assert!(!CardId::Royalties.def().gen_in_combat);
+}
+
+#[test]
+fn royalties_power_adds_a_gold_reward_in_a_run() {
+    use sts2::core::run::types::Reward;
+    sts2::init();
+    let mut s = Sim::new_run("ROYAL", CharacterId::Regent, 0);
+    let mut guard = 0;
+    while !s.in_combat() {
+        let a = s.legal_actions()[0];
+        s.step(a);
+        guard += 1;
+        assert!(guard < 200, "never reached a combat");
+    }
+    apply_by_player(&mut s, P, PowerId::RoyaltiesPower, 30);
+    apply_by_player(&mut s, P, PowerId::RoyaltiesPower, 10);
+    // Finish the fight through a real card play so the room flow (rewards) runs.
+    let last = s.with_cx(|cx| {
+        let enemies = cx.enemies();
+        for &e in &enemies[1..] {
+            CreatureCmd::kill(cx, e, true)?;
+        }
+        cx.creature_mut(enemies[0]).hp = 1;
+        cx.creature_mut(enemies[0]).block = 0;
+        cx.combat_mut().energy = 5;
+        Ok(enemies[0])
+    });
+    give(&mut s, STRIKE, 0);
+    play(&mut s, STRIKE, Some(last));
+    assert!(!s.in_combat());
+    let offered = &s.g.run().offered_rewards;
+    assert!(offered.iter().any(|r| matches!(r, Reward::Gold { amount: Some(40), .. })), "{offered:?}");
+}
+
+#[test]
+fn seven_stars() {
+    assert_eq!(star_cost(CardId::SevenStars), 7);
+    let mut s = duo(CardId::SevenStars, 0);
+    let (a, b) = (enemy(&s, 0), enemy(&s, 1));
+    let (ha, hb) = (hp(&s, a), hp(&s, b));
+    assert_eq!(cost(&s, find(&s, PileType::Hand, CardId::SevenStars)), 2);
+    go(&mut s, CardId::SevenStars);
+    assert_eq!((ha - hp(&s, a), hb - hp(&s, b)), (49, 49));
+    assert_eq!(stars(&s), 13);
+    let s = solo(CardId::SevenStars, 1);
+    assert_eq!(cost(&s, find(&s, PileType::Hand, CardId::SevenStars)), 1);
+    assert_eq!(dealt(CardId::SevenStars, 1), 49);
+}
+
+#[test]
+fn shining_strike_returns_to_the_draw_pile() {
+    assert_eq!(dealt(CardId::ShiningStrike, 0), 8);
+    assert_eq!(dealt(CardId::ShiningStrike, 1), 11);
+    let mut s = solo(CardId::ShiningStrike, 0);
+    top_of_draw(&mut s, STRIKE);
+    go(&mut s, CardId::ShiningStrike);
+    assert_eq!(stars(&s), 22);
+    assert_eq!(s.g.card(s.g.combat().draw[0]).id, CardId::ShiningStrike);
+    assert_eq!(count_in(&s, PileType::Discard, CardId::ShiningStrike), 0);
+    assert_eq!(s.g.combat().draw.len(), 2);
+}
+
+#[test]
+fn solar_strike() {
+    assert_eq!(dealt(CardId::SolarStrike, 0), 9);
+    assert_eq!(dealt(CardId::SolarStrike, 1), 10);
+    assert_eq!(stars(&played(CardId::SolarStrike, 0)), 21);
+    assert_eq!(stars(&played(CardId::SolarStrike, 1)), 22);
+}
+
+#[test]
+fn spectrum_shift_and_power() {
+    let s = solo(CardId::SpectrumShift, 0);
+    assert_eq!(cost(&s, find(&s, PileType::Hand, CardId::SpectrumShift)), 2);
+    let s = solo(CardId::SpectrumShift, 1);
+    assert_eq!(cost(&s, find(&s, PileType::Hand, CardId::SpectrumShift)), 1);
+    let mut s = solo(CardId::SpectrumShift, 0);
+    for _ in 0..12 {
+        top_of_draw(&mut s, STRIKE);
+    }
+    go(&mut s, CardId::SpectrumShift);
+    assert_eq!(power(&s, P, PowerId::SpectrumShiftPower), 1);
+    let pool = colorless();
+    for _ in 0..2 {
+        end_turns(&mut s, 1);
+        // One colorless card, then the normal draw of 5.
+        assert_eq!(s.g.combat().hand.len(), 6);
+        assert_eq!(hand_ids(&s).iter().filter(|c| pool.contains(c)).count(), 1);
+        assert!(pool.contains(&s.g.card(s.g.combat().hand[0]).id), "generated before the hand draw");
+    }
+    // Stacked: two distinct cards.
+    apply_by_player(&mut s, P, PowerId::SpectrumShiftPower, 1);
+    end_turns(&mut s, 1);
+    // (Earlier generated cards may be drawn again, so only look at the two new ones in front.)
+    let got = hand_ids(&s);
+    assert_eq!(got.len(), 7);
+    assert!(pool.contains(&got[0]) && pool.contains(&got[1]));
+    assert_ne!(got[0], got[1]);
+}
+
+#[test]
+fn spoils_of_battle() {
+    let mut s = solo(CardId::SpoilsOfBattle, 0);
+    for _ in 0..3 {
+        top_of_draw(&mut s, STRIKE);
+    }
+    go(&mut s, CardId::SpoilsOfBattle);
+    assert_eq!((blades(&s), count_in(&s, PileType::Hand, STRIKE)), (1, 2));
+    assert_eq!((var_of(CardId::SpoilsOfBattle, 0, Var::Forge), var_of(CardId::SpoilsOfBattle, 1, Var::Forge)), (5, 8));
+}
+
+#[test]
+fn stardust_spends_all_stars() {
+    for (up, per) in [(0u8, 5), (1, 7)] {
+        let mut s = solo(CardId::Stardust, up);
+        set_stars(&mut s, 3);
+        let e = e0(&s);
+        let h = hp(&s, e);
+        let before = s.g.rngs[Stream::CombatTargets as usize].counter();
+        go(&mut s, CardId::Stardust);
+        assert_eq!(h - hp(&s, e), 3 * per);
+        assert_eq!(stars(&s), 0);
+        // One random target per hit.
+        assert_eq!(s.g.rngs[Stream::CombatTargets as usize].counter() - before, 3);
+    }
+    // Spread over two enemies: 4 hits in total.
+    let mut s = duo(CardId::Stardust, 0);
+    set_stars(&mut s, 4);
+    let total = hp(&s, enemy(&s, 0)) + hp(&s, enemy(&s, 1));
+    go(&mut s, CardId::Stardust);
+    assert_eq!(total - hp(&s, enemy(&s, 0)) - hp(&s, enemy(&s, 1)), 20);
+}
+
+#[test]
+fn summon_forth_fetches_the_blade() {
+    let mut s = solo(CardId::SummonForth, 0);
+    forge(&mut s, 1);
+    let blade = find(&s, PileType::Hand, BLADE);
+    s.with_cx(|cx| CardPileCmd::add(cx, blade, PileType::Discard, CardPilePosition::Top, None).map(|_| ()));
+    assert_eq!(blades(&s), 0);
+    go(&mut s, CardId::SummonForth);
+    assert_eq!(s.g.card(blade).pile, PileType::Hand);
+    assert_eq!(blades(&s), 1);
+    // Also out of the exhaust pile (the Forge then makes no new blade for the hand... it is already there).
+    let mut s = solo(CardId::SummonForth, 0);
+    forge(&mut s, 1);
+    let blade = find(&s, PileType::Hand, BLADE);
+    s.with_cx(|cx| CardCmd::exhaust(cx, blade, false));
+    go(&mut s, CardId::SummonForth);
+    assert_eq!(s.g.card(blade).pile, PileType::Hand);
+    assert_eq!(blades(&s), 1);
+    // No blade anywhere: the Forge creates one.
+    assert_eq!(blades(&played(CardId::SummonForth, 0)), 1);
+    assert_eq!((var_of(CardId::SummonForth, 0, Var::Forge), var_of(CardId::SummonForth, 1, Var::Forge)), (8, 11));
+}
+
+#[test]
+fn supermassive_counts_generated_cards() {
+    assert_eq!(dealt(CardId::Supermassive, 0), 5);
+    for (up, per) in [(0u8, 3), (1, 4)] {
+        let mut s = solo(CardId::Supermassive, up);
+        give(&mut s, CardId::Debris, 0);
+        give(&mut s, CardId::Debris, 0);
+        // A card that only moves is not generated.
+        put(&mut s, STRIKE, PileType::Discard);
+        end_turns(&mut s, 1);
+        // Generated cards count for the whole combat.
+        let u = s.g.combat().all_cards.iter().copied().find(|c| s.g.card(*c).id == CardId::Supermassive).unwrap();
+        s.with_cx(|cx| CardPileCmd::add(cx, u, PileType::Hand, CardPilePosition::Top, None).map(|_| ()));
+        energy(&mut s, 5);
+        let e = e0(&s);
+        let h = hp(&s, e);
+        go(&mut s, CardId::Supermassive);
+        assert_eq!(h - hp(&s, e), 5 + 2 * per);
+    }
+}
+
+#[test]
+fn sword_sage_and_power() {
+    let s = solo(CardId::SwordSage, 0);
+    assert_eq!(cost(&s, find(&s, PileType::Hand, CardId::SwordSage)), 2);
+    let s = solo(CardId::SwordSage, 1);
+    assert_eq!(cost(&s, find(&s, PileType::Hand, CardId::SwordSage)), 1);
+    // An existing blade gains a replay when the power is applied, and again when it stacks.
+    let mut s = solo(CardId::SwordSage, 0);
+    forge(&mut s, 1);
+    let blade = find(&s, PileType::Hand, BLADE);
+    assert_eq!(s.g.card(blade).base_replay_count, 0);
+    go(&mut s, CardId::SwordSage);
+    assert_eq!(power(&s, P, PowerId::SwordSagePower), 1);
+    assert_eq!(s.g.card(blade).base_replay_count, 1);
+    apply_by_player(&mut s, P, PowerId::SwordSagePower, 2);
+    assert_eq!(s.g.card(blade).base_replay_count, 3);
+    // Other cards are untouched.
+    assert_eq!(s.g.card(find(&s, PileType::Hand, DEF)).base_replay_count, 0);
+    // Another power changing does nothing.
+    apply_by_player(&mut s, P, PowerId::StrengthPower, 2);
+    assert_eq!(s.g.card(blade).base_replay_count, 3);
+    // Removing the power takes the replays away.
+    s.with_cx(|cx| PowerCmd::remove_by_id(cx, P, PowerId::SwordSagePower));
+    assert_eq!(s.g.card(blade).base_replay_count, 0);
+}
+
+#[test]
+fn sword_sage_power_applies_to_a_blade_forged_later() {
+    let mut s = played(CardId::SwordSage, 0);
+    apply_by_player(&mut s, P, PowerId::SwordSagePower, 1);
+    forge(&mut s, 1);
+    let blade = find(&s, PileType::Hand, BLADE);
+    assert_eq!(s.g.card(blade).base_replay_count, 2);
+    // A clone copies the count and is skipped by the hook.
+    let copy = s.with_cx(|cx| {
+        let c = card::create_clone(cx.g, blade);
+        CardPileCmd::add_generated_card_to_combat(cx, c, PileType::Hand, true, CardPilePosition::Bottom)?;
+        Ok(c)
+    });
+    assert_eq!(s.g.card(copy).base_replay_count, 2);
+}
+
+#[test]
+fn the_sealed_throne_and_power() {
+    assert_eq!(star_cost(CardId::TheSealedThrone), 3);
+    let s = solo(CardId::TheSealedThrone, 0);
+    assert_eq!(cost(&s, find(&s, PileType::Hand, CardId::TheSealedThrone)), 1);
+    let s = solo(CardId::TheSealedThrone, 1);
+    assert_eq!(cost(&s, find(&s, PileType::Hand, CardId::TheSealedThrone)), 0);
+    let mut s = start("RG", &[(CardId::TheSealedThrone, 0), (CardId::CloakOfStars, 0), (STRIKE, 0), (DEF, 0), (DEF, 0)], &[], &[DUMMY]);
+    go(&mut s, CardId::TheSealedThrone);
+    assert_eq!((power(&s, P, PowerId::TheSealedThronePower), stars(&s)), (1, 17));
+    go(&mut s, DEF);
+    assert_eq!(stars(&s), 18);
+    go(&mut s, STRIKE);
+    assert_eq!(stars(&s), 19);
+    // A star card pays 1 and gets 1 back.
+    go(&mut s, CardId::CloakOfStars);
+    assert_eq!(stars(&s), 19);
+    apply_by_player(&mut s, P, PowerId::TheSealedThronePower, 2);
+    go(&mut s, DEF);
+    assert_eq!(stars(&s), 22);
+}
+
+#[test]
+fn tyranny_and_power() {
+    let s = solo(CardId::Tyranny, 1);
+    assert!(has_kw(&s, find(&s, PileType::Hand, CardId::Tyranny), Keywords::INNATE));
+    let mut s = solo(CardId::Tyranny, 0);
+    for _ in 0..12 {
+        top_of_draw(&mut s, STRIKE);
+    }
+    go(&mut s, CardId::Tyranny);
+    assert_eq!(power(&s, P, PowerId::TyrannyPower), 1);
+    s.step(Action::EndTurn);
+    // Draw 6, then exhaust one of them.
+    let (req, _) = s.pending_choice().expect("an exhaust choice");
+    assert_eq!((req.cards.len(), req.min, req.max, req.prompt), (6, 1, 1, sts2::core::exec::Prompt::Exhaust));
+    s.step(Action::Select { idx: 0 });
+    assert_eq!(s.g.combat().hand.len(), 5);
+    assert_eq!(s.g.combat().exhaust.len(), 1);
+}
+
+#[test]
+fn void_form_and_power() {
+    let s = solo(CardId::VoidForm, 0);
+    let u = find(&s, PileType::Hand, CardId::VoidForm);
+    assert!(has_kw(&s, u, Keywords::ETHEREAL));
+    assert_eq!(cost(&s, u), 3);
+    let s = solo(CardId::VoidForm, 1);
+    assert!(!has_kw(&s, find(&s, PileType::Hand, CardId::VoidForm), Keywords::ETHEREAL));
+    assert_eq!(power(&played(CardId::VoidForm, 1), P, PowerId::VoidFormPower), 2);
+    // Blocked on a core request: playing the card should also end the turn.
+    assert!(!sts2::core::registry::card_b(CardId::VoidForm).ported());
+
+    let deck = [(CardId::VoidForm, 0), (DEF, 0), (DEF, 0), (CardId::CloakOfStars, 0), (CardId::Comet, 0)];
+    let mut s = start("RG", &deck, &[], &[DUMMY]);
+    go(&mut s, CardId::VoidForm);
+    assert_eq!(power(&s, P, PowerId::VoidFormPower), 2);
+    // Nothing is free in the turn the power arrives.
+    let d = find(&s, PileType::Hand, DEF);
+    let comet = find(&s, PileType::Hand, CardId::Comet);
+    assert_eq!((cost(&s, d), card::star_cost_with_modifiers(&s.g, comet)), (1, 5));
+    end_turns(&mut s, 1);
+    // Next turn: the first two cards are free, energy and stars alike.
+    let d = find(&s, PileType::Hand, DEF);
+    let comet = find(&s, PileType::Hand, CardId::Comet);
+    assert_eq!((cost(&s, d), card::star_cost_with_modifiers(&s.g, comet)), (0, 0));
+    let (e, st) = (en(&s), stars(&s));
+    go(&mut s, DEF);
+    go(&mut s, CardId::Comet);
+    assert_eq!((en(&s), stars(&s)), (e, st));
+    let d = find(&s, PileType::Hand, DEF);
+    let cloak = find(&s, PileType::Hand, CardId::CloakOfStars);
+    assert_eq!((cost(&s, d), card::star_cost_with_modifiers(&s.g, cloak)), (1, 1));
+    go(&mut s, DEF);
+    assert_eq!(en(&s), e - 1);
+    // And again the turn after.
+    end_turns(&mut s, 1);
+    let d = find(&s, PileType::Hand, DEF);
+    assert_eq!(cost(&s, d), 0);
+    // Stacking the power mid-turn switches the discount off until the next turn.
+    apply_by_player(&mut s, P, PowerId::VoidFormPower, 1);
+    assert_eq!(cost(&s, d), 1);
+    end_turns(&mut s, 1);
+    assert_eq!(power(&s, P, PowerId::VoidFormPower), 3);
+    let d = find(&s, PileType::Hand, DEF);
+    assert_eq!(cost(&s, d), 0);
+}
+
+#[test]
+fn void_form_power_only_discounts_hand_and_play() {
+    let mut s = solo(STRIKE, 0);
+    apply_by_player(&mut s, P, PowerId::VoidFormPower, 1);
+    let c = top_of_draw(&mut s, DEF);
+    end_turns(&mut s, 1);
+    let in_hand = s.g.combat().hand[0];
+    assert_eq!(cost(&s, in_hand), 0);
+    let elsewhere = ALL_PILES.iter().filter(|p| **p != PileType::Hand).flat_map(|p| s.g.combat().pile(*p).clone()).next();
+    if let Some(o) = elsewhere {
+        assert_eq!(cost(&s, o), s.g.card(o).def().cost as i32);
+    }
+    let _ = c;
+}
+
+// ------------------------------------------------------------------ potions
+
+fn with_potion(p: PotionId) -> Sim {
+    sts2::init();
+    let mut spec = SandboxSpec::new("RGP", CharacterId::Regent);
+    spec.deck = Some(vec![(DEF, 0); 5]);
+    spec.relics = Some(vec![]);
+    spec.potions = vec![p];
+    let mut s = Sim::sandbox(&spec);
+    fight(&mut s, &[DUMMY]);
+    s
+}
+
+#[test]
+fn star_potion() {
+    let mut s = with_potion(PotionId::StarPotion);
+    assert_eq!(stars(&s), 0);
+    s.step(Action::UsePotion { slot: 0, target: Some(P) });
+    assert_eq!(stars(&s), 3);
+}
+
+#[test]
+fn kings_courage() {
+    let mut s = with_potion(PotionId::KingsCourage);
+    s.step(Action::UsePotion { slot: 0, target: Some(P) });
+    assert_eq!(blades(&s), 1);
+    assert_eq!(s.g.potion_var(PotionId::KingsCourage, Var::Forge), Dec::from_i32(15));
+}
+
+#[test]
+fn cosmic_concoction() {
+    let mut s = with_potion(PotionId::CosmicConcoction);
+    s.step(Action::UsePotion { slot: 0, target: Some(P) });
+    let pool = colorless();
+    let new: Vec<CardUid> = s.g.combat().hand.iter().copied().filter(|c| s.g.card(*c).id != DEF).collect();
+    assert_eq!(new.len(), 3);
+    assert!(new.iter().all(|c| pool.contains(&s.g.card(*c).id) && (s.g.card(*c).upgrade == 1 || s.g.card(*c).def().max_upgrade == 0)));
+    let mut ids: Vec<usize> = new.iter().map(|c| s.g.card(*c).id as usize).collect();
+    ids.sort();
+    ids.dedup();
+    assert_eq!(ids.len(), 3);
+}
+
+// ------------------------------------------------------------------ relics
+
+fn relic_fight(relics: &[RelicId], deck: &[(CardId, u8)]) -> Sim {
+    let mut s = game("RGR", CharacterId::Regent, deck, relics);
+    fight(&mut s, &[DUMMY]);
+    s
+}
+
+#[test]
+fn divine_right_starts_combat_with_stars() {
+    let s = relic_fight(&[RelicId::DivineRight], &[(DEF, 0); 5]);
+    assert_eq!(stars(&s), 3);
+    assert_eq!(stars(&relic_fight(&[], &[(DEF, 0); 5])), 0);
+}
+
+#[test]
+fn fencing_manual_forges_on_turn_one_only() {
+    let mut s = relic_fight(&[RelicId::FencingManual], &[(DEF, 0); 5]);
+    assert_eq!(blades(&s), 1);
+    assert_eq!(s.g.relic_var(RelicId::FencingManual, Var::Forge), Dec::from_i32(10));
+    let blade = find(&s, PileType::Hand, BLADE);
+    s.with_cx(|cx| CardCmd::exhaust(cx, blade, false));
+    end_turns(&mut s, 1);
+    // No Forge on turn 2: no replacement blade.
+    assert_eq!(blades(&s), 0);
+}
+
+#[test]
+fn galactic_dust_counts_stars_spent() {
+    let deck = [(CardId::Comet, 0), (CardId::Devastate, 0), (CardId::Alignment, 0), (DEF, 0), (DEF, 0)];
+    let mut s = relic_fight(&[RelicId::GalacticDust], &deck);
+    energy(&mut s, 20);
+    set_stars(&mut s, 20);
+    let r = s.g.get_relic(RelicId::GalacticDust).unwrap();
+    let shown = |s: &Sim| sts2::core::registry::relic_b(RelicId::GalacticDust).display_amount(&s.g, r);
+    go(&mut s, CardId::Comet);
+    assert_eq!((block(&s, P), shown(&s)), (0, Some(5)));
+    go(&mut s, CardId::Devastate);
+    assert_eq!((block(&s, P), shown(&s)), (0, Some(9)));
+    go(&mut s, CardId::Alignment);
+    // 12 spent: 10 block, 2 carried over. Unpowered: Frail would not matter.
+    assert_eq!((block(&s, P), shown(&s)), (10, Some(2)));
+    // A big spend pays out once per full 10.
+    apply_power(&mut s, P, PowerId::FrailPower, 1);
+    s.with_cx(|cx| hook::after_stars_spent(cx, 25));
+    assert_eq!((block(&s, P), shown(&s)), (30, Some(7)));
+    // The counter persists between combats.
+    assert_eq!(s.g.relic(r).unwrap().state[0], 7);
+}
+
+#[test]
+fn lunar_pastry_gives_a_star_at_turn_end() {
+    let mut s = relic_fight(&[RelicId::LunarPastry], &[(DEF, 0); 5]);
+    assert_eq!(stars(&s), 0);
+    end_turns(&mut s, 1);
+    assert_eq!(stars(&s), 1);
+    end_turns(&mut s, 2);
+    assert_eq!(stars(&s), 3);
+}
+
+#[test]
+fn mini_regent_gives_strength_once_per_turn() {
+    let deck = [(CardId::CloakOfStars, 0), (CardId::CloakOfStars, 0), (CardId::CloakOfStars, 0), (DEF, 0), (DEF, 0)];
+    let mut s = relic_fight(&[RelicId::MiniRegent], &deck);
+    set_stars(&mut s, 20);
+    go(&mut s, DEF);
+    assert_eq!(power(&s, P, PowerId::StrengthPower), 0);
+    go(&mut s, CardId::CloakOfStars);
+    assert_eq!(power(&s, P, PowerId::StrengthPower), 1);
+    go(&mut s, CardId::CloakOfStars);
+    assert_eq!(power(&s, P, PowerId::StrengthPower), 1);
+    end_turns(&mut s, 1);
+    go(&mut s, CardId::CloakOfStars);
+    assert_eq!(power(&s, P, PowerId::StrengthPower), 2);
+    // Reset when the combat ends.
+    let r = s.g.get_relic(RelicId::MiniRegent).unwrap();
+    assert_eq!(s.g.relic(r).unwrap().state[0], 1);
+    s.with_cx(|cx| hook::after_combat_end(cx, &combat::room_info(cx.g)));
+    assert_eq!(s.g.relic(r).unwrap().state[0], 0);
+}
+
+#[test]
+fn orange_dough_adds_colorless_cards_on_turn_one() {
+    let mut deck = vec![(DEF, 0); 12];
+    deck.push((STRIKE, 0));
+    let mut s = relic_fight(&[RelicId::OrangeDough], &deck);
+    let pool = colorless();
+    let got: Vec<CardId> = hand_ids(&s).into_iter().filter(|c| pool.contains(c)).collect();
+    assert_eq!(got.len(), 2);
+    assert_ne!(got[0], got[1]);
+    assert_eq!(s.g.combat().hand.len(), 7);
+    end_turns(&mut s, 1);
+    assert_eq!(s.g.combat().hand.len(), 5);
+}
+
+#[test]
+fn regalite_blocks_when_a_card_is_generated() {
+    let mut s = relic_fight(&[RelicId::Regalite], &[(DEF, 0); 5]);
+    apply_power(&mut s, P, PowerId::FrailPower, 1);
+    give(&mut s, CardId::Debris, 0);
+    assert_eq!(block(&s, P), 2);
+    give(&mut s, CardId::Debris, 0);
+    assert_eq!(block(&s, P), 4);
+    put(&mut s, STRIKE, PileType::Hand);
+    assert_eq!(block(&s, P), 4);
+    // Not for cards the player did not create.
+    s.with_cx(|cx| {
+        let c = combat::create_card(cx.g, CardId::Debris);
+        CardPileCmd::add_generated_card_to_combat(cx, c, PileType::Discard, false, CardPilePosition::Bottom).map(|_| ())
+    });
+    assert_eq!(block(&s, P), 4);
+}
+
+#[test]
+fn vitruvian_minion_doubles_minion_cards() {
+    let mut s = relic_fight(&[RelicId::VitruvianMinion], &[(DEF, 0); 5]);
+    let e = e0(&s);
+    let ms = give(&mut s, CardId::MinionStrike, 0);
+    let sac = give(&mut s, CardId::MinionSacrifice, 0);
+    let d = find(&s, PileType::Hand, DEF);
+    let dmg = |s: &Sim, src: Option<CardUid>| hook::modify_damage(&s.g, Some(e), Some(P), Dec::from_i32(7), ValueProp::MOVE, src, hook::DamageHooks::ALL, hook::CardPreviewMode::None).0;
+    let blk = |s: &Sim, src: Option<CardUid>| hook::modify_block(&s.g, P, Dec::from_i32(7), ValueProp::MOVE, src, None).0;
+    assert_eq!((dmg(&s, Some(ms)), dmg(&s, Some(d)), dmg(&s, None)), (Dec::from_i32(14), Dec::from_i32(7), Dec::from_i32(7)));
+    assert_eq!((blk(&s, Some(sac)), blk(&s, Some(d)), blk(&s, None)), (Dec::from_i32(14), Dec::from_i32(7), Dec::from_i32(7)));
+    // With Weak: 7 * 0.75 * 2 = 10.5.
+    apply_power(&mut s, P, PowerId::WeakPower, 1);
+    assert_eq!(dmg(&s, Some(ms)).trunc_i32(), 10);
+    // Without the relic nothing is doubled.
+    let mut s = relic_fight(&[], &[(DEF, 0); 5]);
+    let ms = give(&mut s, CardId::MinionStrike, 0);
+    assert_eq!(dmg(&s, Some(ms)), Dec::from_i32(7));
+}
