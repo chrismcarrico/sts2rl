@@ -10,8 +10,20 @@ use rust_decimal::prelude::ToPrimitive;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Default, Serialize, Deserialize)]
+#[derive(Clone, Copy, Default)]
 pub struct Dec(Decimal);
+
+// Stored as the 16-byte .NET-style layout so it works with non-self-describing formats.
+impl Serialize for Dec {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        u128::from_le_bytes(self.0.serialize()).serialize(s)
+    }
+}
+impl<'de> Deserialize<'de> for Dec {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        Ok(Dec(Decimal::deserialize(u128::deserialize(d)?.to_le_bytes())))
+    }
+}
 
 /// Decimal literal: `dec!(1.5)`, `dec!(-0.75)`, `dec!(8)`.
 #[macro_export]

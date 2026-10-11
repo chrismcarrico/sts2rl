@@ -10,6 +10,7 @@ libm.workspace = true
 smallvec.workspace = true
 arrayvec.workspace = true
 bitflags.workspace = true
+bincode.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true

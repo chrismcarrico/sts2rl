@@ -120,6 +120,25 @@ impl SandboxSpec {
     }
 }
 
+const SAVE_MAGIC: [u8; 4] = *b"STS2";
+/// Bump whenever `Game`, `Pending` or anything they contain changes shape.
+const SAVE_VERSION: u32 = 1;
+
+#[derive(Serialize)]
+struct SaveRef<'a> {
+    g: &'a Game,
+    pending: &'a Option<Box<Pending>>,
+    log: &'a Vec<LogEvent>,
+    log_enabled: bool,
+}
+#[derive(Deserialize)]
+struct SaveOwned {
+    g: Game,
+    pending: Option<Box<Pending>>,
+    log: Vec<LogEvent>,
+    log_enabled: bool,
+}
+
 /// A game plus the transient machinery around it (pending choice, scratch snapshot, log).
 #[derive(Clone)]
 pub struct Sim {
@@ -258,6 +277,43 @@ impl Sim {
     pub fn debug_enter_event(&mut self, id: EventId) {
         assert!(self.pending.is_none(), "a choice is pending");
         self.run_root(Root::DebugEvent(id));
+    }
+
+    // ---- persistence
+
+    /// Serializes the whole simulation (game, pending choice and undelivered log).
+    pub fn to_bytes(&self) -> Vec<u8> {
+        let mut out = SAVE_MAGIC.to_vec();
+        out.extend_from_slice(&SAVE_VERSION.to_le_bytes());
+        let body = SaveRef { g: &self.g, pending: &self.pending, log: &self.log, log_enabled: self.log_enabled };
+        bincode::serialize_into(&mut out, &body).expect("serialize");
+        out
+    }
+
+    /// Restores a simulation written by [`Sim::to_bytes`].
+    pub fn from_bytes(bytes: &[u8]) -> Result<Sim, String> {
+        if bytes.len() < 8 || bytes[..4] != SAVE_MAGIC {
+            return Err("not a sts2 save".into());
+        }
+        let version = u32::from_le_bytes(bytes[4..8].try_into().expect("4 bytes"));
+        if version != SAVE_VERSION {
+            return Err(format!("unsupported save version {version} (expected {SAVE_VERSION})"));
+        }
+        let body: SaveOwned = bincode::deserialize(&bytes[8..]).map_err(|e| e.to_string())?;
+        let mut sim = Sim::from_game(body.g);
+        sim.pending = body.pending;
+        sim.log = body.log;
+        sim.log_enabled = body.log_enabled;
+        Ok(sim)
+    }
+
+    pub fn save(&self, path: impl AsRef<std::path::Path>) -> std::io::Result<()> {
+        std::fs::write(path, self.to_bytes())
+    }
+
+    pub fn load(path: impl AsRef<std::path::Path>) -> std::io::Result<Sim> {
+        let bytes = std::fs::read(path)?;
+        Sim::from_bytes(&bytes).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))
     }
 
     // ---- observation

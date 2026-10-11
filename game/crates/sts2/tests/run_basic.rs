@@ -66,3 +66,32 @@ fn run_report() {
         );
     }
 }
+
+/// Saving and loading at arbitrary points must not change the rest of the run.
+#[test]
+fn save_load_round_trips_mid_run() {
+    sts2::init();
+    for (seed, ch) in [("SAVE1", CharacterId::Ironclad), ("SAVE2", CharacterId::Defect)] {
+        let mut a = Sim::new_run(seed, ch, 5);
+        let mut b = Sim::new_run(seed, ch, 5);
+        let mut rng = Rng::new(7);
+        let mut steps = 0;
+        while !matches!(a.context(), Context::RunOver { .. }) {
+            let legal: Vec<Action> = a.legal_actions().to_vec();
+            let act = legal[rng.next_int(legal.len() as i32) as usize];
+            a.step(act);
+            if steps % 3 == 0 {
+                let bytes = b.to_bytes();
+                b = Sim::from_bytes(&bytes).expect("load");
+                assert_eq!(b.to_bytes(), bytes, "save is not stable (seed {seed}, step {steps})");
+            }
+            if steps % 5 == 0 {
+                b = b.clone();
+            }
+            b.step(act);
+            assert_eq!(a.state_hash(), b.state_hash(), "diverged after save/load (seed {seed}, step {steps})");
+            steps += 1;
+        }
+        assert!(Sim::from_bytes(b"nope").is_err());
+    }
+}
