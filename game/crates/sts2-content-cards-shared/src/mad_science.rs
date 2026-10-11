@@ -1,4 +1,4 @@
-// PORT-STATUS: blocked
+// PORT-STATUS: done
 //! `MadScience` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/MadScience.cs`
 //
 // Other overrides: PortraitPath, BetaPortraitPath, AllPortraitPaths, Type, TargetType, GainsBlock, OnPlay, OnUpgrade, AddExtraArgsToDescription
@@ -270,13 +270,17 @@ pub const RIDER_IMPROVEMENT: i32 = 9;
 
 impl Hooks<CardUid> for MadScience {}
 
-// BLOCKED(core): card-dynamic-type. `Type => TinkerTimeType` cannot be expressed: `CardInst::ty()`
-// reads the table (Attack), so the engine and other classes see an Attack whatever the slot says.
 // DROPPED: `_mockedChaosCard` / `MockChaosCard` (test injection only), portrait paths,
 // `AddExtraArgsToDescription`.
 impl CardBehavior for MadScience {
-    fn ported(&self) -> bool {
-        false
+    /// `Type => TinkerTimeType`
+    fn card_type(&self, card: &CardInst) -> CardType {
+        match card.state[TINKER_TIME_TYPE] {
+            TYPE_ATTACK => CardType::Attack,
+            TYPE_SKILL => CardType::Skill,
+            TYPE_POWER => CardType::Power,
+            _ => CardType::None,
+        }
     }
     fn target_type(&self, g: &Game, me: CardUid) -> TargetType {
         if g.card(me).state[TINKER_TIME_TYPE] != TYPE_ATTACK {

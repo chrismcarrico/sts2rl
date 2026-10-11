@@ -223,7 +223,7 @@ impl CardInst {
     }
     #[inline]
     pub fn ty(&self) -> CardType {
-        self.def().ty
+        crate::registry::card_b(self.id).card_type(self)
     }
     #[inline]
     pub fn rarity(&self) -> CardRarity {
