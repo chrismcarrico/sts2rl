@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BattlewornDummy` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/BattlewornDummy.cs`
 //
 //
@@ -102,13 +102,67 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_events_a::upgrade_random_deck_cards;
+
 pub struct BattlewornDummy;
 
-impl EventBehavior for BattlewornDummy {
-    fn ported(&self) -> bool {
-        false
+/// `BattlewornDummyEventEncounter.Setting` (slot of the encounter's state; `DummySetting` 1..=3).
+const ENC_SETTING: usize = 0;
+/// `BattlewornDummyEventEncounter.RanOutOfTime`
+const ENC_RAN_OUT_OF_TIME: usize = 1;
+
+/// The `SettingNHp` vars: the dummies' `MinInitialHp` (`Creature.ScaleHpForMultiplayer` is the
+/// identity with one player). Only shown in the option text.
+fn set_hp_vars(cx: &mut Cx) {
+    for (key, m) in [("Setting1Hp", MonsterId::BattleFriendV1), ("Setting2Hp", MonsterId::BattleFriendV2), ("Setting3Hp", MonsterId::BattleFriendV3)] {
+        let hp = cx.g.asc(m.def().min_hp);
+        event::set_var(cx.g, key, Dec::from_i32(hp));
     }
+}
+
+impl EventBehavior for BattlewornDummy {
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        set_hp_vars(cx);
+        Ok(())
+    }
+
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        // GenerateInitialOptions
+        set_hp_vars(cx);
+        let options = [
+            EventOption::new("BATTLEWORN_DUMMY.pages.INITIAL.options.SETTING_1"),
+            EventOption::new("BATTLEWORN_DUMMY.pages.INITIAL.options.SETTING_2"),
+            EventOption::new("BATTLEWORN_DUMMY.pages.INITIAL.options.SETTING_3"),
+        ];
+        let pick = event::choose_option(cx, "BATTLEWORN_DUMMY.pages.INITIAL.description", &options)?;
+        // StartCombat(setting)
+        let mut state = [0; 4];
+        state[ENC_SETTING] = pick as i32 + 1;
+        event::enter_combat_with(cx, EncounterId::BattlewornDummyEventEncounter, Some(state), Vec::new(), true)
+    }
+
+    fn resume(&self, cx: &mut Cx) -> R {
+        let enc = cx.run().last_encounter_state;
+        if enc[ENC_RAN_OUT_OF_TIME] != 0 {
+            return event::finish(cx, "BATTLEWORN_DUMMY.pages.DEFEAT.description");
+        }
+        event::finish(cx, "BATTLEWORN_DUMMY.pages.VICTORY.description")?;
+        match enc[ENC_SETTING] {
+            1 => {
+                // Character potion pool, then the shared pool.
+                let items = relic_bag::potion_options(cx.g, &[]);
+                let potion_model = cx.player_rng(PStream::Rewards).next_item(&items);
+                if let Some(p) = potion_model {
+                    rewards::offer_custom(cx, vec![Reward::potion(p)])?;
+                }
+            }
+            2 => upgrade_random_deck_cards(cx, 2),
+            3 => {
+                let relic = relic_bag::pull_next_relic_from_front(cx.g);
+                RelicCmd::obtain(cx, relic)?;
+            }
+            _ => panic!("Setting must be set!"),
+        }
+        Ok(())
     }
 }

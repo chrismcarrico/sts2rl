@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `GraveOfTheForgotten` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/GraveOfTheForgotten.cs`
 //
 //
@@ -59,11 +59,40 @@ use sts2_core::prelude::*;
 
 pub struct GraveOfTheForgotten;
 
+// Vars `Relic`, `Enchantment`, `Curse` are StringVars (titles): presentation only.
+
+/// `HasEnchantableCards(player)`
+fn has_enchantable_cards(g: &Game) -> bool {
+    g.player.deck.iter().any(|c| CardCmd::can_enchant(g, EnchantmentId::SoulsPower, *c))
+}
+
 impl EventBehavior for GraveOfTheForgotten {
-    fn ported(&self) -> bool {
-        false
+    fn is_allowed(&self, g: &Game) -> bool {
+        has_enchantable_cards(g)
     }
+
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        let event_option = if !has_enchantable_cards(cx.g) {
+            EventOption::locked("GRAVE_OF_THE_FORGOTTEN.pages.INITIAL.options.CONFRONT_LOCKED")
+        } else {
+            EventOption::new("GRAVE_OF_THE_FORGOTTEN.pages.INITIAL.options.CONFRONT")
+        };
+        let options = [event_option, EventOption::new("GRAVE_OF_THE_FORGOTTEN.pages.INITIAL.options.ACCEPT")];
+        match event::choose_option(cx, "GRAVE_OF_THE_FORGOTTEN.pages.INITIAL.description", &options)? {
+            0 => {
+                // Confront
+                CardPileCmd::add_curse_to_deck(cx, CardId::Decay)?;
+                let card_model = CardSelectCmd::from_deck_for_enchantment(cx, EnchantmentId::SoulsPower, None, Prefs::enchant(1))?.first().copied();
+                if let Some(c) = card_model {
+                    CardCmd::enchant(cx.g, EnchantmentId::SoulsPower, c, dec!(1));
+                }
+                event::finish(cx, "GRAVE_OF_THE_FORGOTTEN.pages.CONFRONT.description")
+            }
+            _ => {
+                // Accept
+                RelicCmd::obtain(cx, RelicId::ForgottenSoul)?;
+                event::finish(cx, "GRAVE_OF_THE_FORGOTTEN.pages.ACCEPT.description")
+            }
+        }
     }
 }

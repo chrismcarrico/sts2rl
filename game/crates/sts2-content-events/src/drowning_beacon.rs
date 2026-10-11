@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DrowningBeacon` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/DrowningBeacon.cs`
 //
 //
@@ -43,10 +43,30 @@ use sts2_core::prelude::*;
 pub struct DrowningBeacon;
 
 impl EventBehavior for DrowningBeacon {
-    fn ported(&self) -> bool {
-        false
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        event::set_var(cx.g, "HpLoss", dec!(13));
+        // `Potion` and `Relic` are StringVars (titles): presentation only.
+        Ok(())
     }
+
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        let options = [
+            EventOption::new("DROWNING_BEACON.pages.INITIAL.options.BOTTLE"),
+            EventOption::new("DROWNING_BEACON.pages.INITIAL.options.CLIMB"),
+        ];
+        match event::choose_option(cx, "DROWNING_BEACON.pages.INITIAL.description", &options)? {
+            0 => {
+                // BottleOption
+                rewards::offer_custom(cx, vec![Reward::potion(PotionId::GlowwaterPotion)])?;
+                event::finish(cx, "DROWNING_BEACON.pages.BOTTLE.description")
+            }
+            _ => {
+                // ClimbOption
+                let hp_loss = event::var(cx.g, "HpLoss");
+                CreatureCmd::lose_max_hp(cx, cx.player_creature(), hp_loss, false)?;
+                RelicCmd::obtain(cx, RelicId::FresnelLens)?;
+                event::finish(cx, "DROWNING_BEACON.pages.CLIMB.description")
+            }
+        }
     }
 }

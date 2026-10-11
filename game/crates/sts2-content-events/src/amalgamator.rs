@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Amalgamator` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/Amalgamator.cs`
 //
 //
@@ -67,11 +67,43 @@ use sts2_core::prelude::*;
 
 pub struct Amalgamator;
 
-impl EventBehavior for Amalgamator {
-    fn ported(&self) -> bool {
-        false
+// Vars `Card1`/`Card2` are `StringVar`s (card titles): presentation only.
+
+/// `IsValid(tag, card)`
+fn is_valid(g: &Game, tag: Tags, c: CardUid) -> bool {
+    let ci = g.card(c);
+    if ci.tags().contains(tag) {
+        if ci.rarity() == CardRarity::Basic {
+            return card::is_removable(g, c);
+        }
+        return false;
     }
+    false
+}
+
+/// `CombineStrikes` / `CombineDefends`
+fn combine(cx: &mut Cx, tag: Tags, result: CardId, page: &str) -> R {
+    let cards = CardSelectCmd::from_deck_for_removal(cx, Prefs::remove(2), Some(&|g: &Game, c: CardUid| is_valid(g, tag, c)))?;
+    CardPileCmd::remove_from_deck(cx, &cards)?;
+    let card = run::create_card(cx.g, result);
+    CardPileCmd::add_to(cx, card, PileType::Deck)?;
+    event::finish(cx, page)
+}
+
+impl EventBehavior for Amalgamator {
+    fn is_allowed(&self, g: &Game) -> bool {
+        let deck = &g.player.deck;
+        deck.iter().filter(|c| is_valid(g, Tags::STRIKE, **c)).count() >= 2 && deck.iter().filter(|c| is_valid(g, Tags::DEFEND, **c)).count() >= 2
+    }
+
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        let options = [
+            EventOption::new(event::option_key(EventId::Amalgamator, "INITIAL", "COMBINE_STRIKES")),
+            EventOption::new(event::option_key(EventId::Amalgamator, "INITIAL", "COMBINE_DEFENDS")),
+        ];
+        match event::choose_option(cx, "AMALGAMATOR.pages.INITIAL.description", &options)? {
+            0 => combine(cx, Tags::STRIKE, CardId::UltimateStrike, "AMALGAMATOR.pages.COMBINE_STRIKES.description"),
+            _ => combine(cx, Tags::DEFEND, CardId::UltimateDefend, "AMALGAMATOR.pages.COMBINE_DEFENDS.description"),
+        }
     }
 }

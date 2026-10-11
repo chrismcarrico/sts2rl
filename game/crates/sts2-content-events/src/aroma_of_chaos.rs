@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `AromaOfChaos` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/AromaOfChaos.cs`
 //
 //
@@ -42,10 +42,31 @@ use sts2_core::prelude::*;
 pub struct AromaOfChaos;
 
 impl EventBehavior for AromaOfChaos {
-    fn ported(&self) -> bool {
-        false
-    }
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        let options = [
+            EventOption::new("AROMA_OF_CHAOS.pages.INITIAL.options.LET_GO"),
+            EventOption::new("AROMA_OF_CHAOS.pages.INITIAL.options.MAINTAIN_CONTROL"),
+        ];
+        match event::choose_option(cx, "AROMA_OF_CHAOS.pages.INITIAL.description", &options)? {
+            0 => {
+                // LetGo
+                let card_model = CardSelectCmd::from_deck_for_transformation(cx, Prefs::transform(1))?.first().copied();
+                if let Some(c) = card_model {
+                    // CardCmd.TransformToRandom(card, Rng): `new CardTransformation(original).GetReplacement(rng)`
+                    // (not in combat), then `CardCmd.Transform`.
+                    let replacement = run::with_rng(cx.g, RngSel::Event, |g, r| CardFactory::create_random_card_for_transform(g, c, false, r));
+                    CardCmd::transform(cx, c, replacement)?;
+                }
+                event::finish(cx, "AROMA_OF_CHAOS.pages.LET_GO.description")
+            }
+            _ => {
+                // MaintainControl
+                let card_model = CardSelectCmd::from_deck_for_upgrade(cx, Prefs::upgrade(1))?.first().copied();
+                if let Some(c) = card_model {
+                    CardCmd::upgrade(cx.g, c);
+                }
+                event::finish(cx, "AROMA_OF_CHAOS.pages.MAINTAIN_CONTROL.description")
+            }
+        }
     }
 }
