@@ -303,7 +303,6 @@ impl PotionBehavior for X {
 | `BlockGainedEntry.CardPlay != cardPlay` | compare `HistoryKind::BlockGained { play, .. }` with `cardPlay.map(|p| p.serial)` |
 | `creature.HpDisplay.IsInfinite()` / `HpDisplay = X` | `cx.creature(c).hp_display.is_infinite()` / `cx.creature_mut(c).hp_display = HpDisplay::X` |
 | `Rng.NextItem(HittableEnemies)` | bind the list first: `let e = cx.hittable_enemies(); cx.rng(S).next_item(&e)` |
-
 | `GetWithModifiers(CostModifiers.Local)`, `CostsX`, `EnergyCost.SetThisCombat(0)` | `card::cost_with_modifiers(g, c, true, false)`, `cost.costs_x`, `cost.set_this_combat(0, false)` |
 | `CanonicalStarCost`, `HasStarCostX`, `ResolveStarXValue()` | `def().star_cost`, `def().star_x`, `card::resolve_star_x_value` |
 | `Monster.IntendsToAttack` | `monster::intends_to_attack` |
