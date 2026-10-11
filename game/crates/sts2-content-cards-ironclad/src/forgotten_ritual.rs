@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ForgottenRitual` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/ForgottenRitual.cs`
 //
 // Other overrides: ShouldGlowGoldInternal, CanonicalKeywords, ExtraRunAssetPaths, OnPlay, OnUpgrade
@@ -41,10 +41,19 @@ use sts2_core::prelude::*;
 
 pub struct ForgottenRitual;
 
+/// `WasCardExhaustedThisTurn`
+fn was_card_exhausted_this_turn(g: &Game) -> bool {
+    g.history().iter().any(|e| matches!(e.kind, HistoryKind::CardExhausted { .. }) && e.happened_this_turn(g))
+}
+
 impl Hooks<CardUid> for ForgottenRitual {}
 
 impl CardBehavior for ForgottenRitual {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        if was_card_exhausted_this_turn(cx.g) {
+            let energy = Dec::from_i32(cx.card(me).var_int(Var::Energy));
+            PlayerCmd::gain_energy(cx, energy)?;
+        }
+        Ok(())
     }
 }

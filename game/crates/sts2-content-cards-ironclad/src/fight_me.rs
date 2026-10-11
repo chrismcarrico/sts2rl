@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FightMe` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/FightMe.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -44,7 +44,12 @@ pub struct FightMe;
 impl Hooks<CardUid> for FightMe {}
 
 impl CardBehavior for FightMe {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        let hits = cx.card(me).var_int(Var::Repeat);
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(hits).from_card(me).targeting(cx.g, target).execute(cx)?;
+        PowerCmd::apply(cx, PowerId::StrengthPower, cx.player_creature(), cx.card(me).var(Var::StrengthPower), Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::StrengthPower, target, cx.card(me).var(Var::EnemyStrength), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

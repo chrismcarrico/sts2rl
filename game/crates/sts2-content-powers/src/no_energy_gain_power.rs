@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `NoEnergyGainPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/NoEnergyGainPower.cs`
 //
 // Hooks overridden in C#: ModifyEnergyGain, AfterModifyingEnergyGain, AfterSideTurnEnd
@@ -36,10 +36,23 @@ use sts2_core::prelude::*;
 
 pub struct NoEnergyGainPower;
 
-impl Hooks<PowerRef> for NoEnergyGainPower {}
-
-impl PowerBehavior for NoEnergyGainPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for NoEnergyGainPower {
+    fn modify_energy_gain(&self, g: &Game, me: PowerRef, amount: Dec) -> Dec {
+        // player != Owner.Player
+        if !g.creature(me.owner).is_player {
+            return amount;
+        }
+        Dec::ZERO
     }
-}
+
+    // DROPPED(AfterModifyingEnergyGain): only calls Flash().
+
+    fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) {
+            PowerCmd::remove(cx, me)?;
+        }
+        Ok(())
+    }
+}}
+
+impl PowerBehavior for NoEnergyGainPower {}

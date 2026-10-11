@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Dominate` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Dominate.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -44,7 +44,11 @@ pub struct Dominate;
 impl Hooks<CardUid> for Dominate {}
 
 impl CardBehavior for Dominate {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        PowerCmd::apply(cx, PowerId::VulnerablePower, target, cx.card(me).var(Var::VulnerablePower), Some(cx.player_creature()), Some(me))?;
+        let num = cx.get_power(target, PowerId::VulnerablePower).map_or(0, |p| cx.power(p).amount);
+        PowerCmd::apply(cx, PowerId::StrengthPower, cx.player_creature(), Dec::from_i32(num), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

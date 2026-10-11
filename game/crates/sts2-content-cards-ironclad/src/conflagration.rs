@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Conflagration` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Conflagration.cs`
 //
 // Other overrides: ExtraRunAssetPaths, OnPlay, OnUpgrade
@@ -42,7 +42,10 @@ pub struct Conflagration;
 impl Hooks<CardUid> for Conflagration {}
 
 impl CardBehavior for Conflagration {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        // `CombatState.HittableEnemies` is only read to spawn ground-fire VFX.
+        let hits = cx.card(me).var_int(Var::Repeat);
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(hits).from_card(me).targeting_all_opponents(cx.g).execute(cx)?;
+        Ok(())
     }
 }

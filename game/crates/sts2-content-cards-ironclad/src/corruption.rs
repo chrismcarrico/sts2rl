@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Corruption` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Corruption.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -33,7 +33,8 @@ pub struct Corruption;
 impl Hooks<CardUid> for Corruption {}
 
 impl CardBehavior for Corruption {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        PowerCmd::apply(cx, PowerId::CorruptionPower, cx.player_creature(), cx.card(me).var(Var::Power), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

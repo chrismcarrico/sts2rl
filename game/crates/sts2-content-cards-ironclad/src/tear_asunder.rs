@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TearAsunder` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/TearAsunder.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -41,7 +41,20 @@ pub struct TearAsunder;
 impl Hooks<CardUid> for TearAsunder {}
 
 impl CardBehavior for TearAsunder {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        let hits = vars::calculate(cx.g, me, Var::CalculatedHits, play.target).trunc_i32();
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(hits).from_card(me).targeting(cx.g, target).execute(cx)?;
+        Ok(())
+    }
+
+    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        let player = g.player_creature();
+        let n = g
+            .history()
+            .iter()
+            .filter(|e| matches!(&e.kind, HistoryKind::DamageReceived { result, .. } if result.receiver == player && result.unblocked_damage > 0))
+            .count();
+        Dec::from_i32(1 + n as i32)
     }
 }

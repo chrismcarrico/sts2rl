@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Spite` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Spite.cs`
 //
 // Other overrides: ShouldGlowGoldInternal, OnPlay, OnUpgrade
@@ -40,10 +40,21 @@ use sts2_core::prelude::*;
 
 pub struct Spite;
 
+/// `LostHpThisTurn(creature)`
+fn lost_hp_this_turn(g: &Game, creature: CreatureId) -> bool {
+    g.history().iter().any(|e| match &e.kind {
+        HistoryKind::DamageReceived { result, .. } => e.happened_this_turn(g) && result.receiver == creature && result.unblocked_damage > 0,
+        _ => false,
+    })
+}
+
 impl Hooks<CardUid> for Spite {}
 
 impl CardBehavior for Spite {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        let hit_count = if !lost_hp_this_turn(cx.g, cx.player_creature()) { 1 } else { cx.card(me).var_int(Var::Repeat) };
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(hit_count).from_card(me).targeting(cx.g, target).execute(cx)?;
+        Ok(())
     }
 }

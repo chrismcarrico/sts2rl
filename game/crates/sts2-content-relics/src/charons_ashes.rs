@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CharonsAshes` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/CharonsAshes.cs`
 //
 // Hooks overridden in C#: AfterCardExhausted
@@ -25,10 +25,14 @@ use sts2_core::prelude::*;
 
 pub struct CharonsAshes;
 
-impl Hooks<RelicRef> for CharonsAshes {}
-
-impl RelicBehavior for CharonsAshes {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for CharonsAshes {
+    fn after_card_exhausted(&self, cx: &mut Cx, _me: RelicRef, _card: CardUid, _caused_by_ethereal: bool) -> R {
+        // card.Owner == Owner: always true in single player.
+        let damage = RelicId::CharonsAshes.def().vars.iter().find(|v| v.key == Var::Damage).expect("Damage");
+        let targets = cx.hittable_enemies();
+        CreatureCmd::damage(cx, &targets, damage.base, damage.props, Some(cx.player_creature()), None)?;
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for CharonsAshes {}

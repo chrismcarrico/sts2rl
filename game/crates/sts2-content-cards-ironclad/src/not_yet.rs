@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `NotYet` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/NotYet.cs`
 //
 // Other overrides: CanBeGeneratedInCombat, CanonicalKeywords, OnPlay, OnUpgrade
@@ -32,7 +32,8 @@ pub struct NotYet;
 impl Hooks<CardUid> for NotYet {}
 
 impl CardBehavior for NotYet {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        CreatureCmd::heal(cx, cx.player_creature(), cx.card(me).var(Var::Heal))?;
+        Ok(())
     }
 }

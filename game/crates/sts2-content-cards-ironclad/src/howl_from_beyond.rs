@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `HowlFromBeyond` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/HowlFromBeyond.cs`
 //
 // Hooks overridden in C#: AfterAutoPostPlayPhaseEntered
@@ -39,10 +39,18 @@ use sts2_core::prelude::*;
 
 pub struct HowlFromBeyond;
 
-impl Hooks<CardUid> for HowlFromBeyond {}
+hooks! { impl Hooks<CardUid> for HowlFromBeyond {
+    fn after_auto_post_play_phase_entered(&self, cx: &mut Cx, me: CardUid) -> R {
+        if cx.card(me).pile == PileType::Exhaust {
+            CardCmd::auto_play(cx, me, None, AutoPlayType::Default, false)?;
+        }
+        Ok(())
+    }
+}}
 
 impl CardBehavior for HowlFromBeyond {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting_all_opponents(cx.g).execute(cx)?;
+        Ok(())
     }
 }

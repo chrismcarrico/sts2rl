@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ViciousPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/ViciousPower.cs`
 //
 // Hooks overridden in C#: AfterPowerAmountChanged
@@ -25,10 +25,14 @@ use sts2_core::prelude::*;
 
 pub struct ViciousPower;
 
-impl Hooks<PowerRef> for ViciousPower {}
-
-impl PowerBehavior for ViciousPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for ViciousPower {
+    fn after_power_amount_changed(&self, cx: &mut Cx, me: PowerRef, power: PowerRef, amount: Dec, applier: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
+        if !(amount <= Dec::ZERO) && applier == Some(me.owner) && cx.power(power).id == PowerId::VulnerablePower {
+            let amount = Dec::from_i32(cx.power(me).amount);
+            CardPileCmd::draw(cx, amount, false)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for ViciousPower {}

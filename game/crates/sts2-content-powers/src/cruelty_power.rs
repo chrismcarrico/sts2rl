@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CrueltyPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/CrueltyPower.cs`
 //
 // Other overrides: Type, StackType
@@ -28,10 +28,8 @@ use sts2_core::prelude::*;
 
 pub struct CrueltyPower;
 
+// No hooks. `ModifyVulnerableMultiplier` is called by `VulnerablePower` and lives in
+// `sts2_core::shared::multipliers::cruelty_vulnerable`.
 impl Hooks<PowerRef> for CrueltyPower {}
 
-impl PowerBehavior for CrueltyPower {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+impl PowerBehavior for CrueltyPower {}

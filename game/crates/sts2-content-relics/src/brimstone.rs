@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Brimstone` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Brimstone.cs`
 //
 // Hooks overridden in C#: AfterSideTurnStart
@@ -35,10 +35,18 @@ use sts2_core::prelude::*;
 
 pub struct Brimstone;
 
-impl Hooks<RelicRef> for Brimstone {}
-
-impl RelicBehavior for Brimstone {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for Brimstone {
+    fn after_side_turn_start(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        let owner = cx.player_creature();
+        if participants.contains(&owner) {
+            let self_strength = cx.relic_var(RelicId::Brimstone, Var::SelfStrength);
+            PowerCmd::apply(cx, PowerId::StrengthPower, owner, self_strength, Some(owner), None)?;
+            let targets: Vec<CreatureId> = cx.opponents_of(owner).into_iter().filter(|c| cx.is_alive(*c)).collect();
+            let enemy_strength = cx.relic_var(RelicId::Brimstone, Var::EnemyStrength);
+            PowerCmd::apply_all(cx, PowerId::StrengthPower, &targets, enemy_strength, None, None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for Brimstone {}

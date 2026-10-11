@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Taunt` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Taunt.cs`
 //
 // Other overrides: GainsBlock, OnPlay, OnUpgrade
@@ -39,7 +39,10 @@ pub struct Taunt;
 impl Hooks<CardUid> for Taunt {}
 
 impl CardBehavior for Taunt {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        PowerCmd::apply(cx, PowerId::VulnerablePower, target, cx.card(me).var(Var::VulnerablePower), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CorruptionPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/CorruptionPower.cs`
 //
 // Hooks overridden in C#: TryModifyEnergyCostInCombatLate, ModifyCardPlayResultPileTypeAndPosition
@@ -39,10 +39,23 @@ use sts2_core::prelude::*;
 
 pub struct CorruptionPower;
 
-impl Hooks<PowerRef> for CorruptionPower {}
-
-impl PowerBehavior for CorruptionPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for CorruptionPower {
+    fn try_modify_energy_cost_in_combat_late(&self, g: &Game, me: PowerRef, card: CardUid, _original_cost: Dec) -> Option<Dec> {
+        if g.player_creature() != me.owner || g.card(card).ty() != CardType::Skill {
+            return None;
+        }
+        Some(Dec::ZERO)
     }
-}
+
+    fn modify_card_play_result_pile_type_and_position(&self, g: &Game, me: PowerRef, card: CardUid, _is_auto_play: bool, _resources: &ResourceInfo, pile: PileType, position: CardPilePosition) -> (PileType, CardPilePosition) {
+        if g.player_creature() != me.owner {
+            return (pile, position);
+        }
+        if g.card(card).ty() != CardType::Skill {
+            return (pile, position);
+        }
+        (PileType::Exhaust, position)
+    }
+}}
+
+impl PowerBehavior for CorruptionPower {}

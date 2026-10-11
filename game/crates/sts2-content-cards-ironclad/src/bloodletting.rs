@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Bloodletting` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Bloodletting.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -37,7 +37,10 @@ pub struct Bloodletting;
 impl Hooks<CardUid> for Bloodletting {}
 
 impl CardBehavior for Bloodletting {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let hp_loss = cx.card(me).var(Var::HpLoss);
+        CreatureCmd::damage_one(cx, cx.player_creature(), hp_loss, ValueProp::UNBLOCKABLE | ValueProp::UNPOWERED | ValueProp::MOVE, Some(cx.player_creature()), Some(me))?;
+        PlayerCmd::gain_energy(cx, cx.card(me).var(Var::Energy))?;
+        Ok(())
     }
 }

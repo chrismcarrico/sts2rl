@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Break` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Break.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -41,7 +41,10 @@ pub struct Break;
 impl Hooks<CardUid> for Break {}
 
 impl CardBehavior for Break {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        PowerCmd::apply(cx, PowerId::VulnerablePower, target, cx.card(me).var(Var::VulnerablePower), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

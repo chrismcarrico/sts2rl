@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `AshenStrike` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/AshenStrike.cs`
 //
 // Other overrides: CanonicalTags, OnPlay, OnUpgrade
@@ -39,7 +39,13 @@ pub struct AshenStrike;
 impl Hooks<CardUid> for AshenStrike {}
 
 impl CardBehavior for AshenStrike {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack_calculated(me, Var::CalculatedDamage).from_card(me).targeting(cx.g, target).execute(cx)?;
+        Ok(())
+    }
+
+    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        Dec::from_i32(g.combat().exhaust.len() as i32)
     }
 }

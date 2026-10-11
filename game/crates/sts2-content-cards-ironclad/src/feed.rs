@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Feed` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Feed.cs`
 //
 // Other overrides: CanBeGeneratedInCombat, CanonicalKeywords, OnPlay, OnUpgrade
@@ -45,7 +45,14 @@ pub struct Feed;
 impl Hooks<CardUid> for Feed {}
 
 impl CardBehavior for Feed {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        let should_trigger_fatal = cx.powers_of(target).all(|p| power_b(cx.power(p).id).should_owner_death_trigger_fatal(cx.g, p));
+        let attack_command = DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        if should_trigger_fatal && attack_command.all_results().any(|r| r.was_target_killed) {
+            let max_hp = Dec::from_i32(cx.card(me).var_int(Var::MaxHp));
+            CreatureCmd::gain_max_hp(cx, cx.player_creature(), max_hp)?;
+        }
+        Ok(())
     }
 }

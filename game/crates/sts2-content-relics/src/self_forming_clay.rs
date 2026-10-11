@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SelfFormingClay` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/SelfFormingClay.cs`
 //
 // Hooks overridden in C#: AfterDamageReceived
@@ -25,10 +25,15 @@ use sts2_core::prelude::*;
 
 pub struct SelfFormingClay;
 
-impl Hooks<RelicRef> for SelfFormingClay {}
-
-impl RelicBehavior for SelfFormingClay {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for SelfFormingClay {
+    fn after_damage_received(&self, cx: &mut Cx, _me: RelicRef, target: CreatureId, result: &DamageResult, _props: ValueProp, _dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
+        let owner = cx.player_creature();
+        if hook::in_progress(cx.g) && target == owner && result.unblocked_damage > 0 {
+            let block_next_turn = cx.relic_var(RelicId::SelfFormingClay, Var::BlockNextTurn);
+            PowerCmd::apply(cx, PowerId::SelfFormingClayPower, owner, block_next_turn, Some(owner), None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for SelfFormingClay {}

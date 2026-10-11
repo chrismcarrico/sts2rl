@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Unrelenting` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Unrelenting.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -35,7 +35,10 @@ pub struct Unrelenting;
 impl Hooks<CardUid> for Unrelenting {}
 
 impl CardBehavior for Unrelenting {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        PowerCmd::apply(cx, PowerId::FreeAttackPower, cx.player_creature(), Dec::ONE, Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

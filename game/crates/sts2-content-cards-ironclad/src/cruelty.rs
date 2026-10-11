@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Cruelty` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Cruelty.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -31,7 +31,8 @@ pub struct Cruelty;
 impl Hooks<CardUid> for Cruelty {}
 
 impl CardBehavior for Cruelty {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        PowerCmd::apply(cx, PowerId::CrueltyPower, cx.player_creature(), cx.card(me).var(Var::CrueltyPower), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

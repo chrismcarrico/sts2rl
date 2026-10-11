@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Bully` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Bully.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -38,7 +38,13 @@ pub struct Bully;
 impl Hooks<CardUid> for Bully {}
 
 impl CardBehavior for Bully {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack_calculated(me, Var::CalculatedDamage).from_card(me).targeting(cx.g, target).execute(cx)?;
+        Ok(())
+    }
+
+    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, target: Option<CreatureId>) -> Dec {
+        Dec::from_i32(target.map_or(0, |t| g.power_amount(t, PowerId::VulnerablePower)))
     }
 }

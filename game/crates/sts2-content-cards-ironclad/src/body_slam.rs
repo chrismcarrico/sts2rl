@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BodySlam` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/BodySlam.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -38,7 +38,13 @@ pub struct BodySlam;
 impl Hooks<CardUid> for BodySlam {}
 
 impl CardBehavior for BodySlam {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack_calculated(me, Var::CalculatedDamage).from_card(me).targeting(cx.g, target).execute(cx)?;
+        Ok(())
+    }
+
+    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        Dec::from_i32(g.creature(g.player_creature()).block)
     }
 }

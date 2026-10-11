@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Cinder` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Cinder.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -40,7 +40,14 @@ pub struct Cinder;
 impl Hooks<CardUid> for Cinder {}
 
 impl CardBehavior for Cinder {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        let pile = cx.combat().hand.clone();
+        let card_model = cx.rng(Stream::CombatCardSelection).next_item(&pile);
+        if let Some(c) = card_model {
+            CardCmd::exhaust(cx, c, false)?;
+        }
+        Ok(())
     }
 }

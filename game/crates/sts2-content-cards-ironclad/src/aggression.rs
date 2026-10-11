@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Aggression` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Aggression.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -29,7 +29,8 @@ pub struct Aggression;
 impl Hooks<CardUid> for Aggression {}
 
 impl CardBehavior for Aggression {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        PowerCmd::apply(cx, PowerId::AggressionPower, cx.player_creature(), Dec::ONE, Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

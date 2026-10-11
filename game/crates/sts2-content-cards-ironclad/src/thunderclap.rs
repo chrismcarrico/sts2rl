@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Thunderclap` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Thunderclap.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -37,7 +37,10 @@ pub struct Thunderclap;
 impl Hooks<CardUid> for Thunderclap {}
 
 impl CardBehavior for Thunderclap {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting_all_opponents(cx.g).execute(cx)?;
+        let targets = cx.hittable_enemies();
+        PowerCmd::apply_all(cx, PowerId::VulnerablePower, &targets, cx.card(me).var(Var::VulnerablePower), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

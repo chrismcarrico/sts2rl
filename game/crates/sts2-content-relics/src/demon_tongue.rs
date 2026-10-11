@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DemonTongue` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/DemonTongue.cs`
 //
 // Hooks overridden in C#: AfterDamageReceived, BeforeSideTurnStart
@@ -34,10 +34,31 @@ use sts2_core::prelude::*;
 
 pub struct DemonTongue;
 
-impl Hooks<RelicRef> for DemonTongue {}
+/// `_triggeredThisTurn`
+const TRIGGERED_THIS_TURN: usize = 0;
 
-impl RelicBehavior for DemonTongue {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for DemonTongue {
+    fn after_damage_received(&self, cx: &mut Cx, me: RelicRef, target: CreatureId, result: &DamageResult, _props: ValueProp, _dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
+        let owner = cx.player_creature();
+        if cx.in_combat()
+            && cx.combat().side == cx.creature(owner).side
+            && target == owner
+            && result.unblocked_damage > 0
+            && cx.relic(me).unwrap().state[TRIGGERED_THIS_TURN] == 0
+        {
+            cx.relic_mut(me).unwrap().state[TRIGGERED_THIS_TURN] = 1;
+            CreatureCmd::heal(cx, owner, Dec::from_i32(result.unblocked_damage))?;
+        }
+        Ok(())
     }
-}
+
+    fn before_side_turn_start(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if !participants.contains(&cx.player_creature()) {
+            return Ok(());
+        }
+        cx.relic_mut(me).unwrap().state[TRIGGERED_THIS_TURN] = 0;
+        Ok(())
+    }
+}}
+
+impl RelicBehavior for DemonTongue {}

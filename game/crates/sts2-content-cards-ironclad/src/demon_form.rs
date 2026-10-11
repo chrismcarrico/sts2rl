@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DemonForm` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/DemonForm.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -31,7 +31,8 @@ pub struct DemonForm;
 impl Hooks<CardUid> for DemonForm {}
 
 impl CardBehavior for DemonForm {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        PowerCmd::apply(cx, PowerId::DemonFormPower, cx.player_creature(), cx.card(me).var(Var::StrengthPower), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

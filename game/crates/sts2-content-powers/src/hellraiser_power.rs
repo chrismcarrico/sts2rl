@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: blocked
 //! `HellraiserPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/HellraiserPower.cs`
 //
 // Hooks overridden in C#: AfterCardDrawnEarly, AfterSideTurnEnd, BeforeAttack
@@ -84,7 +84,53 @@ use sts2_core::prelude::*;
 
 pub struct HellraiserPower;
 
-impl Hooks<PowerRef> for HellraiserPower {}
+/// `Data.infiniteAutoPlaysThisTurn`
+const INFINITE_AUTO_PLAYS: usize = 0;
+/// `_infiniteAutoPlayCap`
+const INFINITE_AUTO_PLAY_CAP: i32 = 9;
+// `Data.showedCapReachedMessage` only gates a `ThinkCmd` speech bubble and `Data.autoPlayingCards`
+// is only read by `BeforeAttack` to pick VFX: presentation, dropped.
+
+/// `ResetInfiniteAutoPlayData()`
+fn reset_infinite_auto_play_data(g: &mut Game, me: PowerRef) {
+    g.power_mut(me).data[INFINITE_AUTO_PLAYS] = 0;
+}
+
+hooks! { impl Hooks<PowerRef> for HellraiserPower {
+    fn after_card_drawn_early(&self, cx: &mut Cx, me: PowerRef, card: CardUid, _from_hand_draw: bool) -> R {
+        if cx.player_creature() != me.owner || !cx.card(card).tags().contains(Tags::STRIKE) {
+            return Ok(());
+        }
+        let mut flag = true;
+        // BLOCKED(core): hp-display-is-infinite. C#: `HittableEnemies.All(c => c.HpDisplay.IsInfinite())`
+        // (true as well when there are no hittable enemies). The engine has no `Creature.HpDisplay`,
+        // so this is evaluated as "no enemy has infinite HP", which is wrong for an empty enemy list
+        // and for infinite-HP monsters.
+        let all_infinite = false;
+        if all_infinite {
+            if cx.power(me).data[INFINITE_AUTO_PLAYS] >= INFINITE_AUTO_PLAY_CAP {
+                flag = false;
+            }
+            cx.power_mut(me).data[INFINITE_AUTO_PLAYS] += 1;
+        } else {
+            reset_infinite_auto_play_data(cx.g, me);
+        }
+        if flag {
+            CardCmd::auto_play(cx, card, None, AutoPlayType::Default, false)?;
+        }
+        Ok(())
+    }
+
+    fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if !participants.contains(&me.owner) {
+            return Ok(());
+        }
+        reset_infinite_auto_play_data(cx.g, me);
+        Ok(())
+    }
+
+    // DROPPED(BeforeAttack): only swaps hit VFX / attacker animation for auto-played strikes.
+}}
 
 impl PowerBehavior for HellraiserPower {
     fn ported(&self) -> bool {

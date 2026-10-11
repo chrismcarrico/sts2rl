@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TankPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/TankPower.cs`
 //
 // Hooks overridden in C#: ModifyDamageMultiplicative
@@ -38,10 +38,27 @@ use sts2_core::prelude::*;
 
 pub struct TankPower;
 
-impl Hooks<PowerRef> for TankPower {}
+hooks! { impl Hooks<PowerRef> for TankPower {
+    fn modify_damage_multiplicative(&self, _g: &Game, me: PowerRef, target: Option<CreatureId>, _amount: Dec, props: ValueProp, _dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> Dec {
+        if target != Some(me.owner) {
+            return Dec::ONE;
+        }
+        if !props.is_powered_attack() {
+            return Dec::ONE;
+        }
+        dec!(2)
+    }
+}}
 
 impl PowerBehavior for TankPower {
-    fn ported(&self) -> bool {
-        false
+    fn after_applied(&self, cx: &mut Cx, me: PowerRef, _applier: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
+        // Other players only exist in multiplayer; in single player this loop never applies anything.
+        for item in cx.teammates_of(me.owner) {
+            if cx.is_alive(item) && cx.creature(item).is_player && item != me.owner {
+                let amount = Dec::from_i32(cx.power(me).amount);
+                PowerCmd::apply(cx, PowerId::GuardedPower, item, amount, Some(me.owner), None)?;
+            }
+        }
+        Ok(())
     }
 }

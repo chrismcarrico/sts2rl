@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `StoneArmor` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/StoneArmor.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -34,7 +34,8 @@ pub struct StoneArmor;
 impl Hooks<CardUid> for StoneArmor {}
 
 impl CardBehavior for StoneArmor {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        PowerCmd::apply(cx, PowerId::PlatingPower, cx.player_creature(), cx.card(me).var(Var::PlatingPower), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

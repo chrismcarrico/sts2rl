@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Rage` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Rage.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -32,7 +32,8 @@ pub struct Rage;
 impl Hooks<CardUid> for Rage {}
 
 impl CardBehavior for Rage {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        PowerCmd::apply(cx, PowerId::RagePower, cx.player_creature(), cx.card(me).var(Var::Power), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }
