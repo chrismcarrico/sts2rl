@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `StableSerum` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/StableSerum.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -26,7 +26,11 @@ pub struct StableSerum;
 impl Hooks<PotionRef> for StableSerum {}
 
 impl PotionBehavior for StableSerum {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
+        // PotionModel.AssertValidForTargetedPotion(target)
+        let target = target.expect("target");
+        let amount = cx.potion_var(PotionId::StableSerum, Var::Repeat);
+        PowerCmd::apply(cx, PowerId::RetainHandPower, target, amount, Some(cx.player_creature()), None)?;
+        Ok(())
     }
 }

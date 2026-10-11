@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Adroit` (enchantment). C# source: `src/MegaCrit.Sts2.Core.Models.Enchantments/Adroit.cs`
 //
 // Other overrides: HasExtraCardText, ShowAmount, OnPlay, RecalculateValues
@@ -22,12 +22,20 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_misc::*;
+
 pub struct Adroit;
 
 impl Hooks<CardUid> for Adroit {}
 
 impl EnchantmentBehavior for Adroit {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, card: CardUid, play: &CardPlay) -> R {
+        // `DynamicVars.Block`: a `BlockVar(0m, ValueProp.Move)` whose base value `RecalculateValues()` keeps
+        // equal to `Amount`, so the amount is read directly.
+        let amount = Dec::from_i32(enchantment(cx.g, card).amount);
+        let props = EnchantmentId::Adroit.def().vars.iter().find(|v| v.key == Var::Block).expect("Block").props;
+        CreatureCmd::gain_block(cx, cx.player_creature(), amount, props, Some(play))?;
+        Ok(())
     }
+    // `RecalculateValues`: `DynamicVars.Block.BaseValue = Amount`; folded into `on_play` (see above).
 }

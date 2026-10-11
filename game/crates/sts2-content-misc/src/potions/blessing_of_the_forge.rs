@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BlessingOfTheForge` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/BlessingOfTheForge.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -31,7 +31,14 @@ pub struct BlessingOfTheForge;
 impl Hooks<PotionRef> for BlessingOfTheForge {}
 
 impl PotionBehavior for BlessingOfTheForge {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
+        // The C# iterates the live hand; upgrading does not move cards, so a snapshot is equivalent.
+        let hand: Vec<CardUid> = cx.combat().hand.clone();
+        for card in hand {
+            if cx.card(card).is_upgradable() {
+                CardCmd::upgrade(cx.g, card);
+            }
+        }
+        Ok(())
     }
 }

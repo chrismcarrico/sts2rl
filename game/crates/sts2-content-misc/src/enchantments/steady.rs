@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Steady` (enchantment). C# source: `src/MegaCrit.Sts2.Core.Models.Enchantments/Steady.cs`
 //
 // Other overrides: OnEnchant
@@ -21,7 +21,7 @@ pub struct Steady;
 impl Hooks<CardUid> for Steady {}
 
 impl EnchantmentBehavior for Steady {
-    fn ported(&self) -> bool {
-        false
+    fn on_enchant(&self, g: &mut Game, card: CardUid) {
+        g.card_mut(card).add_keyword(Keywords::RETAIN);
     }
 }

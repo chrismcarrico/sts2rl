@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Glam` (enchantment). C# source: `src/MegaCrit.Sts2.Core.Models.Enchantments/Glam.cs`
 //
 // Hooks overridden in C#: AfterCardPlayed
@@ -50,12 +50,34 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_misc::*;
+
 pub struct Glam;
 
-impl Hooks<CardUid> for Glam {}
+/// `_usedThisCombat`
+const USED_THIS_COMBAT: usize = 0;
+
+hooks! { impl Hooks<CardUid> for Glam {
+    fn after_card_played(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        if enchantment(cx.g, me).state[USED_THIS_COMBAT] != 0 {
+            return Ok(());
+        }
+        if play.card != me {
+            return Ok(());
+        }
+        let e = enchantment_mut(cx.g, me);
+        e.state[USED_THIS_COMBAT] = 1;
+        // `Status = EnchantmentStatus.Disabled`
+        e.disabled = true;
+        Ok(())
+    }
+}}
 
 impl EnchantmentBehavior for Glam {
-    fn ported(&self) -> bool {
-        false
+    fn enchant_play_count(&self, g: &Game, card: CardUid, original: i32) -> i32 {
+        if enchantment(g, card).state[USED_THIS_COMBAT] != 0 {
+            return original;
+        }
+        original + enchantment_var(EnchantmentId::Glam, Var::Times).trunc_i32()
     }
 }

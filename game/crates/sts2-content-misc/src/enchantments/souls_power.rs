@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SoulsPower` (enchantment). C# source: `src/MegaCrit.Sts2.Core.Models.Enchantments/SoulsPower.cs`
 //
 // Other overrides: CanEnchant, OnEnchant
@@ -33,7 +33,12 @@ pub struct SoulsPower;
 impl Hooks<CardUid> for SoulsPower {}
 
 impl EnchantmentBehavior for SoulsPower {
-    fn ported(&self) -> bool {
-        false
+    fn can_enchant(&self, g: &Game, card: CardUid) -> bool {
+        // `card.GetKeywordsWithSources(KeywordSources.Local).Contains(CardKeyword.Exhaust)`
+        g.card(card).keywords.contains(Keywords::EXHAUST)
+    }
+
+    fn on_enchant(&self, g: &mut Game, card: CardUid) {
+        CardCmd::remove_keyword(g, card, Keywords::EXHAUST);
     }
 }

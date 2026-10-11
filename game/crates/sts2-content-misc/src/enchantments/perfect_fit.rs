@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PerfectFit` (enchantment). C# source: `src/MegaCrit.Sts2.Core.Models.Enchantments/PerfectFit.cs`
 //
 // Hooks overridden in C#: ModifyShuffleOrder
@@ -23,10 +23,19 @@ use sts2_core::prelude::*;
 
 pub struct PerfectFit;
 
-impl Hooks<CardUid> for PerfectFit {}
-
-impl EnchantmentBehavior for PerfectFit {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<CardUid> for PerfectFit {
+    fn modify_shuffle_order(&self, cx: &mut Cx, me: CardUid, is_initial_shuffle: bool) -> R {
+        // `cards` is the list being shuffled: the engine exposes it as `Combat::shuffle_scratch` while
+        // the hook runs for a non-initial shuffle (`CardPileCmd::shuffle`).
+        if !is_initial_shuffle {
+            let cards = &mut cx.combat_mut().shuffle_scratch;
+            if let Some(i) = cards.iter().position(|c| *c == me) {
+                cards.remove(i);
+                cards.insert(0, me);
+            }
+        }
+        Ok(())
     }
-}
+}}
+
+impl EnchantmentBehavior for PerfectFit {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Imbued` (enchantment). C# source: `src/MegaCrit.Sts2.Core.Models.Enchantments/Imbued.cs`
 //
 // Hooks overridden in C#: AfterAutoPrePlayPhaseEntered
@@ -27,10 +27,21 @@ use sts2_core::prelude::*;
 
 pub struct Imbued;
 
-impl Hooks<CardUid> for Imbued {}
+hooks! { impl Hooks<CardUid> for Imbued {
+    fn after_auto_pre_play_phase_entered(&self, cx: &mut Cx, me: CardUid) -> R {
+        if cx.combat().turn_number <= 1 {
+            CardCmd::auto_play(cx, me, None, AutoPlayType::Default, false)?;
+        }
+        Ok(())
+    }
+}}
 
 impl EnchantmentBehavior for Imbued {
-    fn ported(&self) -> bool {
-        false
+    fn should_start_at_bottom_of_draw_pile(&self) -> bool {
+        true
+    }
+
+    fn can_enchant_card_type(&self, ty: CardType) -> bool {
+        ty == CardType::Skill
     }
 }

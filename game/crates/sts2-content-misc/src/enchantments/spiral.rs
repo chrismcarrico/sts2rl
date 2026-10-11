@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Spiral` (enchantment). C# source: `src/MegaCrit.Sts2.Core.Models.Enchantments/Spiral.cs`
 //
 // Other overrides: CanEnchant, EnchantPlayCount
@@ -30,12 +30,25 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_misc::*;
+
 pub struct Spiral;
 
 impl Hooks<CardUid> for Spiral {}
 
 impl EnchantmentBehavior for Spiral {
-    fn ported(&self) -> bool {
+    fn can_enchant(&self, g: &Game, c: CardUid) -> bool {
+        let card = g.card(c);
+        if card.rarity() == CardRarity::Basic {
+            if !card.tags().contains(Tags::STRIKE) {
+                return card.tags().contains(Tags::DEFEND);
+            }
+            return true;
+        }
         false
+    }
+
+    fn enchant_play_count(&self, _g: &Game, _card: CardUid, original: i32) -> i32 {
+        original + enchantment_var(EnchantmentId::Spiral, Var::Times).trunc_i32()
     }
 }

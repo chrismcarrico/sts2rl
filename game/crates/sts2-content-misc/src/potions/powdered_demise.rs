@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PowderedDemise` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/PowderedDemise.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -26,7 +26,11 @@ pub struct PowderedDemise;
 impl Hooks<PotionRef> for PowderedDemise {}
 
 impl PotionBehavior for PowderedDemise {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
+        // PotionModel.AssertValidForTargetedPotion(target)
+        let target = target.expect("target");
+        let amount = cx.potion_var(PotionId::PowderedDemise, Var::Demise);
+        PowerCmd::apply(cx, PowerId::DemisePower, target, amount, Some(cx.player_creature()), None)?;
+        Ok(())
     }
 }

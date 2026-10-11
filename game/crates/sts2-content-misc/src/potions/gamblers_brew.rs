@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `GamblersBrew` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/GamblersBrew.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -25,7 +25,8 @@ pub struct GamblersBrew;
 impl Hooks<PotionRef> for GamblersBrew {}
 
 impl PotionBehavior for GamblersBrew {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
+        let list = CardSelectCmd::from_hand_for_discard(cx, Prefs::range(Prompt::Source, 0, 999_999_999), None, ModelRef::Potion(me))?;
+        CardCmd::discard_and_draw(cx, &list, list.len() as i32)
     }
 }

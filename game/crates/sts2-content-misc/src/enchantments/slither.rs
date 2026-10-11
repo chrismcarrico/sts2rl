@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Slither` (enchantment). C# source: `src/MegaCrit.Sts2.Core.Models.Enchantments/Slither.cs`
 //
 // Hooks overridden in C#: AfterCardDrawn
@@ -61,10 +61,25 @@ use sts2_core::prelude::*;
 
 pub struct Slither;
 
-impl Hooks<CardUid> for Slither {}
+// DROPPED: TestEnergyCostOverride: only settable in test mode; `NextEnergyCost()` always takes the RNG branch.
+
+hooks! { impl Hooks<CardUid> for Slither {
+    fn after_card_drawn(&self, cx: &mut Cx, me: CardUid, card: CardUid, _from_hand_draw: bool) -> R {
+        if card != me {
+            return Ok(());
+        }
+        if cx.card(me).pile != PileType::Hand {
+            return Ok(());
+        }
+        // NextEnergyCost()
+        let cost = cx.rng(Stream::CombatEnergyCosts).next_int(4);
+        cx.card_mut(me).cost.set_this_combat(cost, false);
+        Ok(())
+    }
+}}
 
 impl EnchantmentBehavior for Slither {
-    fn ported(&self) -> bool {
-        false
+    fn can_enchant(&self, g: &Game, card: CardUid) -> bool {
+        !card::has_keyword(g, card, Keywords::UNPLAYABLE) && !g.card(card).cost.costs_x
     }
 }

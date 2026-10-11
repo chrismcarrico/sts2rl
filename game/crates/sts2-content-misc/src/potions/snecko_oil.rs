@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SneckoOil` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/SneckoOil.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -54,10 +54,24 @@ use sts2_core::prelude::*;
 
 pub struct SneckoOil;
 
+// DROPPED: TestEnergyCostOverride: only settable in test mode; `NextEnergyCost()` always takes the RNG branch.
+
 impl Hooks<PotionRef> for SneckoOil {}
 
 impl PotionBehavior for SneckoOil {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
+        // PotionModel.AssertValidForTargetedPotion(target)
+        let _target = target.expect("target");
+        CardPileCmd::draw(cx, cx.potion_var(PotionId::SneckoOil, Var::Cards), false)?;
+        // LAZY: the `Where` over the hand is enumerated here, after the draw; setting a cost does not change the hand.
+        let enumerable: Vec<CardUid> = cx.combat().hand.iter().copied().filter(|c| !cx.card(*c).cost.costs_x).collect();
+        for item in enumerable {
+            if card::cost_with_modifiers(cx.g, item, false, false) >= 0 {
+                // NextEnergyCost()
+                let cost = cx.rng(Stream::CombatEnergyCosts).next_int(4);
+                cx.card_mut(item).cost.set_this_turn_or_until_played(cost, false);
+            }
+        }
+        Ok(())
     }
 }

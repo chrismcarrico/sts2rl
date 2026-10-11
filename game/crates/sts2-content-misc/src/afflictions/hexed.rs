@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Hexed` (affliction). C# source: `src/MegaCrit.Sts2.Core.Models.Afflictions/Hexed.cs`
 //
 // Hooks overridden in C#: AfterCardEnteredCombat
@@ -27,10 +27,17 @@ use sts2_core::prelude::*;
 
 pub struct Hexed;
 
-impl Hooks<CardUid> for Hexed {}
-
-impl AfflictionBehavior for Hexed {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<CardUid> for Hexed {
+    fn after_card_entered_combat(&self, cx: &mut Cx, me: CardUid, card: CardUid) -> R {
+        if card != me {
+            return Ok(());
+        }
+        if cx.has_power(cx.player_creature(), PowerId::HexPower) {
+            return Ok(());
+        }
+        CardCmd::clear_affliction(cx.g, me);
+        Ok(())
     }
-}
+}}
+
+impl AfflictionBehavior for Hexed {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Fortifier` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/Fortifier.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -25,7 +25,11 @@ pub struct Fortifier;
 impl Hooks<PotionRef> for Fortifier {}
 
 impl PotionBehavior for Fortifier {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
+        // PotionModel.AssertValidForTargetedPotion(target)
+        let target = target.expect("target");
+        let amount = Dec::from_i32(cx.creature(target).block * 2);
+        CreatureCmd::gain_block(cx, target, amount, ValueProp::UNPOWERED, None)?;
+        Ok(())
     }
 }

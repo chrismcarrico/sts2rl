@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ExplosiveAmpoule` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/ExplosiveAmpoule.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -27,12 +27,18 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_misc::*;
+
 pub struct ExplosiveAmpoule;
 
 impl Hooks<PotionRef> for ExplosiveAmpoule {}
 
 impl PotionBehavior for ExplosiveAmpoule {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
+        let player = cx.player_creature();
+        let (damage, props) = potion_var_with_props(PotionId::ExplosiveAmpoule, Var::Damage);
+        let targets = cx.hittable_enemies();
+        CreatureCmd::damage(cx, &targets, damage, props, Some(player), None)?;
+        Ok(())
     }
 }

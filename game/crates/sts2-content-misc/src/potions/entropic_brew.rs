@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `EntropicBrew` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/EntropicBrew.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -30,7 +30,16 @@ pub struct EntropicBrew;
 impl Hooks<PotionRef> for EntropicBrew {}
 
 impl PotionBehavior for EntropicBrew {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
+        while PotionCmd::has_open_potion_slots(cx.g) {
+            // `PotionFactory.CreateRandomPotionOutOfCombat(Owner, Rng.CombatPotionGeneration).ToMutable()`:
+            // a null pick (no potion of the rolled rarity) throws in C#.
+            let potion = run::with_rng(cx.g, RngSel::Run(Stream::CombatPotionGeneration), |g, r| relic_bag::create_random_potion_out_of_combat(g, r, &[]))
+                .expect("CreateRandomPotionOutOfCombat returned null");
+            if !PotionCmd::try_to_procure(cx, potion)? {
+                break;
+            }
+        }
+        Ok(())
     }
 }
