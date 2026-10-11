@@ -325,6 +325,81 @@ behaviour matters, and report any place where `sts2-core` disagrees with it.
   commands). Do include a fractional case (e.g. Weak or Vulnerable) in tests for anything multiplicative.
 - Every `fn <hook>` must sit **inside** the `hooks! { ... }` block, or it is never called.
 
+### Events
+
+An event is one straight-line function. `SetEventState(description, options)` followed by the
+player's click becomes `event::choose_option(cx, page_key, &options)?`, which returns the index of
+the chosen option; then run that option's handler inline. Worked examples:
+`crates/sts2-content-events/src/{wellspring,dense_vegetation,neow}.rs`, tests in
+`crates/sts2/tests/events_basic.rs`.
+
+```rust
+impl EventBehavior for Wellspring {
+    fn calculate_vars(&self, cx: &mut Cx) -> R {                 // CanonicalVars + CalculateVars()
+        event::set_var(cx.g, "BatheCurses", dec!(1));
+        Ok(())
+    }
+    fn run(&self, cx: &mut Cx) -> R {                            // GenerateInitialOptions + handlers
+        let options = [EventOption::new("WELLSPRING.pages.INITIAL.options.BOTTLE"), EventOption::new("WELLSPRING.pages.INITIAL.options.BATHE")];
+        match event::choose_option(cx, "WELLSPRING.pages.INITIAL.description", &options)? {
+            0 => { /* Bottle() */ event::finish(cx, "WELLSPRING.pages.BOTTLE.description") }
+            _ => { /* Bathe() */  event::finish(cx, "WELLSPRING.pages.BATHE.description") }
+        }
+    }
+}
+```
+
+| C# | Rust |
+|---|---|
+| `new EventOption(this, Handler, "KEY", ...)` | `EventOption::new("KEY")`; a `null` handler (locked option) -> `EventOption::locked("KEY")` (it is shown but cannot be picked; indices returned are into your full slice) |
+| `RelicOption<T>(handler, page)` / `.WithRelic<T>()` | `event::relic_option(EventId::X, RelicId::T, "INITIAL")` / `.with_relic(RelicId::T)` |
+| ancient `RelicOption<T>()` pages | build the `Vec<EventOption>` and call `event::choose_ancient_relic(cx, &options)?` (obtains the relic and finishes) |
+| `SetEventFinished(L10NLookup("KEY"))` | `event::finish(cx, "KEY")` (then return) |
+| `DynamicVars["X"]` / `.BaseValue = v` | `event::var(cx.g, "X")`, `event::var_int`, `event::set_var(cx.g, "X", v)`; declare every `CanonicalVars` entry in `calculate_vars` first, in order, then the `CalculateVars()` body |
+| `Rng` (the event's own) | `event::with_rng(cx, |r| r.next_int_range(a, b))` |
+| `Owner.PlayerRng.Rewards`, `Owner.RunState.Rng.Niche` ... | `cx.player_rng(PStream::Rewards)`, `cx.rng(Stream::Niche)` as usual |
+| private fields of the event | `event::state_mut(cx.g).state: [i32; 8]` and `.cards: Vec<CardUid>` (name the slots) |
+| `IsAllowed(runState)` | `fn is_allowed(&self, g: &Game) -> bool` (multiplayer-only conditions are always satisfied) |
+| `EnterCombatWithoutExitingEvent<T>(rewards, resume)` | `return event::enter_combat(cx, EncounterId::T, rewards, resume);` then continue in `fn resume(&self, cx)` if `resume` is true |
+| `RewardsCmd.OfferCustom(Owner, list)` | `rewards::offer_custom(cx, vec![Reward::potion(p), Reward::gold(50), Reward::relic(r), Reward::cards(options, 3)])?` |
+| `new CardReward(CardCreationOptions.ForNonCombatWithDefaultOdds(pools, filter), n, Owner)` | `Reward::cards(CardCreationOptions::for_non_combat_with_default_odds(pools, CardFilter::None), n)` |
+| `CardFactory.CreateForReward(Owner, n, options)` | `rewards::create_for_reward(cx, n, &options)?` |
+| `RelicFactory.PullNextRelicFromFront(Owner)` (+ rarity) | `relic_bag::pull_next_relic_from_front(cx.g)` / `_rarity(cx.g, rarity)` |
+| `PotionFactory.CreateRandomPotionOutOfCombat(Owner, rng)` | `run::with_rng(cx.g, RngSel::Player(PStream::Rewards), |g, r| relic_bag::create_random_potion_out_of_combat(g, r, &[]))` |
+| `PlayerCmd.MimicRestSiteHeal(Owner)` | `rest::execute_rest_site_heal(cx, true)?` |
+| `Owner.RunState.CreateCard(ModelDb.Card<T>(), Owner)` | `run::create_card(cx.g, CardId::T)` |
+| `CardPileCmd.AddCursesToDeck(curses, Owner)` | `CardPileCmd::add_curses_to_deck(cx, &[CardId::T])?` |
+
+Rules specific to events:
+
+- Everything from the start of `run` replays whenever a later choice is answered, so `run` must be
+  deterministic given the game state: no state outside `cx`, and take RNG draws exactly where the C# does
+  (option generation draws happen before the first `choose_option`).
+- `.ThatDoesDamage(..)`, `.ThatHasDynamicTitle()`, hover tips, dialogue, VFX/SFX, `Node`/layout members: drop.
+- Multi-page events are nested `choose_option` calls (or a loop for "repeat until leave" events).
+- Test events with `Sim::new_run(seed, character, asc)`, advance to the map, set up `sim.g` *before*
+  entering, then `sim.debug_enter_event(EventId::X)` and step `Action::Select { idx }`
+  (see `events_basic.rs`). Assert numbers from the C#.
+
+### Run-level hooks (relics, cards, powers outside combat)
+
+Hooks whose C# form mutates a list or returns a model take a `&mut` argument and, where the C#
+returns `bool`/"modified", a `modified: &mut bool` out-parameter you must set when you changed
+something. See `hooks.rs` (search "run-level hooks") for the full list: `try_modify_rewards(_late)`,
+`modify_card_reward_creation_options(_late)`, `try_modify_card_reward_options(_late)`,
+`try_modify_card_reward_alternatives`, `try_modify_card_being_added_to_deck(_late)` (set
+`replacement`), `modify_merchant_card_pool`, `modify_merchant_card_creation_results`,
+`modify_merchant_price`, `should_refill_merchant_entry`, `after_item_purchased`,
+`try_modify_rest_site_options`, `try_modify_rest_site_heal_rewards`, `modify_generated_map(_late)`,
+`after_map_generated`, `modify_next_event`, `modify_unknown_map_point_room_types`,
+`should_allow_ancient`, `after_reward_taken`, `after_room_entered`, `after_act_entered`, ...
+Run state lives in `cx.run()` / `cx.run_mut()` (`run/types.rs`): map, act states, relic grab bags,
+odds, `card_shop_removals_used`, the open `shop`. A sandbox game has no run (`cx.in_run()` is false),
+so guard run access in hooks that can also fire in sandbox combats.
+Relics that add a rest-site option implement `on_rest_site_option`; relics that add a card-reward
+alternative implement `on_card_reward_alternative` (see `RelicBehavior`).
+Player choices outside combat use the same commands (`CardSelectCmd::from_deck_for_*`, `rewards::offer_custom`).
+
 ## When the engine is missing something
 
 Do not work around it and do not edit `sts2-core`. Instead:
