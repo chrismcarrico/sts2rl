@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `HandOfGreed` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/HandOfGreed.cs`
 //
 // Other overrides: CanBeGeneratedInCombat, OnUpgrade, OnPlay
@@ -55,7 +55,17 @@ pub struct HandOfGreed;
 impl Hooks<CardUid> for HandOfGreed {}
 
 impl CardBehavior for HandOfGreed {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        let should_trigger_fatal = {
+            let g: &Game = cx.g;
+            g.powers_of(target).all(|p| power_b(g.power(p).id).should_owner_death_trigger_fatal(g, p))
+        };
+        let attack_command = crate::helpers_cards_shared::attack_target(cx, me, play)?;
+        if should_trigger_fatal && attack_command.all_results().any(|r| r.was_target_killed) {
+            let gold = Dec::from_i32(cx.card(me).var_int(Var::Gold));
+            PlayerCmd::gain_gold(cx, gold)?;
+        }
+        Ok(())
     }
 }

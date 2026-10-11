@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Maul` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Maul.cs`
 //
 // Other overrides: OnPlay, OnUpgrade, AfterDowngraded
@@ -65,10 +65,28 @@ use sts2_core::prelude::*;
 
 pub struct Maul;
 
+// `_extraDamageFromMaulPlays` is the card's `dec_state`.
+
 impl Hooks<CardUid> for Maul {}
 
 impl CardBehavior for Maul {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(2).from_card(me).targeting(cx.g, target).execute(cx)?;
+        // LAZY: `AllCards.OfType<Maul>()` is enumerated here, after the attack.
+        let enumerable: Vec<CardUid> =
+            crate::helpers_cards_shared::all_cards(cx.g).into_iter().filter(|&c| cx.card(c).id == CardId::Maul).collect();
+        let base_value = cx.card(me).var(Var::Increase);
+        for item in enumerable {
+            // BuffFromMaulPlay(extraDamage)
+            let c = cx.card_mut(item);
+            c.add_var(Var::Damage, base_value);
+            c.dec_state += base_value;
+        }
+        Ok(())
+    }
+    fn after_downgraded(&self, g: &mut Game, me: CardUid) {
+        let extra = g.card(me).dec_state;
+        g.card_mut(me).add_var(Var::Damage, extra);
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FlashOfSteel` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/FlashOfSteel.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -43,7 +43,9 @@ pub struct FlashOfSteel;
 impl Hooks<CardUid> for FlashOfSteel {}
 
 impl CardBehavior for FlashOfSteel {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        crate::helpers_cards_shared::attack_target(cx, me, play)?;
+        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        Ok(())
     }
 }

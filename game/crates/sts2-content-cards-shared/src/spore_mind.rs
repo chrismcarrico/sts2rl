@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SporeMind` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/SporeMind.cs`
 //
 // Other overrides: CanBeGeneratedByModifiers, MaxUpgradeLevel, CanonicalKeywords
@@ -20,10 +20,7 @@ use sts2_core::prelude::*;
 
 pub struct SporeMind;
 
+// No behaviour and no `OnPlay` override: a playable curse that only exhausts.
 impl Hooks<CardUid> for SporeMind {}
 
-impl CardBehavior for SporeMind {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+impl CardBehavior for SporeMind {}

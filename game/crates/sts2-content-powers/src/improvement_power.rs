@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ImprovementPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/ImprovementPower.cs`
 //
 // Hooks overridden in C#: AfterCombatEnd
@@ -31,10 +31,21 @@ use sts2_core::prelude::*;
 
 pub struct ImprovementPower;
 
-impl Hooks<PowerRef> for ImprovementPower {}
-
-impl PowerBehavior for ImprovementPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for ImprovementPower {
+    fn after_combat_end(&self, cx: &mut Cx, me: PowerRef, _room: &RoomInfo) -> R {
+        let mut list: Vec<CardUid> = cx.player.deck.iter().copied().filter(|&c| cx.card(c).is_upgradable()).collect();
+        let mut num = 0;
+        while num < cx.power(me).amount {
+            if list.is_empty() {
+                break;
+            }
+            let card_model = cx.rng(Stream::CombatCardSelection).next_item(&list).expect("non-empty");
+            list.retain(|c| *c != card_model);
+            CardCmd::upgrade(cx.g, card_model);
+            num += 1;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for ImprovementPower {}

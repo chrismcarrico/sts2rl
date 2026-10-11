@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Impatience` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Impatience.cs`
 //
 // Other overrides: ShouldGlowGoldInternal, OnUpgrade, OnPlay
@@ -33,7 +33,10 @@ pub struct Impatience;
 impl Hooks<CardUid> for Impatience {}
 
 impl CardBehavior for Impatience {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        if !cx.combat().hand.iter().any(|&c| cx.card(c).ty() == CardType::Attack) {
+            CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        }
+        Ok(())
     }
 }

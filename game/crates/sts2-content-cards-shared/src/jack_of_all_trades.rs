@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `JackOfAllTrades` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/JackOfAllTrades.cs`
 //
 // Other overrides: CanonicalKeywords, OnUpgrade, OnPlay
@@ -36,7 +36,15 @@ pub struct JackOfAllTrades;
 impl Hooks<CardUid> for JackOfAllTrades {}
 
 impl CardBehavior for JackOfAllTrades {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let pool: Vec<CardId> =
+            CardFactory::unlocked_cards(CardPoolId::ColorlessCardPool).into_iter().filter(|c| *c != CardId::JackOfAllTrades).collect();
+        let count = cx.card(me).var_int(Var::Cards).max(0) as usize;
+        // `.ToList()`: all cards are created before the first is added.
+        let distinct_for_combat = CardFactory::get_distinct_for_combat(cx.g, &pool, count, Stream::CombatCardGeneration);
+        for item in distinct_for_combat {
+            CardPileCmd::add_generated_card_to_combat(cx, item, PileType::Hand, true, CardPilePosition::Bottom)?;
+        }
+        Ok(())
     }
 }

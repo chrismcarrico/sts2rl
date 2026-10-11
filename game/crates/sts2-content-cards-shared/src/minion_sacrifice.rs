@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MinionSacrifice` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/MinionSacrifice.cs`
 //
 // Other overrides: GainsBlock, CanonicalTags, CanonicalKeywords, OnPlay, OnUpgrade
@@ -32,7 +32,9 @@ pub struct MinionSacrifice;
 impl Hooks<CardUid> for MinionSacrifice {}
 
 impl CardBehavior for MinionSacrifice {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let p = cx.player_creature();
+        CreatureCmd::gain_block_var(cx, p, me, Var::Block, Some(play))?;
+        Ok(())
     }
 }

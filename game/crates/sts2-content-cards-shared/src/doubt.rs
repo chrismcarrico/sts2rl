@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Doubt` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Doubt.cs`
 //
 // Other overrides: MaxUpgradeLevel, CanonicalKeywords, HasTurnEndInHandEffect, OnTurnEndInHand
@@ -34,7 +34,16 @@ pub struct Doubt;
 impl Hooks<CardUid> for Doubt {}
 
 impl CardBehavior for Doubt {
-    fn ported(&self) -> bool {
-        false
+    fn on_turn_end_in_hand(&self, cx: &mut Cx, me: CardUid) -> R {
+        let p = cx.player_creature();
+        let already_has_weak = cx.has_power(p, PowerId::WeakPower);
+        let amount = cx.card(me).var(Var::WeakPower);
+        let power_model = PowerCmd::apply(cx, PowerId::WeakPower, p, amount, None, Some(me))?;
+        if let Some(pm) = power_model {
+            if !already_has_weak {
+                cx.power_mut(pm).skip_next_duration_tick = true;
+            }
+        }
+        Ok(())
     }
 }

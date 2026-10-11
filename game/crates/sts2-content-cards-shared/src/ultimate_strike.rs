@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `UltimateStrike` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/UltimateStrike.cs`
 //
 // Other overrides: CanonicalTags, OnPlay, OnUpgrade
@@ -33,7 +33,8 @@ pub struct UltimateStrike;
 impl Hooks<CardUid> for UltimateStrike {}
 
 impl CardBehavior for UltimateStrike {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        crate::helpers_cards_shared::attack_target(cx, me, play)?;
+        Ok(())
     }
 }

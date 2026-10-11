@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ThinkingAhead` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/ThinkingAhead.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -35,7 +35,12 @@ pub struct ThinkingAhead;
 impl Hooks<CardUid> for ThinkingAhead {}
 
 impl CardBehavior for ThinkingAhead {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        let card_model = CardSelectCmd::from_hand(cx, Prefs::source(1), None, ModelRef::Card(me))?.first().copied();
+        if let Some(c) = card_model {
+            CardPileCmd::add(cx, c, PileType::Draw, CardPilePosition::Top, None)?;
+        }
+        Ok(())
     }
 }

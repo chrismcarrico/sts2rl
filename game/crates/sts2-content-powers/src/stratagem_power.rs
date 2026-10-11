@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `StratagemPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/StratagemPower.cs`
 //
 // Hooks overridden in C#: AfterShuffle
@@ -28,10 +28,17 @@ use sts2_core::prelude::*;
 
 pub struct StratagemPower;
 
-impl Hooks<PowerRef> for StratagemPower {}
-
-impl PowerBehavior for StratagemPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for StratagemPower {
+    fn after_shuffle(&self, cx: &mut Cx, me: PowerRef) -> R {
+        if !cx.creature(me.owner).is_player {
+            return Ok(());
+        }
+        let prefs = Prefs::source(cx.power(me).amount);
+        for item in CardSelectCmd::from_combat_pile(cx, PileType::Draw, prefs, None)? {
+            CardPileCmd::add_to(cx, item, PileType::Hand)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for StratagemPower {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `EntropyPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/EntropyPower.cs`
 //
 // Hooks overridden in C#: AfterPlayerTurnStart
@@ -30,10 +30,27 @@ use sts2_core::prelude::*;
 
 pub struct EntropyPower;
 
-impl Hooks<PowerRef> for EntropyPower {}
-
-impl PowerBehavior for EntropyPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for EntropyPower {
+    fn after_player_turn_start(&self, cx: &mut Cx, me: PowerRef) -> R {
+        if !cx.creature(me.owner).is_player {
+            return Ok(());
+        }
+        let prefs = Prefs::transform(cx.power(me).amount);
+        let list = CardSelectCmd::from_hand(cx, prefs, None, ModelRef::Power(me))?;
+        for item in list {
+            // `CardCmd.TransformToRandom(item, rng)`: `Transform` returns before resolving the
+            // replacement when the combat is ending; otherwise `CardTransformation(original)
+            // .GetReplacement(rng)` is `CardFactory.CreateRandomCardForTransform(original, isInCombat, rng)`.
+            if hook::is_ending(cx.g) {
+                continue;
+            }
+            let replacement = run::with_rng(cx.g, RngSel::Run(Stream::CombatCardSelection), |g, r| {
+                CardFactory::create_random_card_for_transform(g, item, true, r)
+            });
+            CardCmd::transform(cx, item, replacement)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for EntropyPower {}

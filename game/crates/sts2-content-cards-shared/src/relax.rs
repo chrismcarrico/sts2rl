@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Relax` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Relax.cs`
 //
 // Other overrides: GainsBlock, CanonicalKeywords, OnPlay, OnUpgrade
@@ -42,7 +42,12 @@ pub struct Relax;
 impl Hooks<CardUid> for Relax {}
 
 impl CardBehavior for Relax {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let p = cx.player_creature();
+        CreatureCmd::gain_block_var(cx, p, me, Var::Block, Some(play))?;
+        let (cards, energy) = (cx.card(me).var(Var::Cards), cx.card(me).var(Var::Energy));
+        crate::helpers_cards_shared::apply_self(cx, me, PowerId::DrawCardsNextTurnPower, cards)?;
+        crate::helpers_cards_shared::apply_self(cx, me, PowerId::EnergyNextTurnPower, energy)?;
+        Ok(())
     }
 }

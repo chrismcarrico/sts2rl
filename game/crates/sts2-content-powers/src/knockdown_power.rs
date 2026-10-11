@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `KnockdownPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/KnockdownPower.cs`
 //
 // Hooks overridden in C#: ModifyDamageMultiplicative, AfterSideTurnEnd
@@ -47,10 +47,28 @@ use sts2_core::prelude::*;
 
 pub struct KnockdownPower;
 
-impl Hooks<PowerRef> for KnockdownPower {}
-
-impl PowerBehavior for KnockdownPower {
-    fn ported(&self) -> bool {
-        false
+// Only applied by the multiplayer-only `Knockdown`; ported literally.
+// DROPPED: `AfterApplied` (sets the `Applier` StringVar, description only).
+hooks! { impl Hooks<PowerRef> for KnockdownPower {
+    fn modify_damage_multiplicative(&self, g: &Game, me: PowerRef, target: Option<CreatureId>, _amount: Dec, props: ValueProp,
+                                    dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> Dec {
+        if target != Some(me.owner) {
+            return Dec::ONE;
+        }
+        if !props.is_powered_attack() {
+            return Dec::ONE;
+        }
+        if dealer == g.power(me).applier {
+            return Dec::ONE;
+        }
+        Dec::from_i32(g.power(me).amount)
     }
-}
+    fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) {
+            PowerCmd::remove(cx, me)?;
+        }
+        Ok(())
+    }
+}}
+
+impl PowerBehavior for KnockdownPower {}

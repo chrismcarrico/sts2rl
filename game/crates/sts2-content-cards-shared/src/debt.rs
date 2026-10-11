@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Debt` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Debt.cs`
 //
 // Other overrides: MaxUpgradeLevel, CanonicalKeywords, HasTurnEndInHandEffect, OnTurnEndInHand
@@ -29,7 +29,8 @@ pub struct Debt;
 impl Hooks<CardUid> for Debt {}
 
 impl CardBehavior for Debt {
-    fn ported(&self) -> bool {
-        false
+    fn on_turn_end_in_hand(&self, cx: &mut Cx, me: CardUid) -> R {
+        let num = cx.card(me).var_int(Var::Gold).min(cx.player.gold);
+        PlayerCmd::lose_gold(cx, Dec::from_i32(num))
     }
 }

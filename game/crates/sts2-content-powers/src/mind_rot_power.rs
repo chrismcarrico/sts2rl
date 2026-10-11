@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MindRotPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/MindRotPower.cs`
 //
 // Hooks overridden in C#: ModifyHandDraw, AfterModifyingHandDraw
@@ -29,10 +29,14 @@ use sts2_core::prelude::*;
 
 pub struct MindRotPower;
 
-impl Hooks<PowerRef> for MindRotPower {}
-
-impl PowerBehavior for MindRotPower {
-    fn ported(&self) -> bool {
-        false
+// DROPPED(AfterModifyingHandDraw): only `Flash()`.
+hooks! { impl Hooks<PowerRef> for MindRotPower {
+    fn modify_hand_draw(&self, g: &Game, me: PowerRef, count: Dec) -> Dec {
+        if !g.creature(me.owner).is_player {
+            return count;
+        }
+        Dec::ZERO.max(count - Dec::from_i32(g.power(me).amount))
     }
-}
+}}
+
+impl PowerBehavior for MindRotPower {}

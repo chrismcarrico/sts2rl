@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BrightestFlame` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/BrightestFlame.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -38,7 +38,14 @@ pub struct BrightestFlame;
 impl Hooks<CardUid> for BrightestFlame {}
 
 impl CardBehavior for BrightestFlame {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let (energy, cards, max_hp) = {
+            let c = cx.card(me);
+            (c.var_int(Var::Energy), c.var(Var::Cards), c.var(Var::MaxHp))
+        };
+        PlayerCmd::gain_energy(cx, Dec::from_i32(energy))?;
+        CardPileCmd::draw(cx, cards, false)?;
+        let p = cx.player_creature();
+        CreatureCmd::lose_max_hp(cx, p, max_hp, true)
     }
 }

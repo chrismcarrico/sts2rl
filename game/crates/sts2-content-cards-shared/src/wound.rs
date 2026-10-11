@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Wound` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Wound.cs`
 //
 // Other overrides: MaxUpgradeLevel, CanonicalKeywords
@@ -19,10 +19,7 @@ use sts2_core::prelude::*;
 
 pub struct Wound;
 
+// No behaviour: Unplayable (table-driven keyword).
 impl Hooks<CardUid> for Wound {}
 
-impl CardBehavior for Wound {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+impl CardBehavior for Wound {}

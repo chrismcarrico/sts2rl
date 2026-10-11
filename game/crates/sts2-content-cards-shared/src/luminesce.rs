@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Luminesce` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Luminesce.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -36,7 +36,7 @@ pub struct Luminesce;
 impl Hooks<CardUid> for Luminesce {}
 
 impl CardBehavior for Luminesce {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        PlayerCmd::gain_energy(cx, cx.card(me).var(Var::Energy))
     }
 }

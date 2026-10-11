@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TagTeam` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/TagTeam.cs`
 //
 // Other overrides: MultiplayerConstraint, OnPlay, OnUpgrade
@@ -33,8 +33,12 @@ pub struct TagTeam;
 
 impl Hooks<CardUid> for TagTeam {}
 
+// Multiplayer only (`MultiplayerConstraint`): cannot appear in single player; ported literally.
 impl CardBehavior for TagTeam {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        crate::helpers_cards_shared::attack_target(cx, me, play)?;
+        PowerCmd::apply(cx, PowerId::TagTeamPower, target, Dec::ONE, Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

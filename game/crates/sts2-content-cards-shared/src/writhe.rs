@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Writhe` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Writhe.cs`
 //
 // Other overrides: MaxUpgradeLevel, CanonicalKeywords
@@ -23,10 +23,7 @@ use sts2_core::prelude::*;
 
 pub struct Writhe;
 
+// No behaviour: Innate, Unplayable (table-driven keywords).
 impl Hooks<CardUid> for Writhe {}
 
-impl CardBehavior for Writhe {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+impl CardBehavior for Writhe {}

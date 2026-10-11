@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Lift` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Lift.cs`
 //
 // Other overrides: MultiplayerConstraint, GainsBlock, OnPlay, OnUpgrade
@@ -31,8 +31,11 @@ pub struct Lift;
 
 impl Hooks<CardUid> for Lift {}
 
+// Multiplayer only (`MultiplayerConstraint`): cannot appear in single player; ported literally.
 impl CardBehavior for Lift {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        CreatureCmd::gain_block_var(cx, target, me, Var::Block, Some(play))?;
+        Ok(())
     }
 }

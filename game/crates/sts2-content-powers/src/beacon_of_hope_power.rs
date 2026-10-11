@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BeaconOfHopePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/BeaconOfHopePower.cs`
 //
 // Hooks overridden in C#: AfterBlockGained
@@ -48,12 +48,36 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+/// `_hasAlreadyBeenGivenBlock`
+const HAS_ALREADY_BEEN_GIVEN_BLOCK: usize = 0;
+
 pub struct BeaconOfHopePower;
 
-impl Hooks<PowerRef> for BeaconOfHopePower {}
-
-impl PowerBehavior for BeaconOfHopePower {
-    fn ported(&self) -> bool {
-        false
+// Only applied by the multiplayer-only `BeaconOfHope`; ported literally. In single player the
+// owner has no other player among its teammates, so no block is ever given.
+hooks! { impl Hooks<PowerRef> for BeaconOfHopePower {
+    fn after_block_gained(&self, cx: &mut Cx, me: PowerRef, creature: CreatureId, amount: Dec, _props: ValueProp, _card_source: Option<CardUid>) -> R {
+        if amount < Dec::ONE
+            || creature != me.owner
+            || cx.combat().side != cx.creature(me.owner).side
+            || cx.power(me).data[HAS_ALREADY_BEEN_GIVEN_BLOCK] != 0
+        {
+            return Ok(());
+        }
+        let amount_to_give = amount * dec!(0.5);
+        if amount_to_give < Dec::ONE {
+            return Ok(());
+        }
+        // LAZY: the `Where` is enumerated by the `foreach`; nothing changes the team in between.
+        let enumerable: Vec<CreatureId> =
+            cx.teammates_of(me.owner).into_iter().filter(|&c| cx.is_alive(c) && cx.creature(c).is_player && c != me.owner).collect();
+        cx.power_mut(me).data[HAS_ALREADY_BEEN_GIVEN_BLOCK] = 1;
+        for item in enumerable {
+            CreatureCmd::gain_block(cx, item, amount_to_give, ValueProp::UNPOWERED, None)?;
+        }
+        cx.power_mut(me).data[HAS_ALREADY_BEEN_GIVEN_BLOCK] = 0;
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for BeaconOfHopePower {}

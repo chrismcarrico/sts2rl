@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `HuddleUp` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/HuddleUp.cs`
 //
 // Other overrides: MultiplayerConstraint, CanonicalKeywords, OnPlay, OnUpgrade
@@ -36,8 +36,15 @@ pub struct HuddleUp;
 
 impl Hooks<CardUid> for HuddleUp {}
 
+// Multiplayer only (`MultiplayerConstraint`): cannot appear in single player; ported literally
+// (the only player among the owner's teammates is the owner).
 impl CardBehavior for HuddleUp {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let p = cx.player_creature();
+        let enumerable: Vec<CreatureId> = cx.teammates_of(p).into_iter().filter(|&c| cx.is_alive(c) && cx.creature(c).is_player).collect();
+        for _item in enumerable {
+            CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        }
+        Ok(())
     }
 }

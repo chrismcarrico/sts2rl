@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DarkShackles` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/DarkShackles.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -34,7 +34,10 @@ pub struct DarkShackles;
 impl Hooks<CardUid> for DarkShackles {}
 
 impl CardBehavior for DarkShackles {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        let amount = cx.card(me).var(Var::StrengthLoss);
+        PowerCmd::apply(cx, PowerId::DarkShacklesPower, target, amount, Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

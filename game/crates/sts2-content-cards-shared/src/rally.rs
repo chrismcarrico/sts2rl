@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Rally` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Rally.cs`
 //
 // Other overrides: MultiplayerConstraint, GainsBlock, OnPlay, OnUpgrade
@@ -36,8 +36,15 @@ pub struct Rally;
 
 impl Hooks<CardUid> for Rally {}
 
+// Multiplayer only (`MultiplayerConstraint`): cannot appear in single player; ported literally
+// (the only player among the owner's teammates is the owner).
 impl CardBehavior for Rally {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let p = cx.player_creature();
+        let enumerable: Vec<CreatureId> = cx.teammates_of(p).into_iter().filter(|&c| cx.is_alive(c) && cx.creature(c).is_player).collect();
+        for item in enumerable {
+            CreatureCmd::gain_block_var(cx, item, me, Var::Block, Some(play))?;
+        }
+        Ok(())
     }
 }

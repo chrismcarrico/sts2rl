@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Shiv` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Shiv.cs`
 //
 // Other overrides: TargetType, CanonicalTags, CanonicalKeywords, OnPlay, OnUpgrade
@@ -87,10 +87,31 @@ use sts2_core::prelude::*;
 
 pub struct Shiv;
 
+/// `HasFanOfKnives`
+fn has_fan_of_knives(g: &Game) -> bool {
+    g.in_combat() && g.has_power(g.player_creature(), PowerId::FanOfKnivesPower)
+}
+
 impl Hooks<CardUid> for Shiv {}
 
+// `Shiv.CreateInHand` (static) is used by other packages; they keep it in their own
+// `helpers_<pkg>.rs` (see `port/core_requests/silent.md`, `shiv-create-in-hand`).
 impl CardBehavior for Shiv {
-    fn ported(&self) -> bool {
-        false
+    fn target_type(&self, g: &Game, _me: CardUid) -> TargetType {
+        if !has_fan_of_knives(g) {
+            return TargetType::AnyEnemy;
+        }
+        TargetType::AllEnemies
+    }
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let mut attack_command = DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me);
+        if has_fan_of_knives(cx.g) {
+            attack_command = attack_command.targeting_all_opponents(cx.g);
+        } else {
+            let target = play.target.expect("cardPlay.Target");
+            attack_command = attack_command.targeting(cx.g, target);
+        }
+        attack_command.execute(cx)?;
+        Ok(())
     }
 }

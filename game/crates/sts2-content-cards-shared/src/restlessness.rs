@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Restlessness` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Restlessness.cs`
 //
 // Other overrides: CanonicalKeywords, ShouldGlowGoldInternal, OnPlay, OnUpgrade
@@ -42,10 +42,24 @@ use sts2_core::prelude::*;
 
 pub struct Restlessness;
 
+/// `IsOnlyCardInHand`
+fn is_only_card_in_hand(g: &Game, me: CardUid) -> bool {
+    !g.combat().hand.iter().any(|&c| c != me)
+}
+
 impl Hooks<CardUid> for Restlessness {}
 
 impl CardBehavior for Restlessness {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        if is_only_card_in_hand(cx.g, me) {
+            let mut i = 0;
+            while i < cx.card(me).var_int(Var::Cards) {
+                CardPileCmd::draw_one(cx)?;
+                i += 1;
+            }
+            let energy = Dec::from_i32(cx.card(me).var_int(Var::Energy));
+            PlayerCmd::gain_energy(cx, energy)?;
+        }
+        Ok(())
     }
 }

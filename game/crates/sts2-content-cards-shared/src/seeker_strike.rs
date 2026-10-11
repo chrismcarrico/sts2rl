@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SeekerStrike` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/SeekerStrike.cs`
 //
 // Other overrides: CanonicalTags, OnPlay, OnUpgrade
@@ -43,7 +43,17 @@ pub struct SeekerStrike;
 impl Hooks<CardUid> for SeekerStrike {}
 
 impl CardBehavior for SeekerStrike {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        crate::helpers_cards_shared::attack_target(cx, me, play)?;
+        let mut card_options: Vec<CardUid> = cx.combat().draw.clone();
+        CardPileCmd::stable_shuffle_cards(cx.g, &mut card_options, Stream::CombatCardSelection);
+        // LAZY: `.Take(n)` is enumerated inside the selection filter; the shuffled list does not change in between.
+        card_options.truncate(cx.card(me).var_int(Var::Cards).max(0) as usize);
+        let filter = |_g: &Game, c: CardUid| card_options.contains(&c);
+        let card_model = CardSelectCmd::from_combat_pile(cx, PileType::Draw, Prefs::source(1), Some(&filter))?.first().copied();
+        if let Some(c) = card_model {
+            CardPileCmd::add_to(cx, c, PileType::Hand)?;
+        }
+        Ok(())
     }
 }

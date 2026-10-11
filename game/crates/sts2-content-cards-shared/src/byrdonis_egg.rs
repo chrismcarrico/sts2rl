@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ByrdonisEgg` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/ByrdonisEgg.cs`
 //
 // Hooks overridden in C#: TryModifyRestSiteOptions
@@ -29,10 +29,12 @@ use sts2_core::prelude::*;
 
 pub struct ByrdonisEgg;
 
-impl Hooks<CardUid> for ByrdonisEgg {}
-
-impl CardBehavior for ByrdonisEgg {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<CardUid> for ByrdonisEgg {
+    fn try_modify_rest_site_options(&self, _cx: &mut Cx, _me: CardUid, options: &mut Vec<RestOption>, modified: &mut bool) -> R {
+        options.push(RestOption::Hatch);
+        *modified = true;
+        Ok(())
     }
-}
+}}
+
+impl CardBehavior for ByrdonisEgg {}

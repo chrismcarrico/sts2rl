@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DualWield` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/DualWield.cs`
 //
 // Other overrides: VisualCardPool, OnPlay, OnUpgrade
@@ -42,7 +42,17 @@ pub struct DualWield;
 impl Hooks<CardUid> for DualWield {}
 
 impl CardBehavior for DualWield {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let filter = |g: &Game, c: CardUid| matches!(g.card(c).ty(), CardType::Attack | CardType::Power);
+        let selection = CardSelectCmd::from_hand(cx, Prefs::source(1), Some(&filter), ModelRef::Card(me))?.first().copied();
+        if let Some(selection) = selection {
+            let mut i = 0;
+            while i < cx.card(me).var_int(Var::Cards) {
+                let card = card::create_clone(cx.g, selection);
+                CardPileCmd::add_generated_card_to_combat(cx, card, PileType::Hand, true, CardPilePosition::Bottom)?;
+                i += 1;
+            }
+        }
+        Ok(())
     }
 }

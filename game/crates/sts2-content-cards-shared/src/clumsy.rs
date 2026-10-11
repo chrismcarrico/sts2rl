@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Clumsy` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Clumsy.cs`
 //
 // Other overrides: CanonicalKeywords, MaxUpgradeLevel
@@ -23,10 +23,7 @@ use sts2_core::prelude::*;
 
 pub struct Clumsy;
 
+// No behaviour: Unplayable, Ethereal (table-driven keywords).
 impl Hooks<CardUid> for Clumsy {}
 
-impl CardBehavior for Clumsy {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+impl CardBehavior for Clumsy {}

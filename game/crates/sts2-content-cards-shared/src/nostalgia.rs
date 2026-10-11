@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Nostalgia` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Nostalgia.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -28,7 +28,8 @@ pub struct Nostalgia;
 impl Hooks<CardUid> for Nostalgia {}
 
 impl CardBehavior for Nostalgia {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        crate::helpers_cards_shared::apply_self(cx, me, PowerId::NostalgiaPower, Dec::ONE)?;
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `RollingBoulder` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/RollingBoulder.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -35,7 +35,9 @@ pub struct RollingBoulder;
 impl Hooks<CardUid> for RollingBoulder {}
 
 impl CardBehavior for RollingBoulder {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let amount = Dec::from_i32(cx.card(me).var_int(Var::RollingBoulderPower));
+        crate::helpers_cards_shared::apply_self(cx, me, PowerId::RollingBoulderPower, amount)?;
+        Ok(())
     }
 }

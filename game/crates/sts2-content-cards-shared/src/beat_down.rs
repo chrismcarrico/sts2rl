@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BeatDown` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/BeatDown.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -48,7 +48,29 @@ pub struct BeatDown;
 impl Hooks<CardUid> for BeatDown {}
 
 impl CardBehavior for BeatDown {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let mut list: Vec<CardUid> = cx
+            .combat()
+            .discard
+            .iter()
+            .copied()
+            .filter(|&c| cx.card(c).ty() == CardType::Attack && !card::has_keyword(cx.g, c, Keywords::UNPLAYABLE))
+            .collect();
+        CardPileCmd::stable_shuffle_cards(cx.g, &mut list, Stream::Shuffle);
+        let take = cx.card(me).var_int(Var::Cards).max(0) as usize;
+        for item in list.into_iter().take(take) {
+            if !hook::is_over_or_ending(cx.g) {
+                if card::target_type(cx.g, item) == TargetType::AnyEnemy {
+                    let enemies = cx.hittable_enemies();
+                    let target = cx.rng(Stream::CombatTargets).next_item(&enemies);
+                    CardCmd::auto_play(cx, item, target, AutoPlayType::Default, false)?;
+                } else {
+                    CardCmd::auto_play(cx, item, None, AutoPlayType::Default, false)?;
+                }
+                continue;
+            }
+            break;
+        }
+        Ok(())
     }
 }

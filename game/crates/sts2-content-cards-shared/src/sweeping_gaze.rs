@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SweepingGaze` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/SweepingGaze.cs`
 //
 // Other overrides: ShouldGlowRedInternal, CanonicalTags, CanonicalKeywords, OnPlay, OnUpgrade
@@ -41,7 +41,12 @@ pub struct SweepingGaze;
 impl Hooks<CardUid> for SweepingGaze {}
 
 impl CardBehavior for SweepingGaze {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        // `Osty.CheckMissingWithAnim(Owner)`
+        if !cx.is_osty_missing() {
+            let osty = cx.osty().expect("Owner.Osty");
+            DamageCmd::attack(cx.card(me).var(Var::OstyDamage)).from_osty(osty, me).targeting_random_opponents(true).execute(cx)?;
+        }
+        Ok(())
     }
 }

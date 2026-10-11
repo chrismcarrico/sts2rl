@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `HiddenGem` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/HiddenGem.cs`
 //
 // Other overrides: CanBeGeneratedInCombat, OnPlay, OnUpgrade
@@ -61,7 +61,30 @@ pub struct HiddenGem;
 impl Hooks<CardUid> for HiddenGem {}
 
 impl CardBehavior for HiddenGem {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let list: Vec<CardUid> = cx.combat().draw.clone();
+        if list.is_empty() {
+            return Ok(());
+        }
+        let list2: Vec<CardUid> = list
+            .iter()
+            .copied()
+            .filter(|&c| {
+                let flag = !card::has_keyword(cx.g, c, Keywords::UNPLAYABLE);
+                // `(uint)(type - 5) <= 1u`: Curse or Quest.
+                let flag2 = flag && !matches!(cx.card(c).ty(), CardType::Curse | CardType::Quest);
+                flag2 && card::enchanted_replay_count(cx.g, c) < 1
+            })
+            .collect();
+        // `(uint)(type - 1) <= 2u`: Attack, Skill or Power.
+        let list3: Vec<CardUid> =
+            list2.iter().copied().filter(|&c| matches!(cx.card(c).ty(), CardType::Attack | CardType::Skill | CardType::Power)).collect();
+        let items = if list3.is_empty() { list2 } else { list3 };
+        let card_model = cx.rng(Stream::CombatCardSelection).next_item(&items);
+        if let Some(c) = card_model {
+            let replay = cx.card(me).var_int(Var::Replay);
+            cx.card_mut(c).base_replay_count += replay;
+        }
+        Ok(())
     }
 }

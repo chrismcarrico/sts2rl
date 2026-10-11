@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Sloth` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Sloth.cs`
 //
 // Other overrides: MaxUpgradeLevel, CanBeGeneratedInCombat
@@ -26,8 +26,12 @@ pub struct Sloth;
 
 impl Hooks<CardUid> for Sloth {}
 
-impl CardBehavior for Sloth {
-    fn ported(&self) -> bool {
-        false
-    }
+// No `OnPlay`: the card is only offered by `KnowledgeDemon` (`KnowledgeDemon.IChoosable`).
+impl CardBehavior for Sloth {}
+
+/// `OnChosen()` (`KnowledgeDemon.IChoosable`); see `port/core_requests/cards-shared.md` (`ichoosable-on-chosen`).
+pub fn on_chosen(cx: &mut Cx, me: CardUid) -> R {
+    let amount = Dec::from_i32(cx.card(me).var_int(Var::SlothPower));
+    crate::helpers_cards_shared::apply_self(cx, me, PowerId::SlothPower, amount)?;
+    Ok(())
 }

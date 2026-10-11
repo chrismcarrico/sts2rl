@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Folly` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Folly.cs`
 //
 // Other overrides: CanBeGeneratedByModifiers, MaxUpgradeLevel, CanonicalKeywords
@@ -26,10 +26,7 @@ use sts2_core::prelude::*;
 
 pub struct Folly;
 
+// No behaviour: Unplayable, Eternal, Innate, Ethereal (table-driven keywords).
 impl Hooks<CardUid> for Folly {}
 
-impl CardBehavior for Folly {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+impl CardBehavior for Folly {}

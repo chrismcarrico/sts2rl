@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Burn` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Burn.cs`
 //
 // Other overrides: MaxUpgradeLevel, CanonicalKeywords, HasTurnEndInHandEffect, ExtraRunAssetPaths, OnTurnEndInHand
@@ -31,7 +31,7 @@ pub struct Burn;
 impl Hooks<CardUid> for Burn {}
 
 impl CardBehavior for Burn {
-    fn ported(&self) -> bool {
-        false
+    fn on_turn_end_in_hand(&self, cx: &mut Cx, me: CardUid) -> R {
+        crate::helpers_cards_shared::damage_self_var(cx, me, Var::Damage)
     }
 }

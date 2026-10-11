@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ByrdSwoop` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/ByrdSwoop.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -34,7 +34,9 @@ pub struct ByrdSwoop;
 impl Hooks<CardUid> for ByrdSwoop {}
 
 impl CardBehavior for ByrdSwoop {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        // `.WithAttackerAnim(.., GetPet<Byrdpip>())` only picks which creature animates.
+        crate::helpers_cards_shared::attack_target(cx, me, play)?;
+        Ok(())
     }
 }

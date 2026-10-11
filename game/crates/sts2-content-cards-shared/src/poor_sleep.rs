@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PoorSleep` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/PoorSleep.cs`
 //
 // Other overrides: CanBeGeneratedByModifiers, MaxUpgradeLevel, CanonicalKeywords
@@ -24,10 +24,7 @@ use sts2_core::prelude::*;
 
 pub struct PoorSleep;
 
+// No behaviour: Unplayable, Retain (table-driven keywords).
 impl Hooks<CardUid> for PoorSleep {}
 
-impl CardBehavior for PoorSleep {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+impl CardBehavior for PoorSleep {}

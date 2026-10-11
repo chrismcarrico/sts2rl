@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Outmaneuver` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Outmaneuver.cs`
 //
 // Other overrides: VisualCardPool, OnPlay, OnUpgrade
@@ -31,7 +31,9 @@ pub struct Outmaneuver;
 impl Hooks<CardUid> for Outmaneuver {}
 
 impl CardBehavior for Outmaneuver {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let amount = Dec::from_i32(cx.card(me).var_int(Var::Energy));
+        crate::helpers_cards_shared::apply_self(cx, me, PowerId::EnergyNextTurnPower, amount)?;
+        Ok(())
     }
 }

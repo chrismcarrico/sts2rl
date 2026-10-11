@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Purity` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Purity.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -37,7 +37,12 @@ pub struct Purity;
 impl Hooks<CardUid> for Purity {}
 
 impl CardBehavior for Purity {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let max = cx.card(me).var_int(Var::Cards);
+        let sel = CardSelectCmd::from_hand(cx, Prefs::range(Prompt::Source, 0, max), None, ModelRef::Card(me))?;
+        for item in sel {
+            CardCmd::exhaust(cx, item, false)?;
+        }
+        Ok(())
     }
 }

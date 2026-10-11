@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `AscendersBane` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/AscendersBane.cs`
 //
 // Other overrides: CanBeGeneratedByModifiers, MaxUpgradeLevel, CanonicalKeywords
@@ -25,10 +25,7 @@ use sts2_core::prelude::*;
 
 pub struct AscendersBane;
 
+// No behaviour: Eternal, Unplayable, Ethereal (table-driven keywords).
 impl Hooks<CardUid> for AscendersBane {}
 
-impl CardBehavior for AscendersBane {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+impl CardBehavior for AscendersBane {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `RollingBoulderPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/RollingBoulderPower.cs`
 //
 // Hooks overridden in C#: AfterPlayerTurnStart
@@ -48,10 +48,22 @@ use sts2_core::prelude::*;
 
 pub struct RollingBoulderPower;
 
-impl Hooks<PowerRef> for RollingBoulderPower {}
-
-impl PowerBehavior for RollingBoulderPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for RollingBoulderPower {
+    fn after_player_turn_start(&self, cx: &mut Cx, me: PowerRef) -> R {
+        if !cx.creature(me.owner).is_player {
+            return Ok(());
+        }
+        // `TestMode.IsOn` branch (`port/testmode_decisions.md`): one batched `DoDamage` over the
+        // hittable enemies; the live branch deals the same damage as the boulder animation hits each one.
+        let enemies = cx.hittable_enemies();
+        let amount = cx.power(me).amount;
+        // DoDamage: CreatureCmd.Damage(ctx, targets, Amount, ValueProp.Unpowered, Owner)
+        CreatureCmd::damage(cx, &enemies, Dec::from_i32(amount), ValueProp::UNPOWERED, Some(me.owner), None)?;
+        // SetAmount(Amount + DynamicVars.Damage.IntValue)
+        let new_amount = cx.power(me).amount + cx.power_var(PowerId::RollingBoulderPower, Var::Damage).trunc_i32();
+        PowerCmd::set_amount(cx, me, new_amount);
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for RollingBoulderPower {}

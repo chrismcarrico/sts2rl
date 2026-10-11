@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Peck` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Peck.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -37,7 +37,13 @@ pub struct Peck;
 impl Hooks<CardUid> for Peck {}
 
 impl CardBehavior for Peck {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        let (damage, repeat) = {
+            let c = cx.card(me);
+            (c.var(Var::Damage), c.var_int(Var::Repeat))
+        };
+        DamageCmd::attack(damage).with_hit_count(repeat).from_card(me).targeting(cx.g, target).execute(cx)?;
+        Ok(())
     }
 }

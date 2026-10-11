@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MindBlast` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/MindBlast.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -38,7 +38,12 @@ pub struct MindBlast;
 impl Hooks<CardUid> for MindBlast {}
 
 impl CardBehavior for MindBlast {
-    fn ported(&self) -> bool {
-        false
+    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        Dec::from_i32(g.combat().draw.len() as i32)
+    }
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack_calculated(me, Var::CalculatedDamage).from_card(me).targeting(cx.g, target).execute(cx)?;
+        Ok(())
     }
 }

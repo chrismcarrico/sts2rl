@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Catastrophe` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Catastrophe.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -41,7 +41,23 @@ pub struct Catastrophe;
 impl Hooks<CardUid> for Catastrophe {}
 
 impl CardBehavior for Catastrophe {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let mut i = 0;
+        while i < cx.card(me).var_int(Var::Cards) {
+            let mut playable: Vec<CardUid> =
+                cx.combat().draw.iter().copied().filter(|&c| !card::has_keyword(cx.g, c, Keywords::UNPLAYABLE)).collect();
+            CardPileCmd::stable_shuffle_cards(cx.g, &mut playable, Stream::Shuffle);
+            let mut card_model = playable.first().copied();
+            if card_model.is_none() {
+                let mut all: Vec<CardUid> = cx.combat().draw.clone();
+                CardPileCmd::stable_shuffle_cards(cx.g, &mut all, Stream::Shuffle);
+                card_model = all.first().copied();
+            }
+            if let Some(c) = card_model {
+                CardCmd::auto_play(cx, c, None, AutoPlayType::Default, false)?;
+            }
+            i += 1;
+        }
+        Ok(())
     }
 }

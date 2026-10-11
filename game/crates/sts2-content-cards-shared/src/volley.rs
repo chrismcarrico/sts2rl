@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Volley` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Volley.cs`
 //
 // Other overrides: HasEnergyCostX, OnPlay, OnUpgrade
@@ -33,7 +33,9 @@ pub struct Volley;
 impl Hooks<CardUid> for Volley {}
 
 impl CardBehavior for Volley {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let hits = card::resolve_energy_x_value(cx.g, me);
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(hits).from_card(me).targeting_random_opponents(true).execute(cx)?;
+        Ok(())
     }
 }

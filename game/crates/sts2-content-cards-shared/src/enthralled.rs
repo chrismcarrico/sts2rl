@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Enthralled` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Enthralled.cs`
 //
 // Hooks overridden in C#: ShouldPlay
@@ -43,10 +43,20 @@ use sts2_core::prelude::*;
 
 pub struct Enthralled;
 
-impl Hooks<CardUid> for Enthralled {}
-
-impl CardBehavior for Enthralled {
-    fn ported(&self) -> bool {
+hooks! { impl Hooks<CardUid> for Enthralled {
+    fn should_play(&self, g: &Game, me: CardUid, card: CardUid, auto_play_type: AutoPlayType) -> bool {
+        // `card.Owner != Owner`: always the same player.
+        if g.card(me).pile != PileType::Hand {
+            return true;
+        }
+        if g.card(card).id == CardId::Enthralled {
+            return true;
+        }
+        if auto_play_type != AutoPlayType::None {
+            return true;
+        }
         false
     }
-}
+}}
+
+impl CardBehavior for Enthralled {}

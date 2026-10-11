@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Equilibrium` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Equilibrium.cs`
 //
 // Other overrides: GainsBlock, OnPlay, OnUpgrade
@@ -37,7 +37,11 @@ pub struct Equilibrium;
 impl Hooks<CardUid> for Equilibrium {}
 
 impl CardBehavior for Equilibrium {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let p = cx.player_creature();
+        CreatureCmd::gain_block_var(cx, p, me, Var::Block, Some(play))?;
+        let amount = cx.card(me).var(Var::Equilibrium);
+        crate::helpers_cards_shared::apply_self(cx, me, PowerId::RetainHandPower, amount)?;
+        Ok(())
     }
 }

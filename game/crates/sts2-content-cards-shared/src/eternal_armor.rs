@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `EternalArmor` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/EternalArmor.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -34,7 +34,9 @@ pub struct EternalArmor;
 impl Hooks<CardUid> for EternalArmor {}
 
 impl CardBehavior for EternalArmor {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let amount = Dec::from_i32(cx.card(me).var_int(Var::PlatingPower));
+        crate::helpers_cards_shared::apply_self(cx, me, PowerId::PlatingPower, amount)?;
+        Ok(())
     }
 }

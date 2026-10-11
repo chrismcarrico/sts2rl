@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Toxic` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Toxic.cs`
 //
 // Other overrides: MaxUpgradeLevel, CanonicalKeywords, HasTurnEndInHandEffect, OnTurnEndInHand
@@ -27,8 +27,9 @@ pub struct Toxic;
 
 impl Hooks<CardUid> for Toxic {}
 
+// No `OnPlay` override: playing it only exhausts it.
 impl CardBehavior for Toxic {
-    fn ported(&self) -> bool {
-        false
+    fn on_turn_end_in_hand(&self, cx: &mut Cx, me: CardUid) -> R {
+        crate::helpers_cards_shared::damage_self_var(cx, me, Var::Damage)
     }
 }

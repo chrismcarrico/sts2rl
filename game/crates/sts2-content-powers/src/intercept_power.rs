@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `InterceptPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/InterceptPower.cs`
 //
 // Hooks overridden in C#: ModifyDamageMultiplicative, AfterSideTurnEnd
@@ -65,12 +65,36 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+// `Data.coveredCreatures` (a `List<Creature>` used only for `Contains` and `Count`) is a bit set
+// over creature handles spread across `data[0..4]`; `CoveredPower.AfterApplied` sets the bits
+// (`AddCoveredCreature`).
+// DROPPED: the `Covering` StringVar (player names, description only).
+
+/// `Data.coveredCreatures.Count`
+fn covered_count(g: &Game, me: PowerRef) -> i32 {
+    g.power(me).data.iter().map(|w| (*w as u32).count_ones() as i32).sum()
+}
+
 pub struct InterceptPower;
 
-impl Hooks<PowerRef> for InterceptPower {}
-
-impl PowerBehavior for InterceptPower {
-    fn ported(&self) -> bool {
-        false
+// Only applied by `CoveredPower` (multiplayer-only `Intercept`); ported literally.
+hooks! { impl Hooks<PowerRef> for InterceptPower {
+    fn modify_damage_multiplicative(&self, g: &Game, me: PowerRef, target: Option<CreatureId>, _amount: Dec, props: ValueProp,
+                                    _dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> Dec {
+        if target != Some(me.owner) {
+            return Dec::ONE;
+        }
+        if !props.is_powered_attack() {
+            return Dec::ONE;
+        }
+        Dec::from_i32(covered_count(g, me) + 1)
     }
-}
+    fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, side: CombatSide, _participants: &[CreatureId]) -> R {
+        if side == CombatSide::Enemy {
+            PowerCmd::remove(cx, me)?;
+        }
+        Ok(())
+    }
+}}
+
+impl PowerBehavior for InterceptPower {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `WasteAwayPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/WasteAwayPower.cs`
 //
 // Hooks overridden in C#: ModifyMaxEnergy
@@ -25,10 +25,13 @@ use sts2_core::prelude::*;
 
 pub struct WasteAwayPower;
 
-impl Hooks<PowerRef> for WasteAwayPower {}
-
-impl PowerBehavior for WasteAwayPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for WasteAwayPower {
+    fn modify_max_energy(&self, g: &Game, me: PowerRef, amount: Dec) -> Dec {
+        if !g.creature(me.owner).is_player {
+            return amount;
+        }
+        amount - Dec::from_i32(g.power(me).amount)
     }
-}
+}}
+
+impl PowerBehavior for WasteAwayPower {}

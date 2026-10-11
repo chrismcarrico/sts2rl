@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `RipAndTear` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/RipAndTear.cs`
 //
 // Other overrides: VisualCardPool, OnPlay, OnUpgrade
@@ -33,7 +33,8 @@ pub struct RipAndTear;
 impl Hooks<CardUid> for RipAndTear {}
 
 impl CardBehavior for RipAndTear {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(2).from_card(me).targeting_random_opponents(true).execute(cx)?;
+        Ok(())
     }
 }

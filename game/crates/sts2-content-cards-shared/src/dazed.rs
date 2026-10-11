@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Dazed` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Dazed.cs`
 //
 // Other overrides: MaxUpgradeLevel, CanonicalKeywords
@@ -23,10 +23,7 @@ use sts2_core::prelude::*;
 
 pub struct Dazed;
 
+// No behaviour: Ethereal, Unplayable (table-driven keywords).
 impl Hooks<CardUid> for Dazed {}
 
-impl CardBehavior for Dazed {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+impl CardBehavior for Dazed {}

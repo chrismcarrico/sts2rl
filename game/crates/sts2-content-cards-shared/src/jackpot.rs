@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Jackpot` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Jackpot.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -49,7 +49,24 @@ pub struct Jackpot;
 impl Hooks<CardUid> for Jackpot {}
 
 impl CardBehavior for Jackpot {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        crate::helpers_cards_shared::attack_target(cx, me, play)?;
+        // `energyCost.Canonical == 0 && !energyCost.CostsX`
+        let pool: Vec<CardId> = CardFactory::character_cards(cx.g)
+            .into_iter()
+            .filter(|c| {
+                let d = c.def();
+                d.cost == 0 && !d.cost_x
+            })
+            .collect();
+        let count = cx.card(me).var_int(Var::Cards).max(0) as usize;
+        let for_combat = CardFactory::get_for_combat(cx.g, &pool, count, Stream::CombatCardGeneration);
+        for item in for_combat {
+            if cx.card(me).is_upgraded() {
+                CardCmd::upgrade(cx.g, item);
+            }
+            CardPileCmd::add_generated_card_to_combat(cx, item, PileType::Hand, true, CardPilePosition::Bottom)?;
+        }
+        Ok(())
     }
 }

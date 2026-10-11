@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MinionDiveBomb` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/MinionDiveBomb.cs`
 //
 // Other overrides: CanonicalTags, CanonicalKeywords, OnPlay, OnUpgrade
@@ -35,7 +35,8 @@ pub struct MinionDiveBomb;
 impl Hooks<CardUid> for MinionDiveBomb {}
 
 impl CardBehavior for MinionDiveBomb {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        crate::helpers_cards_shared::attack_target(cx, me, play)?;
+        Ok(())
     }
 }

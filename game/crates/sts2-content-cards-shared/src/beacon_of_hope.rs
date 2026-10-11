@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BeaconOfHope` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/BeaconOfHope.cs`
 //
 // Other overrides: MultiplayerConstraint, OnPlay, OnUpgrade
@@ -30,8 +30,10 @@ pub struct BeaconOfHope;
 
 impl Hooks<CardUid> for BeaconOfHope {}
 
+// Multiplayer only (`MultiplayerConstraint`): cannot appear in single player; ported literally.
 impl CardBehavior for BeaconOfHope {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        crate::helpers_cards_shared::apply_self(cx, me, PowerId::BeaconOfHopePower, Dec::ONE)?;
+        Ok(())
     }
 }

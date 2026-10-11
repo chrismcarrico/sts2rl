@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Entrench` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Entrench.cs`
 //
 // Other overrides: VisualCardPool, GainsBlock, OnPlay, OnUpgrade
@@ -30,7 +30,10 @@ pub struct Entrench;
 impl Hooks<CardUid> for Entrench {}
 
 impl CardBehavior for Entrench {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, _me: CardUid, play: &CardPlay) -> R {
+        let p = cx.player_creature();
+        let block = Dec::from_i32(cx.creature(p).block);
+        CreatureCmd::gain_block(cx, p, block, ValueProp::UNPOWERED | ValueProp::MOVE, Some(play))?;
+        Ok(())
     }
 }

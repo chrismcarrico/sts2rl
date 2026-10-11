@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Prolong` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Prolong.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -31,7 +31,10 @@ pub struct Prolong;
 impl Hooks<CardUid> for Prolong {}
 
 impl CardBehavior for Prolong {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let creature = cx.player_creature();
+        let block = Dec::from_i32(cx.creature(creature).block);
+        PowerCmd::apply(cx, PowerId::BlockNextTurnPower, creature, block, Some(creature), Some(me))?;
+        Ok(())
     }
 }

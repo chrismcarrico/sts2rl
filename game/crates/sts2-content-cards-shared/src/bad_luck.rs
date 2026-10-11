@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BadLuck` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/BadLuck.cs`
 //
 // Other overrides: CanBeGeneratedByModifiers, MaxUpgradeLevel, CanonicalKeywords, HasTurnEndInHandEffect, OnTurnEndInHand
@@ -34,7 +34,8 @@ pub struct BadLuck;
 impl Hooks<CardUid> for BadLuck {}
 
 impl CardBehavior for BadLuck {
-    fn ported(&self) -> bool {
-        false
+    fn on_turn_end_in_hand(&self, cx: &mut Cx, me: CardUid) -> R {
+        let amount = cx.card(me).var(Var::HpLoss);
+        crate::helpers_cards_shared::damage_self(cx, me, amount, ValueProp::UNBLOCKABLE | ValueProp::UNPOWERED | ValueProp::MOVE)
     }
 }

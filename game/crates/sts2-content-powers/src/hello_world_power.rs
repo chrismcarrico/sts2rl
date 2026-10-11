@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `HelloWorldPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/HelloWorldPower.cs`
 //
 // Hooks overridden in C#: BeforeHandDraw
@@ -27,10 +27,17 @@ use sts2_core::prelude::*;
 
 pub struct HelloWorldPower;
 
-impl Hooks<PowerRef> for HelloWorldPower {}
-
-impl PowerBehavior for HelloWorldPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for HelloWorldPower {
+    fn before_hand_draw(&self, cx: &mut Cx, me: PowerRef) -> R {
+        let amount_on_turn_start = cx.power(me).amount_on_turn_start;
+        if cx.creature(me.owner).is_player && amount_on_turn_start >= 1 {
+            let pool: Vec<CardId> =
+                CardFactory::character_cards(cx.g).into_iter().filter(|c| c.def().rarity == CardRarity::Common).collect();
+            let distinct_for_combat = CardFactory::get_distinct_for_combat(cx.g, &pool, amount_on_turn_start as usize, Stream::CombatCardGeneration);
+            CardPileCmd::add_generated_cards_to_combat(cx, &distinct_for_combat, PileType::Hand, true, CardPilePosition::Bottom)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for HelloWorldPower {}
