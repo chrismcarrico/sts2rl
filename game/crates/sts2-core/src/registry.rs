@@ -56,6 +56,10 @@ pub trait CardBehavior: Hooks<CardUid> {
     }
     /// Extra behaviour run by `OnUpgrade` beyond the table-driven deltas (rare).
     fn on_upgrade(&self, g: &mut Game, me: CardUid) {}
+    /// Sovereign Blade: `AddDamage(amount)` + `AfterForged()` (called by `ForgeCmd`).
+    fn on_forged(&self, g: &mut Game, me: CardUid, amount: Dec) {}
+    /// Sovereign Blade: `CreatedThroughForge = true`.
+    fn on_created_through_forge(&self, g: &mut Game, me: CardUid) {}
 }
 
 #[allow(unused_variables)]

@@ -9,6 +9,7 @@ pub mod combat;
 pub mod dispatch;
 pub mod dotnet;
 pub mod exec;
+pub mod factory;
 pub mod gen;
 pub mod hooks;
 pub mod monster;
@@ -27,9 +28,12 @@ pub mod prelude {
     pub use crate::card;
     pub use crate::cmd::card_select::Prefs;
     pub use crate::cmd::{
-        attack as DamageCmd, card as CardCmd, card_pile as CardPileCmd, card_select as CardSelectCmd, creature as CreatureCmd, player as PlayerCmd,
-        power as PowerCmd,
+        attack as DamageCmd, card as CardCmd, card_pile as CardPileCmd, card_select as CardSelectCmd, creature as CreatureCmd, forge as ForgeCmd,
+        osty as OstyCmd, player as PlayerCmd, power as PowerCmd, relic as RelicCmd,
     };
+    pub use crate::factory as CardFactory;
+    pub use crate::orbs as OrbCmd;
+    pub use crate::potion as PotionCmd;
     pub use crate::combat;
     pub use crate::dec;
     pub use crate::dispatch as hook;

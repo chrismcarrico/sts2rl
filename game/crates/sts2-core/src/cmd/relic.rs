@@ -1,0 +1,58 @@
+//! Port of `RelicCmd`.
+
+use crate::exec::{Cx, LogEvent, R};
+use crate::gen::*;
+use crate::registry::relic_b;
+use crate::state::*;
+
+/// `RelicCmd.Obtain<T>(player)`
+pub fn obtain(cx: &mut Cx, id: RelicId) -> R<RelicRef> {
+    obtain_at(cx, id, None)
+}
+
+/// `RelicCmd.Obtain(relic, player, index)`
+pub fn obtain_at(cx: &mut Cx, id: RelicId, index: Option<usize>) -> R<RelicRef> {
+    let uid = RelicRef(cx.player.next_relic_uid);
+    cx.player.next_relic_uid += 1;
+    let inst = RelicInst { id, uid, is_wax: false, is_melted: false, stack_count: 1, floor_added: cx.total_floor, state: [0; 6] };
+    match index {
+        Some(i) => {
+            let n = cx.player.relics.len();
+            cx.player.relics.insert(i.min(n), inst)
+        }
+        None => cx.player.relics.push(inst),
+    }
+    if !id.def().stackable {
+        crate::run::remove_relic_from_grab_bags(cx.g, id);
+    }
+    cx.log(LogEvent::RelicObtained { relic: id });
+    relic_b(id).after_obtained(cx, uid)?;
+    Ok(uid)
+}
+
+/// `RelicCmd.Remove(relic)`
+pub fn remove(cx: &mut Cx, relic: RelicRef) -> R {
+    let Some(i) = cx.player.relics.iter().position(|r| r.uid == relic) else { return Ok(()) };
+    let inst = cx.player.relics.remove(i);
+    // `AfterRemoved` runs on the detached instance; put it back temporarily so handles resolve.
+    cx.g.removed_relic = Some(inst.clone());
+    let r = relic_b(inst.id).after_removed(cx, relic);
+    cx.g.removed_relic = None;
+    r
+}
+
+/// `RelicCmd.Replace(original, replacement)`
+pub fn replace(cx: &mut Cx, original: RelicRef, replacement: RelicId) -> R<RelicRef> {
+    let index = cx.player.relics.iter().position(|r| r.uid == original);
+    remove(cx, original)?;
+    obtain_at(cx, replacement, index)
+}
+
+/// `RelicCmd.Melt(relic)`
+pub fn melt(cx: &mut Cx, relic: RelicRef) -> R {
+    let Some(r) = cx.relic_mut(relic) else { return Ok(()) };
+    assert!(r.is_wax && !r.is_melted, "relic is not meltable");
+    r.is_melted = true;
+    let id = r.id;
+    relic_b(id).after_removed(cx, relic)
+}

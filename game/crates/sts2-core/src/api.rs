@@ -169,6 +169,7 @@ pub fn new_game(seed: &str, character: CharacterId, ascension: u8) -> Game {
         act_index: 0,
         total_floor: 0,
         lost: false,
+        removed_relic: None,
     }
 }
 

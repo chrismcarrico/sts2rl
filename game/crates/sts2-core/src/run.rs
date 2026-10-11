@@ -27,3 +27,6 @@ pub fn add_starting_card(g: &mut Game, id: CardId) -> CardUid {
     g.player.deck.push(uid);
     uid
 }
+
+/// `RelicGrabBag.Remove` on the player's and the shared grab bag.
+pub fn remove_relic_from_grab_bags(_g: &mut Game, _id: RelicId) {}

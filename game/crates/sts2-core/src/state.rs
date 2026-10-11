@@ -651,6 +651,8 @@ pub struct Game {
     pub total_floor: i32,
     /// Set when the player has died (the run is over).
     pub lost: bool,
+    /// A relic that has just been removed, kept addressable while its `AfterRemoved` runs.
+    pub removed_relic: Option<RelicInst>,
 }
 
 impl Game {
@@ -699,10 +701,13 @@ impl Game {
         &mut self.player_rngs[s as usize]
     }
     pub fn relic(&self, r: RelicRef) -> Option<&RelicInst> {
-        self.player.relics.iter().find(|x| x.uid == r)
+        self.player.relics.iter().find(|x| x.uid == r).or_else(|| self.removed_relic.as_ref().filter(|x| x.uid == r))
     }
     pub fn relic_mut(&mut self, r: RelicRef) -> Option<&mut RelicInst> {
-        self.player.relics.iter_mut().find(|x| x.uid == r)
+        match self.player.relics.iter_mut().find(|x| x.uid == r) {
+            Some(x) => Some(x),
+            None => self.removed_relic.as_mut().filter(|x| x.uid == r),
+        }
     }
     /// `AscensionHelper.GetValueIfAscension`
     #[inline]

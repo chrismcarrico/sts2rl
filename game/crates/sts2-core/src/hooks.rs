@@ -360,7 +360,7 @@ pub fn still_listening(g: &Game, m: ModelRef) -> bool {
     match m {
         ModelRef::Power(p) => g.creature(p.owner).in_combat && (!g.creature(p.owner).is_player || g.player.active_for_hooks),
         ModelRef::Monster(c) => g.creature(c).in_combat,
-        ModelRef::Relic(r) => g.relic(r).is_some() && g.player.active_for_hooks,
+        ModelRef::Relic(r) => g.player.relics.iter().any(|x| x.uid == r) && g.player.active_for_hooks,
         ModelRef::Potion(p) => g.player.potions.iter().flatten().any(|x| x.uid == p) && g.player.active_for_hooks,
         ModelRef::Orb(o) => g.combat.as_deref().is_some_and(|c| c.orbs.iter().any(|x| x.uid == o)) && g.player.active_for_hooks,
         ModelRef::Card(c) => !g.card(c).removed && g.player.active_for_hooks,
