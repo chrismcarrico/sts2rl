@@ -653,6 +653,8 @@ pub struct Game {
     pub lost: bool,
     /// A relic that has just been removed, kept addressable while its `AfterRemoved` runs.
     pub removed_relic: Option<RelicInst>,
+    /// Run-layer state (`None` in a sandbox game).
+    pub run: Option<Box<crate::run::types::Run>>,
 }
 
 impl Game {
@@ -683,6 +685,18 @@ impl Game {
     #[inline]
     pub fn in_combat(&self) -> bool {
         self.combat.is_some()
+    }
+    #[inline]
+    pub fn run(&self) -> &crate::run::types::Run {
+        self.run.as_deref().expect("not in a run")
+    }
+    #[inline]
+    pub fn run_mut(&mut self) -> &mut crate::run::types::Run {
+        self.run.as_deref_mut().expect("not in a run")
+    }
+    #[inline]
+    pub fn in_run(&self) -> bool {
+        self.run.is_some()
     }
     #[inline]
     pub fn power(&self, p: PowerRef) -> &PowerInst {

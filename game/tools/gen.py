@@ -154,7 +154,107 @@ CATS = [("CardId", "cards"), ("RelicId", "relics"), ("PowerId", "powers"), ("Pot
 for en, cat in CATS:
     ks = keys(cat)
     o.append(id_enum(en, ks, [D[cat][k]["id"] for k in ks], [D[cat][k].get("title") for k in ks]))
+# ---------------------------------------------------------------- events (not in defs.json: scraped from source)
+def camel_split(txt):
+    c = list(txt.strip())
+    out = []
+    i = 0
+    prev_end = 0
+    while i < len(c):
+        if c[i].isascii() and c[i].isalnum() and i + 1 < len(c) and c[i + 1].isascii() and c[i + 1].isupper():
+            out += [c[i], "_", c[i + 1]]
+            i += 2
+            prev_end = i
+            continue
+        if i == prev_end and i != 0 and c[i].isascii() and c[i].isupper():
+            out += ["_", c[i]]
+            i += 1
+            prev_end = i
+            continue
+        out.append(c[i])
+        i += 1
+    return "".join(out)
+
+
+def slugify(txt):
+    return re.sub(r"[^A-Z0-9_]", "", re.sub(r"\s+", "_", camel_split(txt).upper()))
+
+
+SRC = os.path.join(REF, "src")
+EVDIR = os.path.join(SRC, "MegaCrit.Sts2.Core.Models.Events")
+EVENTS = {}
+for fn in sorted(os.listdir(EVDIR)):
+    cls = fn[:-3]
+    text = open(os.path.join(EVDIR, fn), encoding="utf-8-sig").read()
+    if cls.startswith("Deprecated") or not re.search(r"class %s\b" % cls, text):
+        continue
+    m = re.search(r"class %s\s*:\s*(\w+)" % cls, text)
+    EVENTS[cls] = {"base": m.group(1) if m else "", "text": text, "file": "src/MegaCrit.Sts2.Core.Models.Events/" + fn}
+EV_KEYS = sorted(EVENTS, key=lambda s: s.encode("utf-16-be"))
+LOC = {}
+for table in ["events", "ancients"]:
+    try:
+        LOC[table] = json.load(open(os.path.join(REF, "pck", "localization", "eng", table + ".json"), encoding="utf-8-sig"))
+    except OSError:
+        LOC[table] = {}
+
+
+def ev_title(cls):
+    slug = slugify(cls)
+    for t in ("events", "ancients"):
+        if slug + ".title" in LOC[t]:
+            return LOC[t][slug + ".title"]
+    return cls
+
+
+o.append(id_enum("EventId", EV_KEYS, [slugify(k) for k in EV_KEYS], [ev_title(k) for k in EV_KEYS]))
+o.append("impl EventId {\n    /// True for `AncientEventModel` subclasses.\n    pub fn is_ancient(self) -> bool {\n        matches!(self, "
+         + " | ".join("EventId::" + k for k in EV_KEYS if EVENTS[k]["base"] == "AncientEventModel") + ")\n    }\n}\n")
 write("ids.rs", "\n".join(o))
+
+
+def scrape_list(text, member, kind):
+    """Names in `ModelDb.<kind><X>()` calls inside the member whose declaration matches `member`."""
+    m = re.search(member, text)
+    if not m:
+        return []
+    rest = text[m.end():]
+    end = re.search(r"\n\t(?:public|protected|private|internal) ", rest)
+    body = rest[: end.start()] if end else rest
+    return re.findall(r"(?:ModelDb\.)?%s<(\w+)>\(\)" % kind, body)
+
+
+ao = [HDR, "use super::ids::*;\n", "#[derive(Debug)]\npub struct ActDef {\n    pub id: ActId,\n    pub index: i32,\n    pub is_default: bool,\n    pub weak_encounters: i32,\n    pub base_rooms: i32,\n    /// `AllEvents` in declared order.\n    pub events: &'static [EventId],\n    /// `GenerateAllEncounters()` in declared order.\n    pub encounters: &'static [EncounterId],\n    /// `AllAncients` in declared order.\n    pub ancients: &'static [EventId],\n    pub boss_discovery_order: &'static [EncounterId],\n}\n"]
+rows = []
+for k in keys("acts"):
+    text = open(os.path.join(SRC, "MegaCrit.Sts2.Core.Models.Acts", k + ".cs"), encoding="utf-8-sig").read()
+    events = scrape_list(text, r"AllEvents\s*=>", "Event")
+    encounters = scrape_list(text, r"GenerateAllEncounters\(\)", "Encounter")
+    ancients = scrape_list(text, r"AllAncients\s*=>", "AncientEvent")
+    bdo = scrape_list(text, r"BossDiscoveryOrder\s*=>", "Encounter")
+    weak = re.search(r"NumberOfWeakEncounters\s*=>\s*(\d+)", text)
+    rooms = re.search(r"BaseNumberOfRooms\s*=>\s*(\d+)", text)
+    idx = re.search(r"\bIndex\s*=>\s*(\d+)", text)
+    default = re.search(r"IsDefault\s*=>\s*(\w+)", text)
+    assert events and encounters and ancients, k
+    assert sorted(encounters) == sorted(D["acts"][k]["encounters"]), k
+    rows.append(f"    ActDef {{ id: ActId::{k}, index: {idx.group(1)}, is_default: {default.group(1)}, weak_encounters: {weak.group(1) if weak else 3}, base_rooms: {rooms.group(1)}, "
+                f"events: &[{', '.join('EventId::' + e for e in events)}], encounters: &[{', '.join('EncounterId::' + e for e in encounters)}], "
+                f"ancients: &[{', '.join('EventId::' + e for e in ancients)}], boss_discovery_order: &[{', '.join('EncounterId::' + e for e in bdo)}] }},")
+ao.append(f"pub static ACTS: [ActDef; {len(rows)}] = [\n" + "\n".join(rows) + "\n];\n")
+mdb = open(os.path.join(SRC, "MegaCrit.Sts2.Core.Models", "ModelDb.cs"), encoding="utf-8-sig").read()
+shared = scrape_list(mdb, r"AllSharedEvents\s*=>", "Event")
+shared_anc = scrape_list(mdb, r"AllSharedAncients\s*=>", "AncientEvent")
+acts_order = re.findall(r"Act<(\w+)>\(\)", re.search(r"IEnumerable<ActModel> Acts.*?_acts = list", mdb, re.S).group(0))
+chars_order = re.findall(r"Character<(\w+)>\(\)", re.search(r"AllCharacters\s*=>.*?\}\);", mdb, re.S).group(0))
+assert len(shared) == 18 and shared_anc, (shared, shared_anc)
+ao.append(f"/// `ModelDb.AllSharedEvents`\npub const SHARED_EVENTS: &[EventId] = &[{', '.join('EventId::' + e for e in shared)}];\n")
+ao.append(f"/// `ModelDb.AllSharedAncients`\npub const SHARED_ANCIENTS: &[EventId] = &[{', '.join('EventId::' + e for e in shared_anc)}];\n")
+ao.append(f"/// `ModelDb.Acts` (sorted by act index, then default first)\npub const ACT_ORDER: &[ActId] = &[{', '.join('ActId::' + a for a in acts_order)}];\n")
+ao.append(f"/// `ModelDb.AllCharacters`\npub const CHARACTER_ORDER: &[CharacterId] = &[{', '.join('CharacterId::' + a for a in chars_order)}];\n")
+ao.append("impl ActId {\n    #[inline]\n    pub fn def(self) -> &'static ActDef {\n        &ACTS[self as usize]\n    }\n}\n")
+write("acts.rs", "\n".join(ao))
+json.dump({k: {"base": v["base"], "file": v["file"], "slug": slugify(k)} for k, v in EVENTS.items()}, open(os.path.join(ROOT, "port", "events.json"), "w"), indent=1, sort_keys=True)
 
 # ---------------------------------------------------------------- cards
 o = [HDR, "use crate::dotnet::Dec;\nuse crate::types::*;\nuse super::ids::*;\n"]
@@ -278,5 +378,5 @@ for en, cat, item, itemcat in [("CardPoolId", "card_pools", "CardId", "cards"), 
         o.append(f"        {en}::{k} => &[{mem}],")
     o.append("    }\n}\n")
 write("tables.rs", "\n".join(o))
-write("mod.rs", HDR + "pub mod cards;\npub mod ids;\npub mod tables;\n\npub use cards::CARDS;\npub use ids::*;\npub use tables::*;\n")
+write("mod.rs", HDR + "pub mod acts;\npub mod cards;\npub mod ids;\npub mod tables;\n\npub use acts::*;\npub use cards::CARDS;\npub use ids::*;\npub use tables::*;\n")
 print("gen: ok", {cat: len(D[cat]) for _, cat in CATS}, "vars", len(VARS))

@@ -118,6 +118,45 @@ pub trait RelicBehavior: Hooks<RelicRef> {
     fn display_amount(&self, g: &Game, me: RelicRef) -> Option<i32> {
         None
     }
+    /// The player chose a rest-site option this relic provides (Girya's LIFT, Pumpkin Candle's KINDLE).
+    fn on_rest_site_option(&self, cx: &mut Cx, me: RelicRef, option: crate::run::rest::RestOption) -> R {
+        Ok(())
+    }
+    /// The player chose the card-reward alternative this relic added.
+    fn on_card_reward_alternative(&self, cx: &mut Cx, reward: &mut crate::run::types::CardReward) -> R {
+        Ok(())
+    }
+}
+
+/// `EventModel` / `AncientEventModel`. See `run::event` for the helpers an event uses.
+#[allow(unused_variables)]
+pub trait EventBehavior: Sync + 'static {
+    fn ported(&self) -> bool {
+        true
+    }
+    /// `IsAllowed(runState)`
+    fn is_allowed(&self, g: &Game) -> bool {
+        true
+    }
+    /// `BeforeEventStarted`
+    fn before_event_started(&self, cx: &mut Cx) -> R {
+        Ok(())
+    }
+    /// `CalculateVars()`: set the event's dynamic vars (`run::event::set_var`), using its Rng.
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        Ok(())
+    }
+    /// `AfterEventStarted`
+    fn after_event_started(&self, cx: &mut Cx) -> R {
+        Ok(())
+    }
+    /// The event from its first page (`GenerateInitialOptions`) through to `SetEventFinished`,
+    /// or up to `run::event::enter_combat`.
+    fn run(&self, cx: &mut Cx) -> R;
+    /// `Resume(exitedRoom)`: continues after a combat the event started.
+    fn resume(&self, cx: &mut Cx) -> R {
+        Ok(())
+    }
 }
 
 #[allow(unused_variables)]
@@ -332,6 +371,14 @@ impl MonsterBehavior for Unported {
         crate::monster::unported_graph()
     }
 }
+impl EventBehavior for Unported {
+    fn ported(&self) -> bool {
+        false
+    }
+    fn run(&self, cx: &mut Cx) -> R {
+        crate::run::event::finish(cx, "UNPORTED")
+    }
+}
 impl EncounterBehavior for Unported {
     fn ported(&self) -> bool {
         false
@@ -353,6 +400,9 @@ pub struct Registry {
     pub afflictions: Vec<&'static dyn AfflictionBehavior>,
     pub monsters: Vec<&'static dyn MonsterBehavior>,
     pub encounters: Vec<&'static dyn EncounterBehavior>,
+    pub events: Vec<&'static dyn EventBehavior>,
+    /// Content-defined predicates for `CardFilter::Custom(i)`.
+    pub card_filters: Vec<fn(CardId) -> bool>,
     /// Custom stun moves (`CreatureCmd.Stun(creature, stunMove, ...)`), keyed by the hash of their name.
     pub stun_moves: std::collections::HashMap<i32, crate::monster::MoveFn>,
     pub card_masks: Vec<HookMask>,
@@ -384,6 +434,8 @@ impl Registry {
             afflictions: vec![&Unported; AfflictionId::COUNT],
             monsters: vec![&Unported; MonsterId::COUNT],
             encounters: vec![&Unported; EncounterId::COUNT],
+            events: vec![&Unported; EventId::COUNT],
+            card_filters: Vec::new(),
             stun_moves: std::collections::HashMap::new(),
             card_masks: Vec::new(),
             power_masks: Vec::new(),
@@ -422,6 +474,15 @@ impl Registry {
     }
     pub fn encounter(&mut self, id: EncounterId, b: &'static dyn EncounterBehavior) {
         self.encounters[id as usize] = b;
+    }
+
+    pub fn event(&mut self, id: EventId, b: &'static dyn EventBehavior) {
+        self.events[id as usize] = b;
+    }
+    /// Registers a card predicate; returns the index to use in `CardFilter::Custom`.
+    pub fn card_filter(&mut self, f: fn(CardId) -> bool) -> u16 {
+        self.card_filters.push(f);
+        (self.card_filters.len() - 1) as u16
     }
 
     /// Registers a custom stun move under `name` (e.g. `"BowlbugRock.DizzyMove"`).
@@ -485,6 +546,10 @@ pub fn affliction_b(id: AfflictionId) -> &'static dyn AfflictionBehavior {
 #[inline]
 pub fn monster_b(id: MonsterId) -> &'static dyn MonsterBehavior {
     reg().monsters[id as usize]
+}
+#[inline]
+pub fn event_b(id: EventId) -> &'static dyn EventBehavior {
+    reg().events[id as usize]
 }
 #[inline]
 pub fn encounter_b(id: EncounterId) -> &'static dyn EncounterBehavior {

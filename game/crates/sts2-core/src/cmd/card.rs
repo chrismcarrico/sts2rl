@@ -303,8 +303,9 @@ pub fn transform_many(cx: &mut Cx, pairs: &[(CardUid, CardUid)]) -> R<Vec<AddRes
     introsort::sort_by(&mut data, |a, b| (a.1 as u8).cmp(&(b.1 as u8)).then(a.2.cmp(&b.2)));
     let mut results = Vec::with_capacity(data.len());
     for &(original, pile, index, replacement) in &data {
+        let mut replacement = replacement;
         if pile == PileType::Deck {
-            crate::run::modify_card_being_added_to_deck(cx, replacement)?;
+            replacement = crate::run::modify_card_being_added_to_deck(cx, replacement)?;
             let floor = cx.total_floor;
             cx.card_mut(replacement).floor_added = floor;
             card_pile::pile_add_internal(cx.g, replacement, pile, -1);

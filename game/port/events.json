@@ -1,0 +1,332 @@
+{
+ "AbyssalBaths": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/AbyssalBaths.cs",
+  "slug": "ABYSSAL_BATHS"
+ },
+ "Amalgamator": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/Amalgamator.cs",
+  "slug": "AMALGAMATOR"
+ },
+ "AromaOfChaos": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/AromaOfChaos.cs",
+  "slug": "AROMA_OF_CHAOS"
+ },
+ "BattlewornDummy": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/BattlewornDummy.cs",
+  "slug": "BATTLEWORN_DUMMY"
+ },
+ "BrainLeech": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/BrainLeech.cs",
+  "slug": "BRAIN_LEECH"
+ },
+ "Bugslayer": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/Bugslayer.cs",
+  "slug": "BUGSLAYER"
+ },
+ "ByrdonisNest": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/ByrdonisNest.cs",
+  "slug": "BYRDONIS_NEST"
+ },
+ "ColorfulPhilosophers": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/ColorfulPhilosophers.cs",
+  "slug": "COLORFUL_PHILOSOPHERS"
+ },
+ "ColossalFlower": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/ColossalFlower.cs",
+  "slug": "COLOSSAL_FLOWER"
+ },
+ "CrystalSphere": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/CrystalSphere.cs",
+  "slug": "CRYSTAL_SPHERE"
+ },
+ "Darv": {
+  "base": "AncientEventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/Darv.cs",
+  "slug": "DARV"
+ },
+ "DenseVegetation": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/DenseVegetation.cs",
+  "slug": "DENSE_VEGETATION"
+ },
+ "DollRoom": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/DollRoom.cs",
+  "slug": "DOLL_ROOM"
+ },
+ "DoorsOfLightAndDark": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/DoorsOfLightAndDark.cs",
+  "slug": "DOORS_OF_LIGHT_AND_DARK"
+ },
+ "DrowningBeacon": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/DrowningBeacon.cs",
+  "slug": "DROWNING_BEACON"
+ },
+ "EndlessConveyor": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/EndlessConveyor.cs",
+  "slug": "ENDLESS_CONVEYOR"
+ },
+ "FakeMerchant": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/FakeMerchant.cs",
+  "slug": "FAKE_MERCHANT"
+ },
+ "FieldOfManSizedHoles": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/FieldOfManSizedHoles.cs",
+  "slug": "FIELD_OF_MAN_SIZED_HOLES"
+ },
+ "GraveOfTheForgotten": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/GraveOfTheForgotten.cs",
+  "slug": "GRAVE_OF_THE_FORGOTTEN"
+ },
+ "HungryForMushrooms": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/HungryForMushrooms.cs",
+  "slug": "HUNGRY_FOR_MUSHROOMS"
+ },
+ "InfestedAutomaton": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/InfestedAutomaton.cs",
+  "slug": "INFESTED_AUTOMATON"
+ },
+ "JungleMazeAdventure": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/JungleMazeAdventure.cs",
+  "slug": "JUNGLE_MAZE_ADVENTURE"
+ },
+ "LostWisp": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/LostWisp.cs",
+  "slug": "LOST_WISP"
+ },
+ "LuminousChoir": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/LuminousChoir.cs",
+  "slug": "LUMINOUS_CHOIR"
+ },
+ "MorphicGrove": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/MorphicGrove.cs",
+  "slug": "MORPHIC_GROVE"
+ },
+ "Neow": {
+  "base": "AncientEventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/Neow.cs",
+  "slug": "NEOW"
+ },
+ "Nonupeipe": {
+  "base": "AncientEventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/Nonupeipe.cs",
+  "slug": "NONUPEIPE"
+ },
+ "Orobas": {
+  "base": "AncientEventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/Orobas.cs",
+  "slug": "OROBAS"
+ },
+ "Pael": {
+  "base": "AncientEventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/Pael.cs",
+  "slug": "PAEL"
+ },
+ "PotionCourier": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/PotionCourier.cs",
+  "slug": "POTION_COURIER"
+ },
+ "PunchOff": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/PunchOff.cs",
+  "slug": "PUNCH_OFF"
+ },
+ "RanwidTheElder": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/RanwidTheElder.cs",
+  "slug": "RANWID_THE_ELDER"
+ },
+ "Reflections": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/Reflections.cs",
+  "slug": "REFLECTIONS"
+ },
+ "RelicTrader": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/RelicTrader.cs",
+  "slug": "RELIC_TRADER"
+ },
+ "RoomFullOfCheese": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/RoomFullOfCheese.cs",
+  "slug": "ROOM_FULL_OF_CHEESE"
+ },
+ "RoundTeaParty": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/RoundTeaParty.cs",
+  "slug": "ROUND_TEA_PARTY"
+ },
+ "SapphireSeed": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/SapphireSeed.cs",
+  "slug": "SAPPHIRE_SEED"
+ },
+ "SelfHelpBook": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/SelfHelpBook.cs",
+  "slug": "SELF_HELP_BOOK"
+ },
+ "SlipperyBridge": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/SlipperyBridge.cs",
+  "slug": "SLIPPERY_BRIDGE"
+ },
+ "SpiralingWhirlpool": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/SpiralingWhirlpool.cs",
+  "slug": "SPIRALING_WHIRLPOOL"
+ },
+ "SpiritGrafter": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/SpiritGrafter.cs",
+  "slug": "SPIRIT_GRAFTER"
+ },
+ "StoneOfAllTime": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/StoneOfAllTime.cs",
+  "slug": "STONE_OF_ALL_TIME"
+ },
+ "SunkenStatue": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/SunkenStatue.cs",
+  "slug": "SUNKEN_STATUE"
+ },
+ "SunkenTreasury": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/SunkenTreasury.cs",
+  "slug": "SUNKEN_TREASURY"
+ },
+ "Symbiote": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/Symbiote.cs",
+  "slug": "SYMBIOTE"
+ },
+ "TabletOfTruth": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/TabletOfTruth.cs",
+  "slug": "TABLET_OF_TRUTH"
+ },
+ "Tanx": {
+  "base": "AncientEventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/Tanx.cs",
+  "slug": "TANX"
+ },
+ "TeaMaster": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/TeaMaster.cs",
+  "slug": "TEA_MASTER"
+ },
+ "Tezcatara": {
+  "base": "AncientEventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/Tezcatara.cs",
+  "slug": "TEZCATARA"
+ },
+ "TheArchitect": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/TheArchitect.cs",
+  "slug": "THE_ARCHITECT"
+ },
+ "TheFutureOfPotions": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/TheFutureOfPotions.cs",
+  "slug": "THE_FUTURE_OF_POTIONS"
+ },
+ "TheLanternKey": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/TheLanternKey.cs",
+  "slug": "THE_LANTERN_KEY"
+ },
+ "TheLegendsWereTrue": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/TheLegendsWereTrue.cs",
+  "slug": "THE_LEGENDS_WERE_TRUE"
+ },
+ "ThisOrThat": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/ThisOrThat.cs",
+  "slug": "THIS_OR_THAT"
+ },
+ "TinkerTime": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/TinkerTime.cs",
+  "slug": "TINKER_TIME"
+ },
+ "TrashHeap": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/TrashHeap.cs",
+  "slug": "TRASH_HEAP"
+ },
+ "Trial": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/Trial.cs",
+  "slug": "TRIAL"
+ },
+ "UnrestSite": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/UnrestSite.cs",
+  "slug": "UNREST_SITE"
+ },
+ "Vakuu": {
+  "base": "AncientEventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/Vakuu.cs",
+  "slug": "VAKUU"
+ },
+ "WarHistorianRepy": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/WarHistorianRepy.cs",
+  "slug": "WAR_HISTORIAN_REPY"
+ },
+ "WaterloggedScriptorium": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/WaterloggedScriptorium.cs",
+  "slug": "WATERLOGGED_SCRIPTORIUM"
+ },
+ "WelcomeToWongos": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/WelcomeToWongos.cs",
+  "slug": "WELCOME_TO_WONGOS"
+ },
+ "Wellspring": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/Wellspring.cs",
+  "slug": "WELLSPRING"
+ },
+ "WhisperingHollow": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/WhisperingHollow.cs",
+  "slug": "WHISPERING_HOLLOW"
+ },
+ "WoodCarvings": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/WoodCarvings.cs",
+  "slug": "WOOD_CARVINGS"
+ },
+ "ZenWeaver": {
+  "base": "EventModel",
+  "file": "src/MegaCrit.Sts2.Core.Models.Events/ZenWeaver.cs",
+  "slug": "ZEN_WEAVER"
+ }
+}

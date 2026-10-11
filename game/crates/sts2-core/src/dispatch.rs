@@ -1038,3 +1038,179 @@ pub fn should_power_be_removed_on_death(g: &Game, power: PowerRef) -> bool {
     }
     should_all!(g, C, should_power_be_removed_on_death(power)).is_none()
 }
+
+// ------------------------------------------------------------------ run-level dispatchers
+
+use crate::run::rest::RestOption;
+use crate::run::shop::ShopEntryInfo;
+use crate::run::types::{CardCreationOptions, CardReward, CardRewardAlt, Reward};
+
+pub fn after_reward_taken(cx: &mut Cx, reward: &Reward) -> R {
+    notify!(cx, RN, after_reward_taken(reward));
+    Ok(())
+}
+
+/// Collects the listeners that reported a modification (`modified` set to true).
+macro_rules! notify_collect {
+    ($cx:ident, $scope:ident, $mods:ident, $hook:ident ( $($a:expr),* )) => {{
+        for stage in 0..stage_count(Scope::$scope) {
+            let ls = stage_listeners($cx.g, Scope::$scope, stage, HookId::$hook);
+            for l in ls {
+                if still_listening($cx.g, l) {
+                    let mut modified = false;
+                    call_hook!($cx, l, $hook($($a,)* &mut modified))?;
+                    if modified {
+                        $mods.push(l);
+                    }
+                }
+            }
+        }
+    }};
+}
+
+/// `Hook.ModifyRewards`
+pub fn modify_rewards(cx: &mut Cx, rewards: &mut Vec<Reward>, room: Option<&RoomInfo>) -> R<Modifiers> {
+    let mut mods = Modifiers::new();
+    notify_collect!(cx, RN, mods, try_modify_rewards(rewards, room));
+    notify_collect!(cx, RN, mods, try_modify_rewards_late(rewards, room));
+    Ok(mods)
+}
+
+/// `Hook.ModifyCardRewardCreationOptions`
+pub fn modify_card_reward_creation_options(cx: &mut Cx, options: &mut CardCreationOptions) -> R {
+    notify!(cx, RN, modify_card_reward_creation_options(options));
+    notify!(cx, RN, modify_card_reward_creation_options_late(options));
+    Ok(())
+}
+
+/// `Hook.TryModifyCardRewardOptions`
+pub fn try_modify_card_reward_options(cx: &mut Cx, cards: &mut Vec<CardUid>, options: &CardCreationOptions) -> R<Modifiers> {
+    let mut mods = Modifiers::new();
+    notify_collect!(cx, RN, mods, try_modify_card_reward_options(cards, options));
+    notify_collect!(cx, RN, mods, try_modify_card_reward_options_late(cards, options));
+    Ok(mods)
+}
+
+/// `Hook.ModifyCardRewardAlternatives`
+pub fn modify_card_reward_alternatives(cx: &mut Cx, reward: &CardReward, alternatives: &mut Vec<CardRewardAlt>) -> R<Modifiers> {
+    let mut mods = Modifiers::new();
+    notify_collect!(cx, RN, mods, try_modify_card_reward_alternatives(reward, alternatives));
+    Ok(mods)
+}
+
+/// `Hook.ModifyCardBeingAddedToDeck`: returns the card that should actually enter the deck.
+pub fn modify_card_being_added_to_deck(cx: &mut Cx, card: CardUid) -> R<CardUid> {
+    let mut card = card;
+    for late in [false, true] {
+        let hook_id = if late { HookId::try_modify_card_being_added_to_deck_late } else { HookId::try_modify_card_being_added_to_deck };
+        let ls = stage_listeners(cx.g, Scope::RN, 0, hook_id);
+        for l in ls {
+            if still_listening(cx.g, l) {
+                let mut replacement = None;
+                if late {
+                    call_hook!(cx, l, try_modify_card_being_added_to_deck_late(card, &mut replacement))?;
+                } else {
+                    call_hook!(cx, l, try_modify_card_being_added_to_deck(card, &mut replacement))?;
+                }
+                if let Some(r) = replacement {
+                    card = r;
+                }
+            }
+        }
+    }
+    Ok(card)
+}
+
+pub fn after_add_to_deck_prevented(cx: &mut Cx, preventer: ModelRef, card: CardUid) -> R {
+    if still_listening(cx.g, preventer) {
+        call_hook!(cx, preventer, after_add_to_deck_prevented(card))?;
+    }
+    Ok(())
+}
+
+pub fn modify_card_reward_upgrade_odds(g: &Game, card: CardUid, odds: Dec) -> Dec {
+    let mut num = odds;
+    each!(g, RN, modify_card_reward_upgrade_odds, |l| {
+        num = call_hook!(g, l, modify_card_reward_upgrade_odds(card, num));
+    });
+    num
+}
+
+pub fn should_allow_selecting_more_card_rewards(g: &Game) -> bool {
+    should_any!(g, RN, should_allow_selecting_more_card_rewards())
+}
+
+pub fn modify_merchant_card_pool(cx: &mut Cx, options: &mut Vec<CardId>) -> R {
+    notify!(cx, RN, modify_merchant_card_pool(options));
+    Ok(())
+}
+
+pub fn modify_merchant_card_rarity(g: &Game, rarity: CardRarity) -> CardRarity {
+    let mut r = rarity;
+    each!(g, RN, modify_merchant_card_rarity, |l| {
+        r = call_hook!(g, l, modify_merchant_card_rarity(r));
+    });
+    r
+}
+
+pub fn modify_merchant_card_creation_results(cx: &mut Cx, cards: &mut Vec<CardUid>) -> R {
+    notify!(cx, RN, modify_merchant_card_creation_results(cards));
+    Ok(())
+}
+
+pub fn modify_merchant_price(g: &Game, entry: &ShopEntryInfo, cost: Dec) -> Dec {
+    let mut num = cost;
+    each!(g, RN, modify_merchant_price, |l| {
+        num = call_hook!(g, l, modify_merchant_price(entry, num));
+    });
+    num
+}
+
+pub fn should_refill_merchant_entry(g: &Game, entry: &ShopEntryInfo) -> bool {
+    should_any!(g, RN, should_refill_merchant_entry(entry))
+}
+
+pub fn after_item_purchased(cx: &mut Cx, entry: &ShopEntryInfo, gold_spent: i32) -> R {
+    notify!(cx, RN, after_item_purchased(entry, gold_spent));
+    Ok(())
+}
+
+pub fn modify_rest_site_options(cx: &mut Cx, options: &mut Vec<RestOption>) -> R<Modifiers> {
+    let mut mods = Modifiers::new();
+    notify_collect!(cx, RN, mods, try_modify_rest_site_options(options));
+    Ok(mods)
+}
+
+pub fn modify_rest_site_heal_rewards(cx: &mut Cx, rewards: &mut Vec<Reward>, is_mimicked: bool) -> R<Modifiers> {
+    let mut mods = Modifiers::new();
+    notify_collect!(cx, RN, mods, try_modify_rest_site_heal_rewards(rewards, is_mimicked));
+    Ok(mods)
+}
+
+/// `Hook.ModifyGeneratedMap` (+ Late) then `AfterMapGenerated`; listeners edit `g.run.map` in place.
+pub fn modify_generated_map(cx: &mut Cx, act_index: i32) -> R {
+    notify!(cx, RN, modify_generated_map(act_index));
+    notify!(cx, RN, modify_generated_map_late(act_index));
+    notify!(cx, RN, after_map_generated(act_index));
+    Ok(())
+}
+
+pub fn modify_next_event(g: &Game, event: EventId) -> EventId {
+    let mut e = event;
+    each!(g, RN, modify_next_event, |l| {
+        e = call_hook!(g, l, modify_next_event(e));
+    });
+    e
+}
+
+pub fn modify_unknown_map_point_room_types(g: &Game, types: Vec<RoomType>) -> Vec<RoomType> {
+    let mut t = types;
+    each!(g, RN, modify_unknown_map_point_room_types, |l| {
+        t = call_hook!(g, l, modify_unknown_map_point_room_types(t.clone()));
+    });
+    t
+}
+
+pub fn should_allow_ancient(g: &Game, ancient: EventId) -> bool {
+    should_all!(g, RN, should_allow_ancient(ancient)).is_none()
+}

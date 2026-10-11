@@ -2043,3 +2043,96 @@ impl ActId {
     pub fn from_name(s: &str) -> Option<ActId> { Self::ALL.iter().copied().find(|x| x.name() == s) }
     pub fn from_slug(s: &str) -> Option<ActId> { Self::ALL.iter().copied().find(|x| x.slug() == s) }
 }
+
+#[repr(u16)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum EventId {
+    AbyssalBaths,
+    Amalgamator,
+    AromaOfChaos,
+    BattlewornDummy,
+    BrainLeech,
+    Bugslayer,
+    ByrdonisNest,
+    ColorfulPhilosophers,
+    ColossalFlower,
+    CrystalSphere,
+    Darv,
+    DenseVegetation,
+    DollRoom,
+    DoorsOfLightAndDark,
+    DrowningBeacon,
+    EndlessConveyor,
+    FakeMerchant,
+    FieldOfManSizedHoles,
+    GraveOfTheForgotten,
+    HungryForMushrooms,
+    InfestedAutomaton,
+    JungleMazeAdventure,
+    LostWisp,
+    LuminousChoir,
+    MorphicGrove,
+    Neow,
+    Nonupeipe,
+    Orobas,
+    Pael,
+    PotionCourier,
+    PunchOff,
+    RanwidTheElder,
+    Reflections,
+    RelicTrader,
+    RoomFullOfCheese,
+    RoundTeaParty,
+    SapphireSeed,
+    SelfHelpBook,
+    SlipperyBridge,
+    SpiralingWhirlpool,
+    SpiritGrafter,
+    StoneOfAllTime,
+    SunkenStatue,
+    SunkenTreasury,
+    Symbiote,
+    TabletOfTruth,
+    Tanx,
+    TeaMaster,
+    Tezcatara,
+    TheArchitect,
+    TheFutureOfPotions,
+    TheLanternKey,
+    TheLegendsWereTrue,
+    ThisOrThat,
+    TinkerTime,
+    TrashHeap,
+    Trial,
+    UnrestSite,
+    Vakuu,
+    WarHistorianRepy,
+    WaterloggedScriptorium,
+    WelcomeToWongos,
+    Wellspring,
+    WhisperingHollow,
+    WoodCarvings,
+    ZenWeaver,
+}
+impl EventId {
+    pub const COUNT: usize = 66;
+    pub const ALL: [EventId; 66] = [EventId::AbyssalBaths, EventId::Amalgamator, EventId::AromaOfChaos, EventId::BattlewornDummy, EventId::BrainLeech, EventId::Bugslayer, EventId::ByrdonisNest, EventId::ColorfulPhilosophers, EventId::ColossalFlower, EventId::CrystalSphere, EventId::Darv, EventId::DenseVegetation, EventId::DollRoom, EventId::DoorsOfLightAndDark, EventId::DrowningBeacon, EventId::EndlessConveyor, EventId::FakeMerchant, EventId::FieldOfManSizedHoles, EventId::GraveOfTheForgotten, EventId::HungryForMushrooms, EventId::InfestedAutomaton, EventId::JungleMazeAdventure, EventId::LostWisp, EventId::LuminousChoir, EventId::MorphicGrove, EventId::Neow, EventId::Nonupeipe, EventId::Orobas, EventId::Pael, EventId::PotionCourier, EventId::PunchOff, EventId::RanwidTheElder, EventId::Reflections, EventId::RelicTrader, EventId::RoomFullOfCheese, EventId::RoundTeaParty, EventId::SapphireSeed, EventId::SelfHelpBook, EventId::SlipperyBridge, EventId::SpiralingWhirlpool, EventId::SpiritGrafter, EventId::StoneOfAllTime, EventId::SunkenStatue, EventId::SunkenTreasury, EventId::Symbiote, EventId::TabletOfTruth, EventId::Tanx, EventId::TeaMaster, EventId::Tezcatara, EventId::TheArchitect, EventId::TheFutureOfPotions, EventId::TheLanternKey, EventId::TheLegendsWereTrue, EventId::ThisOrThat, EventId::TinkerTime, EventId::TrashHeap, EventId::Trial, EventId::UnrestSite, EventId::Vakuu, EventId::WarHistorianRepy, EventId::WaterloggedScriptorium, EventId::WelcomeToWongos, EventId::Wellspring, EventId::WhisperingHollow, EventId::WoodCarvings, EventId::ZenWeaver];
+    #[inline] pub fn idx(self) -> usize { self as usize }
+    #[inline] pub fn from_idx(i: usize) -> EventId { Self::ALL[i] }
+    /// C# class name.
+    pub fn name(self) -> &'static str { const N: [&str; 66] = ["AbyssalBaths", "Amalgamator", "AromaOfChaos", "BattlewornDummy", "BrainLeech", "Bugslayer", "ByrdonisNest", "ColorfulPhilosophers", "ColossalFlower", "CrystalSphere", "Darv", "DenseVegetation", "DollRoom", "DoorsOfLightAndDark", "DrowningBeacon", "EndlessConveyor", "FakeMerchant", "FieldOfManSizedHoles", "GraveOfTheForgotten", "HungryForMushrooms", "InfestedAutomaton", "JungleMazeAdventure", "LostWisp", "LuminousChoir", "MorphicGrove", "Neow", "Nonupeipe", "Orobas", "Pael", "PotionCourier", "PunchOff", "RanwidTheElder", "Reflections", "RelicTrader", "RoomFullOfCheese", "RoundTeaParty", "SapphireSeed", "SelfHelpBook", "SlipperyBridge", "SpiralingWhirlpool", "SpiritGrafter", "StoneOfAllTime", "SunkenStatue", "SunkenTreasury", "Symbiote", "TabletOfTruth", "Tanx", "TeaMaster", "Tezcatara", "TheArchitect", "TheFutureOfPotions", "TheLanternKey", "TheLegendsWereTrue", "ThisOrThat", "TinkerTime", "TrashHeap", "Trial", "UnrestSite", "Vakuu", "WarHistorianRepy", "WaterloggedScriptorium", "WelcomeToWongos", "Wellspring", "WhisperingHollow", "WoodCarvings", "ZenWeaver"]; N[self as usize] }
+    /// `ModelId.Entry`.
+    pub fn slug(self) -> &'static str { const N: [&str; 66] = ["ABYSSAL_BATHS", "AMALGAMATOR", "AROMA_OF_CHAOS", "BATTLEWORN_DUMMY", "BRAIN_LEECH", "BUGSLAYER", "BYRDONIS_NEST", "COLORFUL_PHILOSOPHERS", "COLOSSAL_FLOWER", "CRYSTAL_SPHERE", "DARV", "DENSE_VEGETATION", "DOLL_ROOM", "DOORS_OF_LIGHT_AND_DARK", "DROWNING_BEACON", "ENDLESS_CONVEYOR", "FAKE_MERCHANT", "FIELD_OF_MAN_SIZED_HOLES", "GRAVE_OF_THE_FORGOTTEN", "HUNGRY_FOR_MUSHROOMS", "INFESTED_AUTOMATON", "JUNGLE_MAZE_ADVENTURE", "LOST_WISP", "LUMINOUS_CHOIR", "MORPHIC_GROVE", "NEOW", "NONUPEIPE", "OROBAS", "PAEL", "POTION_COURIER", "PUNCH_OFF", "RANWID_THE_ELDER", "REFLECTIONS", "RELIC_TRADER", "ROOM_FULL_OF_CHEESE", "ROUND_TEA_PARTY", "SAPPHIRE_SEED", "SELF_HELP_BOOK", "SLIPPERY_BRIDGE", "SPIRALING_WHIRLPOOL", "SPIRIT_GRAFTER", "STONE_OF_ALL_TIME", "SUNKEN_STATUE", "SUNKEN_TREASURY", "SYMBIOTE", "TABLET_OF_TRUTH", "TANX", "TEA_MASTER", "TEZCATARA", "THE_ARCHITECT", "THE_FUTURE_OF_POTIONS", "THE_LANTERN_KEY", "THE_LEGENDS_WERE_TRUE", "THIS_OR_THAT", "TINKER_TIME", "TRASH_HEAP", "TRIAL", "UNREST_SITE", "VAKUU", "WAR_HISTORIAN_REPY", "WATERLOGGED_SCRIPTORIUM", "WELCOME_TO_WONGOS", "WELLSPRING", "WHISPERING_HOLLOW", "WOOD_CARVINGS", "ZEN_WEAVER"]; N[self as usize] }
+    pub fn title(self) -> &'static str { const N: [&str; 66] = ["Abyssal Baths", "Amalgamator", "Aroma of Chaos", "Battleworn Dummy", "Brain Leech", "Bugslayer", "Byrdonis Nest", "Colorful Philosophers", "Colossal Flower", "Crystal Sphere", "Darv", "Dense Vegetation", "Doll Room", "Doors of Light and Dark", "Drowning Beacon", "Endless Conveyor", "The Merchant???", "Field of Man-Sized Holes", "Grave of the Forgotten", "Hungry for Mushrooms", "Infested Automaton", "Jungle Maze Adventure", "The Lost Wisp", "Luminous Choir", "Morphic Grove", "Neow", "Nonupeipe", "Orobas", "Pael", "Potion Courier", "Punch Off", "Ranwid the Elder", "Reflections snoitcelfeR", "Relic Trader", "Room Full of Cheese", "The Round Tea Party", "Sapphire Seed", "Self-Help Book", "Slippery Bridge", "Spiraling Whirlpool", "Spirit Grafter", "Stone of All Time", "The Sunken Statue", "Sunken Treasury", "Symbiote", "Tablet of Truth", "Tanx", "Tea Master", "Tezcatara", "The Architect", "The Future of Potions?", "The Lantern Key", "The Legends Were True", "This or That?", "Tinker Time", "Trash Heap", "The Trial", "Unrest Site", "Vakuu", "War Historian, Repy", "Waterlogged Scriptorium", "Welcome to Wongo's", "Wellspring", "Whispering Hollow", "Wood Carvings", "Zen Weaver"]; N[self as usize] }
+    /// Ordinal rank of the slug (`ModelId.CompareTo`).
+    pub fn sort_rank(self) -> u16 { const N: [u16; 66] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65]; N[self as usize] }
+    pub fn from_name(s: &str) -> Option<EventId> { Self::ALL.iter().copied().find(|x| x.name() == s) }
+    pub fn from_slug(s: &str) -> Option<EventId> { Self::ALL.iter().copied().find(|x| x.slug() == s) }
+}
+
+impl EventId {
+    /// True for `AncientEventModel` subclasses.
+    pub fn is_ancient(self) -> bool {
+        matches!(self, EventId::Darv | EventId::Neow | EventId::Nonupeipe | EventId::Orobas | EventId::Pael | EventId::Tanx | EventId::Tezcatara | EventId::Vakuu)
+    }
+}

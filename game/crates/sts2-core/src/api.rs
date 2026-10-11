@@ -28,8 +28,10 @@ pub enum Action {
     Select { idx: u16 },
     /// Finish a selection that allows a variable number of picks.
     Confirm,
-    /// Decline a skippable choice.
+    /// Decline a skippable choice (also: leave the shop, proceed from rewards).
     Skip,
+    /// Travel to a map point.
+    Travel { col: i8, row: i8 },
 }
 
 /// The decision context the game is waiting in.
@@ -43,6 +45,10 @@ pub enum Context {
     CombatOver { victory: bool },
     /// The run has ended.
     GameOver,
+    /// On the map, choosing the next point.
+    Map,
+    /// The run is over.
+    RunOver { victory: bool },
 }
 
 /// A re-runnable top-level operation. When a choice suspends it, the engine restores the
@@ -53,6 +59,8 @@ pub enum Root {
     PlayCard { card: CardUid, target: Option<CreatureId> },
     UsePotion { slot: u8, target: Option<CreatureId> },
     EndTurn,
+    StartRun,
+    Travel(crate::map::MapCoord),
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
@@ -170,6 +178,7 @@ pub fn new_game(seed: &str, character: CharacterId, ascension: u8) -> Game {
         total_floor: 0,
         lost: false,
         removed_relic: None,
+        run: None,
     }
 }
 
@@ -235,11 +244,25 @@ impl Sim {
         Sim::from_game(g)
     }
 
+    /// A new run: the game stops at its first decision (Neow's options).
+    pub fn new_run(seed: &str, character: CharacterId, ascension: u8) -> Sim {
+        let mut sim = Sim::from_game(run::new_run_game(seed, character, ascension));
+        sim.run_root(Root::StartRun);
+        sim
+    }
+
     // ---- observation
 
     pub fn context(&self) -> Context {
         if let Some(p) = &self.pending {
             return Context::Choice(p.request.kind);
+        }
+        if let Some(run) = self.g.run.as_deref() {
+            match run.phase {
+                run::types::Phase::Finished { victory } => return Context::RunOver { victory },
+                run::types::Phase::Map => return Context::Map,
+                _ => {}
+            }
         }
         if self.g.lost {
             return Context::GameOver;
@@ -299,6 +322,18 @@ impl Sim {
             return;
         }
         let g = &self.g;
+        if let Some(run) = g.run.as_deref() {
+            match run.phase {
+                run::types::Phase::Finished { .. } => return,
+                run::types::Phase::Map => {
+                    for c in run::travelable_coords(g) {
+                        self.legal.push(Action::Travel { col: c.col as i8, row: c.row as i8 });
+                    }
+                    return;
+                }
+                _ => {}
+            }
+        }
         if g.lost {
             return;
         }
@@ -364,10 +399,17 @@ impl Sim {
                 self.log.append(&mut x.log);
             }
             Action::EndTurn => self.run_root(Root::EndTurn),
+            Action::Travel { col, row } => self.run_root(Root::Travel(crate::map::MapCoord { col: col as i32, row: row as i32 })),
         }
     }
 
     fn execute(cx: &mut Cx, root: &Root) -> R {
+        Self::execute_root(cx, root)?;
+        // A combat that just ended continues into its rewards and the rest of the room.
+        run::pump(cx)
+    }
+
+    fn execute_root(cx: &mut Cx, root: &Root) -> R {
         match root {
             Root::StartCombat(c) => {
                 let setup = match c {
@@ -379,6 +421,8 @@ impl Sim {
             Root::PlayCard { card, target } => combat::play_card_action(cx, *card, *target).map(|_| ()),
             Root::UsePotion { slot, target } => crate::potion::use_potion_action(cx, *slot, *target),
             Root::EndTurn => combat::end_player_turn(cx),
+            Root::StartRun => run::start_run(cx),
+            Root::Travel(c) => run::enter_map_coord(cx, *c),
         }
     }
 

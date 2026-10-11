@@ -1,0 +1,664 @@
+//! Run layer: port of `RunManager`, `RunState`, `ActModel` room generation and the room flows.
+//!
+//! Control flow is straight-line code that raises player decisions through [`Cx::choose`]
+//! (rewards, shop, rest site, events), so a whole room visit is one replayable root. Combat is
+//! the exception: its many decisions are separate roots, and the room flow resumes from
+//! [`pump`] when the combat ends.
+
+pub mod event;
+pub mod odds;
+pub mod relic_bag;
+pub mod rest;
+pub mod rewards;
+pub mod shop;
+pub mod treasure;
+pub mod types;
+
+use crate::combat::{self, CombatSetup};
+use crate::dispatch as hook;
+use crate::dotnet::grabbag::GrabBag;
+use crate::dotnet::hash::deterministic_hash_code;
+use crate::dotnet::Rng;
+use crate::exec::{Cx, R};
+use crate::gen::*;
+use crate::hooks::RoomInfo;
+use crate::map::{self, MapCoord, MapParams, MapPointType, PointId};
+use crate::registry::{card_b, encounter_b, event_b, relic_b};
+use crate::state::*;
+use crate::types::*;
+
+use types::*;
+
+// ------------------------------------------------------------------ small shared helpers
+
+/// `RunState.CreateCard(canonical, owner)`: a new pile-less card owned by the player.
+pub fn create_card(g: &mut Game, id: CardId) -> CardUid {
+    let uid = g.alloc_card(CardInst::new(id));
+    card_b(id).after_created(g, uid);
+    uid
+}
+
+/// `RunState.CloneCard(card)`: a pile-less copy of a deck card.
+pub fn clone_card(g: &mut Game, card: CardUid) -> CardUid {
+    let mut inst = g.card(card).clone();
+    inst.pile = PileType::None;
+    inst.current_target = None;
+    inst.current_play_index = 0;
+    inst.deck_version = None;
+    inst.removed = false;
+    inst.live = true;
+    g.alloc_card(inst)
+}
+
+/// `Hook.ModifyCardBeingAddedToDeck`: returns the card that should actually enter the deck.
+pub fn modify_card_being_added_to_deck(cx: &mut Cx, card: CardUid) -> R<CardUid> {
+    hook::modify_card_being_added_to_deck(cx, card)
+}
+
+/// Adds a card to the player's deck without hooks (run setup).
+pub fn add_starting_card(g: &mut Game, id: CardId) -> CardUid {
+    let uid = create_card(g, id);
+    g.card_mut(uid).floor_added = 1;
+    g.card_mut(uid).pile = PileType::Deck;
+    g.player.deck.push(uid);
+    uid
+}
+
+/// `RelicGrabBag.Remove` on the player's and the shared grab bag.
+pub fn remove_relic_from_grab_bags(g: &mut Game, id: RelicId) {
+    if let Some(run) = g.run.as_deref_mut() {
+        run.player_bag.remove(id);
+        run.shared_bag.remove(id);
+    }
+}
+
+/// Runs `f` with one of the game's RNGs detached, so `f` can also read the game.
+pub fn with_rng<T>(g: &mut Game, sel: RngSel, f: impl FnOnce(&mut Game, &mut Rng) -> T) -> T {
+    let placeholder = Rng::new(0);
+    let mut rng = match sel {
+        RngSel::Run(s) => std::mem::replace(&mut g.rngs[s as usize], placeholder),
+        RngSel::Player(s) => std::mem::replace(&mut g.player_rngs[s as usize], placeholder),
+        RngSel::Event => std::mem::replace(&mut g.run_mut().event.as_mut().expect("event").rng, placeholder),
+    };
+    let out = f(g, &mut rng);
+    match sel {
+        RngSel::Run(s) => g.rngs[s as usize] = rng,
+        RngSel::Player(s) => g.player_rngs[s as usize] = rng,
+        RngSel::Event => g.run_mut().event.as_mut().expect("event").rng = rng,
+    }
+    out
+}
+
+/// Content-defined card filters for [`CardFilter::Custom`].
+pub fn card_filter_fn(i: u16) -> fn(CardId) -> bool {
+    crate::registry::reg().card_filters.get(i as usize).copied().unwrap_or(|_| true)
+}
+
+/// A custom card-reward alternative was chosen: let its owner act.
+pub fn card_reward_alt_selected(cx: &mut Cx, owner: RelicId, reward: &mut CardReward) -> R {
+    relic_b(owner).on_card_reward_alternative(cx, reward)
+}
+
+pub fn room_info_for(room_type: RoomType) -> RoomInfo {
+    RoomInfo { room_type, encounter: None, is_combat: false }
+}
+
+// ------------------------------------------------------------------ run creation
+
+/// `ActModel.GetRandomList(new Rng(seed, "act_selection"), unlockState, false)`
+fn select_acts(seed: u32) -> Vec<ActId> {
+    let mut rng = Rng::named(seed, "act_selection");
+    let mut by_index: Vec<Vec<ActId>> = Vec::new();
+    for &a in ACT_ORDER {
+        let idx = a.def().index as usize;
+        while by_index.len() <= idx {
+            by_index.push(Vec::new());
+        }
+        by_index[idx].push(a);
+    }
+    by_index.iter().map(|list| rng.next_item(list).expect("No unlocked acts for index")).collect()
+}
+
+fn new_act_state(id: ActId) -> ActState {
+    ActState {
+        id,
+        events: Vec::new(),
+        events_visited: 0,
+        normal_encounters: Vec::new(),
+        normal_visited: 0,
+        elite_encounters: Vec::new(),
+        elite_visited: 0,
+        boss_visited: 0,
+        boss: None,
+        second_boss: None,
+        ancient: None,
+        shared_ancient_subset: Vec::new(),
+    }
+}
+
+/// Builds a game ready for [`start_run`]: character, starting deck and relics, chosen acts.
+pub fn new_run_game(seed: &str, character: CharacterId, ascension: u8) -> Game {
+    let mut g = crate::api::new_game(seed, character, ascension);
+    let ch = character.def();
+    for &id in ch.deck {
+        add_starting_card(&mut g, id);
+    }
+    for &id in ch.relics {
+        let r = crate::api::add_relic_silently(&mut g, id);
+        if let Some(inst) = g.relic_mut(r) {
+            inst.floor_added = 1;
+        }
+    }
+    let acts = select_acts(g.seed).into_iter().map(new_act_state).collect();
+    g.run = Some(Box::new(Run {
+        acts,
+        map: None,
+        visited: Vec::new(),
+        act_floor: 0,
+        history: Vec::new(),
+        visited_events: Vec::new(),
+        unknown_odds: [0; 4],
+        card_rarity_offset: (-0.05f32).to_bits(),
+        potion_odds: 0.4f32.to_bits(),
+        shared_bag: RelicGrabBag { refresh_allowed: true, ..Default::default() },
+        player_bag: RelicGrabBag::default(),
+        started_with_neow: true,
+        card_shop_removals_used: 0,
+        phase: Phase::NotStarted,
+        room_type: RoomType::Unassigned,
+        after_combat: None,
+        extra_rewards: Vec::new(),
+        event: None,
+        offered_rewards: Vec::new(),
+        shop: None,
+        flags: [0; 8],
+    }));
+    odds::reset_unknown_odds(g.run_mut());
+    g
+}
+
+/// `RunManager.InitializeNewRun` + `GenerateRooms` + `FinalizeStartingRelics` + `EnterAct(0)`.
+pub fn start_run(cx: &mut Cx) -> R {
+    // InitializeNewRun
+    with_rng(cx.g, RngSel::Run(Stream::UpFront), |g, rng| {
+        let shared = relic_bag::unlocked_relics(RelicPoolId::SharedRelicPool);
+        g.run_mut().shared_bag.populate(shared, rng);
+        let ch = g.player.character;
+        g.run_mut().player_bag.populate_for_player(ch, rng);
+    });
+    // AscensionManager.ApplyEffectsTo
+    if cx.has_ascension(Ascension::TightBelt) {
+        crate::cmd::player::lose_max_potion_count(cx.g, 1);
+    }
+    if cx.has_ascension(Ascension::AscendersBane) {
+        add_starting_card(cx.g, CardId::AscendersBane);
+    }
+    generate_rooms(cx.g);
+    // FinalizeStartingRelics
+    let relics: Vec<(RelicRef, RelicId)> = cx.player.relics.iter().map(|r| (r.uid, r.id)).collect();
+    for (r, id) in relics {
+        relic_b(id).after_obtained(cx, r)?;
+    }
+    enter_act(cx, 0)
+}
+
+fn shares_tags_with(a: EncounterId, b: Option<EncounterId>) -> bool {
+    match b {
+        Some(b) => a.def().tags.iter().any(|t| b.def().tags.contains(t)),
+        None => false,
+    }
+}
+
+/// `ActModel.AddWithoutRepeatingTags`
+fn add_without_repeating_tags(list: &mut Vec<EncounterId>, bag: &mut GrabBag<EncounterId>, rng: &mut Rng) {
+    let last = list.last().copied();
+    let pred = |e: &EncounterId| !shares_tags_with(*e, last) && Some(*e) != last;
+    let picked = bag.grab_and_remove(rng, Some(&pred)).or_else(|| bag.grab_and_remove(rng, None));
+    if let Some(e) = picked {
+        list.push(e);
+    }
+}
+
+fn encounters_where(act: ActId, f: impl Fn(&EncounterDef) -> bool) -> Vec<EncounterId> {
+    act.def().encounters.iter().copied().filter(|e| f(e.def())).collect()
+}
+
+/// `ActModel.GenerateRooms(rng, unlockState)`
+fn generate_act_rooms(act: &mut ActState, rng: &mut Rng) {
+    let def = act.id.def();
+    let mut events: Vec<EventId> = def.events.iter().chain(SHARED_EVENTS.iter()).copied().collect();
+    rng.shuffle(&mut events);
+    act.events = events;
+    let weak = encounters_where(act.id, |e| e.room == RoomType::Monster && e.is_weak);
+    let regular = encounters_where(act.id, |e| e.room == RoomType::Monster && !e.is_weak);
+    let elites = encounters_where(act.id, |e| e.room == RoomType::Elite);
+    let bosses = encounters_where(act.id, |e| e.room == RoomType::Boss);
+    let mut bag = GrabBag::new();
+    for _ in 0..def.weak_encounters {
+        if !bag.any() {
+            for &e in &weak {
+                bag.add(e, 1.0);
+            }
+        }
+        add_without_repeating_tags(&mut act.normal_encounters, &mut bag, rng);
+    }
+    let mut bag = GrabBag::new();
+    for _ in def.weak_encounters..def.base_rooms {
+        if !bag.any() {
+            for &e in &regular {
+                bag.add(e, 1.0);
+            }
+        }
+        add_without_repeating_tags(&mut act.normal_encounters, &mut bag, rng);
+    }
+    let mut bag = GrabBag::new();
+    for _ in 0..15 {
+        if !bag.any() {
+            for &e in &elites {
+                bag.add(e, 1.0);
+            }
+        }
+        add_without_repeating_tags(&mut act.elite_encounters, &mut bag, rng);
+    }
+    act.boss = rng.next_item(&bosses);
+    let ancients: Vec<EventId> = def.ancients.iter().chain(act.shared_ancient_subset.iter()).copied().collect();
+    act.ancient = rng.next_item(&ancients);
+}
+
+/// `RunManager.GenerateRooms()`
+fn generate_rooms(g: &mut Game) {
+    let double_boss = g.has_ascension(Ascension::DoubleBoss);
+    with_rng(g, RngSel::Run(Stream::UpFront), |g, rng| {
+        let mut list: Vec<EventId> = SHARED_ANCIENTS.to_vec();
+        rng.shuffle(&mut list);
+        let run = g.run_mut();
+        for act in run.acts.iter_mut().skip(1) {
+            let count = rng.next_int(list.len() as i32 + 1) as usize;
+            let taken: Vec<EventId> = list.iter().copied().take(count).collect();
+            list.retain(|e| !taken.contains(e));
+            act.shared_ancient_subset = taken;
+        }
+        let n = run.acts.len();
+        for (i, act) in run.acts.iter_mut().enumerate() {
+            generate_act_rooms(act, rng);
+            if i == n - 1 && double_boss {
+                let others: Vec<EncounterId> = encounters_where(act.id, |e| e.room == RoomType::Boss).into_iter().filter(|e| Some(*e) != act.boss).collect();
+                act.second_boss = rng.next_item(&others);
+            }
+        }
+    });
+}
+
+// ------------------------------------------------------------------ acts and map
+
+fn cur_act(g: &Game) -> &ActState {
+    &g.run().acts[g.act_index as usize]
+}
+fn cur_act_mut(g: &mut Game) -> &mut ActState {
+    let i = g.act_index as usize;
+    &mut g.run_mut().acts[i]
+}
+
+/// `RunManager.GenerateMap()`
+fn generate_map(cx: &mut Cx) -> R {
+    let act = cur_act(cx.g);
+    let params = MapParams {
+        act: act.id,
+        ascension: cx.ascension,
+        replace_treasure_with_elites: false,
+        has_second_boss: act.second_boss.is_some(),
+        counts_override: None,
+        enable_pruning: true,
+    };
+    let mut rng = Rng::named(cx.seed, &format!("act_{}_map", cx.act_index + 1));
+    let m = map::generate_standard(&mut rng, &params);
+    cx.run_mut().map = Some(m);
+    let idx = cx.act_index;
+    hook::modify_generated_map(cx, idx)?;
+    if !cx.run().started_with_neow && cx.act_index == 0 {
+        let m = cx.run_mut().map.as_mut().expect("map");
+        let s = m.start;
+        m.points[s as usize].ty = MapPointType::Monster;
+    }
+    Ok(())
+}
+
+/// `RunManager.EnterAct(index)`
+pub fn enter_act(cx: &mut Cx, index: i32) -> R {
+    exit_current_rooms(cx.g);
+    // SetActInternal
+    cx.act_index = index;
+    cx.run_mut().visited.clear();
+    odds::reset_unknown_odds(cx.run_mut());
+    generate_map(cx)?;
+    if index == 0 && cx.run().started_with_neow {
+        let start = {
+            let m = cx.run().map.as_ref().expect("map");
+            m.p(m.start).coord
+        };
+        enter_map_coord(cx, start)?;
+    } else {
+        cx.run_mut().phase = Phase::Map;
+    }
+    hook::after_act_entered(cx)
+}
+
+/// `RunState.CurrentMapPoint`
+pub fn current_map_point(g: &Game) -> Option<PointId> {
+    let run = g.run();
+    let c = run.visited.last()?;
+    run.map.as_ref()?.get_point(c.col, c.row)
+}
+
+/// Points the player may travel to next (`MapTravel.GetTravelablePointsFrom`).
+pub fn travelable_coords(g: &Game) -> Vec<MapCoord> {
+    let run = g.run();
+    let Some(m) = run.map.as_ref() else { return Vec::new() };
+    match current_map_point(g) {
+        None => vec![m.p(m.start).coord],
+        Some(p) => {
+            if hook::should_allow_free_travel(g) {
+                let row = m.points_in_row(m.p(p).coord.row + 1);
+                if !row.is_empty() {
+                    return row.into_iter().map(|q| m.p(q).coord).collect();
+                }
+            }
+            m.p(p).children.iter().map(|q| m.p(*q).coord).collect()
+        }
+    }
+}
+
+fn total_floor(run: &Run) -> i32 {
+    run.history.iter().map(|l| l.len() as i32).sum()
+}
+
+/// `RunManager.EnterMapCoord(coord)`
+pub fn enter_map_coord(cx: &mut Cx, coord: MapCoord) -> R {
+    if cx.run().visited.contains(&coord) {
+        return Ok(());
+    }
+    cx.run_mut().visited.push(coord);
+    let point_type = {
+        let m = cx.run().map.as_ref().expect("map");
+        let p = m.get_point(coord.col, coord.row).expect("map point");
+        m.p(p).ty
+    };
+    enter_map_point(cx, coord.row + 1, point_type)
+}
+
+/// `RunManager.BuildRoomTypeBlacklist`
+fn room_type_blacklist(g: &Game) -> Vec<RoomType> {
+    let run = g.run();
+    let prev_had_shop = run.history.last().and_then(|l| l.last()).is_some_and(|e| e.rooms.contains(&RoomType::Shop));
+    let all_children_shops = match (current_map_point(g), run.map.as_ref()) {
+        (Some(p), Some(m)) => {
+            let ch = &m.p(p).children;
+            !ch.is_empty() && ch.iter().all(|c| m.p(*c).ty == MapPointType::Shop)
+        }
+        _ => false,
+    };
+    if prev_had_shop || all_children_shops {
+        vec![RoomType::Shop]
+    } else {
+        Vec::new()
+    }
+}
+
+/// `RoomSet.EnsureNextEventIsValid` + `ActModel.PullNextEvent`
+fn pull_next_event(g: &mut Game) -> EventId {
+    let n = cur_act(g).events.len();
+    for _ in 0..n {
+        let next = {
+            let a = cur_act(g);
+            a.events[(a.events_visited as usize) % n]
+        };
+        if event_b(next).is_allowed(g) && !g.run().visited_events.contains(&next) {
+            break;
+        }
+        cur_act_mut(g).events_visited += 1;
+    }
+    let next = {
+        let a = cur_act(g);
+        a.events[(a.events_visited as usize) % n]
+    };
+    let ev = hook::modify_next_event(g, next);
+    g.run_mut().visited_events.push(ev);
+    ev
+}
+
+/// `ActModel.PullNextEncounter(roomType)`
+fn pull_next_encounter(g: &Game, room_type: RoomType) -> EncounterId {
+    let a = cur_act(g);
+    match room_type {
+        RoomType::Monster => a.normal_encounters[(a.normal_visited as usize) % a.normal_encounters.len()],
+        RoomType::Elite => a.elite_encounters[(a.elite_visited as usize) % a.elite_encounters.len()],
+        RoomType::Boss => {
+            if a.boss_visited != 0 && a.second_boss.is_some() {
+                a.second_boss.expect("second boss")
+            } else {
+                a.boss.expect("RoomSet.Boss not set")
+            }
+        }
+        _ => panic!("roomType"),
+    }
+}
+
+/// `RoomSet.MarkVisited(roomType)`
+fn mark_room_visited(g: &mut Game, room_type: RoomType) {
+    let a = cur_act_mut(g);
+    match room_type {
+        RoomType::Monster => a.normal_visited += 1,
+        RoomType::Elite => a.elite_visited += 1,
+        RoomType::Event => a.events_visited += 1,
+        RoomType::Boss => a.boss_visited += 1,
+        _ => {}
+    }
+}
+
+fn exit_current_rooms(g: &mut Game) {
+    combat::dispose(g);
+    if let Some(run) = g.run.as_deref_mut() {
+        run.event = None;
+        run.shop = None;
+        run.after_combat = None;
+        run.extra_rewards.clear();
+        run.offered_rewards.clear();
+    }
+}
+
+/// The room a map point resolves to.
+enum Room {
+    Combat(EncounterId),
+    Treasure,
+    Shop,
+    Event(EventId),
+    RestSite,
+}
+
+/// `RunManager.EnterMapPointInternal(actFloor, pointType, null, saveGame)`
+fn enter_map_point(cx: &mut Cx, act_floor: i32, point_type: MapPointType) -> R {
+    cx.run_mut().act_floor = act_floor;
+    exit_current_rooms(cx.g);
+    let blacklist = room_type_blacklist(cx.g);
+    // RollRoomTypeFor
+    let room_type = match point_type {
+        MapPointType::Unassigned => RoomType::Unassigned,
+        MapPointType::Unknown => odds::roll_unknown_room_type(cx.g, &blacklist),
+        MapPointType::Shop => RoomType::Shop,
+        MapPointType::Treasure => RoomType::Treasure,
+        MapPointType::RestSite => RoomType::RestSite,
+        MapPointType::Monster => RoomType::Monster,
+        MapPointType::Elite => RoomType::Elite,
+        MapPointType::Boss => RoomType::Boss,
+        MapPointType::Ancient => RoomType::Event,
+    };
+    // CreateRoom
+    let room = match room_type {
+        RoomType::Monster | RoomType::Elite | RoomType::Boss => Room::Combat(pull_next_encounter(cx.g, room_type)),
+        RoomType::Treasure => Room::Treasure,
+        RoomType::Shop => Room::Shop,
+        RoomType::Event => Room::Event(if point_type == MapPointType::Ancient { cur_act(cx.g).ancient.expect("RoomSet.Ancient not set") } else { pull_next_event(cx.g) }),
+        RoomType::RestSite => Room::RestSite,
+        _ => panic!("Unexpected RoomType: {room_type:?}"),
+    };
+    // AppendToMapPointHistory
+    {
+        let idx = cx.act_index as usize;
+        let run = cx.run_mut();
+        while run.history.len() <= idx {
+            run.history.push(Vec::new());
+        }
+        run.history[idx].push(MapHistoryEntry { point_type, rooms: vec![room_type] });
+        let tf = total_floor(run);
+        cx.total_floor = tf;
+    }
+    // EnterRoom -> EnterRoomInternal
+    cx.run_mut().room_type = room_type;
+    cx.run_mut().phase = Phase::Room;
+    let info = RoomInfo {
+        room_type,
+        encounter: match &room {
+            Room::Combat(e) => Some(*e),
+            _ => None,
+        },
+        is_combat: matches!(room, Room::Combat(_)),
+    };
+    hook::before_room_entered(cx, &info)?;
+    match room {
+        Room::Combat(e) => {
+            mark_room_visited(cx.g, room_type);
+            cx.run_mut().after_combat = Some(AfterCombat::RoomRewards);
+            start_room_combat(cx, e)?;
+        }
+        Room::Treasure => {
+            mark_room_visited(cx.g, room_type);
+            treasure::visit(cx)?;
+            proceed_from_room(cx)?;
+        }
+        Room::Shop => {
+            mark_room_visited(cx.g, room_type);
+            shop::visit(cx)?;
+            proceed_from_room(cx)?;
+        }
+        Room::RestSite => {
+            mark_room_visited(cx.g, room_type);
+            rest::visit(cx)?;
+            proceed_from_room(cx)?;
+        }
+        Room::Event(ev) => {
+            mark_room_visited(cx.g, room_type);
+            event::visit(cx, ev)?;
+            if cx.run().phase == Phase::Room {
+                proceed_from_room(cx)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Starts a combat for the current room and switches to the combat phase (or straight to its
+/// aftermath if it ended immediately).
+pub fn start_room_combat(cx: &mut Cx, encounter: EncounterId) -> R {
+    cx.run_mut().phase = Phase::Combat;
+    combat::start_combat(cx, CombatSetup::Encounter(encounter))
+}
+
+/// Continues the room flow after a root if a combat has just ended. Called at the end of every root.
+pub fn pump(cx: &mut Cx) -> R {
+    if !cx.in_run() {
+        return Ok(());
+    }
+    if cx.lost {
+        cx.run_mut().phase = Phase::Finished { victory: false };
+        return Ok(());
+    }
+    let Some(cb) = cx.combat.as_deref() else { return Ok(()) };
+    let (ended, victory, gold_bits) = (cb.ended, cb.victory, cb.gold_proportion);
+    if !ended || cx.run().phase != Phase::Combat {
+        return Ok(());
+    }
+    if !victory {
+        cx.run_mut().phase = Phase::Finished { victory: false };
+        return Ok(());
+    }
+    cx.run_mut().phase = Phase::Room;
+    let room = combat::room_info(cx.g);
+    let gold_proportion = f32::from_bits(gold_bits);
+    let gives = room.encounter.is_none_or(|e| encounter_b(e).should_give_rewards());
+    let after = cx.run_mut().after_combat.take().unwrap_or(AfterCombat::RoomRewards);
+    match after {
+        AfterCombat::RoomRewards => {
+            let extra = std::mem::take(&mut cx.run_mut().extra_rewards);
+            rewards::offer_for_combat_room_end(cx, &room, gives, gold_proportion, extra)?;
+            combat::dispose(cx.g);
+            proceed_from_room(cx)
+        }
+        AfterCombat::Event { event, extra_rewards, resume } => {
+            rewards::offer_for_combat_room_end(cx, &room, gives, gold_proportion, extra_rewards)?;
+            combat::dispose(cx.g);
+            if resume && !cx.lost {
+                event::resume(cx, event)?;
+                if cx.run().phase == Phase::Room {
+                    proceed_from_room(cx)?;
+                }
+                Ok(())
+            } else {
+                proceed_from_room(cx)
+            }
+        }
+    }
+}
+
+/// `RunManager.ProceedFromTerminalRewardsScreen` for a base room: back to the map, or on to the
+/// next act after a boss.
+pub fn proceed_from_room(cx: &mut Cx) -> R {
+    if cx.lost {
+        cx.run_mut().phase = Phase::Finished { victory: false };
+        return Ok(());
+    }
+    if matches!(cx.run().phase, Phase::Finished { .. } | Phase::Combat) {
+        return Ok(());
+    }
+    let at_boss = cx.run().room_type == RoomType::Boss;
+    let has_next_point = !travelable_coords(cx.g).is_empty();
+    if at_boss && !has_next_point {
+        enter_next_act(cx)
+    } else {
+        cx.run_mut().phase = Phase::Map;
+        Ok(())
+    }
+}
+
+/// `RunManager.EnterNextAct()`
+pub fn enter_next_act(cx: &mut Cx) -> R {
+    let last = cx.act_index >= cx.run().acts.len() as i32 - 1;
+    if last {
+        // The Architect: the final event; finishing it wins the run.
+        exit_current_rooms(cx.g);
+        cx.run_mut().room_type = RoomType::Event;
+        cx.run_mut().phase = Phase::Room;
+        event::visit(cx, EventId::TheArchitect)?;
+        if cx.run().phase == Phase::Room {
+            cx.run_mut().phase = Phase::Finished { victory: true };
+        }
+        Ok(())
+    } else {
+        let next = cx.act_index + 1;
+        enter_act(cx, next)
+    }
+}
+
+/// `RunState.TotalFloor`
+pub fn total_floor_of(g: &Game) -> i32 {
+    total_floor(g.run())
+}
+
+/// Seed for an event's Rng: `(uint)((int)Seed + slot) + hash(Id.Entry)` (slot 0).
+pub fn event_seed(g: &Game, id: EventId) -> u32 {
+    g.seed.wrapping_add(deterministic_hash_code(id.slug()) as u32)
+}
+
+/// `OneOffSynchronizer.TryHandleSpoilsMap`: extra treasure gold from the Spoils Map quest card.
+pub fn treasure_extra_gold(_cx: &mut Cx) -> R {
+    Ok(())
+}

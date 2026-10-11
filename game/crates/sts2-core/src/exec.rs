@@ -41,6 +41,40 @@ pub enum SelectKind {
     ChooseARelic,
     /// A generic indexed choice (event-like option lists raised from inside effects).
     Options,
+    /// The rewards screen: take a reward, or skip to proceed.
+    Rewards,
+    /// A card reward: pick a card or an alternative (skip, reroll, ...).
+    CardReward,
+    /// The merchant: buy an entry, or skip to leave.
+    Shop,
+    /// A rest site: pick an option, or skip to proceed once allowed.
+    RestSite,
+    /// A treasure chest's relic: take it or skip.
+    Treasure,
+    /// An event page: pick an option.
+    Event,
+    /// Potion slots are full: pick a potion to discard to make room, or skip to cancel.
+    DiscardPotion,
+}
+
+/// One non-card option of a choice (rewards, shop entries, event options, ...).
+#[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+pub enum ChoiceItem {
+    Card(CardUid),
+    /// A card reward (opens a card selection when taken).
+    CardPack(Vec<CardUid>),
+    Relic(crate::gen::RelicId),
+    Potion(crate::gen::PotionId),
+    Gold(i32),
+    RemoveCard,
+    Linked,
+    CardRewardAlt(crate::run::types::CardRewardAlt),
+    /// A shop entry with its current price.
+    ShopEntry { entry: crate::run::shop::ShopEntryInfo, cost: i32, affordable: bool },
+    RestOption(crate::run::rest::RestOption),
+    /// An event option: its localization key, whether it is locked, and the relic it grants if any.
+    EventOption { key: String, locked: bool, relic: Option<crate::gen::RelicId> },
+    Text(String),
 }
 
 /// Which prompt text a selection shows (`CardSelectorPrefs.*SelectionPrompt` or a model's own).
@@ -76,6 +110,10 @@ pub struct ChoiceRequest {
     pub pile: PileType,
     /// For bundle choices: the size of each bundle, partitioning `cards`.
     pub groups: Vec<u16>,
+    /// Non-card options (rewards, shop entries, event options); empty for card selections.
+    pub items: Vec<ChoiceItem>,
+    /// Localization key of the page text shown with the choice (events).
+    pub page: Option<String>,
 }
 
 /// The player's reply: indices into the request's option list, in selection order.

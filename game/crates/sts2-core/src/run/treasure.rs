@@ -1,0 +1,59 @@
+//! Treasure room: `TreasureRoom`, `TreasureRoomRelicSynchronizer`, `OneOffSynchronizer.DoTreasureRoomRewards`.
+
+use crate::cmd::{player as player_cmd, relic as relic_cmd};
+use crate::dispatch as hook;
+use crate::dotnet::Dec;
+use crate::exec::{ChoiceItem, ChoiceRequest, Cx, Prompt, SelectKind, R};
+use crate::gen::*;
+use crate::state::*;
+use crate::types::*;
+
+use super::relic_bag::{self, Bag};
+use super::rewards;
+use super::types::*;
+use super::{room_info_for, with_rng};
+
+pub fn visit(cx: &mut Cx) -> R {
+    let room = room_info_for(RoomType::Treasure);
+    hook::after_room_entered(cx, &room)?;
+    // TreasureRoomRelicSynchronizer.BeginRelicPicking
+    let mut relic: Option<RelicId> = None;
+    if hook::should_generate_treasure(cx.g) {
+        let rarity = with_rng(cx.g, RngSel::Run(Stream::TreasureRoomRelics), |_, r| relic_bag::roll_relic_rarity(r));
+        relic = Some(relic_bag::pull_from_front(cx.g, Bag::Shared, rarity, &|_, _| true).unwrap_or(RelicId::Circlet));
+    }
+    // Opening the chest: DoTreasureRoomRewards
+    if hook::should_generate_treasure(cx.g) {
+        let mut gold = cx.player_rng(PStream::Rewards).next_int_range(42, 53) as f64;
+        if cx.has_ascension(Ascension::Poverty) {
+            gold *= 0.75;
+        }
+        player_cmd::gain_gold(cx, Dec::from_i32(gold as i32))?;
+        crate::run::treasure_extra_gold(cx)?;
+    }
+    if let Some(r) = relic {
+        let req = ChoiceRequest {
+            kind: SelectKind::Treasure,
+            cards: Vec::new(),
+            option_count: 1,
+            min: 1,
+            max: 1,
+            can_skip: true,
+            source: None,
+            prompt: Prompt::None,
+            pile: PileType::None,
+            groups: Vec::new(),
+            items: vec![ChoiceItem::Relic(r)],
+            page: None,
+        };
+        if !cx.choose(req)?.is_empty() {
+            relic_cmd::obtain(cx, r)?;
+        }
+    }
+    // TreasureRoom.DoExtraRewardsIfNeeded
+    let generated = rewards::generate(cx, Vec::new(), Some(&room))?;
+    if !generated.is_empty() {
+        rewards::offer_custom(cx, generated)?;
+    }
+    Ok(())
+}

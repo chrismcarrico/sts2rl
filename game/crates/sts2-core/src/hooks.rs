@@ -14,6 +14,9 @@ use crate::dotnet::Dec;
 use crate::exec::{Cx, R};
 use crate::gen::*;
 use crate::registry::reg;
+use crate::run::shop::ShopEntryInfo;
+use crate::run::types::{CardCreationOptions, CardReward, CardRewardAlt, Reward};
+use crate::run::rest::RestOption;
 use crate::state::*;
 use crate::types::*;
 
@@ -176,6 +179,27 @@ define_hooks! {
         after_side_turn_end_late(side: CombatSide, participants: &[CreatureId]);
         /// `ModifyShuffleOrder` mutates the draw pile order in place (it is `void` in C#).
         modify_shuffle_order(is_initial_shuffle: bool);
+        // ---- run-level hooks whose C# forms mutate lists or return models; `modified` reports the C# bool result.
+        after_reward_taken(reward: &Reward);
+        after_add_to_deck_prevented(card: CardUid);
+        try_modify_rewards(rewards: &mut Vec<Reward>, room: Option<&RoomInfo>, modified: &mut bool);
+        try_modify_rewards_late(rewards: &mut Vec<Reward>, room: Option<&RoomInfo>, modified: &mut bool);
+        modify_card_reward_creation_options(options: &mut CardCreationOptions);
+        modify_card_reward_creation_options_late(options: &mut CardCreationOptions);
+        try_modify_card_reward_options(cards: &mut Vec<CardUid>, options: &CardCreationOptions, modified: &mut bool);
+        try_modify_card_reward_options_late(cards: &mut Vec<CardUid>, options: &CardCreationOptions, modified: &mut bool);
+        try_modify_card_reward_alternatives(reward: &CardReward, alternatives: &mut Vec<CardRewardAlt>, modified: &mut bool);
+        /// Set `replacement` to substitute the card entering the deck (the new card must be a fresh run card).
+        try_modify_card_being_added_to_deck(card: CardUid, replacement: &mut Option<CardUid>);
+        try_modify_card_being_added_to_deck_late(card: CardUid, replacement: &mut Option<CardUid>);
+        modify_merchant_card_pool(options: &mut Vec<CardId>);
+        modify_merchant_card_creation_results(cards: &mut Vec<CardUid>);
+        after_item_purchased(entry: &ShopEntryInfo, gold_spent: i32);
+        try_modify_rest_site_options(options: &mut Vec<RestOption>, modified: &mut bool);
+        try_modify_rest_site_heal_rewards(rewards: &mut Vec<Reward>, is_mimicked: bool, modified: &mut bool);
+        modify_generated_map(act_index: i32);
+        modify_generated_map_late(act_index: i32);
+        after_map_generated(act_index: i32);
     }
     query {
         modify_attack_hit_count(attack: &AttackCommand, hit_count: i32) -> i32 = hit_count;
@@ -237,6 +261,15 @@ define_hooks! {
         should_take_extra_turn() -> bool = false;
         should_force_potion_reward(room_type: RoomType) -> bool = false;
         should_allow_free_travel() -> bool = false;
+        modify_card_reward_upgrade_odds(card: CardUid, odds: Dec) -> Dec = odds;
+        should_allow_selecting_more_card_rewards() -> bool = false;
+        modify_merchant_card_rarity(rarity: CardRarity) -> CardRarity = rarity;
+        modify_merchant_price(entry: &ShopEntryInfo, cost: Dec) -> Dec = cost;
+        should_refill_merchant_entry(entry: &ShopEntryInfo) -> bool = false;
+        modify_next_event(event: EventId) -> EventId = event;
+        /// `ModifyUnknownMapPointRoomTypes`: `types` is the allowed set in ascending `RoomType` order.
+        modify_unknown_map_point_room_types(types: Vec<RoomType>) -> Vec<RoomType> = types;
+        should_allow_ancient(ancient: EventId) -> bool = true;
     }
 }
 

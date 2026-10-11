@@ -84,6 +84,8 @@ fn ask(cx: &mut Cx, kind: SelectKind, options: &[CardUid], prefs: &Prefs, source
         prompt: prefs.prompt,
         pile,
         groups: Vec::new(),
+        items: Vec::new(),
+        page: None,
     };
     let picks = cx.choose(req)?;
     Ok(picks.into_iter().map(|i| options[i as usize]).collect())
@@ -196,6 +198,8 @@ pub fn from_choose_a_bundle_screen(cx: &mut Cx, bundles: &[Vec<CardUid>]) -> R<O
         prompt: Prompt::None,
         pile: PileType::None,
         groups: bundles.iter().map(|b| b.len() as u16).collect(),
+        items: Vec::new(),
+        page: None,
     };
     Ok(cx.choose(req)?.first().map(|i| *i as usize))
 }
@@ -305,6 +309,8 @@ pub fn choose_index(cx: &mut Cx, kind: SelectKind, n: usize, can_skip: bool, sou
         prompt: Prompt::None,
         pile: PileType::None,
         groups: Vec::new(),
+        items: Vec::new(),
+        page: None,
     };
     Ok(cx.choose(req)?.first().map(|i| *i as usize))
 }

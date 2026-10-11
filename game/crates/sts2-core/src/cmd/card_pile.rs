@@ -140,6 +140,7 @@ pub fn add_many(cx: &mut Cx, cards: &[CardUid], new_pile: PileType, position: Ca
         let fail = ci.removed || player_dead || (old_pile.is_combat_pile() && !player_in_combat);
         results.push(AddResult { card: c, success: !fail, old_pile });
     }
+    let mut prevented: Vec<(ModelRef, CardUid)> = Vec::new();
     if new_pile == PileType::Deck {
         for r in results.iter_mut() {
             if !r.success {
@@ -150,11 +151,15 @@ pub fn add_many(cx: &mut Cx, cards: &[CardUid], new_pile: PileType, position: Ca
                     let floor = cx.total_floor;
                     cx.card_mut(r.card).floor_added = floor;
                 }
-                Err(_preventer) => {
+                Err(preventer) => {
                     r.success = false;
+                    prevented.push((preventer, r.card));
                 }
             }
         }
+    }
+    for (preventer, c) in prevented {
+        hook::after_add_to_deck_prevented(cx, preventer, c)?;
     }
     if new_pile.is_combat_pile() && !hook::in_progress(cx.g) {
         return Ok(results);
@@ -167,7 +172,7 @@ pub fn add_many(cx: &mut Cx, cards: &[CardUid], new_pile: PileType, position: Ca
         if !r.success {
             continue;
         }
-        let card = r.card;
+        let mut card = r.card;
         let mut target = new_pile;
         let full_hand_add = target == PileType::Hand && cx.combat().hand.len() >= MAX_CARDS_IN_HAND;
         if full_hand_add {
@@ -176,7 +181,8 @@ pub fn add_many(cx: &mut Cx, cards: &[CardUid], new_pile: PileType, position: Ca
         if r.old_pile != PileType::None {
             remove_from_current_pile(cx.g, card);
         } else if target == PileType::Deck {
-            crate::run::modify_card_being_added_to_deck(cx, card)?;
+            card = crate::run::modify_card_being_added_to_deck(cx, card)?;
+            results[i].card = card;
         }
         let index = match position {
             CardPilePosition::Bottom => -1,

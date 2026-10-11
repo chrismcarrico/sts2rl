@@ -1,0 +1,170 @@
+//! Events: `EventModel`, `AncientEventModel`, `EventRoom`.
+//!
+//! An event's behaviour is ordinary code: it presents a page of options with
+//! [`choose_option`] (the C# `SetEventState` + waiting for a click) and runs the chosen
+//! handler, repeating until it finishes.
+
+use crate::cmd::creature;
+use crate::dispatch as hook;
+use crate::dotnet::{Dec, Rng};
+use crate::exec::{ChoiceItem, ChoiceRequest, Cx, Prompt, SelectKind, R};
+use crate::gen::*;
+use crate::registry::event_b;
+use crate::state::*;
+use crate::types::*;
+
+use super::types::*;
+use super::{event_seed, room_info_for};
+
+/// One `EventOption`.
+#[derive(Clone, Debug)]
+pub struct EventOption {
+    /// `TextKey`, e.g. `"WELLSPRING.pages.INITIAL.options.BOTTLE"`.
+    pub key: String,
+    /// `IsLocked` (constructed with a null `onChosen`).
+    pub locked: bool,
+    /// `Relic` shown on the option.
+    pub relic: Option<RelicId>,
+}
+
+impl EventOption {
+    /// `new EventOption(this, handler, textKey)`
+    pub fn new(key: impl Into<String>) -> EventOption {
+        EventOption { key: key.into(), locked: false, relic: None }
+    }
+    /// `new EventOption(this, null, textKey)`
+    pub fn locked(key: impl Into<String>) -> EventOption {
+        EventOption { key: key.into(), locked: true, relic: None }
+    }
+    /// `RelicOption<T>(...)` / `.WithRelic<T>()`
+    pub fn with_relic(mut self, r: RelicId) -> EventOption {
+        self.relic = Some(r);
+        self
+    }
+}
+
+pub fn state(g: &Game) -> &EventState {
+    g.run().event.as_ref().expect("no event in progress")
+}
+pub fn state_mut(g: &mut Game) -> &mut EventState {
+    g.run_mut().event.as_mut().expect("no event in progress")
+}
+
+/// `DynamicVars[key].BaseValue` of the current event.
+pub fn var(g: &Game, key: Var) -> Dec {
+    state(g).vars.iter().find(|(k, _)| *k == key).map(|(_, v)| *v).unwrap_or_else(|| panic!("event has no var {key:?}"))
+}
+pub fn var_int(g: &Game, key: Var) -> i32 {
+    var(g, key).trunc_i32()
+}
+pub fn set_var(g: &mut Game, key: Var, v: Dec) {
+    let s = state_mut(g);
+    match s.vars.iter_mut().find(|(k, _)| *k == key) {
+        Some(e) => e.1 = v,
+        None => s.vars.push((key, v)),
+    }
+}
+
+/// The room-entered hook and `AfterEventStarted` run once the first page exists, before the first click.
+fn flush_enter_hooks(cx: &mut Cx) -> R {
+    if state(cx.g).state_pending_enter {
+        state_mut(cx.g).state_pending_enter = false;
+        let room = room_info_for(RoomType::Event);
+        hook::after_room_entered(cx, &room)?;
+        let id = state(cx.g).id;
+        event_b(id).after_event_started(cx)?;
+    }
+    Ok(())
+}
+
+/// `SetEventState(description, options)` and wait for the player: returns the chosen option's index.
+pub fn choose_option(cx: &mut Cx, page_key: &str, options: &[EventOption]) -> R<usize> {
+    flush_enter_hooks(cx)?;
+    assert!(!options.is_empty(), "an event page needs at least one option");
+    let selectable: Vec<usize> = (0..options.len()).filter(|i| !options[*i].locked).collect();
+    assert!(!selectable.is_empty(), "event page {page_key} has only locked options");
+    let req = ChoiceRequest {
+        kind: SelectKind::Event,
+        cards: Vec::new(),
+        option_count: selectable.len() as u16,
+        min: 1,
+        max: 1,
+        can_skip: false,
+        source: None,
+        prompt: Prompt::None,
+        pile: PileType::None,
+        groups: Vec::new(),
+        items: options.iter().filter(|o| !o.locked).map(|o| ChoiceItem::EventOption { key: o.key.clone(), locked: o.locked, relic: o.relic }).collect(),
+        page: Some(page_key.to_string()),
+    };
+    let pick = cx.choose(req)?[0] as usize;
+    Ok(selectable[pick])
+}
+
+/// `SetEventFinished(description)`
+pub fn finish(cx: &mut Cx, _page_key: &str) -> R {
+    flush_enter_hooks(cx)?;
+    state_mut(cx.g).finished = true;
+    Ok(())
+}
+
+/// `EnterCombatWithoutExitingEvent<T>(extraRewards, shouldResumeAfterCombat)`: the event's
+/// function must return right after calling this; `resume` is called after the combat if requested.
+pub fn enter_combat(cx: &mut Cx, encounter: EncounterId, extra_rewards: Vec<Reward>, should_resume: bool) -> R {
+    flush_enter_hooks(cx)?;
+    let id = state(cx.g).id;
+    cx.run_mut().after_combat = Some(AfterCombat::Event { event: id, extra_rewards, resume: should_resume });
+    {
+        let idx = cx.act_index as usize;
+        if let Some(e) = cx.run_mut().history.get_mut(idx).and_then(|l| l.last_mut()) {
+            e.rooms.push(encounter.def().room);
+        }
+    }
+    super::start_room_combat(cx, encounter)
+}
+
+/// `AncientEventModel.BeforeEventStarted`
+fn ancient_before_event_started(cx: &mut Cx, id: EventId) -> R {
+    if id == EventId::Neow {
+        creature::set_current_hp_internal(cx.g, CreatureId::PLAYER, Dec::ZERO);
+    }
+    let c = cx.creature(CreatureId::PLAYER);
+    let mut amount = Dec::from_i32(c.max_hp - c.hp);
+    if cx.has_ascension(Ascension::WearyTraveler) {
+        amount = amount * crate::dec!(0.8);
+    }
+    creature::heal(cx, CreatureId::PLAYER, amount)
+}
+
+/// `EventRoom.EnterInternal` -> `EventModel.BeginEvent`, then the event runs to completion or to a combat.
+pub fn visit(cx: &mut Cx, id: EventId) -> R {
+    let rng = Rng::new(event_seed(cx.g, id));
+    cx.run_mut().event = Some(EventState { id, rng, vars: Vec::new(), state: [0; 8], cards: Vec::new(), finished: false, page: 0, state_pending_enter: true });
+    let b = event_b(id);
+    if id.is_ancient() {
+        ancient_before_event_started(cx, id)?;
+    }
+    b.before_event_started(cx)?;
+    b.calculate_vars(cx)?;
+    if cx.is_dead(CreatureId::PLAYER) {
+        return finish(cx, "GENERIC.youAreDead.description");
+    }
+    if id.is_ancient() && !hook::should_allow_ancient(cx.g, id) {
+        // No options are generated: the ancient is pre-finished.
+        return finish(cx, "DONE");
+    }
+    b.run(cx)?;
+    // An event that returned without presenting anything still fires its enter hooks.
+    if cx.run().phase == Phase::Room && cx.run().event.is_some() {
+        flush_enter_hooks(cx)?;
+    }
+    Ok(())
+}
+
+/// `EventModel.Resume(exitedRoom)` after an event combat.
+pub fn resume(cx: &mut Cx, id: EventId) -> R {
+    if cx.run().event.is_none() {
+        return Ok(());
+    }
+    event_b(id).resume(cx)
+}
