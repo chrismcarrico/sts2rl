@@ -2,7 +2,7 @@
 //! Expected numbers are taken from the C# embedded in each ported file.
 mod common;
 use common::*;
-use sts2::core::prelude::{card, combat, CardPileCmd, Dec, OrbCmd, PowerCmd};
+use sts2::core::prelude::{card, combat, AutoPlayType, CardCmd, CardPileCmd, Dec, OrbCmd, PowerCmd};
 use sts2::*;
 
 const P: CreatureId = CreatureId::PLAYER;
@@ -834,4 +834,1028 @@ fn trash_to_treasure_channels_a_random_orb_per_status_generated() {
     go(&mut s, CardId::FightThrough);
     assert_eq!(orbs(&s).len(), 2, "two Wounds, two orbs");
     assert_eq!(counter(&s, Stream::CombatOrbs), n + 2);
+}
+
+// ------------------------------------------------------------------ cards: helpers
+
+fn kw(c: CardId, up: u8, k: Keywords) -> bool {
+    let s = solo(c, up);
+    card::has_keyword(&s.g, find(&s, PileType::Hand, c), k)
+}
+
+/// A 10-Defend deck (5 in hand, 5 in the draw pile) with `c` generated into the hand.
+fn deep(c: CardId, up: u8) -> Sim {
+    let mut s = start("DF", &of(DEF, 10), &[], &[DUMMY]);
+    give(&mut s, c, up);
+    s
+}
+
+fn block_from(c: CardId, up: u8) -> i32 {
+    block(&played(c, up), P)
+}
+
+// ------------------------------------------------------------------ cards: plain attacks and blocks
+
+#[test]
+fn simple_attack_damage() {
+    for (c, base, up) in [
+        (STRIKE, 6, 9),
+        (CardId::AdaptiveStrike, 18, 23),
+        (CardId::AllForOne, 10, 14),
+        (CardId::BallLightning, 7, 10),
+        (CardId::BeamCell, 3, 4),
+        (CardId::Claw, 3, 4),
+        (CardId::ColdSnap, 6, 9),
+        (CardId::CompileDriver, 7, 10),
+        (CardId::FocusedStrike, 9, 11),
+        (CardId::Ftl, 5, 6),
+        (CardId::GoForTheEyes, 3, 4),
+        (CardId::GunkUp, 4 * 3, 5 * 3),
+        (CardId::Hyperbeam, 28, 36),
+        (CardId::IceLance, 19, 24),
+        (CardId::MeteorStrike, 24, 30),
+        (CardId::MomentumStrike, 10, 13),
+        (CardId::Null, 10, 13),
+        (CardId::Refract, 9 * 2, 12 * 2),
+        (CardId::RocketPunch, 13, 14),
+        (CardId::Scrape, 7, 10),
+        (CardId::Shatter, 7, 11),
+        (CardId::Sunder, 24, 32),
+        (CardId::SweepingBeam, 6, 9),
+        (CardId::Synthesis, 14, 20),
+        (CardId::TeslaCoil, 3, 4),
+        (CardId::Uproar, 6 * 2, 8 * 2),
+    ] {
+        assert_eq!(dealt(c, 0), base, "{c:?}");
+        assert_eq!(dealt(c, 1), up, "{c:?}+");
+    }
+}
+
+#[test]
+fn simple_block() {
+    for (c, base, up) in [
+        (CardId::BoostAway, 6, 9),
+        (CardId::BootSequence, 10, 13),
+        (CardId::ChargeBattery, 7, 10),
+        (CardId::Compact, 6, 7),
+        (CardId::FightThrough, 13, 17),
+        (CardId::Glacier, 6, 9),
+        (CardId::Glasswork, 5, 8),
+        (CardId::Hologram, 3, 5),
+        (CardId::Leap, 9, 12),
+        (CardId::LightningRod, 4, 7),
+        (CardId::ShadowShield, 11, 15),
+    ] {
+        assert_eq!(block_from(c, 0), base, "{c:?}");
+        assert_eq!(block_from(c, 1), up, "{c:?}+");
+    }
+}
+
+#[test]
+fn defend_blocks_5_or_8() {
+    let mut s = hand_of(&of(DEF, 5));
+    go(&mut s, DEF);
+    assert_eq!(block(&s, P), 5);
+    let mut s = hand_of(&[(DEF, 1); 5]);
+    go(&mut s, DEF);
+    assert_eq!(block(&s, P), 8);
+}
+
+#[test]
+fn attacks_are_powered_and_block_uses_dexterity() {
+    let mut s = solo(STRIKE, 0);
+    let e = e0(&s);
+    let h = hp(&s, e);
+    apply_power(&mut s, P, PowerId::StrengthPower, 1);
+    apply_power(&mut s, e, PowerId::VulnerablePower, 1);
+    go(&mut s, STRIKE);
+    assert_eq!(lost(&s, h), 10, "(6 + 1) * 1.5 truncated");
+    apply_power(&mut s, P, PowerId::DexterityPower, 2);
+    apply_power(&mut s, P, PowerId::FrailPower, 1);
+    go(&mut s, DEF);
+    assert_eq!(block(&s, P), 5, "(5 + 2) * 0.75 truncated");
+}
+
+#[test]
+fn upgrade_costs() {
+    for (c, base, up) in [
+        (CardId::Zap, 1, 0),
+        (CardId::Dualcast, 1, 0),
+        (CardId::DoubleEnergy, 1, 0),
+        (CardId::Quadcast, 1, 0),
+        (CardId::WhiteNoise, 1, 0),
+        (CardId::AdaptiveStrike, 2, 2),
+        (CardId::MeteorStrike, 5, 5),
+        (CardId::Buffer, 2, 2),
+    ] {
+        assert_eq!(base_cost(c, 0), base, "{c:?}");
+        assert_eq!(base_cost(c, 1), up, "{c:?}+");
+    }
+}
+
+#[test]
+fn upgrades_that_remove_exhaust() {
+    for c in [CardId::Chill, CardId::Fusion, CardId::Hologram, CardId::Hotfix, CardId::Rainbow, CardId::Synchronize, CardId::Voltaic] {
+        assert!(kw(c, 0, Keywords::EXHAUST), "{c:?}");
+        assert!(!kw(c, 1, Keywords::EXHAUST), "{c:?}+");
+    }
+    assert!(kw(CardId::BootSequence, 1, Keywords::EXHAUST) && kw(CardId::BootSequence, 0, Keywords::INNATE));
+}
+
+#[test]
+fn multiplayer_only_cards_are_not_in_the_pool() {
+    sts2::init();
+    let pool = sts2::core::factory::unlocked_cards(CardPoolId::DefectCardPool);
+    assert!(!pool.contains(&CardId::EnergySurge));
+    assert!(!pool.contains(&CardId::Ignition));
+    assert!(pool.contains(&CardId::Zap));
+}
+
+#[test]
+fn energy_surge_and_ignition_work_for_the_only_player() {
+    for (up, e) in [(0, 2), (1, 3)] {
+        let mut s = solo(DEF, 0);
+        let c = give(&mut s, CardId::EnergySurge, up);
+        let before = en(&s);
+        s.with_cx(|cx| CardCmd::auto_play(cx, c, None, AutoPlayType::Default, false));
+        assert_eq!(en(&s), before + e);
+    }
+    let mut s = solo(DEF, 0);
+    let c = give(&mut s, CardId::Ignition, 0);
+    s.with_cx(|cx| CardCmd::auto_play(cx, c, Some(P), AutoPlayType::Default, false));
+    assert_eq!(orbs(&s), vec![PL]);
+}
+
+// ------------------------------------------------------------------ cards: A-C
+
+#[test]
+fn adaptive_strike_adds_a_free_copy_to_the_discard() {
+    for up in [0u8, 1] {
+        let mut s = played(CardId::AdaptiveStrike, up);
+        let copies: Vec<CardUid> = s.g.combat().discard.iter().copied().filter(|c| s.g.card(*c).id == CardId::AdaptiveStrike).collect();
+        assert_eq!(copies.len(), 2, "the played card and its clone");
+        let mut costs: Vec<i32> = copies.iter().map(|c| cost(&s, *c)).collect();
+        costs.sort();
+        assert_eq!(costs, vec![0, 2]);
+        assert!(copies.iter().all(|c| s.g.card(*c).upgrade == up));
+        // The discount lasts the whole combat.
+        end_turns(&mut s, 2);
+        let all: Vec<i32> = ALL_PILES.iter().flat_map(|p| s.g.combat().pile(*p).to_vec()).filter(|c| s.g.card(*c).id == CardId::AdaptiveStrike).map(|c| cost(&s, c)).collect();
+        assert!(all.contains(&0) && all.contains(&2));
+    }
+}
+
+#[test]
+fn all_for_one_returns_free_non_status_cards_from_the_discard() {
+    let mut s = solo(CardId::AllForOne, 0);
+    put(&mut s, CardId::Claw, PileType::Discard);
+    put(&mut s, CardId::BeamCell, PileType::Discard);
+    put(&mut s, STRIKE, PileType::Discard);
+    put(&mut s, CardId::Dazed, PileType::Discard);
+    put(&mut s, CardId::Tempest, PileType::Discard);
+    let z = put(&mut s, CardId::Zap, PileType::Discard);
+    s.with_cx(|cx| {
+        card::upgrade_internal(cx.g, z);
+        Ok(())
+    });
+    let m = put(&mut s, CardId::MeteorStrike, PileType::Discard);
+    s.g.card_mut(m).cost.set_this_combat(0, false);
+    go(&mut s, CardId::AllForOne);
+    for c in [CardId::Claw, CardId::BeamCell, CardId::Zap, CardId::MeteorStrike] {
+        assert_eq!(count_in(&s, PileType::Hand, c), 1, "{c:?}");
+    }
+    let mut left = pile_ids(&s, PileType::Discard);
+    left.sort_by_key(|c| *c as u16);
+    let mut want = vec![STRIKE, CardId::Dazed, CardId::Tempest, CardId::AllForOne];
+    want.sort_by_key(|c| *c as u16);
+    assert_eq!(left, want, "1-cost, Status and X-cost cards stay");
+}
+
+#[test]
+fn ball_lightning_and_cold_snap_channel() {
+    assert_eq!(orbs(&played(CardId::BallLightning, 0)), vec![L]);
+    assert_eq!(orbs(&played(CardId::ColdSnap, 0)), vec![F]);
+}
+
+#[test]
+fn barrage_hits_once_per_orb() {
+    for (up, dmg) in [(0, 5), (1, 7)] {
+        let mut s = solo(CardId::Barrage, up);
+        let h = hp(&s, e0(&s));
+        chan(&mut s, F);
+        chan(&mut s, F);
+        chan(&mut s, D);
+        go(&mut s, CardId::Barrage);
+        assert_eq!(lost(&s, h), dmg * 3);
+    }
+    assert_eq!(dealt(CardId::Barrage, 0), 0, "no orbs, no hits");
+}
+
+#[test]
+fn beam_cell_applies_vulnerable() {
+    for (up, v) in [(0, 1), (1, 2)] {
+        let s = played(CardId::BeamCell, up);
+        assert_eq!(power(&s, e0(&s), PowerId::VulnerablePower), v);
+        assert_eq!(base_cost(CardId::BeamCell, up), 0);
+    }
+}
+
+#[test]
+fn status_generating_cards_add_to_the_discard() {
+    for (c, status, n) in [
+        (CardId::BoostAway, CardId::Dazed, 1),
+        (CardId::FightThrough, CardId::Wound, 2),
+        (CardId::GunkUp, CardId::Slimed, 1),
+        (CardId::Overclock, CardId::Burn, 1),
+        (CardId::Turbo, CardId::Void, 1),
+    ] {
+        let s = played(c, 0);
+        assert_eq!(count_in(&s, PileType::Discard, status), n, "{c:?}");
+    }
+}
+
+#[test]
+fn boot_sequence_exhausts() {
+    let s = played(CardId::BootSequence, 0);
+    assert_eq!(count_in(&s, PileType::Exhaust, CardId::BootSequence), 1);
+}
+
+#[test]
+fn buffer_applies_buffer_power() {
+    assert_eq!(power(&played(CardId::Buffer, 0), P, PowerId::BufferPower), 1);
+    assert_eq!(power(&played(CardId::Buffer, 1), P, PowerId::BufferPower), 2);
+}
+
+#[test]
+fn bulk_up_trades_an_orb_slot_for_strength_and_dexterity() {
+    for (up, n) in [(0, 2), (1, 3)] {
+        let mut s = solo(CardId::BulkUp, up);
+        for o in [L, F, D] {
+            chan(&mut s, o);
+        }
+        go(&mut s, CardId::BulkUp);
+        assert_eq!(cap(&s), 2);
+        assert_eq!(orbs(&s), vec![L, F], "the orb in the removed (last) slot is lost without being evoked");
+        assert_eq!(power(&s, P, PowerId::StrengthPower), n);
+        assert_eq!(power(&s, P, PowerId::DexterityPower), n);
+    }
+}
+
+#[test]
+fn capacitor_adds_slots_up_to_10() {
+    assert_eq!(cap(&played(CardId::Capacitor, 0)), 5);
+    assert_eq!(cap(&played(CardId::Capacitor, 1)), 6);
+    let mut s = solo(CardId::Capacitor, 1);
+    s.with_cx(|cx| OrbCmd::add_slots(cx, 6));
+    assert_eq!(cap(&s), 9);
+    go(&mut s, CardId::Capacitor);
+    assert_eq!(cap(&s), 10);
+}
+
+#[test]
+fn chaos_channels_random_orbs() {
+    for (up, n) in [(0, 1), (1, 2)] {
+        let mut s = solo(CardId::Chaos, up);
+        let k = counter(&s, Stream::CombatOrbs);
+        go(&mut s, CardId::Chaos);
+        assert_eq!(orbs(&s).len(), n as usize);
+        assert_eq!(counter(&s, Stream::CombatOrbs), k + n);
+    }
+}
+
+#[test]
+fn charge_battery_gives_energy_next_turn() {
+    for up in [0, 1] {
+        assert_eq!(power(&played(CardId::ChargeBattery, up), P, PowerId::EnergyNextTurnPower), 1);
+    }
+}
+
+#[test]
+fn chill_channels_frost_per_enemy() {
+    let mut s = start("DF", &[(CardId::Chill, 0), (DEF, 0), (DEF, 0), (DEF, 0), (DEF, 0)], &[], &[DUMMY, DUMMY]);
+    go(&mut s, CardId::Chill);
+    assert_eq!(orbs(&s), vec![F, F]);
+    assert_eq!(count_in(&s, PileType::Exhaust, CardId::Chill), 1);
+    assert_eq!(orbs(&played(CardId::Chill, 1)), vec![F]);
+}
+
+#[test]
+fn claw_buffs_every_claw_in_combat() {
+    for (up, base, inc) in [(0u8, 3, 2), (1, 4, 3)] {
+        let mut s = hand_of(&[(CardId::Claw, up), (CardId::Claw, up), (DEF, 0), (DEF, 0), (DEF, 0)]);
+        let draw_claw = put(&mut s, CardId::Claw, PileType::Draw);
+        let h = hp(&s, e0(&s));
+        go(&mut s, CardId::Claw);
+        assert_eq!(lost(&s, h), base);
+        go(&mut s, CardId::Claw);
+        assert_eq!(lost(&s, h), base + base + inc);
+        // The unupgraded Claw in the draw pile was buffed twice by `Increase` of the played cards.
+        assert_eq!(s.g.card(draw_claw).var(Var::Damage), Dec::from_i32(3 + 2 * inc));
+        assert_eq!(s.g.card(draw_claw).dec_state, Dec::from_i32(2 * inc));
+        // Both played Claws (in the discard) carry the buff as well.
+        for c in s.g.combat().discard.clone() {
+            assert_eq!(s.g.card(c).var(Var::Damage), Dec::from_i32(base + 2 * inc));
+        }
+    }
+}
+
+#[test]
+fn claw_keeps_its_bonus_through_a_downgrade() {
+    let mut s = hand_of(&[(CardId::Claw, 1), (CardId::Claw, 1), (DEF, 0), (DEF, 0), (DEF, 0)]);
+    go(&mut s, CardId::Claw);
+    let other = find(&s, PileType::Hand, CardId::Claw);
+    assert_eq!(s.g.card(other).var(Var::Damage), Dec::from_i32(4 + 3));
+    CardCmd::downgrade(&mut s.g, other);
+    assert_eq!(s.g.card(other).var(Var::Damage), Dec::from_i32(3 + 3));
+}
+
+#[test]
+fn compact_turns_statuses_in_hand_into_fuel() {
+    for up in [0u8, 1] {
+        let mut s = solo(CardId::Compact, up);
+        give(&mut s, CardId::Dazed, 0);
+        give(&mut s, CardId::Wound, 0);
+        put(&mut s, CardId::Dazed, PileType::Discard);
+        go(&mut s, CardId::Compact);
+        assert_eq!(count_in(&s, PileType::Hand, CardId::Fuel), 2);
+        assert_eq!(count_in(&s, PileType::Hand, CardId::Dazed) + count_in(&s, PileType::Hand, CardId::Wound), 0);
+        assert_eq!(count_in(&s, PileType::Discard, CardId::Dazed), 1, "only the hand is compacted");
+        let fuel = find(&s, PileType::Hand, CardId::Fuel);
+        assert_eq!(s.g.card(fuel).upgrade, up);
+    }
+}
+
+#[test]
+fn compile_driver_draws_per_distinct_orb_type() {
+    let mut s = deep(CardId::CompileDriver, 0);
+    go(&mut s, CardId::CompileDriver);
+    assert_eq!(hand_ids(&s).len(), 5, "no orbs: no draw");
+    let mut s = deep(CardId::CompileDriver, 0);
+    for o in [L, L, F] {
+        chan(&mut s, o);
+    }
+    go(&mut s, CardId::CompileDriver);
+    assert_eq!(hand_ids(&s).len(), 5 + 2);
+}
+
+#[test]
+fn coolheaded_channels_frost_and_draws() {
+    for (up, n) in [(0, 1), (1, 2)] {
+        let mut s = deep(CardId::Coolheaded, up);
+        go(&mut s, CardId::Coolheaded);
+        assert_eq!(orbs(&s), vec![F]);
+        assert_eq!(hand_ids(&s).len(), 5 + n);
+    }
+}
+
+// ------------------------------------------------------------------ cards: D-H
+
+#[test]
+fn darkness_channels_dark_and_triggers_every_dark_orb() {
+    for (up, times) in [(0, 1), (1, 2)] {
+        let mut s = solo(CardId::Darkness, up);
+        chan(&mut s, D);
+        chan(&mut s, L);
+        let h = hp(&s, e0(&s));
+        go(&mut s, CardId::Darkness);
+        assert_eq!(orbs(&s), vec![D, L, D]);
+        assert_eq!(orb_value(&s, 0), Dec::from_i32(6 + 6 * times));
+        assert_eq!(orb_value(&s, 2), Dec::from_i32(6 + 6 * times));
+        assert_eq!(lost(&s, h), 0, "the Lightning orb is not triggered");
+    }
+}
+
+#[test]
+fn defragment_gives_focus() {
+    assert_eq!(power(&played(CardId::Defragment, 0), P, PowerId::FocusPower), 1);
+    assert_eq!(power(&played(CardId::Defragment, 1), P, PowerId::FocusPower), 2);
+}
+
+#[test]
+fn double_energy_doubles_what_is_left() {
+    let mut s = solo(CardId::DoubleEnergy, 0);
+    energy(&mut s, 4);
+    go(&mut s, CardId::DoubleEnergy);
+    assert_eq!(en(&s), (4 - 1) * 2);
+    assert_eq!(count_in(&s, PileType::Exhaust, CardId::DoubleEnergy), 1);
+}
+
+#[test]
+fn dualcast_evokes_the_first_orb_twice() {
+    let mut s = solo(CardId::Dualcast, 0);
+    let h = hp(&s, e0(&s));
+    chan(&mut s, L);
+    chan(&mut s, F);
+    go(&mut s, CardId::Dualcast);
+    assert_eq!(lost(&s, h), 16);
+    assert_eq!(orbs(&s), vec![F]);
+    // Nothing to evoke: still playable, does nothing.
+    let mut s = solo(CardId::Dualcast, 0);
+    go(&mut s, CardId::Dualcast);
+    assert!(orbs(&s).is_empty());
+}
+
+#[test]
+fn dualcast_dark_orb_hits_twice_for_its_stored_value() {
+    let mut s = solo(CardId::Dualcast, 0);
+    let h = hp(&s, e0(&s));
+    chan(&mut s, D);
+    passive(&mut s, 0, None);
+    go(&mut s, CardId::Dualcast);
+    assert_eq!(lost(&s, h), 24);
+}
+
+#[test]
+fn flak_cannon_exhausts_statuses_and_hits_once_each() {
+    for (up, dmg) in [(0, 8), (1, 11)] {
+        let mut s = solo(CardId::FlakCannon, up);
+        give(&mut s, CardId::Dazed, 0);
+        put(&mut s, CardId::Wound, PileType::Discard);
+        put(&mut s, CardId::Burn, PileType::Draw);
+        put(&mut s, CardId::Slimed, PileType::Exhaust);
+        let h = hp(&s, e0(&s));
+        let n = counter(&s, Stream::CombatTargets);
+        go(&mut s, CardId::FlakCannon);
+        assert_eq!(lost(&s, h), dmg * 3, "the already exhausted Status does not count");
+        assert_eq!(pile_ids(&s, PileType::Exhaust).len(), 4);
+        assert_eq!(counter(&s, Stream::CombatTargets), n + 3, "one random target per hit");
+    }
+    assert_eq!(dealt(CardId::FlakCannon, 0), 0);
+}
+
+#[test]
+fn focused_strike_gives_focus_for_this_turn() {
+    for (up, f) in [(0, 1), (1, 2)] {
+        let mut s = played(CardId::FocusedStrike, up);
+        assert_eq!(power(&s, P, PowerId::FocusPower), f);
+        end_turns(&mut s, 1);
+        assert_eq!(power(&s, P, PowerId::FocusPower), 0);
+    }
+}
+
+#[test]
+fn ftl_draws_only_early_in_the_turn() {
+    for (up, max) in [(0u8, 3usize), (1, 4)] {
+        // FTL as the `max`-th card of the turn (max - 1 finished plays): draws.
+        let mut s = deep(CardId::Ftl, up);
+        for _ in 0..max - 1 {
+            go(&mut s, DEF);
+        }
+        let before = hand_ids(&s).len();
+        go(&mut s, CardId::Ftl);
+        assert_eq!(hand_ids(&s).len(), before - 1 + 1, "{max}");
+        // One more card first: no draw.
+        let mut s = deep(CardId::Ftl, up);
+        for _ in 0..max {
+            go(&mut s, DEF);
+        }
+        let before = hand_ids(&s).len();
+        go(&mut s, CardId::Ftl);
+        assert_eq!(hand_ids(&s).len(), before - 1);
+    }
+}
+
+#[test]
+fn fusion_channels_plasma() {
+    let s = played(CardId::Fusion, 0);
+    assert_eq!(orbs(&s), vec![PL]);
+    assert_eq!(count_in(&s, PileType::Exhaust, CardId::Fusion), 1);
+}
+
+// GeneticAlgorithm is blocked on the table's Block base (0 instead of the C# 1): the first play's block is
+// not asserted here; everything derived from `UpdateBlock()` is.
+#[test]
+fn genetic_algorithm_grows_itself_and_its_deck_copy() {
+    for (up, inc) in [(0u8, 3), (1, 4)] {
+        let mut s = solo(CardId::GeneticAlgorithm, up);
+        let c = find(&s, PileType::Hand, CardId::GeneticAlgorithm);
+        let deck = s.g.card(c).deck_version.expect("deck version");
+        go(&mut s, CardId::GeneticAlgorithm);
+        assert_eq!(count_in(&s, PileType::Exhaust, CardId::GeneticAlgorithm), 1);
+        assert_eq!(s.g.card(c).var(Var::Block), Dec::from_i32(1 + inc));
+        assert_eq!(s.g.card(deck).var(Var::Block), Dec::from_i32(1 + inc));
+        assert_eq!(s.g.card(deck).state[0], inc);
+        assert_eq!(s.g.card(c).state[0], inc);
+    }
+}
+
+#[test]
+fn genetic_algorithm_recomputes_its_block_when_downgraded() {
+    let mut s = solo(CardId::GeneticAlgorithm, 1);
+    let c = find(&s, PileType::Hand, CardId::GeneticAlgorithm);
+    go(&mut s, CardId::GeneticAlgorithm);
+    CardCmd::downgrade(&mut s.g, c);
+    assert_eq!(s.g.card(c).var(Var::Block), Dec::from_i32(1 + 4));
+    assert_eq!(s.g.card(c).var(Var::Increase), Dec::from_i32(3));
+}
+
+#[test]
+fn glacier_and_glasswork_and_shadow_shield_channel() {
+    assert_eq!(orbs(&played(CardId::Glacier, 0)), vec![F, F]);
+    assert_eq!(orbs(&played(CardId::Glasswork, 0)), vec![G]);
+    assert_eq!(orbs(&played(CardId::ShadowShield, 0)), vec![D]);
+}
+
+#[test]
+fn go_for_the_eyes_weakens_only_attackers() {
+    let s = played(CardId::GoForTheEyes, 0);
+    assert_eq!(power(&s, e0(&s), PowerId::WeakPower), 0, "the Big Dummy does not intend to attack");
+    for (up, w) in [(0, 1), (1, 2)] {
+        let mut s = start("DF", &[(CardId::GoForTheEyes, up), (DEF, 0), (DEF, 0), (DEF, 0), (DEF, 0)], &[], &[MonsterId::SingleAttackMoveMonster]);
+        go(&mut s, CardId::GoForTheEyes);
+        assert_eq!(power(&s, e0(&s), PowerId::WeakPower), w);
+    }
+}
+
+#[test]
+fn helix_drill_hits_once_per_energy_spent_this_turn() {
+    for (up, dmg) in [(0, 3), (1, 5)] {
+        let mut s = solo(CardId::HelixDrill, up);
+        let h = hp(&s, e0(&s));
+        go(&mut s, DEF);
+        go(&mut s, DEF);
+        go(&mut s, CardId::HelixDrill);
+        assert_eq!(lost(&s, h), dmg * 2);
+    }
+    assert_eq!(dealt(CardId::HelixDrill, 0), 0, "nothing spent yet");
+    // Energy spent on earlier turns does not count.
+    let mut s = solo(CardId::HelixDrill, 0);
+    let h = hp(&s, e0(&s));
+    go(&mut s, DEF);
+    end_turns(&mut s, 1);
+    go(&mut s, CardId::HelixDrill);
+    assert_eq!(lost(&s, h), 0);
+}
+
+#[test]
+fn helix_drill_counts_x_costs() {
+    let mut s = hand_of(&[(CardId::HelixDrill, 0), (CardId::Tempest, 0), (DEF, 0), (DEF, 0), (DEF, 0)]);
+    energy(&mut s, 3);
+    go(&mut s, CardId::Tempest);
+    assert_eq!(orbs(&s), vec![L, L, L]);
+    let h = hp(&s, e0(&s));
+    go(&mut s, CardId::HelixDrill);
+    assert_eq!(lost(&s, h), 3 * 3);
+}
+
+#[test]
+fn hologram_returns_a_chosen_discard_to_hand() {
+    let mut s = solo(CardId::Hologram, 0);
+    put(&mut s, STRIKE, PileType::Discard);
+    put(&mut s, CardId::Zap, PileType::Discard);
+    go(&mut s, CardId::Hologram);
+    let (req, _) = s.pending_choice().expect("a choice");
+    assert_eq!((req.min, req.max, req.pile), (1, 1, PileType::Discard));
+    pick_card(&mut s, CardId::Zap);
+    assert_eq!(count_in(&s, PileType::Hand, CardId::Zap), 1);
+    assert_eq!(count_in(&s, PileType::Discard, STRIKE), 1);
+    assert_eq!(count_in(&s, PileType::Exhaust, CardId::Hologram), 1);
+    // A single candidate is taken without asking; an empty discard is fine.
+    let mut s = solo(CardId::Hologram, 1);
+    put(&mut s, STRIKE, PileType::Discard);
+    go(&mut s, CardId::Hologram);
+    assert!(s.pending_choice().is_none());
+    assert_eq!(count_in(&s, PileType::Hand, STRIKE), 1);
+    assert_eq!(count_in(&s, PileType::Discard, CardId::Hologram), 1);
+    let mut s = solo(CardId::Hologram, 0);
+    go(&mut s, CardId::Hologram);
+    assert!(s.pending_choice().is_none());
+}
+
+#[test]
+fn hotfix_gives_2_focus_this_turn() {
+    let mut s = played(CardId::Hotfix, 0);
+    assert_eq!(power(&s, P, PowerId::FocusPower), 2);
+    assert_eq!(base_cost(CardId::Hotfix, 0), 0);
+    end_turns(&mut s, 1);
+    assert_eq!(power(&s, P, PowerId::FocusPower), 0);
+}
+
+#[test]
+fn hyperbeam_hits_everyone_and_costs_3_focus() {
+    let mut s = start("DF", &[(CardId::Hyperbeam, 0), (DEF, 0), (DEF, 0), (DEF, 0), (DEF, 0)], &[], &[DUMMY, DUMMY]);
+    let (a, b) = (enemy(&s, 0), enemy(&s, 1));
+    let (ha, hb) = (hp(&s, a), hp(&s, b));
+    go(&mut s, CardId::Hyperbeam);
+    assert_eq!((ha - hp(&s, a), hb - hp(&s, b)), (28, 28));
+    assert_eq!(power(&s, P, PowerId::FocusPower), -3);
+    assert_eq!(power(&played(CardId::Hyperbeam, 1), P, PowerId::FocusPower), -3);
+}
+
+// ------------------------------------------------------------------ cards: I-R
+
+#[test]
+fn ice_lance_channels_3_frost() {
+    assert_eq!(orbs(&played(CardId::IceLance, 0)), vec![F, F, F]);
+    assert_eq!(base_cost(CardId::IceLance, 0), 3);
+}
+
+#[test]
+fn meteor_strike_channels_3_plasma() {
+    assert_eq!(orbs(&played(CardId::MeteorStrike, 0)), vec![PL, PL, PL]);
+}
+
+#[test]
+fn modded_adds_a_slot_draws_and_gets_more_expensive() {
+    for (up, n) in [(0, 1), (1, 2)] {
+        let mut s = deep(CardId::Modded, up);
+        let c = find(&s, PileType::Hand, CardId::Modded);
+        assert_eq!(cost(&s, c), 0);
+        go(&mut s, CardId::Modded);
+        assert_eq!(cap(&s), 4);
+        assert_eq!(hand_ids(&s).len(), 5 + n);
+        assert_eq!(cost(&s, c), 1);
+        end_turns(&mut s, 1);
+        assert_eq!(cost(&s, c), 1, "for the rest of the combat");
+    }
+}
+
+#[test]
+fn momentum_strike_becomes_free_for_the_combat() {
+    let mut s = solo(CardId::MomentumStrike, 0);
+    let c = find(&s, PileType::Hand, CardId::MomentumStrike);
+    assert_eq!(cost(&s, c), 1);
+    go(&mut s, CardId::MomentumStrike);
+    assert_eq!(cost(&s, c), 0);
+    end_turns(&mut s, 1);
+    assert_eq!(cost(&s, c), 0);
+}
+
+#[test]
+fn multi_cast_evokes_the_first_orb_x_times() {
+    for (up, x, evokes) in [(0, 2, 2), (1, 2, 3), (0, 0, 0), (1, 0, 1)] {
+        let mut s = solo(CardId::MultiCast, up);
+        let h = hp(&s, e0(&s));
+        chan(&mut s, L);
+        chan(&mut s, F);
+        energy(&mut s, x);
+        go(&mut s, CardId::MultiCast);
+        assert_eq!(en(&s), 0);
+        assert_eq!(lost(&s, h), 8 * evokes);
+        assert_eq!(orbs(&s), if evokes > 0 { vec![F] } else { vec![L, F] });
+    }
+}
+
+#[test]
+fn null_weakens_and_channels_dark() {
+    for (up, w) in [(0, 2), (1, 3)] {
+        let s = played(CardId::Null, up);
+        assert_eq!(power(&s, e0(&s), PowerId::WeakPower), w);
+        assert_eq!(orbs(&s), vec![D]);
+    }
+}
+
+#[test]
+fn overclock_draws() {
+    for (up, n) in [(0, 2), (1, 3)] {
+        let mut s = deep(CardId::Overclock, up);
+        go(&mut s, CardId::Overclock);
+        assert_eq!(hand_ids(&s).len(), 5 + n);
+    }
+}
+
+#[test]
+fn quadcast_evokes_the_first_orb_four_times() {
+    let mut s = solo(CardId::Quadcast, 0);
+    let h = hp(&s, e0(&s));
+    chan(&mut s, L);
+    chan(&mut s, F);
+    go(&mut s, CardId::Quadcast);
+    assert_eq!(lost(&s, h), 32);
+    assert_eq!(orbs(&s), vec![F]);
+    let mut s = solo(CardId::Quadcast, 0);
+    go(&mut s, CardId::Quadcast);
+    assert!(orbs(&s).is_empty());
+}
+
+#[test]
+fn rainbow_channels_lightning_frost_dark() {
+    let s = played(CardId::Rainbow, 0);
+    assert_eq!(orbs(&s), vec![L, F, D]);
+    assert_eq!(count_in(&s, PileType::Exhaust, CardId::Rainbow), 1);
+}
+
+#[test]
+fn reboot_shuffles_the_hand_into_the_draw_pile_and_redraws() {
+    for (up, n) in [(0, 4), (1, 6)] {
+        let mut s = deep(CardId::Reboot, up);
+        let k = counter(&s, Stream::Shuffle);
+        go(&mut s, CardId::Reboot);
+        assert_eq!(hand_ids(&s).len(), n);
+        assert_eq!(pile_ids(&s, PileType::Draw).len(), 10 - n);
+        assert!(counter(&s, Stream::Shuffle) > k);
+        assert!(pile_ids(&s, PileType::Discard).is_empty(), "Reboot exhausts: {:?}", pile_ids(&s, PileType::Exhaust));
+    }
+}
+
+#[test]
+fn refract_channels_2_glass() {
+    assert_eq!(orbs(&played(CardId::Refract, 0)), vec![G, G]);
+}
+
+#[test]
+fn rocket_punch_draws_and_becomes_free_when_a_status_is_generated() {
+    for (up, n) in [(0, 1), (1, 2)] {
+        let mut s = deep(CardId::RocketPunch, up);
+        go(&mut s, CardId::RocketPunch);
+        assert_eq!(hand_ids(&s).len(), 5 + n);
+    }
+    let mut s = hand_of(&[(CardId::RocketPunch, 0), (CardId::BoostAway, 0), (DEF, 0), (DEF, 0), (DEF, 0)]);
+    let c = find(&s, PileType::Hand, CardId::RocketPunch);
+    assert_eq!(cost(&s, c), 2);
+    give(&mut s, DEF, 0);
+    assert_eq!(cost(&s, c), 2);
+    go(&mut s, CardId::BoostAway);
+    assert_eq!(cost(&s, c), 0);
+    end_turns(&mut s, 1);
+    assert_eq!(cost(&s, c), 0, "until played");
+    energy(&mut s, 5);
+    go(&mut s, CardId::RocketPunch);
+    assert_eq!(en(&s), 5);
+    assert_eq!(cost(&s, c), 2);
+}
+
+// ------------------------------------------------------------------ cards: S-Z
+
+#[test]
+fn scavenge_exhausts_a_card_for_energy_next_turn() {
+    for (up, e) in [(0, 2), (1, 3)] {
+        let mut s = hand_of(&[(CardId::Scavenge, up), (STRIKE, 0), (DEF, 0), (DEF, 0), (DEF, 0)]);
+        go(&mut s, CardId::Scavenge);
+        pick_card(&mut s, STRIKE);
+        assert_eq!(count_in(&s, PileType::Exhaust, STRIKE), 1);
+        assert_eq!(power(&s, P, PowerId::EnergyNextTurnPower), e);
+    }
+    // With an empty hand the energy is still granted.
+    let mut s = hand_of(&[(CardId::Scavenge, 0), (DEF, 0), (DEF, 0), (DEF, 0), (DEF, 0)]);
+    for _ in 0..4 {
+        go(&mut s, DEF);
+    }
+    go(&mut s, CardId::Scavenge);
+    assert!(s.pending_choice().is_none());
+    assert_eq!(power(&s, P, PowerId::EnergyNextTurnPower), 2);
+}
+
+#[test]
+fn scrape_keeps_only_the_free_cards_it_draws() {
+    for (up, n) in [(0usize, 4usize), (1, 5)] {
+        let mut s = start("DF", &of(DEF, 5), &[], &[DUMMY]);
+        // Draw pile, top first: Claw, Defend, Tempest (X), Claw, Defend, Defend.
+        for c in [DEF, DEF, CardId::Claw, CardId::Tempest, DEF, CardId::Claw] {
+            put(&mut s, c, PileType::Draw);
+        }
+        give(&mut s, CardId::Scrape, up as u8);
+        go(&mut s, CardId::Scrape);
+        assert_eq!(count_in(&s, PileType::Hand, CardId::Claw), 2);
+        assert_eq!(count_in(&s, PileType::Hand, CardId::Tempest), 0, "X-cost cards are discarded");
+        assert_eq!(hand_ids(&s).len(), 5 + 2);
+        assert_eq!(pile_ids(&s, PileType::Draw).len(), 6 - n);
+        assert_eq!(count_in(&s, PileType::Discard, DEF), n - 3);
+    }
+}
+
+#[test]
+fn shatter_hits_all_and_evokes_every_orb_twice() {
+    let mut s = solo(CardId::Shatter, 0);
+    let h = hp(&s, e0(&s));
+    chan(&mut s, L);
+    chan(&mut s, F);
+    go(&mut s, CardId::Shatter);
+    assert_eq!(lost(&s, h), 7 + 16);
+    assert_eq!(block(&s, P), 10);
+    assert!(orbs(&s).is_empty());
+}
+
+#[test]
+fn skim_draws() {
+    for (up, n) in [(0, 3), (1, 4)] {
+        let mut s = deep(CardId::Skim, up);
+        go(&mut s, CardId::Skim);
+        assert_eq!(hand_ids(&s).len(), 5 + n);
+    }
+}
+
+#[test]
+fn sunder_refunds_3_energy_on_a_kill() {
+    let mut s = start("DF", &[(CardId::Sunder, 0), (DEF, 0), (DEF, 0), (DEF, 0), (DEF, 0)], &[], &[MonsterId::TenHpMonster, DUMMY]);
+    energy(&mut s, 3);
+    go(&mut s, CardId::Sunder);
+    assert_eq!(en(&s), 3);
+    let mut s = solo(CardId::Sunder, 0);
+    energy(&mut s, 3);
+    go(&mut s, CardId::Sunder);
+    assert_eq!(en(&s), 0, "no kill, no refund");
+}
+
+#[test]
+fn supercritical_and_turbo_give_energy() {
+    for (c, base, up) in [(CardId::Supercritical, 4, 6), (CardId::Turbo, 2, 3)] {
+        for (u, e) in [(0, base), (1, up)] {
+            let mut s = solo(c, u);
+            energy(&mut s, 1);
+            go(&mut s, c);
+            assert_eq!(en(&s), 1 + e, "{c:?}");
+        }
+    }
+}
+
+#[test]
+fn sweeping_beam_hits_all_and_draws() {
+    let mut s = start("DF", &of(DEF, 10), &[], &[DUMMY, DUMMY]);
+    give(&mut s, CardId::SweepingBeam, 0);
+    let (a, b) = (enemy(&s, 0), enemy(&s, 1));
+    let (ha, hb) = (hp(&s, a), hp(&s, b));
+    go(&mut s, CardId::SweepingBeam);
+    assert_eq!((ha - hp(&s, a), hb - hp(&s, b)), (6, 6));
+    assert_eq!(hand_ids(&s).len(), 5 + 1);
+}
+
+#[test]
+fn synchronize_gives_2_focus_per_distinct_orb_type_this_turn() {
+    let mut s = solo(CardId::Synchronize, 0);
+    for o in [L, F, F] {
+        chan(&mut s, o);
+    }
+    go(&mut s, CardId::Synchronize);
+    assert_eq!(power(&s, P, PowerId::FocusPower), 4);
+    end_turns(&mut s, 1);
+    assert_eq!(power(&s, P, PowerId::FocusPower), 0);
+    assert_eq!(power(&played(CardId::Synchronize, 0), P, PowerId::FocusPower), 0);
+}
+
+#[test]
+fn tempest_channels_x_lightning() {
+    for (up, x, n) in [(0, 2, 2usize), (1, 2, 3), (1, 0, 1)] {
+        let mut s = solo(CardId::Tempest, up);
+        energy(&mut s, x);
+        go(&mut s, CardId::Tempest);
+        assert_eq!(en(&s), 0);
+        assert_eq!(orbs(&s), vec![L; n]);
+    }
+}
+
+#[test]
+fn tesla_coil_triggers_lightning_orbs_at_the_target() {
+    for (up, dmg, times) in [(0, 3, 1), (1, 4, 2)] {
+        let mut s = start("DF", &[(CardId::TeslaCoil, up), (DEF, 0), (DEF, 0), (DEF, 0), (DEF, 0)], &[], &[DUMMY, DUMMY]);
+        for o in [L, F, L] {
+            chan(&mut s, o);
+        }
+        let (a, b) = (enemy(&s, 0), enemy(&s, 1));
+        let (ha, hb) = (hp(&s, a), hp(&s, b));
+        let n = counter(&s, Stream::CombatTargets);
+        let idx = hand_index(&s, CardId::TeslaCoil);
+        s.step(Action::PlayCard { hand: idx, target: Some(b) });
+        assert_eq!(ha - hp(&s, a), 0);
+        assert_eq!(hb - hp(&s, b), dmg + 3 * 2 * times);
+        assert_eq!(counter(&s, Stream::CombatTargets), n);
+        assert_eq!(block(&s, P), 0, "Frost is not triggered");
+    }
+}
+
+#[test]
+fn uproar_plays_an_attack_from_the_draw_pile() {
+    let mut s = solo(CardId::Uproar, 0);
+    let h = hp(&s, e0(&s));
+    put(&mut s, DEF, PileType::Draw);
+    put(&mut s, STRIKE, PileType::Draw);
+    put(&mut s, DEF, PileType::Draw);
+    let e = en(&s);
+    go(&mut s, CardId::Uproar);
+    assert_eq!(lost(&s, h), 12 + 6);
+    assert_eq!(en(&s), e - 2, "the Strike is played for free");
+    assert_eq!(count_in(&s, PileType::Discard, STRIKE), 1);
+    assert_eq!(pile_ids(&s, PileType::Draw), vec![DEF, DEF]);
+    // No attack in the draw pile: nothing else happens.
+    assert_eq!(dealt(CardId::Uproar, 0), 12);
+}
+
+#[test]
+fn uproar_shuffles_candidates_with_the_shuffle_stream() {
+    let mut s = solo(CardId::Uproar, 0);
+    for _ in 0..3 {
+        put(&mut s, STRIKE, PileType::Draw);
+    }
+    let n = counter(&s, Stream::Shuffle);
+    go(&mut s, CardId::Uproar);
+    assert_eq!(counter(&s, Stream::Shuffle), n + 2, "Fisher-Yates over 3 candidates");
+    assert_eq!(count_in(&s, PileType::Draw, STRIKE), 2);
+}
+
+#[test]
+fn voltaic_channels_as_many_lightning_as_channeled_this_combat() {
+    let mut s = solo(CardId::Voltaic, 0);
+    s.with_cx(|cx| OrbCmd::add_slots(cx, 7));
+    chan(&mut s, L);
+    chan(&mut s, F);
+    chan(&mut s, L);
+    evoke_next(&mut s);
+    go(&mut s, CardId::Voltaic);
+    assert_eq!(orbs(&s), vec![F, L, L, L], "two Lightning were channeled (one already evoked), so two more");
+    assert_eq!(count_in(&s, PileType::Exhaust, CardId::Voltaic), 1);
+    assert!(orbs(&played(CardId::Voltaic, 1)).is_empty());
+}
+
+#[test]
+fn white_noise_adds_a_free_power_to_the_hand() {
+    let mut s = solo(CardId::WhiteNoise, 0);
+    let n = counter(&s, Stream::CombatCardGeneration);
+    go(&mut s, CardId::WhiteNoise);
+    assert!(counter(&s, Stream::CombatCardGeneration) > n);
+    let new: Vec<CardUid> = s.g.combat().hand.iter().copied().filter(|c| s.g.card(*c).id != DEF).collect();
+    assert_eq!(new.len(), 1);
+    assert_eq!(s.g.card(new[0]).ty(), CardType::Power);
+    assert_eq!(s.g.card(new[0]).def().pool, Some(CardPoolId::DefectCardPool));
+    assert_eq!(cost(&s, new[0]), 0);
+    end_turns(&mut s, 1);
+    assert_eq!(cost(&s, new[0]), s.g.card(new[0]).cost.base, "free this turn only");
+}
+
+#[test]
+fn zap_channels_lightning() {
+    assert_eq!(orbs(&played(CardId::Zap, 0)), vec![L]);
+}
+
+// ------------------------------------------------------------------ interactions
+
+#[test]
+fn storm_and_subroutine_trigger_once_per_play_of_a_replayed_power() {
+    let mut s = hand_of(&[(CardId::SignalBoost, 0), (CardId::Defragment, 0), (DEF, 0), (DEF, 0), (DEF, 0)]);
+    apply_by_player(&mut s, P, PowerId::StormPower, 1);
+    apply_by_player(&mut s, P, PowerId::SubroutinePower, 1);
+    go(&mut s, CardId::SignalBoost);
+    assert!(orbs(&s).is_empty(), "Signal Boost is a Skill");
+    let e = en(&s);
+    go(&mut s, CardId::Defragment);
+    assert_eq!(power(&s, P, PowerId::FocusPower), 2);
+    assert_eq!(orbs(&s), vec![L, L]);
+    assert_eq!(en(&s), e - 1 + 2);
+    assert!(s.g.power(s.g.get_power(P, PowerId::StormPower).unwrap()).cards.is_empty());
+}
+
+#[test]
+fn storm_uses_the_amount_it_had_when_the_power_card_started() {
+    // Playing a second Storm: the first Storm records its amount (1) before the stack grows to 2.
+    let mut s = hand_of(&[(CardId::Storm, 0), (CardId::Storm, 0), (DEF, 0), (DEF, 0), (DEF, 0)]);
+    go(&mut s, CardId::Storm);
+    go(&mut s, CardId::Storm);
+    assert_eq!(power(&s, P, PowerId::StormPower), 2);
+    assert_eq!(orbs(&s), vec![L]);
+}
+
+#[test]
+fn loop_and_cables_stack_on_the_first_orb() {
+    let mut s = start("DF", &of(DEF, 5), &[RelicId::GoldPlatedCables], &[DUMMY]);
+    apply_by_player(&mut s, P, PowerId::LoopPower, 1);
+    let h = hp(&s, e0(&s));
+    chan(&mut s, L);
+    end_turns(&mut s, 1);
+    assert_eq!(lost(&s, h), 3 * 2 + 3, "two end-of-turn triggers (Cables) and one Loop trigger");
+}
+
+#[test]
+fn glass_orb_end_of_turn_trigger_is_doubled_by_cables_with_decay_between() {
+    let mut s = start("DF", &of(DEF, 5), &[RelicId::GoldPlatedCables], &[DUMMY]);
+    let h = hp(&s, e0(&s));
+    chan(&mut s, G);
+    end_turns(&mut s, 1);
+    assert_eq!(lost(&s, h), 4 + 3);
+}
+
+#[test]
+fn plasma_and_cables_give_two_energy() {
+    let mut s = start("DF", &of(DEF, 5), &[RelicId::GoldPlatedCables], &[DUMMY]);
+    chan(&mut s, PL);
+    chan(&mut s, PL);
+    end_turns(&mut s, 1);
+    assert_eq!(en(&s), 3 + 2 + 1);
+}
+
+#[test]
+fn random_playouts_with_a_defect_deck_terminate() {
+    let deck: Vec<(CardId, u8)> = [
+        CardId::Zap, CardId::Dualcast, CardId::BallLightning, CardId::ColdSnap, CardId::Glacier, CardId::Darkness, CardId::Chaos, CardId::Tempest,
+        CardId::MultiCast, CardId::Hologram, CardId::Scavenge, CardId::Reboot, CardId::Uproar, CardId::FlakCannon, CardId::Compact, CardId::Storm,
+        CardId::EchoForm, CardId::CreativeAi, CardId::Feral, CardId::Claw, CardId::Claw, CardId::TrashToTreasure, CardId::BoostAway, CardId::Scrape,
+        CardId::ConsumingShadow, CardId::Thunder, CardId::Hailstorm, CardId::Loop, CardId::BulkUp, CardId::Capacitor, CardId::Shatter, CardId::Voltaic,
+        CardId::WhiteNoise, CardId::Synthesis, CardId::SignalBoost, CardId::Spinner, CardId::Iteration, CardId::Smokestack, CardId::GeneticAlgorithm,
+        CardId::HelixDrill, CardId::Quadcast, CardId::TeslaCoil, CardId::Refract, CardId::AllForOne, CardId::Rainbow, CardId::Sunder,
+    ]
+    .iter()
+    .map(|c| (*c, 0))
+    .collect();
+    let relics = [RelicId::CrackedCore, RelicId::EmotionChip, RelicId::GoldPlatedCables, RelicId::Metronome, RelicId::PowerCell, RelicId::SymbioticVirus];
+    for seed in 0..40u32 {
+        let mut s = game(&format!("DFR{seed}"), CharacterId::Defect, &deck, &relics);
+        fight(&mut s, &[MonsterId::SingleAttackMoveMonster, MonsterId::TenHpMonster, DUMMY]);
+        // The Big Dummy has 9999 HP: stop after a while instead of waiting for a win.
+        let mut rng = sts2::core::dotnet::Rng::new(seed);
+        let mut steps = 0;
+        while (s.in_combat() || s.pending.is_some()) && steps < 400 {
+            let acts = s.legal_actions().to_vec();
+            assert!(!acts.is_empty(), "no legal actions in {:?}", s.context());
+            s.step(acts[rng.next_int(acts.len() as i32) as usize]);
+            steps += 1;
+        }
+    }
 }
