@@ -185,6 +185,8 @@ pub struct Run {
     pub shared_bag: RelicGrabBag,
     pub player_bag: RelicGrabBag,
     pub started_with_neow: bool,
+    /// Relic rewards on offer whose instance is wax (`relic.IsWax = true` before `new RelicReward`).
+    pub wax_reward_relics: Vec<RelicId>,
     /// Encounter fields to install when the next combat starts (`event::enter_combat_with`).
     pub pending_encounter_state: Option<[i32; 4]>,
     /// `Combat::encounter_state` of the combat that just ended, for an event resuming after it.

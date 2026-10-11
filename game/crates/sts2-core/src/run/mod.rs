@@ -163,6 +163,7 @@ pub fn new_run_game(seed: &str, character: CharacterId, ascension: u8) -> Game {
         shared_bag: RelicGrabBag { refresh_allowed: true, ..Default::default() },
         player_bag: RelicGrabBag::default(),
         started_with_neow: true,
+        wax_reward_relics: Vec::new(),
         pending_encounter_state: None,
         last_encounter_state: [0; 4],
         card_shop_removals_used: 0,

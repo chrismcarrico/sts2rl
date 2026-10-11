@@ -121,8 +121,9 @@ pub trait RelicBehavior: Hooks<RelicRef> {
     fn is_allowed(&self, g: &Game) -> bool {
         true
     }
+    /// `IsAllowedAtNeow(player) => IsAllowed(player.RunState)` unless overridden.
     fn is_allowed_at_neow(&self, g: &Game) -> bool {
-        true
+        self.is_allowed(g)
     }
     fn is_used_up(&self, g: &Game, me: RelicRef) -> bool {
         false

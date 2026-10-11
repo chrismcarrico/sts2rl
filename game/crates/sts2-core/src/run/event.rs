@@ -25,20 +25,27 @@ pub struct EventOption {
     pub locked: bool,
     /// `Relic` shown on the option.
     pub relic: Option<RelicId>,
+    /// Initial slot contents of a relic the event configured before offering it (`SetupForPlayer`).
+    pub relic_state: Option<[i32; 6]>,
 }
 
 impl EventOption {
     /// `new EventOption(this, handler, textKey)`
     pub fn new(key: impl Into<String>) -> EventOption {
-        EventOption { key: key.into(), locked: false, relic: None }
+        EventOption { key: key.into(), locked: false, relic: None, relic_state: None }
     }
     /// `new EventOption(this, null, textKey)`
     pub fn locked(key: impl Into<String>) -> EventOption {
-        EventOption { key: key.into(), locked: true, relic: None }
+        EventOption { key: key.into(), locked: true, relic: None, relic_state: None }
     }
     /// `RelicOption<T>(...)` / `.WithRelic<T>()`
     pub fn with_relic(mut self, r: RelicId) -> EventOption {
         self.relic = Some(r);
+        self
+    }
+    /// The relic instance was set up before being offered: obtain it with these slot contents.
+    pub fn with_relic_state(mut self, state: [i32; 6]) -> EventOption {
+        self.relic_state = Some(state);
         self
     }
 }
@@ -93,7 +100,10 @@ pub fn choose_ancient_relic(cx: &mut Cx, options: &[EventOption]) -> R<RelicId> 
     }
     let pick = choose_option(cx, &format!("{}.pages.INITIAL.description", id.slug()), options)?;
     let relic = options[pick].relic.expect("ancient option without a relic");
-    crate::cmd::relic::obtain(cx, relic)?;
+    match options[pick].relic_state {
+        Some(state) => crate::cmd::relic::obtain_with_state(cx, relic, state)?,
+        None => crate::cmd::relic::obtain(cx, relic)?,
+    };
     finish(cx, &format!("{}.pages.DONE.description", id.slug()))?;
     Ok(relic)
 }

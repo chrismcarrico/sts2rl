@@ -53,7 +53,7 @@ pub fn visit(cx: &mut Cx) -> R {
     // TreasureRoom.DoExtraRewardsIfNeeded
     let generated = rewards::generate(cx, Vec::new(), Some(&room))?;
     if !generated.is_empty() {
-        rewards::offer_custom(cx, generated)?;
+        rewards::offer_already_generated(cx, generated)?;
     }
     Ok(())
 }

@@ -299,6 +299,8 @@ fn try_purchase(cx: &mut Cx, info: ShopEntryInfo, cost: i32) -> R<bool> {
                 let np = with_rng(cx.g, RngSel::Player(PStream::Shops), |g, r| relic_bag::create_random_potion_out_of_combat(g, r, &[]));
                 match np {
                     Some(np) => {
+                        // `FillSlot` ends in `CalcCost()` and `RestockAfterPurchase` calls it again.
+                        let _ = potion_cost(cx.g, np);
                         let c = potion_cost(cx.g, np);
                         shop_mut(cx.g).potions[idx] = (Some(np), c);
                     }
@@ -321,10 +323,17 @@ fn try_purchase(cx: &mut Cx, info: ShopEntryInfo, cost: i32) -> R<bool> {
     }
     hook::after_item_purchased(cx, &info, cost)?;
     // `UpdateEntries`: every remaining card entry re-runs the creation-result hook.
-    let cards: Vec<CardUid> = shop(cx.g).character_cards.iter().chain(shop(cx.g).colorless_cards.iter()).filter_map(|e| e.card).collect();
-    for c in cards {
-        let mut list = vec![c];
-        hook::modify_merchant_card_creation_results(cx, &mut list)?;
+    for colorless in [false, true] {
+        let n = if colorless { shop(cx.g).colorless_cards.len() } else { shop(cx.g).character_cards.len() };
+        for i in 0..n {
+            let card = if colorless { shop(cx.g).colorless_cards[i].card } else { shop(cx.g).character_cards[i].card };
+            let Some(c) = card else { continue };
+            let mut list = vec![c];
+            hook::modify_merchant_card_creation_results(cx, &mut list)?;
+            let s = shop_mut(cx.g);
+            let e = if colorless { &mut s.colorless_cards[i] } else { &mut s.character_cards[i] };
+            e.card = Some(list[0]);
+        }
     }
     Ok(true)
 }

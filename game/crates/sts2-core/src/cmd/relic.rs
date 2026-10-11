@@ -12,9 +12,24 @@ pub fn obtain(cx: &mut Cx, id: RelicId) -> R<RelicRef> {
 
 /// `RelicCmd.Obtain(relic, player, index)`
 pub fn obtain_at(cx: &mut Cx, id: RelicId, index: Option<usize>) -> R<RelicRef> {
+    obtain_configured(cx, id, index, [0; 6], false)
+}
+
+/// `RelicCmd.Obtain(relic, player)` for a relic instance that was set up before being handed over
+/// (`SetupForPlayer`, fields assigned by an event): `state` is its initial slot contents.
+pub fn obtain_with_state(cx: &mut Cx, id: RelicId, state: [i32; 6]) -> R<RelicRef> {
+    obtain_configured(cx, id, None, state, false)
+}
+
+/// `relic.IsWax = true; RelicCmd.Obtain(relic, player)`
+pub fn obtain_wax(cx: &mut Cx, id: RelicId) -> R<RelicRef> {
+    obtain_configured(cx, id, None, [0; 6], true)
+}
+
+fn obtain_configured(cx: &mut Cx, id: RelicId, index: Option<usize>, state: [i32; 6], is_wax: bool) -> R<RelicRef> {
     let uid = RelicRef(cx.player.next_relic_uid);
     cx.player.next_relic_uid += 1;
-    let inst = RelicInst { id, uid, is_wax: false, is_melted: false, stack_count: 1, floor_added: cx.total_floor, state: [0; 6] };
+    let inst = RelicInst { id, uid, is_wax, is_melted: false, stack_count: 1, floor_added: cx.total_floor, state };
     match index {
         Some(i) => {
             let n = cx.player.relics.len();

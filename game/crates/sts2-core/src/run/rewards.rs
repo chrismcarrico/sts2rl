@@ -128,9 +128,10 @@ fn roll_for_rarity(g: &mut Game, method: CardRarityOddsType, source: CardCreatio
 }
 
 /// `CardFactory.CreateForReward(player, blacklist, options)` (one card).
-fn create_one_for_reward(cx: &mut Cx, blacklist: &[CardId], options: &CardCreationOptions) -> R<CardUid> {
-    let mut options = options.clone();
-    hook::modify_card_reward_creation_options(cx, &mut options)?;
+fn create_one_for_reward(cx: &mut Cx, blacklist: &[CardId], options: &mut CardCreationOptions) -> R<CardUid> {
+    // The C# hook listeners mutate the caller's options object in place (`WithCardPools`, `WithFlags`),
+    // so the changes are seen by later cards and by `TryModifyCardRewardOptions`.
+    hook::modify_card_reward_creation_options(cx, options)?;
     // `GetPossibleCards(player).Except(blacklist)`: distinct, first-occurrence order.
     let pool = crate::dotnet::linq::except(&options.possible_cards(), blacklist);
     let pool: Vec<CardId> = pool.into_iter().filter(|c| c.def().mp != MpConstraint::MultiplayerOnly).collect();
@@ -154,6 +155,12 @@ fn create_one_for_reward(cx: &mut Cx, blacklist: &[CardId], options: &CardCreati
 
 /// `CardFactory.CreateForReward(player, cardCount, options)`
 pub fn create_for_reward(cx: &mut Cx, count: usize, options: &CardCreationOptions) -> R<Vec<CardUid>> {
+    let mut options = options.clone();
+    create_for_reward_mut(cx, count, &mut options)
+}
+
+/// [`create_for_reward`] on the caller's options object, which hook listeners may modify.
+pub fn create_for_reward_mut(cx: &mut Cx, count: usize, options: &mut CardCreationOptions) -> R<Vec<CardUid>> {
     let mut blacklist: Vec<CardId> = Vec::new();
     let mut cards: Vec<CardUid> = Vec::new();
     for _ in 0..count {
@@ -296,7 +303,13 @@ fn populate_card_reward(cx: &mut Cx, c: &mut CardReward) -> R {
         let mods = hook::try_modify_card_reward_options(cx, &mut c.cards, &options)?;
         hook::after_modifying_card_reward_options(cx, &mods)?;
     } else if c.cards.is_empty() {
-        c.cards = create_for_reward(cx, c.option_count, &options)?;
+        let mut options = options;
+        c.cards = create_for_reward_mut(cx, c.option_count, &mut options)?;
+        if c.rerolled {
+            c.reroll_options = options;
+        } else {
+            c.options = options;
+        }
     }
     Ok(())
 }
@@ -389,6 +402,32 @@ pub fn offer_for_combat_room_end(cx: &mut Cx, room: &RoomInfo, gives_rewards: bo
     }
     let rewards = generate(cx, rewards, Some(room))?;
     offer_generated(cx, rewards, false)
+}
+
+/// `new RewardsSet(player).WithCustomRewards(rewards).WithSkippingDisallowed().Offer()`
+pub fn offer_custom_unskippable(cx: &mut Cx, rewards: Vec<Reward>) -> R {
+    if cx.is_dead(CreatureId::PLAYER) {
+        return Ok(());
+    }
+    let rewards = generate(cx, rewards, None)?;
+    if rewards.is_empty() {
+        return Ok(());
+    }
+    offer_generated(cx, rewards, true)
+}
+
+/// Offers rewards that have already been generated (`RewardsSet.Offer()` after `GenerateWithoutOffering()`).
+pub fn offer_already_generated(cx: &mut Cx, rewards: Vec<Reward>) -> R {
+    if cx.is_dead(CreatureId::PLAYER) || rewards.is_empty() {
+        return Ok(());
+    }
+    offer_generated(cx, rewards, false)
+}
+
+/// A wax relic reward: `relic.IsWax = true; new RelicReward(relic, player)`.
+pub fn wax_relic_reward(g: &mut Game, relic: RelicId) -> Reward {
+    g.run_mut().wax_reward_relics.push(relic);
+    Reward::relic(relic)
 }
 
 /// `RewardsCmd.OfferCustom(player, rewards)`
@@ -510,7 +549,16 @@ fn select_reward(cx: &mut Cx, reward: &mut Reward) -> R<bool> {
         }
         Reward::Relic { relic, .. } => {
             if let Some(r) = *relic {
-                relic_cmd::obtain(cx, r)?;
+                let wax = cx.run().wax_reward_relics.iter().position(|x| *x == r);
+                match wax {
+                    Some(i) => {
+                        cx.run_mut().wax_reward_relics.remove(i);
+                        relic_cmd::obtain_wax(cx, r)?;
+                    }
+                    None => {
+                        relic_cmd::obtain(cx, r)?;
+                    }
+                }
             }
             Ok(true)
         }
@@ -551,7 +599,7 @@ fn card_reward_alternatives(cx: &mut Cx, c: &CardReward) -> R<Vec<CardRewardAlt>
 /// `CardReward.OnSelect()`: the card selection screen. Returns whether the reward is complete.
 fn select_card_reward(cx: &mut Cx, c: &mut CardReward) -> R<bool> {
     let mut reward_complete = false;
-    let alts = card_reward_alternatives(cx, c)?;
+    let mut alts = card_reward_alternatives(cx, c)?;
     loop {
         let mut items: Vec<ChoiceItem> = c.cards.iter().map(|u| ChoiceItem::Card(*u)).collect();
         for a in &alts {
@@ -598,6 +646,8 @@ fn select_card_reward(cx: &mut Cx, c: &mut CardReward) -> R<bool> {
                     c.rerolled = true;
                     c.cards.clear();
                     populate_card_reward(cx, c)?;
+                    // The screen is rebuilt with freshly generated alternatives (no second reroll).
+                    alts = card_reward_alternatives(cx, c)?;
                     end_selection = false;
                 }
                 CardRewardAlt::Custom { owner, completes_reward, ends_selection } => {
