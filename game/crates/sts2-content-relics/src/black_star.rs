@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BlackStar` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/BlackStar.cs`
 //
 // Hooks overridden in C#: TryModifyRewards
@@ -28,10 +28,15 @@ use sts2_core::prelude::*;
 
 pub struct BlackStar;
 
-impl Hooks<RelicRef> for BlackStar {}
-
-impl RelicBehavior for BlackStar {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for BlackStar {
+    fn try_modify_rewards(&self, _cx: &mut Cx, _me: RelicRef, rewards: &mut Vec<Reward>, room: Option<&RoomInfo>, modified: &mut bool) -> R {
+        if room.is_none_or(|r| r.room_type != RoomType::Elite) {
+            return Ok(());
+        }
+        rewards.push(Reward::random_relic());
+        *modified = true;
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for BlackStar {}

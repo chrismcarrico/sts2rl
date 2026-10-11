@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BigMushroom` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/BigMushroom.cs`
 //
 // Hooks overridden in C#: AfterRoomEntered, ModifyHandDraw
@@ -47,10 +47,21 @@ use sts2_core::prelude::*;
 
 pub struct BigMushroom;
 
-impl Hooks<RelicRef> for BigMushroom {}
+// DROPPED(AfterRoomEntered): only calls Grow(), which scales the creature node.
+
+hooks! { impl Hooks<RelicRef> for BigMushroom {
+    fn modify_hand_draw(&self, g: &Game, _me: RelicRef, count: Dec) -> Dec {
+        if g.combat().turn_number != 1 {
+            return count;
+        }
+        count - Dec::from_i32(g.relic_var(RelicId::BigMushroom, Var::Cards).trunc_i32())
+    }
+}}
 
 impl RelicBehavior for BigMushroom {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let max_hp = cx.relic_var(RelicId::BigMushroom, Var::MaxHp);
+        CreatureCmd::gain_max_hp(cx, cx.player_creature(), max_hp)?;
+        Ok(())
     }
 }

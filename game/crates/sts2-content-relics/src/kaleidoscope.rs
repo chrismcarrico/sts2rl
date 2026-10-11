@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Kaleidoscope` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Kaleidoscope.cs`
 //
 // Other overrides: Rarity, HasUponPickupEffect, IsAllowedAtNeow, AfterObtained
@@ -42,10 +42,34 @@ use sts2_core::prelude::*;
 
 pub struct Kaleidoscope;
 
+/// `UnlockState.CharacterCardPools` (everything unlocked), in `ModelId` order: `StableShuffle` sorts
+/// the list before shuffling, so only the sorted order matters.
+const CHARACTER_CARD_POOLS: [CardPoolId; 5] =
+    [CardPoolId::DefectCardPool, CardPoolId::IroncladCardPool, CardPoolId::NecrobinderCardPool, CardPoolId::RegentCardPool, CardPoolId::SilentCardPool];
+
 impl Hooks<RelicRef> for Kaleidoscope {}
 
 impl RelicBehavior for Kaleidoscope {
-    fn ported(&self) -> bool {
-        false
+    // IsAllowedAtNeow: `base && CharacterCardPools.Count() == AllCharacters.Count()`; every character is unlocked.
+    fn is_allowed_at_neow(&self, _g: &Game) -> bool {
+        true
+    }
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let mut list = Vec::new();
+        let reroll_options = CardCreationOptions::for_non_combat_with_default_odds_custom(Vec::new());
+        let own = cx.player.character.def().card_pool;
+        for _ in 0..cx.relic_var(RelicId::Kaleidoscope, Var::Cards).trunc_i32() {
+            let mut list2 = Vec::new();
+            let mut pools: Vec<CardPoolId> = CHARACTER_CARD_POOLS.iter().copied().filter(|p| Some(*p) != own).collect();
+            cx.rng(Stream::Niche).shuffle(&mut pools);
+            for item in pools.into_iter().take(3) {
+                let options = CardCreationOptions::pools(vec![item], CardCreationSource::Other, CardRarityOddsType::RegularEncounter, CardFilter::None)
+                    .with_flags(CardCreationFlags::NO_CARD_POOL_MODIFICATIONS);
+                let created = rewards::create_for_reward(cx, 1, &options)?;
+                list2.push(created[0]);
+            }
+            list.push(Reward::specific_cards(list2, CardCreationSource::Other, reroll_options.clone()));
+        }
+        rewards::offer_custom(cx, list)
     }
 }

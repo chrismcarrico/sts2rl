@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FakeAnchor` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/FakeAnchor.cs`
 //
 // Hooks overridden in C#: BeforeCombatStart
@@ -23,10 +23,12 @@ use sts2_core::prelude::*;
 
 pub struct FakeAnchor;
 
-impl Hooks<RelicRef> for FakeAnchor {}
-
-impl RelicBehavior for FakeAnchor {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for FakeAnchor {
+    fn before_combat_start(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let block = cx.relic_var(RelicId::FakeAnchor, Var::Block);
+        CreatureCmd::gain_block(cx, cx.player_creature(), block, ValueProp::UNPOWERED, None)?;
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for FakeAnchor {}

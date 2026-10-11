@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FresnelLens` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/FresnelLens.cs`
 //
 // Hooks overridden in C#: TryModifyCardRewardOptionsLate, ModifyMerchantCardCreationResults, TryModifyCardBeingAddedToDeck
@@ -66,10 +66,40 @@ use sts2_core::prelude::*;
 
 pub struct FresnelLens;
 
-impl Hooks<RelicRef> for FresnelLens {}
+/// `EnchantCard(card)`
+fn enchant_card(g: &mut Game, card: CardUid) -> CardUid {
+    let copy = run::clone_card(g, card);
+    let amount = g.relic_var(RelicId::FresnelLens, Var::NimbleAmount);
+    CardCmd::enchant(g, EnchantmentId::Nimble, copy, amount);
+    copy
+}
 
-impl RelicBehavior for FresnelLens {
-    fn ported(&self) -> bool {
-        false
+/// `EnchantValidCards(options)`
+fn enchant_valid_cards(g: &mut Game, options: &mut [CardUid]) {
+    for option in options.iter_mut() {
+        if CardCmd::can_enchant(g, EnchantmentId::Nimble, *option) {
+            *option = enchant_card(g, *option);
+        }
     }
 }
+
+hooks! { impl Hooks<RelicRef> for FresnelLens {
+    fn try_modify_card_reward_options_late(&self, cx: &mut Cx, _me: RelicRef, cards: &mut Vec<CardUid>, _options: &CardCreationOptions, modified: &mut bool) -> R {
+        enchant_valid_cards(cx.g, cards);
+        *modified = true;
+        Ok(())
+    }
+    fn modify_merchant_card_creation_results(&self, cx: &mut Cx, _me: RelicRef, cards: &mut Vec<CardUid>) -> R {
+        enchant_valid_cards(cx.g, cards);
+        Ok(())
+    }
+    fn try_modify_card_being_added_to_deck(&self, cx: &mut Cx, _me: RelicRef, card: CardUid, replacement: &mut Option<CardUid>) -> R {
+        if !CardCmd::can_enchant(cx.g, EnchantmentId::Nimble, card) {
+            return Ok(());
+        }
+        *replacement = Some(enchant_card(cx.g, card));
+        Ok(())
+    }
+}}
+
+impl RelicBehavior for FresnelLens {}

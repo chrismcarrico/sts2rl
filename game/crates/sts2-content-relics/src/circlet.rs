@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Circlet` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Circlet.cs`
 //
 // Other overrides: Rarity, IsStackable
@@ -15,10 +15,7 @@ use sts2_core::prelude::*;
 
 pub struct Circlet;
 
+// No behaviour: `Rarity` and `IsStackable` are table-driven.
 impl Hooks<RelicRef> for Circlet {}
 
-impl RelicBehavior for Circlet {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+impl RelicBehavior for Circlet {}

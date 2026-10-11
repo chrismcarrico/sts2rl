@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MawBank` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/MawBank.cs`
 //
 // Hooks overridden in C#: AfterRoomEntered, AfterItemPurchased
@@ -62,10 +62,33 @@ use sts2_core::prelude::*;
 
 pub struct MawBank;
 
-impl Hooks<RelicRef> for MawBank {}
+/// `HasItemBeenBought` (`[SavedProperty]`)
+pub const HAS_ITEM_BEEN_BOUGHT: usize = 0;
+
+hooks! { impl Hooks<RelicRef> for MawBank {
+    fn after_room_entered(&self, cx: &mut Cx, me: RelicRef, room: &RoomInfo) -> R {
+        // `Owner.RunState.BaseRoom == room`: the map point's own room, not a combat started inside an
+        // event (whose room type differs from the base room's).
+        let is_base_room = !cx.in_run() || cx.run().room_type == room.room_type;
+        if is_base_room && cx.relic(me).expect("relic").state[HAS_ITEM_BEEN_BOUGHT] == 0 {
+            PlayerCmd::gain_gold(cx, cx.relic_var(RelicId::MawBank, Var::Gold))?;
+        }
+        Ok(())
+    }
+    fn after_item_purchased(&self, cx: &mut Cx, me: RelicRef, _entry: &ShopEntryInfo, gold_spent: i32) -> R {
+        if cx.relic(me).expect("relic").state[HAS_ITEM_BEEN_BOUGHT] != 0 {
+            return Ok(());
+        }
+        if gold_spent <= 0 {
+            return Ok(());
+        }
+        cx.relic_mut(me).expect("relic").state[HAS_ITEM_BEEN_BOUGHT] = 1;
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for MawBank {
-    fn ported(&self) -> bool {
-        false
+    fn is_used_up(&self, g: &Game, me: RelicRef) -> bool {
+        g.relic(me).is_some_and(|r| r.state[HAS_ITEM_BEEN_BOUGHT] != 0)
     }
 }

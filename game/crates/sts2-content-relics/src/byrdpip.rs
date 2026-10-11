@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Byrdpip` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Byrdpip.cs`
 //
 // Hooks overridden in C#: BeforeCombatStart
@@ -57,12 +57,38 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_relics_event_a::transform_to;
+
 pub struct Byrdpip;
 
-impl Hooks<RelicRef> for Byrdpip {}
+// DROPPED: Skin: cosmetic, rolled from a fresh `new Rng(Owner, Id)` that nothing else shares.
+
+/// `SummonPet()`
+fn summon_pet(cx: &mut Cx) -> R {
+    OstyCmd::add_pet(cx, MonsterId::Byrdpip)?;
+    Ok(())
+}
+
+hooks! { impl Hooks<RelicRef> for Byrdpip {
+    fn before_combat_start(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        summon_pet(cx)
+    }
+}}
 
 impl RelicBehavior for Byrdpip {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let mut list: Vec<CardUid> = cx.player.deck.iter().copied().filter(|c| cx.card(*c).id == CardId::ByrdonisEgg).collect();
+        if hook::in_progress(cx.g) {
+            for pile in ALL_PILES {
+                list.extend(cx.combat().pile(pile).iter().copied().filter(|c| cx.card(*c).id == CardId::ByrdonisEgg));
+            }
+        }
+        for item in list {
+            transform_to(cx, item, CardId::ByrdSwoop)?;
+        }
+        if hook::in_progress(cx.g) {
+            summon_pet(cx)?;
+        }
+        Ok(())
     }
 }

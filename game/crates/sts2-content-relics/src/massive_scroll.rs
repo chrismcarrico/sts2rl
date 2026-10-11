@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MassiveScroll` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/MassiveScroll.cs`
 //
 // Other overrides: Rarity, IsAllowed, AfterObtained
@@ -39,10 +39,35 @@ use sts2_core::prelude::*;
 
 pub struct MassiveScroll;
 
+// DROPPED: CardChoiceHistoryEntry bookkeeping (run history only).
+
 impl Hooks<RelicRef> for MassiveScroll {}
 
 impl RelicBehavior for MassiveScroll {
-    fn ported(&self) -> bool {
+    /// `runState.Players.Count > 1`: never in single player.
+    fn is_allowed(&self, _g: &Game) -> bool {
         false
+    }
+    /// `RelicModel.IsAllowedAtNeow` is `IsAllowed(player.RunState)`.
+    fn is_allowed_at_neow(&self, g: &Game) -> bool {
+        self.is_allowed(g)
+    }
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        // Multiplayer only (see `is_allowed`); ported literally. With one player the custom pool of
+        // multiplayer-only cards is rejected by `CardFactory.CreateForReward`, as in C#.
+        let own = cx.player.character.def().card_pool.expect("Character.CardPool");
+        let custom: Vec<CardId> = card_pools_members(CardPoolId::ColorlessCardPool)
+            .iter()
+            .chain(card_pools_members(own).iter())
+            .copied()
+            .filter(|c| c.def().mp == MpConstraint::MultiplayerOnly)
+            .collect();
+        let options = CardCreationOptions::custom(custom, CardCreationSource::Other, CardRarityOddsType::RegularEncounter);
+        let options2 = rewards::create_for_reward(cx, 3, &options)?;
+        let chosen = CardSelectCmd::from_choose_a_card_screen(cx, &options2, true)?;
+        if let Some(chosen) = chosen {
+            CardPileCmd::add_to(cx, chosen, PileType::Deck)?;
+        }
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BoomingConch` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/BoomingConch.cs`
 //
 // Hooks overridden in C#: ModifyHandDraw, AfterSideTurnStart
@@ -50,10 +50,27 @@ use sts2_core::prelude::*;
 
 pub struct BoomingConch;
 
-impl Hooks<RelicRef> for BoomingConch {}
-
-impl RelicBehavior for BoomingConch {
-    fn ported(&self) -> bool {
-        false
-    }
+/// `RunState.CurrentRoom?.RoomType == RoomType.Elite` (the current room is the combat room).
+fn in_elite_room(g: &Game) -> bool {
+    combat::room_info(g).room_type == RoomType::Elite
 }
+
+hooks! { impl Hooks<RelicRef> for BoomingConch {
+    fn modify_hand_draw(&self, g: &Game, _me: RelicRef, count: Dec) -> Dec {
+        if g.combat().turn_number > 1 {
+            return count;
+        }
+        if !in_elite_room(g) {
+            return count;
+        }
+        count + Dec::from_i32(g.relic_var(RelicId::BoomingConch, Var::Cards).trunc_i32())
+    }
+    fn after_side_turn_start(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&cx.player_creature()) && cx.combat().turn_number <= 1 && in_elite_room(cx.g) {
+            PlayerCmd::gain_energy(cx, cx.relic_var(RelicId::BoomingConch, Var::Energy))?;
+        }
+        Ok(())
+    }
+}}
+
+impl RelicBehavior for BoomingConch {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `JewelryBox` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/JewelryBox.cs`
 //
 // Other overrides: Rarity, HasUponPickupEffect, AfterObtained
@@ -24,7 +24,9 @@ pub struct JewelryBox;
 impl Hooks<RelicRef> for JewelryBox {}
 
 impl RelicBehavior for JewelryBox {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let card = run::create_card(cx.g, CardId::Apotheosis);
+        CardPileCmd::add_to(cx, card, PileType::Deck)?;
+        Ok(())
     }
 }

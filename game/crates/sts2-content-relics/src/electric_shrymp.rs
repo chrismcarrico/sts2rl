@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ElectricShrymp` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/ElectricShrymp.cs`
 //
 // Other overrides: Rarity, HasUponPickupEffect, AfterObtained
@@ -29,7 +29,11 @@ pub struct ElectricShrymp;
 impl Hooks<RelicRef> for ElectricShrymp {}
 
 impl RelicBehavior for ElectricShrymp {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let list = CardSelectCmd::from_deck_for_enchantment(cx, EnchantmentId::Imbued, None, Prefs::enchant(1))?;
+        for item in list {
+            CardCmd::enchant(cx.g, EnchantmentId::Imbued, item, Dec::ONE);
+        }
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BeautifulBracelet` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/BeautifulBracelet.cs`
 //
 // Other overrides: Rarity, AfterObtained
@@ -36,7 +36,12 @@ pub struct BeautifulBracelet;
 impl Hooks<RelicRef> for BeautifulBracelet {}
 
 impl RelicBehavior for BeautifulBracelet {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let count = cx.relic_var(RelicId::BeautifulBracelet, Var::Cards).trunc_i32();
+        let list = CardSelectCmd::from_deck_for_enchantment(cx, EnchantmentId::Swift, None, Prefs::enchant(count))?;
+        for item in list {
+            CardCmd::enchant(cx.g, EnchantmentId::Swift, item, dec!(3));
+        }
+        Ok(())
     }
 }

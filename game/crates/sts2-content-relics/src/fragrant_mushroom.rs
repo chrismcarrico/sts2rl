@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FragrantMushroom` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/FragrantMushroom.cs`
 //
 // Other overrides: Rarity, HasUponPickupEffect, AfterObtained
@@ -34,7 +34,15 @@ pub struct FragrantMushroom;
 impl Hooks<RelicRef> for FragrantMushroom {}
 
 impl RelicBehavior for FragrantMushroom {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let hp_loss = cx.relic_var(RelicId::FragrantMushroom, Var::HpLoss);
+        CreatureCmd::damage_one(cx, cx.player_creature(), hp_loss, ValueProp::UNBLOCKABLE | ValueProp::UNPOWERED, None, None)?;
+        let mut list: Vec<CardUid> = cx.player.deck.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
+        CardPileCmd::stable_shuffle_cards(cx.g, &mut list, Stream::Niche);
+        let count = cx.relic_var(RelicId::FragrantMushroom, Var::Cards).trunc_i32() as usize;
+        for item in list.into_iter().take(count) {
+            CardCmd::upgrade(cx.g, item);
+        }
+        Ok(())
     }
 }

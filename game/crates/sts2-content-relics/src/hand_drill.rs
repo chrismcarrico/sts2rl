@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `HandDrill` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/HandDrill.cs`
 //
 // Hooks overridden in C#: AfterDamageGiven
@@ -25,10 +25,17 @@ use sts2_core::prelude::*;
 
 pub struct HandDrill;
 
-impl Hooks<RelicRef> for HandDrill {}
-
-impl RelicBehavior for HandDrill {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for HandDrill {
+    fn after_damage_given(&self, cx: &mut Cx, _me: RelicRef, dealer: Option<CreatureId>, result: &DamageResult, _props: ValueProp, target: CreatureId, _card_source: Option<CardUid>) -> R {
+        let owner = cx.player_creature();
+        // `dealer == Owner.Creature || dealer?.PetOwner == Owner`
+        let by_owner = dealer.is_some_and(|d| d == owner || cx.combat().pets.contains(&d));
+        if by_owner && !cx.creature(target).is_player && result.was_block_broken {
+            let vulnerable = cx.relic_var(RelicId::HandDrill, Var::VulnerablePower);
+            PowerCmd::apply(cx, PowerId::VulnerablePower, target, vulnerable, Some(owner), None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for HandDrill {}

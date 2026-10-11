@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MusicBox` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/MusicBox.cs`
 //
 // Hooks overridden in C#: BeforeCardPlayed, AfterCardPlayed, BeforeSideTurnStart, AfterCombatEnd
@@ -89,10 +89,48 @@ use sts2_core::prelude::*;
 
 pub struct MusicBox;
 
-impl Hooks<RelicRef> for MusicBox {}
+/// `_wasUsedThisTurn`
+const WAS_USED_THIS_TURN: usize = 0;
+/// `_cardBeingPlayed`: `CardUid.0 + 1`, 0 = null.
+const CARD_BEING_PLAYED: usize = 1;
 
-impl RelicBehavior for MusicBox {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for MusicBox {
+    fn before_card_played(&self, cx: &mut Cx, me: RelicRef, play: &CardPlay) -> R {
+        let st = cx.relic(me).expect("relic").state;
+        if st[CARD_BEING_PLAYED] != 0 {
+            return Ok(());
+        }
+        if st[WAS_USED_THIS_TURN] != 0 {
+            return Ok(());
+        }
+        if cx.card(play.card).ty() != CardType::Attack {
+            return Ok(());
+        }
+        cx.relic_mut(me).expect("relic").state[CARD_BEING_PLAYED] = play.card.0 as i32 + 1;
+        Ok(())
     }
-}
+    fn after_card_played(&self, cx: &mut Cx, me: RelicRef, play: &CardPlay) -> R {
+        if cx.relic(me).expect("relic").state[CARD_BEING_PLAYED] == play.card.0 as i32 + 1 {
+            let card = card::create_clone(cx.g, play.card);
+            CardCmd::apply_keyword(cx.g, card, Keywords::ETHEREAL);
+            CardPileCmd::add_generated_card_to_combat(cx, card, PileType::Hand, true, CardPilePosition::Bottom)?;
+            let st = &mut cx.relic_mut(me).expect("relic").state;
+            st[WAS_USED_THIS_TURN] = 1;
+            st[CARD_BEING_PLAYED] = 0;
+        }
+        Ok(())
+    }
+    fn before_side_turn_start(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if !participants.contains(&cx.player_creature()) {
+            return Ok(());
+        }
+        cx.relic_mut(me).expect("relic").state[WAS_USED_THIS_TURN] = 0;
+        Ok(())
+    }
+    fn after_combat_end(&self, cx: &mut Cx, me: RelicRef, _room: &RoomInfo) -> R {
+        cx.relic_mut(me).expect("relic").state[WAS_USED_THIS_TURN] = 0;
+        Ok(())
+    }
+}}
+
+impl RelicBehavior for MusicBox {}

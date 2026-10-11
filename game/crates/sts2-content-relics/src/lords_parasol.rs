@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: blocked
 //! `LordsParasol` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/LordsParasol.cs`
 //
 // Hooks overridden in C#: AfterRoomEntered
@@ -103,7 +103,18 @@ use sts2_core::prelude::*;
 
 pub struct LordsParasol;
 
-impl Hooks<RelicRef> for LordsParasol {}
+hooks! { impl Hooks<RelicRef> for LordsParasol {
+    fn after_room_entered(&self, _cx: &mut Cx, _me: RelicRef, room: &RoomInfo) -> R {
+        if room.room_type != RoomType::Shop {
+            return Ok(());
+        }
+        // BLOCKED(core): merchant-purchase-ignore-cost. `PurchaseEverything(inventory)` calls
+        // `OnTryPurchaseWrapper(inventory, ignoreCost: true)` on every character card, colorless card,
+        // relic and potion entry, then on the card-removal entry (`cancelable: false`); `shop::try_purchase`
+        // is private and has no `ignoreCost`.
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for LordsParasol {
     fn ported(&self) -> bool {

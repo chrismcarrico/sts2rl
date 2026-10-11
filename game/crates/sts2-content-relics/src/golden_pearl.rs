@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `GoldenPearl` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/GoldenPearl.cs`
 //
 // Other overrides: Rarity, HasUponPickupEffect, AfterObtained
@@ -23,7 +23,7 @@ pub struct GoldenPearl;
 impl Hooks<RelicRef> for GoldenPearl {}
 
 impl RelicBehavior for GoldenPearl {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        PlayerCmd::gain_gold(cx, cx.relic_var(RelicId::GoldenPearl, Var::Gold))
     }
 }

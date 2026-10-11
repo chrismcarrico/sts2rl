@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FakeMango` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/FakeMango.cs`
 //
 // Other overrides: Rarity, HasUponPickupEffect, MerchantCost, AfterObtained
@@ -24,7 +24,8 @@ pub struct FakeMango;
 impl Hooks<RelicRef> for FakeMango {}
 
 impl RelicBehavior for FakeMango {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let max_hp = cx.relic_var(RelicId::FakeMango, Var::MaxHp);
+        CreatureCmd::gain_max_hp(cx, cx.player_creature(), max_hp)
     }
 }

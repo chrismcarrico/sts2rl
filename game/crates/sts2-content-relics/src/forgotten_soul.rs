@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ForgottenSoul` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/ForgottenSoul.cs`
 //
 // Hooks overridden in C#: AfterCardExhausted
@@ -29,10 +29,16 @@ use sts2_core::prelude::*;
 
 pub struct ForgottenSoul;
 
-impl Hooks<RelicRef> for ForgottenSoul {}
-
-impl RelicBehavior for ForgottenSoul {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for ForgottenSoul {
+    fn after_card_exhausted(&self, cx: &mut Cx, _me: RelicRef, _card: CardUid, _caused_by_ethereal: bool) -> R {
+        let enemies = cx.hittable_enemies();
+        let creature = cx.rng(Stream::CombatTargets).next_item(&enemies);
+        if let Some(creature) = creature {
+            let damage = cx.relic_var(RelicId::ForgottenSoul, Var::Damage);
+            CreatureCmd::damage_one(cx, creature, damage, ValueProp::UNPOWERED, Some(cx.player_creature()), None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for ForgottenSoul {}

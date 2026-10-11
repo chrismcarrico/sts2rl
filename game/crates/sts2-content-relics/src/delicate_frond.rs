@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DelicateFrond` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/DelicateFrond.cs`
 //
 // Hooks overridden in C#: BeforeCombatStart
@@ -27,10 +27,17 @@ use sts2_core::prelude::*;
 
 pub struct DelicateFrond;
 
-impl Hooks<RelicRef> for DelicateFrond {}
-
-impl RelicBehavior for DelicateFrond {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for DelicateFrond {
+    fn before_combat_start(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        while PotionCmd::has_open_potion_slots(cx.g) {
+            let potion = run::with_rng(cx.g, RngSel::Run(Stream::CombatPotionGeneration), |g, r| relic_bag::create_random_potion_out_of_combat(g, r, &[]));
+            let potion = potion.expect("CreateRandomPotionOutOfCombat");
+            if !PotionCmd::try_to_procure(cx, potion)? {
+                break;
+            }
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for DelicateFrond {}

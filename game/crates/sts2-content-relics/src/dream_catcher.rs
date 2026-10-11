@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DreamCatcher` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/DreamCatcher.cs`
 //
 // Hooks overridden in C#: TryModifyRestSiteHealRewards, ModifyExtraRestSiteHealText
@@ -41,10 +41,14 @@ use sts2_core::prelude::*;
 
 pub struct DreamCatcher;
 
-impl Hooks<RelicRef> for DreamCatcher {}
+// DROPPED(ModifyExtraRestSiteHealText): UI text.
 
-impl RelicBehavior for DreamCatcher {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for DreamCatcher {
+    fn try_modify_rest_site_heal_rewards(&self, cx: &mut Cx, _me: RelicRef, rewards: &mut Vec<Reward>, _is_mimicked: bool, modified: &mut bool) -> R {
+        rewards.push(Reward::cards(CardCreationOptions::for_room(cx.g, RoomType::Monster), 3));
+        *modified = true;
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for DreamCatcher {}

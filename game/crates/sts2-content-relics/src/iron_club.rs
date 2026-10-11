@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `IronClub` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/IronClub.cs`
 //
 // Hooks overridden in C#: AfterCardPlayed
@@ -91,10 +91,25 @@ use sts2_core::prelude::*;
 
 pub struct IronClub;
 
-impl Hooks<RelicRef> for IronClub {}
+/// `CardsPlayed` (`[SavedProperty]`)
+pub const CARDS_PLAYED: usize = 0;
+
+// DROPPED: IsActivating / DoActivateVisuals: display only.
+
+hooks! { impl Hooks<RelicRef> for IronClub {
+    fn after_card_played(&self, cx: &mut Cx, me: RelicRef, _play: &CardPlay) -> R {
+        cx.relic_mut(me).expect("relic").state[CARDS_PLAYED] += 1;
+        let played = cx.relic(me).expect("relic").state[CARDS_PLAYED];
+        let cards = cx.relic_var(RelicId::IronClub, Var::Cards).trunc_i32();
+        if hook::in_progress(cx.g) && played % cards == 0 {
+            CardPileCmd::draw(cx, Dec::ONE, false)?;
+        }
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for IronClub {
-    fn ported(&self) -> bool {
-        false
+    fn display_amount(&self, g: &Game, me: RelicRef) -> Option<i32> {
+        Some(g.relic(me)?.state[CARDS_PLAYED] % g.relic_var(RelicId::IronClub, Var::Cards).trunc_i32())
     }
 }

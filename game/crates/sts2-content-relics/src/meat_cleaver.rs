@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MeatCleaver` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/MeatCleaver.cs`
 //
 // Hooks overridden in C#: TryModifyRestSiteOptions
@@ -25,10 +25,12 @@ use sts2_core::prelude::*;
 
 pub struct MeatCleaver;
 
-impl Hooks<RelicRef> for MeatCleaver {}
-
-impl RelicBehavior for MeatCleaver {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for MeatCleaver {
+    fn try_modify_rest_site_options(&self, _cx: &mut Cx, _me: RelicRef, options: &mut Vec<RestOption>, modified: &mut bool) -> R {
+        options.push(RestOption::Cook);
+        *modified = true;
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for MeatCleaver {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Crossbow` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Crossbow.cs`
 //
 // Hooks overridden in C#: AfterSideTurnStart
@@ -36,10 +36,22 @@ use sts2_core::prelude::*;
 
 pub struct Crossbow;
 
-impl Hooks<RelicRef> for Crossbow {}
-
-impl RelicBehavior for Crossbow {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for Crossbow {
+    fn after_side_turn_start(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if !participants.contains(&cx.player_creature()) {
+            return Ok(());
+        }
+        let attacks: Vec<CardId> = CardFactory::character_cards(cx.g).into_iter().filter(|c| c.def().ty == CardType::Attack).collect();
+        if attacks.is_empty() {
+            return Ok(());
+        }
+        let list = CardFactory::get_distinct_for_combat(cx.g, &attacks, 1, Stream::CombatCardGeneration);
+        for &item in &list {
+            cx.card_mut(item).set_to_free_this_turn();
+        }
+        CardPileCmd::add_generated_cards_to_combat(cx, &list, PileType::Hand, true, CardPilePosition::Bottom)?;
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for Crossbow {}

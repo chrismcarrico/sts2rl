@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `JeweledMask` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/JeweledMask.cs`
 //
 // Hooks overridden in C#: BeforeHandDraw
@@ -30,10 +30,18 @@ use sts2_core::prelude::*;
 
 pub struct JeweledMask;
 
-impl Hooks<RelicRef> for JeweledMask {}
-
-impl RelicBehavior for JeweledMask {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for JeweledMask {
+    fn before_hand_draw(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        if cx.combat().turn_number <= 1 {
+            let list: Vec<CardUid> = cx.combat().draw.iter().copied().filter(|c| cx.card(*c).ty() == CardType::Power).collect();
+            if !list.is_empty() {
+                let card = cx.rng(Stream::CombatCardSelection).next_item(&list).expect("non-empty");
+                cx.card_mut(card).set_to_free_this_turn();
+                CardPileCmd::add_to(cx, card, PileType::Hand)?;
+            }
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for JeweledMask {}

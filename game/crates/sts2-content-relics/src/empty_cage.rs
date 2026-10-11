@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `EmptyCage` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/EmptyCage.cs`
 //
 // Other overrides: Rarity, HasUponPickupEffect, AfterObtained
@@ -26,7 +26,12 @@ pub struct EmptyCage;
 impl Hooks<RelicRef> for EmptyCage {}
 
 impl RelicBehavior for EmptyCage {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let count = cx.relic_var(RelicId::EmptyCage, Var::Cards).trunc_i32();
+        let list = CardSelectCmd::from_deck_for_removal(cx, Prefs::remove(count), None)?;
+        for item in list {
+            CardPileCmd::remove_from_deck(cx, &[item])?;
+        }
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FakeSneckoEye` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/FakeSneckoEye.cs`
 //
 // Hooks overridden in C#: BeforeCombatStart
@@ -52,10 +52,26 @@ use sts2_core::prelude::*;
 
 pub struct FakeSneckoEye;
 
-impl Hooks<RelicRef> for FakeSneckoEye {}
+// DROPPED: SetTestEnergyCostOverride / ApplyTestEnergyCostOverrideToPower: TestMode only (`_testEnergyCostOverride` stays -1).
+
+/// `ApplyPower()`
+fn apply_power(cx: &mut Cx) -> R {
+    let owner = cx.player_creature();
+    PowerCmd::apply(cx, PowerId::ConfusedPower, owner, Dec::ONE, Some(owner), None)?;
+    Ok(())
+}
+
+hooks! { impl Hooks<RelicRef> for FakeSneckoEye {
+    fn before_combat_start(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        apply_power(cx)
+    }
+}}
 
 impl RelicBehavior for FakeSneckoEye {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        if hook::in_progress(cx.g) {
+            apply_power(cx)?;
+        }
+        Ok(())
     }
 }

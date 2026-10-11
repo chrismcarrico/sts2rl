@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BingBong` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/BingBong.cs`
 //
 // Hooks overridden in C#: AfterCardChangedPiles
@@ -39,10 +39,18 @@ use sts2_core::prelude::*;
 
 pub struct BingBong;
 
-impl Hooks<RelicRef> for BingBong {}
+// DROPPED: `_cardsToSkip`. The copy is added with `clonedBy: this`, so the nested hook call stops at
+// `clonedBy == null` before `CardsToSkip.Remove(card)` is evaluated; the set is written but never
+// affects behaviour.
 
-impl RelicBehavior for BingBong {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for BingBong {
+    fn after_card_changed_piles(&self, cx: &mut Cx, me: RelicRef, card: CardUid, _old_pile: PileType, cloned_by: Option<ModelRef>) -> R {
+        if cx.card(card).pile == PileType::Deck && cloned_by.is_none() {
+            let copy = run::clone_card(cx.g, card);
+            CardPileCmd::add(cx, copy, PileType::Deck, CardPilePosition::Bottom, Some(ModelRef::Relic(me)))?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for BingBong {}
