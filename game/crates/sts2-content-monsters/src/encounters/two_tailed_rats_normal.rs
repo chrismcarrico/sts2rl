@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TwoTailedRatsNormal` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/TwoTailedRatsNormal.cs`
 //
 // Other overrides: HasScene, Slots, RoomType, AllPossibleMonsters, GetCameraScaling, GetCameraOffset, GenerateMonsters
@@ -38,13 +38,19 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::monsters::two_tailed_rat;
+
 pub struct TwoTailedRatsNormal;
 
 impl EncounterBehavior for TwoTailedRatsNormal {
-    fn ported(&self) -> bool {
-        false
-    }
-    fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+    fn generate_monsters(&self, _g: &Game, rng: &mut Rng) -> Vec<Spawn> {
+        let slots = EncounterId::TwoTailedRatsNormal.def().slots;
+        let num = rng.next_int(3);
+        // The monster's slot stores `StarterMoveIndex + 1` (0 is the C# default of -1).
+        vec![
+            Spawn::at(MonsterId::TwoTailedRat, slots[2]).with(two_tailed_rat::STARTER_MOVE_INDEX_PLUS_ONE, num + 1),
+            Spawn::at(MonsterId::TwoTailedRat, slots[3]).with(two_tailed_rat::STARTER_MOVE_INDEX_PLUS_ONE, (num + 1) % 3 + 1),
+            Spawn::at(MonsterId::TwoTailedRat, slots[4]).with(two_tailed_rat::STARTER_MOVE_INDEX_PLUS_ONE, (num + 2) % 3 + 1),
+        ]
     }
 }

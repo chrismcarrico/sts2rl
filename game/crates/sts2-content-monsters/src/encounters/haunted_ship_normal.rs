@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `HauntedShipNormal` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/HauntedShipNormal.cs`
 //
 // Other overrides: RoomType, AllPossibleMonsters, GenerateMonsters
@@ -20,10 +20,7 @@ use sts2_core::prelude::*;
 pub struct HauntedShipNormal;
 
 impl EncounterBehavior for HauntedShipNormal {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::new(MonsterId::HauntedShip)]
     }
 }

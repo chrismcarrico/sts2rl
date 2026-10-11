@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SkittishPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/SkittishPower.cs`
 //
 // Hooks overridden in C#: AfterAttack, AfterSideTurnEnd
@@ -70,10 +70,31 @@ use sts2_core::prelude::*;
 
 pub struct SkittishPower;
 
-impl Hooks<PowerRef> for SkittishPower {}
+/// `Data.hasGainedBlockThisTurn`
+const HAS_GAINED_BLOCK_THIS_TURN: usize = 0;
 
-impl PowerBehavior for SkittishPower {
-    fn ported(&self) -> bool {
-        false
+// DROPPED: GetScaledAmountForMultiplayer: multiplayer only (factor 1 with one player).
+hooks! { impl Hooks<PowerRef> for SkittishPower {
+    fn after_attack(&self, cx: &mut Cx, me: PowerRef, command: &DamageCmd::AttackCommand) -> R {
+        if cx.power(me).data[HAS_GAINED_BLOCK_THIS_TURN] == 0 && command.damage_props.contains(ValueProp::MOVE) && matches!(command.model_source, Some(ModelRef::Card(_))) {
+            let damage_result = command.all_results().find(|r| r.receiver == me.owner);
+            if let Some(r) = damage_result {
+                if r.unblocked_damage != 0 {
+                    cx.power_mut(me).data[HAS_GAINED_BLOCK_THIS_TURN] = 1;
+                    let amount = Dec::from_i32(cx.power(me).amount);
+                    CreatureCmd::gain_block(cx, me.owner, amount, ValueProp::UNPOWERED, None)?;
+                }
+            }
+        }
+        Ok(())
     }
-}
+
+    fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, side: CombatSide, _participants: &[CreatureId]) -> R {
+        if side != cx.creature(me.owner).side {
+            cx.power_mut(me).data[HAS_GAINED_BLOCK_THIS_TURN] = 0;
+        }
+        Ok(())
+    }
+}}
+
+impl PowerBehavior for SkittishPower {}

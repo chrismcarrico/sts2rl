@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SneakyGremlin` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/SneakyGremlin.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, AttackSfx, DeathSfx, GenerateMoveStateMachine, GenerateAnimator
@@ -79,13 +79,31 @@ use sts2_core::prelude::*;
 
 pub struct SneakyGremlin;
 
+/// `_isAwake` (only the animator reads it).
+const IS_AWAKE: usize = 0;
+
+const TACKLE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 10, 9);
+
 impl Hooks<CreatureId> for SneakyGremlin {}
 
 impl MonsterBehavior for SneakyGremlin {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let spawned = b.mv("SPAWNED_MOVE", spawned_move, vec![Intent::Stun]);
+            let tackle = b.mv("TACKLE_MOVE", tackle_move, vec![Intent::SingleAttack(TACKLE_DAMAGE.into())]);
+            b.follow(spawned, tackle);
+            b.follow(tackle, tackle);
+            b.initial(spawned);
+        })
     }
+}
+
+fn spawned_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    cx.monster_mut(me).state[IS_AWAKE] = 1;
+    Ok(())
+}
+
+fn tackle_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(cx.asc(TACKLE_DAMAGE))).from_monster(me).execute(cx)?;
+    Ok(())
 }

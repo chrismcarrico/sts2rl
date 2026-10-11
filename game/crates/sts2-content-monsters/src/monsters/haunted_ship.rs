@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `HauntedShip` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/HauntedShip.cs`
 //
 // Other overrides: HasPhobiaSpineSkin, MinInitialHp, MaxInitialHp, TakeDamageSfxType, GenerateMoveStateMachine, GenerateAnimator
@@ -85,13 +85,39 @@ use sts2_core::prelude::*;
 
 pub struct HauntedShip;
 
+const HAUNT_DAZED: i32 = 5;
+const SWIPE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 14, 13);
+const STOMP_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 5, 4);
+const STOMP_REPEAT: i32 = 3;
+
 impl Hooks<CreatureId> for HauntedShip {}
 
 impl MonsterBehavior for HauntedShip {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let swipe = b.mv("SWIPE_MOVE", swipe_move, vec![Intent::SingleAttack(SWIPE_DAMAGE.into())]);
+            let stomp = b.mv("STOMP_MOVE", stomp_move, vec![Intent::MultiAttack(STOMP_DAMAGE.into(), STOMP_REPEAT.into())]);
+            let haunt = b.mv("HAUNT_MOVE", haunt_move, vec![Intent::Debuff, Intent::Status(HAUNT_DAZED)]);
+            b.follow(haunt, swipe);
+            b.follow(swipe, stomp);
+            b.follow(stomp, swipe);
+            b.initial(haunt);
+        })
     }
+}
+
+fn swipe_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(cx.asc(SWIPE_DAMAGE))).from_monster(me).execute(cx)?;
+    Ok(())
+}
+
+fn stomp_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(cx.asc(STOMP_DAMAGE))).with_hit_count(STOMP_REPEAT).from_monster(me).execute(cx)?;
+    Ok(())
+}
+
+fn haunt_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    PowerCmd::apply_all(cx, PowerId::WeakPower, targets, dec!(3), Some(me), None)?;
+    CardPileCmd::add_to_combat_and_preview(cx, CardId::Dazed, PileType::Discard, HAUNT_DAZED, false, CardPilePosition::Bottom)?;
+    Ok(())
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SoulFysh` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/SoulFysh.cs`
 //
 // Hooks overridden in C#: AfterDeath, AfterCardChangedPilesLate
@@ -201,13 +201,72 @@ use sts2_core::prelude::*;
 
 pub struct SoulFysh;
 
+/// `_isInvisible` (only the animator reads it).
+const IS_INVISIBLE: usize = 0;
+
+const DE_GAS_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 17, 16);
+const SCREAM_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 15, 13);
+const GAZE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 8, 7);
+const BECKON_MOVE_AMOUNT: i32 = 2;
+const GAZE_MOVE_AMOUNT: i32 = 1;
+const SCREAM_MOVE_AMOUNT: i32 = 3;
+
+// DROPPED(AfterDeath): music parameter only.
+// DROPPED(AfterCardChangedPilesLate): music parameter only.
 impl Hooks<CreatureId> for SoulFysh {}
 
 impl MonsterBehavior for SoulFysh {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let beckon = b.mv("BECKON_MOVE", beckon_move, vec![Intent::Status(BECKON_MOVE_AMOUNT)]);
+            let de_gas = b.mv("DE_GAS_MOVE", de_gas_move, vec![Intent::SingleAttack(DE_GAS_DAMAGE.into())]);
+            let gaze = b.mv("GAZE_MOVE", gaze_move, vec![Intent::SingleAttack(GAZE_DAMAGE.into()), Intent::Status(GAZE_MOVE_AMOUNT)]);
+            let fade = b.mv("FADE_MOVE", fade_move, vec![Intent::Buff]);
+            let scream = b.mv("SCREAM_MOVE", scream_move, vec![Intent::SingleAttack(SCREAM_DAMAGE.into()), Intent::Debuff]);
+            b.follow(beckon, de_gas);
+            b.follow(de_gas, gaze);
+            b.follow(gaze, fade);
+            b.follow(fade, scream);
+            b.follow(scream, beckon);
+            b.initial(beckon);
+        })
     }
+}
+
+fn beckon_move(cx: &mut Cx, _me: CreatureId, targets: &[CreatureId]) -> R {
+    for _target in targets {
+        // One Beckon at a random spot of the draw pile, one into the discard pile (creator: null).
+        let card = combat::create_card(cx.g, CardId::Beckon);
+        CardPileCmd::add_generated_card_to_combat(cx, card, PileType::Draw, false, CardPilePosition::Random)?;
+        let card2 = combat::create_card(cx.g, CardId::Beckon);
+        CardPileCmd::add_generated_card_to_combat(cx, card2, PileType::Discard, false, CardPilePosition::Bottom)?;
+    }
+    Ok(())
+}
+
+fn gaze_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(cx.asc(GAZE_DAMAGE))).from_monster(me).execute(cx)?;
+    for _target in targets {
+        let card = combat::create_card(cx.g, CardId::Beckon);
+        CardPileCmd::add_generated_card_to_combat(cx, card, PileType::Discard, false, CardPilePosition::Bottom)?;
+    }
+    Ok(())
+}
+
+fn de_gas_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(cx.asc(DE_GAS_DAMAGE))).from_monster(me).execute(cx)?;
+    Ok(())
+}
+
+fn scream_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    cx.monster_mut(me).state[IS_INVISIBLE] = 0;
+    DamageCmd::attack(Dec::from_i32(cx.asc(SCREAM_DAMAGE))).from_monster(me).execute(cx)?;
+    PowerCmd::apply_all(cx, PowerId::VulnerablePower, targets, Dec::from_i32(SCREAM_MOVE_AMOUNT), Some(me), None)?;
+    Ok(())
+}
+
+fn fade_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    cx.monster_mut(me).state[IS_INVISIBLE] = 1;
+    PowerCmd::apply(cx, PowerId::IntangiblePower, me, dec!(2), Some(me), None)?;
+    Ok(())
 }

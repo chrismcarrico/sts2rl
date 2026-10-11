@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TerrorEel` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/TerrorEel.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, AfterAddedToRoom, GenerateMoveStateMachine, GenerateAnimator, ShouldShowMoveInBestiary
@@ -116,13 +116,53 @@ use sts2_core::prelude::*;
 
 pub struct TerrorEel;
 
+/// `TerrorState.StateId`: the move `ShriekPower` stuns the eel into.
+pub const TERROR_MOVE: &str = "TERROR_MOVE";
+
+const SHRIEK_AMOUNT: AscValue = AscValue::new(Ascension::ToughEnemies, 75, 70);
+const CRASH_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 18, 16);
+const THRASH_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 4, 3);
+const THRASH_REPEAT: i32 = 3;
+
 impl Hooks<CreatureId> for TerrorEel {}
 
 impl MonsterBehavior for TerrorEel {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let crash = b.mv("CRASH_MOVE", crash_move, vec![Intent::SingleAttack(CRASH_DAMAGE.into())]);
+            let thrash = b.mv("THRASH_MOVE", thrash_move, vec![Intent::MultiAttack(THRASH_DAMAGE.into(), THRASH_REPEAT.into()), Intent::Buff]);
+            let stun = b.mv("STUN_MOVE", stun_move, vec![Intent::Stun]);
+            let terror = b.mv(TERROR_MOVE, terror_move, vec![Intent::Debuff]);
+            b.follow(crash, thrash);
+            b.follow(thrash, crash);
+            b.follow(stun, terror);
+            b.follow(terror, crash);
+            b.initial(crash);
+        })
     }
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        PowerCmd::apply(cx, PowerId::ShriekPower, me, Dec::from_i32(cx.asc(SHRIEK_AMOUNT)), Some(me), None)?;
+        Ok(())
+    }
+}
+
+fn crash_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(cx.asc(CRASH_DAMAGE))).from_monster(me).execute(cx)?;
+    Ok(())
+}
+
+fn thrash_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(cx.asc(THRASH_DAMAGE))).with_hit_count(THRASH_REPEAT).from_monster(me).execute(cx)?;
+    PowerCmd::apply(cx, PowerId::VigorPower, me, dec!(6), Some(me), None)?;
+    Ok(())
+}
+
+fn stun_move(_cx: &mut Cx, _me: CreatureId, _targets: &[CreatureId]) -> R {
+    Ok(())
+}
+
+fn terror_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    PowerCmd::apply_all(cx, PowerId::VulnerablePower, targets, dec!(99), Some(me), None)?;
+    Ok(())
 }

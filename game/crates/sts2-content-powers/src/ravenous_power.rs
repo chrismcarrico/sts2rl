@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `RavenousPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/RavenousPower.cs`
 //
 // Hooks overridden in C#: AfterDeath
@@ -39,10 +39,29 @@ use sts2_core::prelude::*;
 
 pub struct RavenousPower;
 
-impl Hooks<PowerRef> for RavenousPower {}
+/// `CorpseSlug.IsRavenous` (the slug's `IS_RAVENOUS` slot; only its animator reads it).
+const SLUG_IS_RAVENOUS: usize = 2;
 
-impl PowerBehavior for RavenousPower {
-    fn ported(&self) -> bool {
-        false
+/// Name under which `StunnedMove` is registered (see `helpers_monsters_underdocks::register`).
+pub const STUNNED_MOVE: &str = "RavenousPower.StunnedMove";
+
+hooks! { impl Hooks<PowerRef> for RavenousPower {
+    fn after_death(&self, cx: &mut Cx, me: PowerRef, creature: CreatureId, was_removal_prevented: bool) -> R {
+        if !was_removal_prevented && creature != me.owner && cx.creature(creature).side == cx.creature(me.owner).side && !cx.is_dead(me.owner) {
+            cx.monster_mut(me.owner).state[SLUG_IS_RAVENOUS] = 1;
+            // `CreatureCmd.Stun(Owner, StunnedMove)`
+            monster::stun_internal_with(cx.g, me.owner, Some(STUNNED_MOVE), None);
+            let amount = Dec::from_i32(cx.power(me).amount);
+            PowerCmd::apply(cx, PowerId::StrengthPower, me.owner, amount, Some(me.owner), None)?;
+        }
+        Ok(())
     }
+}}
+
+impl PowerBehavior for RavenousPower {}
+
+/// `StunnedMove(targets)`; `me` is the power's owner.
+pub fn stunned_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    cx.monster_mut(me).state[SLUG_IS_RAVENOUS] = 0;
+    Ok(())
 }

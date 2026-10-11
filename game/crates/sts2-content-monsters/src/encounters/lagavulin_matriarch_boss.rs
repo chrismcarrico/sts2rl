@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `LagavulinMatriarchBoss` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/LagavulinMatriarchBoss.cs`
 //
 // Other overrides: RoomType, HasCustomBackground, BossNodePath, BossNodeSpineResource, AllPossibleMonsters, GetCameraScaling, GenerateMonsters
@@ -27,10 +27,7 @@ use sts2_core::prelude::*;
 pub struct LagavulinMatriarchBoss;
 
 impl EncounterBehavior for LagavulinMatriarchBoss {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::new(MonsterId::LagavulinMatriarch)]
     }
 }

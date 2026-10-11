@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `AsleepPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/AsleepPower.cs`
 //
 // Hooks overridden in C#: AfterDamageReceived, BeforeSideTurnEndVeryEarly, AfterSideTurnEnd
@@ -51,10 +51,45 @@ use sts2_core::prelude::*;
 
 pub struct AsleepPower;
 
-impl Hooks<PowerRef> for AsleepPower {}
+/// `LagavulinMatriarch.IsAwake` (the Matriarch's `IS_AWAKE` slot).
+const MATRIARCH_IS_AWAKE: usize = 0;
 
-impl PowerBehavior for AsleepPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for AsleepPower {
+    fn after_damage_received(&self, cx: &mut Cx, me: PowerRef, target: CreatureId, result: &DamageResult, _props: ValueProp, _dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
+        if target == me.owner && result.unblocked_damage != 0 {
+            if let Some(plating) = cx.get_power(me.owner, PowerId::PlatingPower) {
+                PowerCmd::remove(cx, plating)?;
+            }
+            // `monster.IsAwake = true`
+            cx.monster_mut(me.owner).state[MATRIARCH_IS_AWAKE] = 1;
+            // `CreatureCmd.Stun(Owner, monster.WakeUpMove, "SLASH_MOVE")`
+            monster::stun_internal_with(cx.g, me.owner, Some("LagavulinMatriarch.WakeUpMove"), Some("SLASH_MOVE"));
+            PowerCmd::remove(cx, me)?;
+        }
+        Ok(())
     }
-}
+
+    fn before_side_turn_end_very_early(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) && cx.power(me).amount <= 1 {
+            if let Some(plating) = cx.get_power(me.owner, PowerId::PlatingPower) {
+                PowerCmd::remove(cx, plating)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) {
+            PowerCmd::decrement(cx, me)?;
+            if cx.power(me).amount <= 0 {
+                // `lagavulinMatriarch.WakeUpMove(Array.Empty<Creature>())`: besides SFX/animation it only sets IsAwake.
+                if cx.monster(me.owner).state[MATRIARCH_IS_AWAKE] == 0 {
+                    cx.monster_mut(me.owner).state[MATRIARCH_IS_AWAKE] = 1;
+                }
+            }
+        }
+        Ok(())
+    }
+}}
+
+impl PowerBehavior for AsleepPower {}

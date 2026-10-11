@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ThieveryPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/ThieveryPower.cs`
 //
 // Other overrides: Type, StackType, InstanceType
@@ -26,10 +26,12 @@ use sts2_core::prelude::*;
 
 pub struct ThieveryPower;
 
+/// `DynamicVars.Gold.BaseValue` kept as a delta over the canonical `GoldVar(0)`: the gold this instance has stolen.
+pub const GOLD: usize = 0;
+
+// `Steal()` is a public method called only by `GremlinMerc`'s moves; content crates cannot call each
+// other, so its body lives next to its caller (`gremlin_merc.rs`, `steal`) and writes the slot above.
+// `Target` is `PowerInst::target`.
 impl Hooks<PowerRef> for ThieveryPower {}
 
-impl PowerBehavior for ThieveryPower {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+impl PowerBehavior for ThieveryPower {}

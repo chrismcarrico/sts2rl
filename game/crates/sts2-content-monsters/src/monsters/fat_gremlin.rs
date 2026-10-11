@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FatGremlin` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/FatGremlin.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, DeathSfx, GenerateMoveStateMachine, GenerateAnimator
@@ -82,13 +82,29 @@ use sts2_core::prelude::*;
 
 pub struct FatGremlin;
 
+/// `_isAwake` (only the animator reads it).
+const IS_AWAKE: usize = 0;
+
 impl Hooks<CreatureId> for FatGremlin {}
 
 impl MonsterBehavior for FatGremlin {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let spawned = b.mv("SPAWNED_MOVE", spawned_move, vec![Intent::Stun]);
+            let flee = b.mv("FLEE_MOVE", flee_move, vec![Intent::Escape]);
+            b.follow(spawned, flee);
+            b.follow(flee, flee);
+            b.initial(spawned);
+        })
     }
+}
+
+fn spawned_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    cx.monster_mut(me).state[IS_AWAKE] = 1;
+    Ok(())
+}
+
+fn flee_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    CreatureCmd::escape(cx, me)?;
+    Ok(())
 }

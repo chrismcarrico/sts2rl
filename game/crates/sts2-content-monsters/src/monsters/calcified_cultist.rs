@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CalcifiedCultist` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/CalcifiedCultist.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, ExtraDeathVfxPadding, DeathSfx, AttackSfx, SetupSkins, GenerateMoveStateMachine, GenerateAnimator
@@ -92,13 +92,31 @@ use sts2_core::prelude::*;
 
 pub struct CalcifiedCultist;
 
+const DARK_STRIKE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 11, 9);
+const INCANTATION_AMOUNT: i32 = 2;
+
+// DROPPED: _attackSfxStrength / PlayAttackSfx (BeforeDamage callback): only feeds an SFX parameter.
+
 impl Hooks<CreatureId> for CalcifiedCultist {}
 
 impl MonsterBehavior for CalcifiedCultist {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let incantation = b.mv("INCANTATION_MOVE", incantation_move, vec![Intent::Buff]);
+            let dark_strike = b.mv("DARK_STRIKE_MOVE", dark_strike_move, vec![Intent::SingleAttack(DARK_STRIKE_DAMAGE.into())]);
+            b.follow(incantation, dark_strike);
+            b.follow(dark_strike, dark_strike);
+            b.initial(incantation);
+        })
     }
+}
+
+fn incantation_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    PowerCmd::apply(cx, PowerId::RitualPower, me, Dec::from_i32(INCANTATION_AMOUNT), Some(me), None)?;
+    Ok(())
+}
+
+fn dark_strike_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(cx.asc(DARK_STRIKE_DAMAGE))).from_monster(me).execute(cx)?;
+    Ok(())
 }

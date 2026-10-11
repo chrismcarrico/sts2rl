@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `GremlinMerc` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/GremlinMerc.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, HasDeathSfx, TakeDamageSfxType, AfterAddedToRoom, GenerateMoveStateMachine, GenerateAnimator
@@ -117,13 +117,79 @@ use sts2_core::prelude::*;
 
 pub struct GremlinMerc;
 
+const GIMME_DAMAGE: AscValue = AscValue::new(Ascension::ToughEnemies, 8, 7);
+const GIMME_REPEAT: i32 = 2;
+const DOUBLE_SMASH_DAMAGE: AscValue = AscValue::new(Ascension::ToughEnemies, 7, 6);
+const DOUBLE_SMASH_REPEAT: i32 = 2;
+const HEHE_DAMAGE: AscValue = AscValue::new(Ascension::ToughEnemies, 9, 8);
+
+/// `ThieveryPower.DynamicVars.Gold.BaseValue` as a delta over the canonical 0 (`ThieveryPower`'s data slot).
+const THIEVERY_GOLD: usize = 0;
+
+// DROPPED: _hasSpoken: only gates the one-time banter line.
+
 impl Hooks<CreatureId> for GremlinMerc {}
 
 impl MonsterBehavior for GremlinMerc {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let gimme = b.mv("GIMME_MOVE", gimme_move, vec![Intent::MultiAttack(GIMME_DAMAGE.into(), GIMME_REPEAT.into())]);
+            let double_smash =
+                b.mv("DOUBLE_SMASH_MOVE", double_smash_move, vec![Intent::MultiAttack(DOUBLE_SMASH_DAMAGE.into(), DOUBLE_SMASH_REPEAT.into()), Intent::Debuff]);
+            let hehe = b.mv("HEHE_MOVE", hehe_move, vec![Intent::SingleAttack(HEHE_DAMAGE.into()), Intent::Buff]);
+            b.follow(gimme, double_smash);
+            b.follow(double_smash, hehe);
+            b.follow(hehe, gimme);
+            b.initial(gimme);
+        })
     }
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        PowerCmd::apply(cx, PowerId::SurprisePower, me, dec!(1), Some(me), None)?;
+        for player in cx.player_creatures() {
+            let thievery = PowerCmd::new_instance(cx.g, PowerId::ThieveryPower, me);
+            cx.power_mut(thievery).target = Some(player);
+            PowerCmd::apply_instance(cx, thievery, me, dec!(20), Some(me), None)?;
+        }
+        Ok(())
+    }
+}
+
+/// `ThieveryPower.Steal()` (a public method of the power, called only from here).
+fn steal(cx: &mut Cx, power: PowerRef) -> R {
+    let Some(target) = cx.power(power).target else { return Ok(()) };
+    if !cx.is_dead(target) && cx.g.player.gold > 0 {
+        let amount = cx.power(power).amount.min(cx.g.player.gold);
+        // GoldLossType.Stolen only changes which run-history counter is bumped.
+        PlayerCmd::lose_gold(cx, Dec::from_i32(amount))?;
+        cx.power_mut(power).data[THIEVERY_GOLD] += amount;
+    }
+    Ok(())
+}
+
+fn steal_all(cx: &mut Cx, me: CreatureId) -> R {
+    for power in cx.get_power_instances(me, PowerId::ThieveryPower) {
+        steal(cx, power)?;
+    }
+    Ok(())
+}
+
+fn gimme_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(cx.asc(GIMME_DAMAGE))).with_hit_count(GIMME_REPEAT).from_monster(me).execute(cx)?;
+    steal_all(cx, me)?;
+    Ok(())
+}
+
+fn double_smash_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(cx.asc(DOUBLE_SMASH_DAMAGE))).with_hit_count(DOUBLE_SMASH_REPEAT).from_monster(me).execute(cx)?;
+    steal_all(cx, me)?;
+    PowerCmd::apply_all(cx, PowerId::WeakPower, targets, dec!(2), Some(me), None)?;
+    Ok(())
+}
+
+fn hehe_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(cx.asc(HEHE_DAMAGE))).from_monster(me).execute(cx)?;
+    steal_all(cx, me)?;
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, dec!(2), Some(me), None)?;
+    Ok(())
 }

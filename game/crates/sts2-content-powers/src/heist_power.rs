@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `HeistPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/HeistPower.cs`
 //
 // Hooks overridden in C#: BeforeDeath
@@ -30,10 +30,20 @@ use sts2_core::prelude::*;
 
 pub struct HeistPower;
 
-impl Hooks<PowerRef> for HeistPower {}
-
-impl PowerBehavior for HeistPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for HeistPower {
+    fn before_death(&self, cx: &mut Cx, me: PowerRef, creature: CreatureId) -> R {
+        if me.owner != creature {
+            return Ok(());
+        }
+        // `CombatState.RunState.CurrentRoom is CombatRoom combatRoom`: a sandbox combat has no room to
+        // carry rewards. `Target.Player` is the single player.
+        if cx.in_run() {
+            let amount = cx.power(me).amount;
+            cx.run_mut().extra_rewards.push(Reward::Gold { min: amount, max: amount, amount: Some(amount), stolen_back: true, rng: None });
+        }
+        // DROPPED: MarkLootReturned: run-history bookkeeping.
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for HeistPower {}

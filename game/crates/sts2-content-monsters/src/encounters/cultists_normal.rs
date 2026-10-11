@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CultistsNormal` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/CultistsNormal.cs`
 //
 // Other overrides: RoomType, AllPossibleMonsters, GenerateMonsters
@@ -29,10 +29,7 @@ use sts2_core::prelude::*;
 pub struct CultistsNormal;
 
 impl EncounterBehavior for CultistsNormal {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::new(MonsterId::CalcifiedCultist), Spawn::new(MonsterId::DampCultist)]
     }
 }

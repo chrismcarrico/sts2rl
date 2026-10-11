@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FossilStalker` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/FossilStalker.cs`
 //
 // Other overrides: HasPhobiaSpineSkin, MinInitialHp, MaxInitialHp, TakeDamageSfxType, HurtSfx, AfterAddedToRoom, GenerateMoveStateMachine, GenerateAnimator
@@ -92,13 +92,48 @@ use sts2_core::prelude::*;
 
 pub struct FossilStalker;
 
+const TACKLE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 11, 9);
+const LATCH_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 14, 12);
+const LASH_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 4, 3);
+const LASH_REPEAT: i32 = 2;
+
 impl Hooks<CreatureId> for FossilStalker {}
 
 impl MonsterBehavior for FossilStalker {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let tackle = b.mv("TACKLE_MOVE", tackle_move, vec![Intent::SingleAttack(TACKLE_DAMAGE.into()), Intent::Debuff]);
+            let latch = b.mv("LATCH_MOVE", latch_move, vec![Intent::SingleAttack(LATCH_DAMAGE.into())]);
+            let lash = b.mv("LASH_MOVE", lash_attack, vec![Intent::MultiAttack(LASH_DAMAGE.into(), LASH_REPEAT.into())]);
+            let rand = b.random("RAND");
+            b.follow(lash, rand);
+            b.follow(tackle, rand);
+            b.follow(latch, rand);
+            b.branch_times(rand, latch, 2, 1.0);
+            b.branch_times(rand, tackle, 2, 1.0);
+            b.branch_times(rand, lash, 2, 1.0);
+            b.initial(latch);
+        })
     }
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        PowerCmd::apply(cx, PowerId::SuckPower, me, dec!(3), Some(me), None)?;
+        Ok(())
+    }
+}
+
+fn tackle_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(cx.asc(TACKLE_DAMAGE))).from_monster(me).execute(cx)?;
+    PowerCmd::apply_all(cx, PowerId::FrailPower, targets, dec!(1), Some(me), None)?;
+    Ok(())
+}
+
+fn latch_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(cx.asc(LATCH_DAMAGE))).from_monster(me).execute(cx)?;
+    Ok(())
+}
+
+fn lash_attack(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(cx.asc(LASH_DAMAGE))).with_hit_count(LASH_REPEAT).from_monster(me).execute(cx)?;
+    Ok(())
 }

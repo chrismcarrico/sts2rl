@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CorpseSlugsWeak` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/CorpseSlugsWeak.cs`
 //
 // Other overrides: Tags, RoomType, IsWeak, AllPossibleMonsters, GenerateMonsters
@@ -29,13 +29,14 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::monsters::corpse_slug;
+
 pub struct CorpseSlugsWeak;
 
 impl EncounterBehavior for CorpseSlugsWeak {
-    fn ported(&self) -> bool {
-        false
-    }
-    fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+    fn generate_monsters(&self, _g: &Game, rng: &mut Rng) -> Vec<Spawn> {
+        let mut list = vec![Spawn::new(MonsterId::CorpseSlug), Spawn::new(MonsterId::CorpseSlug)];
+        corpse_slug::ensure_corpse_slugs_start_with_different_moves(&mut list, rng);
+        list
     }
 }

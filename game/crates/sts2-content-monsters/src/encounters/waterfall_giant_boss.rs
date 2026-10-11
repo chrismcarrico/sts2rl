@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `WaterfallGiantBoss` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/WaterfallGiantBoss.cs`
 //
 // Other overrides: RoomType, CustomBgm, HasCustomBackground, BossNodePath, BossNodeSpineResource, AllPossibleMonsters, GetCameraScaling, GenerateMonsters
@@ -28,10 +28,7 @@ use sts2_core::prelude::*;
 pub struct WaterfallGiantBoss;
 
 impl EncounterBehavior for WaterfallGiantBoss {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::new(MonsterId::WaterfallGiant)]
     }
 }
