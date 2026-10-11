@@ -1,1 +1,45 @@
+//! Headless Slay the Spire 2 engine core: state, execution kernel, hooks, commands and
+//! combat flow. Content (cards, relics, monsters, ...) lives in sibling crates and is
+//! reached through [`registry`].
+
+pub mod api;
+pub mod card;
+pub mod cmd;
+pub mod combat;
+pub mod dispatch;
 pub mod dotnet;
+pub mod exec;
+pub mod gen;
+pub mod hooks;
+pub mod monster;
+pub mod orbs;
+pub mod potion;
+pub mod query;
+pub mod registry;
+pub mod run;
+pub mod shared;
+pub mod state;
+pub mod types;
+pub mod vars;
+
+/// Everything content code normally needs.
+pub mod prelude {
+    pub use crate::card;
+    pub use crate::cmd::{attack as DamageCmd, card as CardCmd, card_pile as CardPileCmd, creature as CreatureCmd, player as PlayerCmd, power as PowerCmd};
+    pub use crate::combat;
+    pub use crate::dec;
+    pub use crate::dispatch as hook;
+    pub use crate::dotnet::{Dec, Rng};
+    pub use crate::exec::{Cx, R};
+    pub use crate::gen::*;
+    pub use crate::graph;
+    pub use crate::hooks;
+    pub use crate::hooks::{AutoPlayType, Hooks, RoomInfo};
+    pub use crate::monster::{self, Amt, GraphBuilder, Intent, MoveFn, MoveGraph, Weight};
+    pub use crate::exec::{ChoiceRequest, Prompt, SelectKind};
+    pub use crate::registry::*;
+    pub use crate::shared;
+    pub use crate::state::*;
+    pub use crate::types::*;
+    pub use crate::vars;
+}

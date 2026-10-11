@@ -1,0 +1,39 @@
+// PORT-STATUS: stub
+//! `StrikeDefect` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/StrikeDefect.cs`
+//
+// Other overrides: CanonicalTags, OnPlay, OnUpgrade
+//
+// namespace MegaCrit.Sts2.Core.Models.Cards;
+// public sealed class StrikeDefect : CardModel
+// {
+//     protected override HashSet<CardTag> CanonicalTags => new HashSet<CardTag> { CardTag.Strike };
+//     protected override IEnumerable<DynamicVar> CanonicalVars => new _003C_003Ez__ReadOnlySingleElementList<DynamicVar>(new DamageVar(6m, ValueProp.Move));
+//     public StrikeDefect()
+//         : base(1, CardType.Attack, CardRarity.Basic, TargetType.AnyEnemy)
+//     {
+//     }
+//     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+//     {
+//         ArgumentNullException.ThrowIfNull(cardPlay.Target, "cardPlay.Target");
+//         await DamageCmd.Attack(DynamicVars.Damage.BaseValue).FromCard(this).Targeting(cardPlay.Target)
+//             .WithHitFx("vfx/vfx_attack_slash")
+//             .Execute(choiceContext);
+//     }
+//     protected override void OnUpgrade()
+//     {
+//         DynamicVars.Damage.UpgradeValueBy(3m);
+//     }
+// }
+
+#[allow(unused_imports)]
+use sts2_core::prelude::*;
+
+pub struct StrikeDefect;
+
+impl Hooks<CardUid> for StrikeDefect {}
+
+impl CardBehavior for StrikeDefect {
+    fn ported(&self) -> bool {
+        false
+    }
+}

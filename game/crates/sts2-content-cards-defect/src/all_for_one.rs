@@ -1,0 +1,56 @@
+// PORT-STATUS: stub
+//! `AllForOne` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/AllForOne.cs`
+//
+// Other overrides: OnPlay, OnUpgrade
+//
+// namespace MegaCrit.Sts2.Core.Models.Cards;
+// public sealed class AllForOne : CardModel
+// {
+//     protected override IEnumerable<DynamicVar> CanonicalVars => new _003C_003Ez__ReadOnlySingleElementList<DynamicVar>(new DamageVar(10m, ValueProp.Move));
+//     public AllForOne()
+//         : base(2, CardType.Attack, CardRarity.Rare, TargetType.AnyEnemy)
+//     {
+//     }
+//     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+//     {
+//         ArgumentNullException.ThrowIfNull(cardPlay.Target, "cardPlay.Target");
+//         await DamageCmd.Attack(DynamicVars.Damage.BaseValue).FromCard(this).Targeting(cardPlay.Target)
+//             .WithHitFx("vfx/vfx_heavy_blunt", null, "blunt_attack.mp3")
+//             .WithHitVfxSpawnedAtBase()
+//             .Execute(choiceContext);
+//         IEnumerable<CardModel> enumerable = PileType.Discard.GetPile(Owner).Cards.Where(Filter).ToList();
+//         foreach (CardModel item in enumerable)
+//         {
+//             await CardPileCmd.Add(item, PileType.Hand);
+//         }
+//     }
+//     private bool Filter(CardModel card)
+//     {
+//         bool flag = card.EnergyCost.GetWithModifiers(CostModifiers.All) == 0 && !card.EnergyCost.CostsX;
+//         bool flag2 = flag;
+//         if (flag2)
+//         {
+//             CardType type = card.Type;
+//             bool flag3 = (uint)(type - 1) <= 2u;
+//             flag2 = flag3;
+//         }
+//         return flag2;
+//     }
+//     protected override void OnUpgrade()
+//     {
+//         DynamicVars.Damage.UpgradeValueBy(4m);
+//     }
+// }
+
+#[allow(unused_imports)]
+use sts2_core::prelude::*;
+
+pub struct AllForOne;
+
+impl Hooks<CardUid> for AllForOne {}
+
+impl CardBehavior for AllForOne {
+    fn ported(&self) -> bool {
+        false
+    }
+}

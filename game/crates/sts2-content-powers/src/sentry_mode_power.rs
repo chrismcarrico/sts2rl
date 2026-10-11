@@ -1,0 +1,37 @@
+// PORT-STATUS: stub
+//! `SentryModePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/SentryModePower.cs`
+//
+// Hooks overridden in C#: BeforeHandDraw
+// Other overrides: Type, StackType
+//
+// namespace MegaCrit.Sts2.Core.Models.Powers;
+// public sealed class SentryModePower : PowerModel
+// {
+//     public override PowerType Type => PowerType.Buff;
+//     public override PowerStackType StackType => PowerStackType.Counter;
+//     protected override IEnumerable<IHoverTip> ExtraHoverTips => new _003C_003Ez__ReadOnlySingleElementList<IHoverTip>(HoverTipFactory.FromCard<SweepingGaze>());
+//     public override async Task BeforeHandDraw(Player player, PlayerChoiceContext choiceContext, ICombatState combatState)
+//     {
+//         if (player == Owner.Player)
+//         {
+//             for (int i = 0; i < Amount; i++)
+//             {
+//                 CardModel card = combatState.CreateCard<SweepingGaze>(Owner.Player);
+//                 await CardPileCmd.AddGeneratedCardToCombat(card, PileType.Hand, Owner.Player);
+//             }
+//         }
+//     }
+// }
+
+#[allow(unused_imports)]
+use sts2_core::prelude::*;
+
+pub struct SentryModePower;
+
+impl Hooks<PowerRef> for SentryModePower {}
+
+impl PowerBehavior for SentryModePower {
+    fn ported(&self) -> bool {
+        false
+    }
+}

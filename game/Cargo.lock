@@ -335,6 +335,93 @@ dependencies = [
 ]
 
 [[package]]
+name = "sts2"
+version = "0.1.0"
+dependencies = [
+ "sts2-content-cards-defect",
+ "sts2-content-cards-ironclad",
+ "sts2-content-cards-necrobinder",
+ "sts2-content-cards-regent",
+ "sts2-content-cards-shared",
+ "sts2-content-cards-silent",
+ "sts2-content-misc",
+ "sts2-content-monsters",
+ "sts2-content-powers",
+ "sts2-content-relics",
+ "sts2-core",
+]
+
+[[package]]
+name = "sts2-content-cards-defect"
+version = "0.1.0"
+dependencies = [
+ "sts2-core",
+]
+
+[[package]]
+name = "sts2-content-cards-ironclad"
+version = "0.1.0"
+dependencies = [
+ "sts2-core",
+]
+
+[[package]]
+name = "sts2-content-cards-necrobinder"
+version = "0.1.0"
+dependencies = [
+ "sts2-core",
+]
+
+[[package]]
+name = "sts2-content-cards-regent"
+version = "0.1.0"
+dependencies = [
+ "sts2-core",
+]
+
+[[package]]
+name = "sts2-content-cards-shared"
+version = "0.1.0"
+dependencies = [
+ "sts2-core",
+]
+
+[[package]]
+name = "sts2-content-cards-silent"
+version = "0.1.0"
+dependencies = [
+ "sts2-core",
+]
+
+[[package]]
+name = "sts2-content-misc"
+version = "0.1.0"
+dependencies = [
+ "sts2-core",
+]
+
+[[package]]
+name = "sts2-content-monsters"
+version = "0.1.0"
+dependencies = [
+ "sts2-core",
+]
+
+[[package]]
+name = "sts2-content-powers"
+version = "0.1.0"
+dependencies = [
+ "sts2-core",
+]
+
+[[package]]
+name = "sts2-content-relics"
+version = "0.1.0"
+dependencies = [
+ "sts2-core",
+]
+
+[[package]]
 name = "sts2-core"
 version = "0.1.0"
 dependencies = [

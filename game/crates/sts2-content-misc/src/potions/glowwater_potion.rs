@@ -1,0 +1,37 @@
+// PORT-STATUS: stub
+//! `GlowwaterPotion` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/GlowwaterPotion.cs`
+//
+// Other overrides: Rarity, Usage, TargetType, OnUse
+//
+// namespace MegaCrit.Sts2.Core.Models.Potions;
+// public sealed class GlowwaterPotion : PotionModel
+// {
+//     public override PotionRarity Rarity => PotionRarity.Event;
+//     public override PotionUsage Usage => PotionUsage.CombatOnly;
+//     public override TargetType TargetType => TargetType.Self;
+//     public override IEnumerable<IHoverTip> ExtraHoverTips => new _003C_003Ez__ReadOnlySingleElementList<IHoverTip>(HoverTipFactory.FromKeyword(CardKeyword.Exhaust));
+//     protected override IEnumerable<DynamicVar> CanonicalVars => new _003C_003Ez__ReadOnlySingleElementList<DynamicVar>(new CardsVar(10));
+//     protected override async Task OnUse(PlayerChoiceContext choiceContext, Creature? target)
+//     {
+//         NCombatRoom.Instance?.PlaySplashVfx(Owner.Creature, new Color("83ebdf"));
+//         List<CardModel> list = PileType.Hand.GetPile(Owner).Cards.ToList();
+//         foreach (CardModel item in list)
+//         {
+//             await CardCmd.Exhaust(choiceContext, item);
+//         }
+//         await CardPileCmd.Draw(choiceContext, DynamicVars.Cards.BaseValue, Owner);
+//     }
+// }
+
+#[allow(unused_imports)]
+use sts2_core::prelude::*;
+
+pub struct GlowwaterPotion;
+
+impl Hooks<PotionRef> for GlowwaterPotion {}
+
+impl PotionBehavior for GlowwaterPotion {
+    fn ported(&self) -> bool {
+        false
+    }
+}

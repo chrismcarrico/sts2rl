@@ -1,0 +1,34 @@
+// PORT-STATUS: stub
+//! `Nostalgia` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Nostalgia.cs`
+//
+// Other overrides: OnPlay, OnUpgrade
+//
+// namespace MegaCrit.Sts2.Core.Models.Cards;
+// public sealed class Nostalgia : CardModel
+// {
+//     public Nostalgia()
+//         : base(1, CardType.Power, CardRarity.Rare, TargetType.Self)
+//     {
+//     }
+//     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+//     {
+//         await PowerCmd.Apply<NostalgiaPower>(choiceContext, Owner.Creature, 1m, Owner.Creature, this);
+//     }
+//     protected override void OnUpgrade()
+//     {
+//         EnergyCost.UpgradeBy(-1);
+//     }
+// }
+
+#[allow(unused_imports)]
+use sts2_core::prelude::*;
+
+pub struct Nostalgia;
+
+impl Hooks<CardUid> for Nostalgia {}
+
+impl CardBehavior for Nostalgia {
+    fn ported(&self) -> bool {
+        false
+    }
+}

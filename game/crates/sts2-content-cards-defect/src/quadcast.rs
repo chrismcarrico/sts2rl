@@ -1,0 +1,48 @@
+// PORT-STATUS: stub
+//! `Quadcast` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Quadcast.cs`
+//
+// Other overrides: OrbEvokeType, OnPlay, OnUpgrade
+//
+// namespace MegaCrit.Sts2.Core.Models.Cards;
+// public sealed class Quadcast : CardModel
+// {
+//     public override OrbEvokeType OrbEvokeType => OrbEvokeType.Front;
+//     protected override IEnumerable<DynamicVar> CanonicalVars => new _003C_003Ez__ReadOnlySingleElementList<DynamicVar>(new RepeatVar(4));
+//     public Quadcast()
+//         : base(1, CardType.Skill, CardRarity.Ancient, TargetType.Self)
+//     {
+//     }
+//     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+//     {
+//         if (Owner.PlayerCombatState.OrbQueue.Orbs.Count <= 0)
+//         {
+//             return;
+//         }
+//         await CreatureCmd.TriggerAnim(Owner.Creature, "Cast", Owner.Character.CastAnimDelay);
+//         for (int i = 0; i < DynamicVars.Repeat.IntValue; i++)
+//         {
+//             await OrbCmd.EvokeNext(choiceContext, Owner, i == DynamicVars.Repeat.IntValue - 1);
+//             if (i != DynamicVars.Repeat.IntValue - 1)
+//             {
+//                 await Cmd.CustomScaledWait(0.15f, 0.25f);
+//             }
+//         }
+//     }
+//     protected override void OnUpgrade()
+//     {
+//         EnergyCost.UpgradeBy(-1);
+//     }
+// }
+
+#[allow(unused_imports)]
+use sts2_core::prelude::*;
+
+pub struct Quadcast;
+
+impl Hooks<CardUid> for Quadcast {}
+
+impl CardBehavior for Quadcast {
+    fn ported(&self) -> bool {
+        false
+    }
+}

@@ -1,0 +1,37 @@
+// PORT-STATUS: stub
+//! `DefendRegent` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/DefendRegent.cs`
+//
+// Other overrides: GainsBlock, CanonicalTags, OnPlay, OnUpgrade
+//
+// namespace MegaCrit.Sts2.Core.Models.Cards;
+// public sealed class DefendRegent : CardModel
+// {
+//     public override bool GainsBlock => true;
+//     protected override HashSet<CardTag> CanonicalTags => new HashSet<CardTag> { CardTag.Defend };
+//     protected override IEnumerable<DynamicVar> CanonicalVars => new _003C_003Ez__ReadOnlySingleElementList<DynamicVar>(new BlockVar(5m, ValueProp.Move));
+//     public DefendRegent()
+//         : base(1, CardType.Skill, CardRarity.Basic, TargetType.Self)
+//     {
+//     }
+//     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+//     {
+//         await CreatureCmd.GainBlock(Owner.Creature, DynamicVars.Block, cardPlay);
+//     }
+//     protected override void OnUpgrade()
+//     {
+//         DynamicVars.Block.UpgradeValueBy(3m);
+//     }
+// }
+
+#[allow(unused_imports)]
+use sts2_core::prelude::*;
+
+pub struct DefendRegent;
+
+impl Hooks<CardUid> for DefendRegent {}
+
+impl CardBehavior for DefendRegent {
+    fn ported(&self) -> bool {
+        false
+    }
+}

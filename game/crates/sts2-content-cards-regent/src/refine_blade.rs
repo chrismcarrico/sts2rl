@@ -1,0 +1,42 @@
+// PORT-STATUS: stub
+//! `RefineBlade` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/RefineBlade.cs`
+//
+// Other overrides: OnPlay, OnUpgrade
+//
+// namespace MegaCrit.Sts2.Core.Models.Cards;
+// public sealed class RefineBlade : CardModel
+// {
+//     protected override IEnumerable<DynamicVar> CanonicalVars => new _003C_003Ez__ReadOnlyArray<DynamicVar>(new DynamicVar[2]
+//     {
+//         new ForgeVar(9),
+//         new EnergyVar(1)
+//     });
+//     protected override IEnumerable<IHoverTip> ExtraHoverTips => HoverTipFactory.FromForge();
+//     public RefineBlade()
+//         : base(1, CardType.Skill, CardRarity.Common, TargetType.Self)
+//     {
+//     }
+//     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+//     {
+//         await CreatureCmd.TriggerAnim(Owner.Creature, "Cast", Owner.Character.CastAnimDelay);
+//         await ForgeCmd.Forge(DynamicVars.Forge.IntValue, Owner, this);
+//         await PowerCmd.Apply<EnergyNextTurnPower>(choiceContext, Owner.Creature, DynamicVars.Energy.BaseValue, Owner.Creature, this);
+//     }
+//     protected override void OnUpgrade()
+//     {
+//         DynamicVars.Forge.UpgradeValueBy(4m);
+//     }
+// }
+
+#[allow(unused_imports)]
+use sts2_core::prelude::*;
+
+pub struct RefineBlade;
+
+impl Hooks<CardUid> for RefineBlade {}
+
+impl CardBehavior for RefineBlade {
+    fn ported(&self) -> bool {
+        false
+    }
+}

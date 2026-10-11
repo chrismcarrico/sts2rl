@@ -1,0 +1,40 @@
+// PORT-STATUS: stub
+//! `EscapePlan` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/EscapePlan.cs`
+//
+// Other overrides: GainsBlock, OnPlay, OnUpgrade
+//
+// namespace MegaCrit.Sts2.Core.Models.Cards;
+// public sealed class EscapePlan : CardModel
+// {
+//     public override bool GainsBlock => true;
+//     protected override IEnumerable<DynamicVar> CanonicalVars => new _003C_003Ez__ReadOnlySingleElementList<DynamicVar>(new BlockVar(3m, ValueProp.Move));
+//     public EscapePlan()
+//         : base(0, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
+//     {
+//     }
+//     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+//     {
+//         CardModel cardModel = (await CardPileCmd.Draw(choiceContext, 1m, Owner)).FirstOrDefault();
+//         if (cardModel != null && cardModel.Type == CardType.Skill)
+//         {
+//             await CreatureCmd.GainBlock(Owner.Creature, DynamicVars.Block, cardPlay);
+//         }
+//     }
+//     protected override void OnUpgrade()
+//     {
+//         DynamicVars.Block.UpgradeValueBy(2m);
+//     }
+// }
+
+#[allow(unused_imports)]
+use sts2_core::prelude::*;
+
+pub struct EscapePlan;
+
+impl Hooks<CardUid> for EscapePlan {}
+
+impl CardBehavior for EscapePlan {
+    fn ported(&self) -> bool {
+        false
+    }
+}

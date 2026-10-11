@@ -1,0 +1,36 @@
+// PORT-STATUS: stub
+//! `ReaperForm` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/ReaperForm.cs`
+//
+// Other overrides: OnPlay, OnUpgrade
+//
+// namespace MegaCrit.Sts2.Core.Models.Cards;
+// public sealed class ReaperForm : CardModel
+// {
+//     protected override IEnumerable<IHoverTip> ExtraHoverTips => new _003C_003Ez__ReadOnlySingleElementList<IHoverTip>(HoverTipFactory.FromPower<DoomPower>());
+//     public ReaperForm()
+//         : base(3, CardType.Power, CardRarity.Rare, TargetType.Self)
+//     {
+//     }
+//     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+//     {
+//         await CreatureCmd.TriggerAnim(Owner.Creature, "PowerUp", Owner.Character.PowerUpAnimDelay);
+//         await PowerCmd.Apply<ReaperFormPower>(choiceContext, Owner.Creature, 1m, Owner.Creature, this);
+//     }
+//     protected override void OnUpgrade()
+//     {
+//         AddKeyword(CardKeyword.Retain);
+//     }
+// }
+
+#[allow(unused_imports)]
+use sts2_core::prelude::*;
+
+pub struct ReaperForm;
+
+impl Hooks<CardUid> for ReaperForm {}
+
+impl CardBehavior for ReaperForm {
+    fn ported(&self) -> bool {
+        false
+    }
+}

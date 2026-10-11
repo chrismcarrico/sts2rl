@@ -1,0 +1,205 @@
+//! Execution kernel: the `Cx` context threaded through all effect code, and the
+//! suspend/replay mechanism for mid-effect player choices.
+//!
+//! Effect code is ordinary synchronous Rust returning [`R`]. When it needs a player
+//! decision it calls [`Cx::choose`]. If the answer was already recorded it is returned
+//! and execution continues; otherwise the request is stored and `Err(Suspend)` unwinds
+//! to the engine, which later restores the pre-root snapshot, appends the answer and
+//! re-runs the root. RNG state is part of the snapshot, so the replay is identical.
+
+use std::ops::{Deref, DerefMut};
+
+use serde::{Deserialize, Serialize};
+
+use crate::state::*;
+use crate::types::*;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Interrupt {
+    /// A player choice is required; unwind to the engine.
+    Suspend,
+}
+
+pub type R<T = ()> = Result<T, Interrupt>;
+
+/// What kind of selection screen a choice corresponds to (for agents and the TUI).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+pub enum SelectKind {
+    Hand,
+    HandForDiscard,
+    HandForUpgrade,
+    CombatPile,
+    ChooseACard,
+    SimpleGrid,
+    SimpleGridForRewards,
+    ChooseABundle,
+    DeckForUpgrade,
+    DeckForTransformation,
+    DeckForEnchantment,
+    DeckForRemoval,
+    DeckGeneric,
+    ChooseARelic,
+    /// A generic indexed choice (event-like option lists raised from inside effects).
+    Options,
+}
+
+/// Which prompt text a selection shows (`CardSelectorPrefs.*SelectionPrompt` or a model's own).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+pub enum Prompt {
+    None,
+    Exhaust,
+    Discard,
+    Upgrade,
+    Transform,
+    Remove,
+    Enchant,
+    /// The source model's `selectionScreenPrompt`.
+    Source,
+}
+
+/// A pending player decision raised from inside effect code.
+#[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+pub struct ChoiceRequest {
+    pub kind: SelectKind,
+    /// The option list. For card selections each entry is a card; other kinds use `labels`.
+    pub cards: Vec<CardUid>,
+    /// Number of options when `cards` is not used.
+    pub option_count: u16,
+    pub min: u16,
+    pub max: u16,
+    /// Whether the selection may be declined entirely (`canSkip` / `Cancelable`).
+    pub can_skip: bool,
+    /// The model that asked.
+    pub source: Option<ModelRef>,
+    pub prompt: Prompt,
+    /// Pile the options come from (for `CombatPile`).
+    pub pile: PileType,
+}
+
+/// The player's reply: indices into the request's option list, in selection order.
+#[derive(Clone, PartialEq, Eq, Hash, Debug, Default, Serialize, Deserialize)]
+pub struct Answer {
+    pub picks: Vec<u16>,
+    /// Hash of the request this answers, checked on replay.
+    pub fingerprint: u64,
+}
+
+/// Structured log of what happened, for agents (reward shaping), debugging and the TUI.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub enum LogEvent {
+    CardPlayed { card: CardUid, id: crate::gen::CardId, target: Option<CreatureId> },
+    CardDrawn { card: CardUid },
+    CardMoved { card: CardUid, from: PileType, to: PileType },
+    Shuffled,
+    Damage { target: CreatureId, blocked: i32, unblocked: i32, killed: bool, dealer: Option<CreatureId> },
+    BlockGained { target: CreatureId, amount: i32 },
+    Healed { target: CreatureId, amount: i32 },
+    PowerChanged { target: CreatureId, power: crate::gen::PowerId, amount: i32, total: i32 },
+    PowerRemoved { target: CreatureId, power: crate::gen::PowerId },
+    CreatureDied { creature: CreatureId },
+    CreatureAdded { creature: CreatureId },
+    MonsterMove { creature: CreatureId, move_idx: u8 },
+    EnergyChanged { delta: i32 },
+    StarsChanged { delta: i32 },
+    GoldChanged { delta: i32 },
+    TurnStarted { side: CombatSide, round: i32 },
+    CombatStarted,
+    CombatEnded { victory: bool },
+    PotionUsed { potion: crate::gen::PotionId },
+    RelicObtained { relic: crate::gen::RelicId },
+    Text(String),
+}
+
+/// Stages of a root that are run early when a choice pauses a hook-context flow
+/// (mirrors the live game, where the turn flow continues while the choice is open).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Deferred {
+    /// `Hook.AfterSideTurnStart` + orb turn-start triggers + win check, normally run after `SetupPlayerTurn`.
+    RestOfStartTurn,
+}
+
+/// Transient per-root execution state (not part of the snapshot).
+#[derive(Default)]
+pub struct Exec {
+    pub answers: Vec<Answer>,
+    pub cursor: usize,
+    pub request: Option<ChoiceRequest>,
+    pub on_pause: Option<Deferred>,
+    /// Set once a deferred stage has been run so the outer flow skips it.
+    pub deferred_done: bool,
+    pub log: Vec<LogEvent>,
+    /// Log entries to drop because they were already delivered before a replay.
+    pub log_skip: usize,
+    pub log_enabled: bool,
+}
+
+pub struct Cx<'a> {
+    pub g: &'a mut Game,
+    pub x: &'a mut Exec,
+}
+
+impl Deref for Cx<'_> {
+    type Target = Game;
+    #[inline]
+    fn deref(&self) -> &Game {
+        self.g
+    }
+}
+impl DerefMut for Cx<'_> {
+    #[inline]
+    fn deref_mut(&mut self) -> &mut Game {
+        self.g
+    }
+}
+
+pub fn fingerprint(req: &ChoiceRequest) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    req.hash(&mut h);
+    h.finish()
+}
+
+impl<'a> Cx<'a> {
+    pub fn new(g: &'a mut Game, x: &'a mut Exec) -> Cx<'a> {
+        Cx { g, x }
+    }
+
+    /// Reborrow for passing down while keeping `self` usable afterwards.
+    #[inline]
+    pub fn rb(&mut self) -> Cx<'_> {
+        Cx { g: self.g, x: self.x }
+    }
+
+    #[inline]
+    pub fn log(&mut self, ev: LogEvent) {
+        if self.x.log_enabled {
+            if self.x.log_skip > 0 {
+                self.x.log_skip -= 1;
+            } else {
+                self.x.log.push(ev);
+            }
+        }
+    }
+
+    /// Asks the player to pick between `min` and `max` of the request's options.
+    /// Returns the picked indices. Auto-resolution rules (no decision when there is
+    /// nothing to decide) are the caller's responsibility, as in `CardSelectCmd`.
+    pub fn choose(&mut self, req: ChoiceRequest) -> R<Vec<u16>> {
+        if let Some(d) = self.x.on_pause.take() {
+            crate::combat::run_deferred(self, d)?;
+            self.x.deferred_done = true;
+            // The turn flow ran ahead of this choice; if it ended the combat there is nothing to choose.
+            if crate::dispatch::is_over_or_ending(self.g) {
+                return Ok(Vec::new());
+            }
+        }
+        if self.x.cursor < self.x.answers.len() {
+            let a = &self.x.answers[self.x.cursor];
+            debug_assert_eq!(a.fingerprint, fingerprint(&req), "replay diverged at choice {}: {:?}", self.x.cursor, req);
+            self.x.cursor += 1;
+            return Ok(a.picks.clone());
+        }
+        self.x.request = Some(req);
+        Err(Interrupt::Suspend)
+    }
+}

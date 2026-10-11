@@ -1,0 +1,7 @@
+[package]
+name = "sts2-content-cards-defect"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+sts2-core = { path = "../sts2-core" }

@@ -1,0 +1,33 @@
+// PORT-STATUS: stub
+//! `RingingTriangle` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/RingingTriangle.cs`
+//
+// Hooks overridden in C#: ShouldFlush
+// Other overrides: Rarity
+//
+// namespace MegaCrit.Sts2.Core.Models.Relics;
+// public sealed class RingingTriangle : RelicModel
+// {
+//     public override RelicRarity Rarity => RelicRarity.Shop;
+//     protected override IEnumerable<IHoverTip> ExtraHoverTips => new _003C_003Ez__ReadOnlySingleElementList<IHoverTip>(HoverTipFactory.FromKeyword(CardKeyword.Retain));
+//     public override bool ShouldFlush(Player player)
+//     {
+//         if (player != Owner)
+//         {
+//             return true;
+//         }
+//         return Owner.PlayerCombatState.TurnNumber > 1;
+//     }
+// }
+
+#[allow(unused_imports)]
+use sts2_core::prelude::*;
+
+pub struct RingingTriangle;
+
+impl Hooks<RelicRef> for RingingTriangle {}
+
+impl RelicBehavior for RingingTriangle {
+    fn ported(&self) -> bool {
+        false
+    }
+}

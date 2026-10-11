@@ -1,0 +1,1040 @@
+//! Port of `MegaCrit.Sts2.Core.Hooks.Hook`: one function per static dispatcher.
+//!
+//! Listener order, snapshot timing and the combat-ending guard follow the C# exactly:
+//! - `G`  = `IterateCombatHookListeners` (yields nothing once combat is over or ending, unless starting)
+//! - `C`  = `combatState.IterateHookListeners()` (no guard)
+//! - `RC` = `runState.IterateHookListeners(combatState)`: deck cards first, then the combat's
+//!          listeners (snapshotted only after the deck stage has run)
+//! - `RN` = `runState.IterateHookListeners(null)`: deck cards, relics, potions
+
+use smallvec::SmallVec;
+
+use crate::cmd::attack::AttackCommand;
+use crate::dotnet::Dec;
+use crate::exec::{Cx, R};
+use crate::gen::*;
+use crate::hooks::*;
+use crate::registry::*;
+use crate::state::*;
+use crate::types::*;
+
+pub type Modifiers = SmallVec<[ModelRef; 4]>;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Scope {
+    G,
+    C,
+    RC,
+    RN,
+}
+
+/// `CombatManager.IsEnding`
+pub fn is_ending(g: &Game) -> bool {
+    let Some(c) = g.combat.as_deref() else { return false };
+    if !c.in_progress {
+        return false;
+    }
+    if c.pending_loss {
+        return true;
+    }
+    if c.enemies.iter().any(|&e| g.creature(e).is_alive() && is_primary_enemy(g, e)) {
+        return false;
+    }
+    if should_stop_combat_from_ending(g) {
+        return false;
+    }
+    true
+}
+
+/// `CombatManager.IsOverOrEnding`
+pub fn is_over_or_ending(g: &Game) -> bool {
+    if !is_ending(g) {
+        return !g.combat.as_deref().is_some_and(|c| c.in_progress);
+    }
+    true
+}
+
+/// `CombatManager.IsInProgress`
+#[inline]
+pub fn in_progress(g: &Game) -> bool {
+    g.combat.as_deref().is_some_and(|c| c.in_progress)
+}
+
+/// `Creature.IsSecondaryEnemy`
+pub fn is_secondary_enemy(g: &Game, c: CreatureId) -> bool {
+    let cr = g.creature(c);
+    if cr.side != CombatSide::Enemy {
+        return false;
+    }
+    let Some(combat) = g.combat.as_deref() else { return false };
+    cr.powers.iter().any(|p| combat.powers[p.idx()].id.def().secondary_enemy)
+}
+
+/// `Creature.IsPrimaryEnemy`
+pub fn is_primary_enemy(g: &Game, c: CreatureId) -> bool {
+    g.creature(c).side == CombatSide::Enemy && !is_secondary_enemy(g, c)
+}
+
+#[inline]
+fn stage_count(scope: Scope) -> u8 {
+    if scope == Scope::RC {
+        2
+    } else {
+        1
+    }
+}
+
+fn stage_listeners(g: &Game, scope: Scope, stage: u8, hook: HookId) -> Listeners {
+    let mut out = Listeners::new();
+    match (scope, stage) {
+        (Scope::G, _) => {
+            let Some(c) = g.combat.as_deref() else { return out };
+            if is_over_or_ending(g) && !c.is_starting {
+                return out;
+            }
+            combat_listeners(g, hook, &mut out);
+        }
+        (Scope::C, _) => combat_listeners(g, hook, &mut out),
+        (Scope::RC, 0) => run_listeners(g, hook, !g.in_combat(), &mut out),
+        (Scope::RC, _) => combat_listeners(g, hook, &mut out),
+        (Scope::RN, _) => run_listeners(g, hook, true, &mut out),
+    }
+    out
+}
+
+/// Invokes hook `$hook` on listener `$l`, routing to the behaviour table of its kind.
+macro_rules! call_hook {
+    ($g:expr, $l:expr, $hook:ident ( $($a:expr),* )) => {
+        match $l {
+            ModelRef::Power(p) => { let id = $g.power(p).id; $crate::registry::power_b(id).$hook($g, p $(, $a)*) }
+            ModelRef::Monster(c) => { let id = $g.creature(c).monster.as_ref().expect("monster").id; $crate::registry::monster_b(id).$hook($g, c $(, $a)*) }
+            ModelRef::Relic(r) => { let id = $g.relic(r).expect("relic").id; $crate::registry::relic_b(id).$hook($g, r $(, $a)*) }
+            ModelRef::Potion(p) => { let id = $g.player.potions.iter().flatten().find(|x| x.uid == p).expect("potion").id; $crate::registry::potion_b(id).$hook($g, p $(, $a)*) }
+            ModelRef::Orb(o) => { let id = $g.combat().orbs.iter().find(|x| x.uid == o).expect("orb").id; $crate::registry::orb_b(id).$hook($g, o $(, $a)*) }
+            ModelRef::Card(c) => { let id = $g.card(c).id; $crate::registry::card_b(id).$hook($g, c $(, $a)*) }
+            ModelRef::Affliction(c) => { let id = $g.card(c).afflict.as_ref().expect("affliction").id; $crate::registry::affliction_b(id).$hook($g, c $(, $a)*) }
+            ModelRef::Enchantment(c) => { let id = $g.card(c).enchant.as_ref().expect("enchantment").id; $crate::registry::enchantment_b(id).$hook($g, c $(, $a)*) }
+        }
+    };
+}
+pub(crate) use call_hook;
+
+/// Notification dispatch: every listener in order.
+macro_rules! notify {
+    ($cx:ident, $scope:ident, $hook:ident ( $($a:expr),* )) => {{
+        for stage in 0..stage_count(Scope::$scope) {
+            let ls = stage_listeners($cx.g, Scope::$scope, stage, HookId::$hook);
+            for l in ls {
+                if still_listening($cx.g, l) {
+                    call_hook!($cx, l, $hook($($a),*))?;
+                }
+            }
+        }
+    }};
+}
+
+/// Query iteration: runs `$body` with `$l` bound to each listener in order.
+macro_rules! each {
+    ($g:ident, $scope:ident, $hook:ident, |$l:ident| $body:block) => {{
+        for stage in 0..stage_count(Scope::$scope) {
+            let ls = stage_listeners($g, Scope::$scope, stage, HookId::$hook);
+            for $l in ls {
+                if still_listening($g, $l) $body
+            }
+        }
+    }};
+}
+
+/// `AfterModifying*`: only listeners that are in `modifiers`, in listener order.
+macro_rules! notify_modifiers {
+    ($cx:ident, $scope:ident, $mods:expr, $hook:ident ( $($a:expr),* )) => {{
+        if !$mods.is_empty() {
+            for stage in 0..stage_count(Scope::$scope) {
+                let ls = stage_listeners($cx.g, Scope::$scope, stage, HookId::$hook);
+                for l in ls {
+                    if still_listening($cx.g, l) && $mods.contains(&l) {
+                        call_hook!($cx, l, $hook($($a),*))?;
+                    }
+                }
+            }
+        }
+    }};
+}
+
+// ------------------------------------------------------------------ notifications
+
+pub fn after_act_entered(cx: &mut Cx) -> R {
+    notify!(cx, RN, after_act_entered());
+    Ok(())
+}
+pub fn before_attack(cx: &mut Cx, command: &AttackCommand) -> R {
+    notify!(cx, G, before_attack(command));
+    Ok(())
+}
+pub fn after_attack(cx: &mut Cx, command: &AttackCommand) -> R {
+    notify!(cx, G, after_attack(command));
+    Ok(())
+}
+pub fn after_block_broken(cx: &mut Cx, creature: CreatureId) -> R {
+    notify!(cx, C, after_block_broken(creature));
+    Ok(())
+}
+pub fn after_block_cleared(cx: &mut Cx, creature: CreatureId) -> R {
+    notify!(cx, G, after_block_cleared(creature));
+    Ok(())
+}
+pub fn before_block_gained(cx: &mut Cx, creature: CreatureId, amount: Dec, props: ValueProp, card_source: Option<CardUid>) -> R {
+    notify!(cx, G, before_block_gained(creature, amount, props, card_source));
+    Ok(())
+}
+pub fn after_block_gained(cx: &mut Cx, creature: CreatureId, amount: Dec, props: ValueProp, card_source: Option<CardUid>) -> R {
+    notify!(cx, G, after_block_gained(creature, amount, props, card_source));
+    Ok(())
+}
+pub fn before_card_auto_played(cx: &mut Cx, card: CardUid, target: Option<CreatureId>, ty: AutoPlayType) -> R {
+    notify!(cx, G, before_card_auto_played(card, target, ty));
+    Ok(())
+}
+pub fn after_card_changed_piles(cx: &mut Cx, card: CardUid, old_pile: PileType, cloned_by: Option<ModelRef>) -> R {
+    notify!(cx, RC, after_card_changed_piles(card, old_pile, cloned_by));
+    notify!(cx, RC, after_card_changed_piles_late(card, old_pile, cloned_by));
+    Ok(())
+}
+pub fn after_card_discarded(cx: &mut Cx, card: CardUid) -> R {
+    notify!(cx, G, after_card_discarded(card));
+    Ok(())
+}
+pub fn after_card_drawn(cx: &mut Cx, card: CardUid, from_hand_draw: bool) -> R {
+    notify!(cx, G, after_card_drawn_early(card, from_hand_draw));
+    notify!(cx, G, after_card_drawn(card, from_hand_draw));
+    Ok(())
+}
+pub fn after_card_entered_combat(cx: &mut Cx, card: CardUid) -> R {
+    notify!(cx, G, after_card_entered_combat(card));
+    Ok(())
+}
+pub fn after_card_exhausted(cx: &mut Cx, card: CardUid, caused_by_ethereal: bool) -> R {
+    notify!(cx, G, after_card_exhausted(card, caused_by_ethereal));
+    Ok(())
+}
+pub fn after_card_generated_for_combat(cx: &mut Cx, card: CardUid, by_player: bool) -> R {
+    notify!(cx, G, after_card_generated_for_combat(card, by_player));
+    Ok(())
+}
+pub fn before_card_played(cx: &mut Cx, play: &CardPlay) -> R {
+    notify!(cx, G, before_card_played(play));
+    Ok(())
+}
+pub fn after_card_played(cx: &mut Cx, play: &CardPlay) -> R {
+    notify!(cx, C, after_card_played(play));
+    notify!(cx, C, after_card_played_late(play));
+    Ok(())
+}
+pub fn before_card_removed(cx: &mut Cx, card: CardUid) -> R {
+    notify!(cx, RN, before_card_removed(card));
+    Ok(())
+}
+pub fn before_combat_start(cx: &mut Cx) -> R {
+    notify!(cx, RC, before_combat_start());
+    notify!(cx, RC, before_combat_start_late());
+    Ok(())
+}
+pub fn after_combat_end(cx: &mut Cx, room: &RoomInfo) -> R {
+    notify!(cx, RC, after_combat_end(room));
+    Ok(())
+}
+/// `Hook.AfterCombatVictory`. By the time this runs the player's combat state is gone, so the
+/// caller decides which listeners still exist; the scope is the run-level one.
+pub fn after_combat_victory(cx: &mut Cx, room: &RoomInfo) -> R {
+    notify!(cx, RC, after_combat_victory_early(room));
+    notify!(cx, RC, after_combat_victory(room));
+    Ok(())
+}
+pub fn after_creature_added_to_combat(cx: &mut Cx, creature: CreatureId) -> R {
+    notify!(cx, C, after_creature_added_to_combat(creature));
+    Ok(())
+}
+pub fn after_current_hp_changed(cx: &mut Cx, creature: CreatureId, delta: Dec) -> R {
+    notify!(cx, RC, after_current_hp_changed(creature, delta));
+    Ok(())
+}
+pub fn after_damage_given(cx: &mut Cx, dealer: Option<CreatureId>, result: &DamageResult, props: ValueProp, target: CreatureId, card_source: Option<CardUid>) -> R {
+    notify!(cx, C, after_damage_given(dealer, result, props, target, card_source));
+    Ok(())
+}
+pub fn before_damage_received(cx: &mut Cx, target: CreatureId, amount: Dec, props: ValueProp, dealer: Option<CreatureId>, card_source: Option<CardUid>) -> R {
+    notify!(cx, RC, before_damage_received(target, amount, props, dealer, card_source));
+    Ok(())
+}
+pub fn after_damage_received(cx: &mut Cx, target: CreatureId, result: &DamageResult, props: ValueProp, dealer: Option<CreatureId>, card_source: Option<CardUid>) -> R {
+    notify!(cx, RC, after_damage_received(target, result, props, dealer, card_source));
+    notify!(cx, RC, after_damage_received_late(target, result, props, dealer, card_source));
+    Ok(())
+}
+pub fn before_death(cx: &mut Cx, creature: CreatureId) -> R {
+    notify!(cx, RC, before_death(creature));
+    Ok(())
+}
+pub fn after_death(cx: &mut Cx, creature: CreatureId, was_removal_prevented: bool) -> R {
+    notify!(cx, RC, after_death(creature, was_removal_prevented));
+    Ok(())
+}
+pub fn after_gold_gained(cx: &mut Cx) -> R {
+    notify!(cx, RN, after_gold_gained());
+    Ok(())
+}
+pub fn after_died_to_doom(cx: &mut Cx, creatures: &[CreatureId]) -> R {
+    notify!(cx, C, after_died_to_doom(creatures));
+    Ok(())
+}
+pub fn after_energy_reset(cx: &mut Cx) -> R {
+    notify!(cx, G, after_energy_reset());
+    notify!(cx, G, after_energy_reset_late());
+    Ok(())
+}
+pub fn after_energy_spent(cx: &mut Cx, card: CardUid, amount: i32) -> R {
+    notify!(cx, G, after_energy_spent(card, amount));
+    Ok(())
+}
+pub fn before_flush(cx: &mut Cx) -> R {
+    notify!(cx, G, before_flush());
+    notify!(cx, G, before_flush_late());
+    Ok(())
+}
+pub fn after_flush(cx: &mut Cx, flushed: &[CardUid], retained: &[CardUid]) -> R {
+    notify!(cx, G, after_flush(flushed, retained));
+    Ok(())
+}
+pub fn after_forge(cx: &mut Cx, amount: Dec, source: Option<ModelRef>) -> R {
+    notify!(cx, G, after_forge(amount, source));
+    Ok(())
+}
+pub fn before_hand_draw(cx: &mut Cx) -> R {
+    notify!(cx, G, before_hand_draw());
+    notify!(cx, G, before_hand_draw_late());
+    Ok(())
+}
+pub fn after_hand_emptied(cx: &mut Cx) -> R {
+    notify!(cx, G, after_hand_emptied());
+    Ok(())
+}
+pub fn after_modifying_block_amount(cx: &mut Cx, modified: Dec, card_source: Option<CardUid>, play: Option<&CardPlay>, mods: &Modifiers) -> R {
+    notify_modifiers!(cx, G, mods, after_modifying_block_amount(modified, card_source, play));
+    Ok(())
+}
+pub fn after_modifying_card_play_count(cx: &mut Cx, card: CardUid, mods: &Modifiers) -> R {
+    notify_modifiers!(cx, G, mods, after_modifying_card_play_count(card));
+    Ok(())
+}
+pub fn after_modifying_card_reward_options(cx: &mut Cx, mods: &Modifiers) -> R {
+    notify_modifiers!(cx, RN, mods, after_modifying_card_reward_options());
+    Ok(())
+}
+pub fn after_modifying_damage_amount(cx: &mut Cx, card_source: Option<CardUid>, mods: &Modifiers) -> R {
+    notify_modifiers!(cx, RC, mods, after_modifying_damage_amount(card_source));
+    Ok(())
+}
+pub fn after_modifying_energy_gain(cx: &mut Cx, mods: &Modifiers) -> R {
+    notify_modifiers!(cx, G, mods, after_modifying_energy_gain());
+    Ok(())
+}
+pub fn after_modifying_gold_gained(cx: &mut Cx, mods: &Modifiers, amount: Dec) -> R {
+    notify_modifiers!(cx, RC, mods, after_modifying_gold_gained(amount));
+    Ok(())
+}
+pub fn after_modifying_hand_draw(cx: &mut Cx, mods: &Modifiers) -> R {
+    notify_modifiers!(cx, G, mods, after_modifying_hand_draw());
+    Ok(())
+}
+pub fn after_modifying_hp_lost_before_osty(cx: &mut Cx, mods: &Modifiers) -> R {
+    notify_modifiers!(cx, RC, mods, after_modifying_hp_lost_before_osty());
+    Ok(())
+}
+pub fn after_modifying_hp_lost_after_osty(cx: &mut Cx, mods: &Modifiers) -> R {
+    notify_modifiers!(cx, RC, mods, after_modifying_hp_lost_after_osty());
+    Ok(())
+}
+pub fn after_modifying_orb_passive_trigger_count(cx: &mut Cx, orb: OrbRef, mods: &Modifiers) -> R {
+    notify_modifiers!(cx, G, mods, after_modifying_orb_passive_trigger_count(orb));
+    Ok(())
+}
+pub fn after_modifying_power_amount_given(cx: &mut Cx, mods: &Modifiers, power: PowerRef) -> R {
+    notify_modifiers!(cx, G, mods, after_modifying_power_amount_given(power));
+    Ok(())
+}
+pub fn after_modifying_power_amount_received(cx: &mut Cx, mods: &Modifiers, power: PowerRef) -> R {
+    notify_modifiers!(cx, G, mods, after_modifying_power_amount_received(power));
+    Ok(())
+}
+pub fn after_modifying_rewards(cx: &mut Cx, mods: &Modifiers) -> R {
+    notify_modifiers!(cx, RN, mods, after_modifying_rewards());
+    Ok(())
+}
+pub fn after_orb_channeled(cx: &mut Cx, orb: OrbRef) -> R {
+    notify!(cx, G, after_orb_channeled(orb));
+    Ok(())
+}
+pub fn after_orb_evoked(cx: &mut Cx, orb: &OrbInst, targets: &[CreatureId]) -> R {
+    notify!(cx, G, after_orb_evoked(orb, targets));
+    Ok(())
+}
+pub fn after_osty_revived(cx: &mut Cx, osty: CreatureId) -> R {
+    notify!(cx, G, after_osty_revived(osty));
+    Ok(())
+}
+pub fn after_player_turn_start(cx: &mut Cx) -> R {
+    notify!(cx, G, after_player_turn_start_early());
+    notify!(cx, G, after_player_turn_start());
+    notify!(cx, G, after_player_turn_start_late());
+    Ok(())
+}
+pub fn after_auto_post_play_phase_entered(cx: &mut Cx) -> R {
+    notify!(cx, G, after_auto_post_play_phase_entered());
+    Ok(())
+}
+pub fn after_auto_pre_play_phase_entered(cx: &mut Cx) -> R {
+    notify!(cx, G, after_auto_pre_play_phase_entered_early());
+    notify!(cx, G, after_auto_pre_play_phase_entered());
+    notify!(cx, G, after_auto_pre_play_phase_entered_late());
+    Ok(())
+}
+pub fn after_potion_discarded(cx: &mut Cx, potion: PotionRef, id: PotionId) -> R {
+    notify!(cx, RC, after_potion_discarded(potion, id));
+    Ok(())
+}
+pub fn after_potion_procured(cx: &mut Cx, potion: PotionRef) -> R {
+    notify!(cx, RC, after_potion_procured(potion));
+    Ok(())
+}
+pub fn before_potion_used(cx: &mut Cx, potion: PotionRef, id: PotionId, target: Option<CreatureId>) -> R {
+    notify!(cx, RC, before_potion_used(potion, id, target));
+    Ok(())
+}
+pub fn after_potion_used(cx: &mut Cx, potion: PotionRef, id: PotionId, target: Option<CreatureId>) -> R {
+    notify!(cx, RC, after_potion_used(potion, id, target));
+    Ok(())
+}
+pub fn before_power_amount_changed(cx: &mut Cx, power: PowerRef, amount: Dec, target: CreatureId, applier: Option<CreatureId>, card_source: Option<CardUid>) -> R {
+    notify!(cx, G, before_power_amount_changed(power, amount, target, applier, card_source));
+    Ok(())
+}
+pub fn after_power_amount_changed(cx: &mut Cx, power: PowerRef, amount: Dec, applier: Option<CreatureId>, card_source: Option<CardUid>) -> R {
+    notify!(cx, G, after_power_amount_changed(power, amount, applier, card_source));
+    Ok(())
+}
+fn in_stage_listeners(g: &Game, scope: Scope, hook: HookId, who: ModelRef) -> bool {
+    (0..stage_count(scope)).any(|s| stage_listeners(g, scope, s, hook).contains(&who)) && still_listening(g, who)
+}
+pub fn after_preventing_block_clear(cx: &mut Cx, preventer: ModelRef, creature: CreatureId) -> R {
+    if in_stage_listeners(cx.g, Scope::G, HookId::after_preventing_block_clear, preventer) {
+        call_hook!(cx, preventer, after_preventing_block_clear(creature))?;
+    }
+    Ok(())
+}
+pub fn after_preventing_death(cx: &mut Cx, preventer: ModelRef, creature: CreatureId) -> R {
+    if in_stage_listeners(cx.g, Scope::RC, HookId::after_preventing_death, preventer) {
+        call_hook!(cx, preventer, after_preventing_death(creature))?;
+    }
+    Ok(())
+}
+pub fn after_preventing_draw(cx: &mut Cx, modifier: ModelRef) -> R {
+    if in_stage_listeners(cx.g, Scope::G, HookId::after_preventing_draw, modifier) {
+        call_hook!(cx, modifier, after_preventing_draw())?;
+    }
+    Ok(())
+}
+pub fn after_rest_site_heal(cx: &mut Cx, is_mimicked: bool) -> R {
+    notify!(cx, RN, after_rest_site_heal(is_mimicked));
+    Ok(())
+}
+pub fn after_rest_site_smith(cx: &mut Cx) -> R {
+    notify!(cx, RN, after_rest_site_smith());
+    Ok(())
+}
+pub fn before_room_entered(cx: &mut Cx, room: &RoomInfo) -> R {
+    notify!(cx, RN, before_room_entered(room));
+    Ok(())
+}
+pub fn after_room_entered(cx: &mut Cx, room: &RoomInfo) -> R {
+    notify!(cx, RN, after_room_entered(room));
+    Ok(())
+}
+pub fn after_shuffle(cx: &mut Cx) -> R {
+    notify!(cx, G, after_shuffle());
+    Ok(())
+}
+pub fn before_side_turn_start(cx: &mut Cx, side: CombatSide, participants: &[CreatureId]) -> R {
+    notify!(cx, G, before_side_turn_start(side, participants));
+    Ok(())
+}
+pub fn after_side_turn_start(cx: &mut Cx, side: CombatSide, participants: &[CreatureId]) -> R {
+    notify!(cx, G, after_side_turn_start(side, participants));
+    notify!(cx, G, after_side_turn_start_late(side, participants));
+    Ok(())
+}
+pub fn after_stars_gained(cx: &mut Cx, amount: i32) -> R {
+    notify!(cx, G, after_stars_gained(amount));
+    Ok(())
+}
+pub fn after_stars_spent(cx: &mut Cx, amount: i32) -> R {
+    notify!(cx, G, after_stars_spent(amount));
+    Ok(())
+}
+pub fn after_summon(cx: &mut Cx, amount: Dec) -> R {
+    notify!(cx, G, after_summon(amount));
+    Ok(())
+}
+pub fn after_taking_extra_turn(cx: &mut Cx) -> R {
+    notify!(cx, G, after_taking_extra_turn());
+    Ok(())
+}
+/// `Hook.BeforeTurnEnd`
+pub fn before_turn_end(cx: &mut Cx, side: CombatSide, participants: &[CreatureId]) -> R {
+    notify!(cx, G, before_side_turn_end_very_early(side, participants));
+    notify!(cx, G, before_side_turn_end_early(side, participants));
+    notify!(cx, G, before_side_turn_end(side, participants));
+    Ok(())
+}
+/// `Hook.AfterTurnEnd`
+pub fn after_turn_end(cx: &mut Cx, side: CombatSide, participants: &[CreatureId]) -> R {
+    notify!(cx, G, after_side_turn_end(side, participants));
+    notify!(cx, G, after_side_turn_end_late(side, participants));
+    Ok(())
+}
+pub fn modify_shuffle_order(cx: &mut Cx, is_initial_shuffle: bool) -> R {
+    notify!(cx, G, modify_shuffle_order(is_initial_shuffle));
+    Ok(())
+}
+
+// ------------------------------------------------------------------ queries
+
+pub fn modify_attack_hit_count(g: &Game, attack: &AttackCommand, original: i32) -> i32 {
+    let mut n = original;
+    each!(g, G, modify_attack_hit_count, |l| {
+        n = call_hook!(g, l, modify_attack_hit_count(attack, n));
+    });
+    n
+}
+
+pub fn modify_block(g: &Game, target: CreatureId, block: Dec, props: ValueProp, card_source: Option<CardUid>, play: Option<&CardPlay>) -> (Dec, Modifiers) {
+    let mut mods = Modifiers::new();
+    let mut num = block;
+    if let Some(c) = card_source {
+        if let Some(e) = &g.card(c).enchant {
+            let b = enchantment_b(e.id);
+            num += b.enchant_block_additive(g, c, num);
+            num *= b.enchant_block_multiplicative(g, c, num);
+        }
+    }
+    each!(g, G, modify_block_additive, |l| {
+        let d = call_hook!(g, l, modify_block_additive(target, num, props, card_source, play));
+        num += d;
+        if d != Dec::ZERO {
+            mods.push(l);
+        }
+    });
+    each!(g, G, modify_block_multiplicative, |l| {
+        let d = call_hook!(g, l, modify_block_multiplicative(target, num, props, card_source, play));
+        num *= d;
+        if d != Dec::ONE {
+            mods.push(l);
+        }
+    });
+    (num.max(Dec::ZERO), mods)
+}
+
+pub fn modify_card_play_count(g: &Game, card: CardUid, play_count: i32, target: Option<CreatureId>) -> (i32, Modifiers) {
+    let mut mods = Modifiers::new();
+    let mut n = play_count;
+    each!(g, G, modify_card_play_count, |l| {
+        let before = n;
+        n = call_hook!(g, l, modify_card_play_count(card, target, n));
+        if n != before {
+            mods.push(l);
+        }
+    });
+    (n, mods)
+}
+
+pub fn modify_card_play_result_pile_type_and_position(
+    g: &Game, card: CardUid, is_auto_play: bool, resources: &ResourceInfo, pile: PileType, position: CardPilePosition,
+) -> (PileType, CardPilePosition, Modifiers) {
+    let mut mods = Modifiers::new();
+    let (mut p, mut pos) = (pile, position);
+    each!(g, G, modify_card_play_result_pile_type_and_position, |l| {
+        let (bp, bpos) = (p, pos);
+        (p, pos) = call_hook!(g, l, modify_card_play_result_pile_type_and_position(card, is_auto_play, resources, p, pos));
+        if bp != p || bpos != pos {
+            mods.push(l);
+        }
+    });
+    (p, pos, mods)
+}
+
+bitflags::bitflags! {
+    /// `ModifyDamageHookType`
+    #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    pub struct DamageHooks: u8 {
+        const ADDITIVE = 2;
+        const MULTIPLICATIVE = 4;
+        const CAP = 8;
+        const ALL = 14;
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum CardPreviewMode {
+    None,
+    Normal,
+    Upgrade,
+    MultiCreatureTargeting,
+}
+
+fn modify_damage_internal(
+    g: &Game, target: Option<CreatureId>, dealer: Option<CreatureId>, damage: Dec, props: ValueProp, card_source: Option<CardUid>, which: DamageHooks,
+) -> (Dec, Modifiers) {
+    let mut num = damage;
+    let mut mods = Modifiers::new();
+    if which.contains(DamageHooks::ADDITIVE) {
+        each!(g, RC, modify_damage_additive, |l| {
+            let d = call_hook!(g, l, modify_damage_additive(target, num, props, dealer, card_source));
+            num += d;
+            if d != Dec::ZERO {
+                mods.push(l);
+            }
+        });
+    }
+    if which.contains(DamageHooks::MULTIPLICATIVE) {
+        each!(g, RC, modify_damage_multiplicative, |l| {
+            let d = call_hook!(g, l, modify_damage_multiplicative(target, num, props, dealer, card_source));
+            num *= d;
+            if d != Dec::ONE {
+                mods.push(l);
+            }
+        });
+    }
+    if which.contains(DamageHooks::CAP) {
+        let mut cap: Option<Dec> = None;
+        each!(g, RC, modify_damage_cap, |l| {
+            if let Some(c) = call_hook!(g, l, modify_damage_cap(target, props, dealer, card_source)) {
+                if cap.is_none_or(|cur| c < cur) {
+                    cap = Some(c);
+                    if num > c {
+                        num = c;
+                        mods.push(l);
+                    }
+                }
+            }
+        });
+    }
+    (num, mods)
+}
+
+/// `Hook.ModifyDamage`
+pub fn modify_damage(
+    g: &Game, target: Option<CreatureId>, dealer: Option<CreatureId>, damage: Dec, props: ValueProp, card_source: Option<CardUid>, which: DamageHooks,
+    preview: CardPreviewMode,
+) -> (Dec, Modifiers) {
+    let mut num = damage;
+    if let Some(c) = card_source {
+        if let Some(e) = &g.card(c).enchant {
+            let b = enchantment_b(e.id);
+            if which.contains(DamageHooks::ADDITIVE) {
+                num += b.enchant_damage_additive(g, c, num, props);
+            }
+            if which.contains(DamageHooks::MULTIPLICATIVE) {
+                num *= b.enchant_damage_multiplicative(g, c, num, props);
+            }
+        }
+    }
+    let mut multi = target.is_none() && preview == CardPreviewMode::MultiCreatureTargeting;
+    if multi {
+        multi = match card_source {
+            Some(c) => {
+                let tt = card_b(g.card(c).id).target_type(g, c);
+                matches!(tt, TargetType::AllEnemies | TargetType::RandomEnemy) && matches!(g.card(c).pile, PileType::Hand | PileType::Play)
+            }
+            None => false,
+        };
+    }
+    if multi {
+        let mut all_same = true;
+        let mut first: Option<Dec> = None;
+        let mut mods = Modifiers::new();
+        for e in g.hittable_enemies() {
+            let (v, m) = modify_damage_internal(g, Some(e), dealer, num, props, card_source, which);
+            match first {
+                None => first = Some(v),
+                Some(f) => {
+                    if v.trunc_i32() != f.trunc_i32() {
+                        all_same = false;
+                        break;
+                    }
+                }
+            }
+            for x in m {
+                if !mods.contains(&x) {
+                    mods.push(x);
+                }
+            }
+        }
+        if let (Some(f), true) = (first, all_same) {
+            return (f.max(Dec::ZERO), mods);
+        }
+    }
+    let (v, mods) = modify_damage_internal(g, target, dealer, num, props, card_source, which);
+    (v.max(Dec::ZERO), mods)
+}
+
+pub fn modify_energy_cost_in_combat(g: &Game, card: CardUid, original: Dec) -> Dec {
+    if original < Dec::ZERO {
+        return original;
+    }
+    let mut cost = original;
+    each!(g, G, try_modify_energy_cost_in_combat, |l| {
+        if let Some(c) = call_hook!(g, l, try_modify_energy_cost_in_combat(card, cost)) {
+            cost = c;
+        }
+    });
+    each!(g, G, try_modify_energy_cost_in_combat_late, |l| {
+        if let Some(c) = call_hook!(g, l, try_modify_energy_cost_in_combat_late(card, cost)) {
+            cost = c;
+        }
+    });
+    cost
+}
+
+pub fn modify_keywords_in_combat(g: &Game, card: CardUid, keywords: Keywords) -> Keywords {
+    let mut k = keywords;
+    each!(g, C, try_modify_keywords_in_combat, |l| {
+        k = call_hook!(g, l, try_modify_keywords_in_combat(card, k));
+    });
+    k
+}
+
+pub fn modify_energy_gain(g: &Game, original: Dec) -> (Dec, Modifiers) {
+    let mut num = original;
+    let mut mods = Modifiers::new();
+    each!(g, G, modify_energy_gain, |l| {
+        let before = num;
+        num = call_hook!(g, l, modify_energy_gain(num));
+        if before.trunc_i32() != num.trunc_i32() {
+            mods.push(l);
+        }
+    });
+    (num, mods)
+}
+
+pub fn modify_gold_gained(g: &Game, amount: Dec) -> (Dec, Modifiers) {
+    let mut num = amount;
+    let mut mods = Modifiers::new();
+    each!(g, RC, modify_gold_gained, |l| {
+        let before = num;
+        num = call_hook!(g, l, modify_gold_gained(num));
+        if before.trunc_i32() != num.trunc_i32() {
+            mods.push(l);
+        }
+    });
+    (num, mods)
+}
+
+pub fn modify_hand_draw(g: &Game, original: Dec) -> (Dec, Modifiers) {
+    let mut num = original;
+    let mut mods = Modifiers::new();
+    each!(g, G, modify_hand_draw, |l| {
+        let before = num;
+        num = call_hook!(g, l, modify_hand_draw(num));
+        if before.trunc_i32() != num.trunc_i32() {
+            mods.push(l);
+        }
+    });
+    each!(g, G, modify_hand_draw_late, |l| {
+        let before = num;
+        num = call_hook!(g, l, modify_hand_draw_late(num));
+        if before.trunc_i32() != num.trunc_i32() {
+            mods.push(l);
+        }
+    });
+    (num, mods)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum HpLossPhase {
+    BeforeOsty,
+    AfterOsty,
+}
+
+pub fn modify_hp_lost(
+    g: &Game, target: CreatureId, amount: Dec, props: ValueProp, dealer: Option<CreatureId>, card_source: Option<CardUid>, phase: HpLossPhase,
+) -> (Dec, Modifiers) {
+    let mut num = amount;
+    let mut mods = Modifiers::new();
+    macro_rules! pass {
+        ($hook:ident) => {
+            each!(g, RC, $hook, |l| {
+                let before = num;
+                num = call_hook!(g, l, $hook(target, num, props, dealer, card_source));
+                if before.trunc_i32() != num.trunc_i32() {
+                    mods.push(l);
+                }
+            });
+        };
+    }
+    match phase {
+        HpLossPhase::BeforeOsty => {
+            pass!(modify_hp_lost_before_osty);
+            pass!(modify_hp_lost_before_osty_late);
+        }
+        HpLossPhase::AfterOsty => {
+            pass!(modify_hp_lost_after_osty);
+            pass!(modify_hp_lost_after_osty_late);
+        }
+    }
+    (num, mods)
+}
+
+pub fn modify_max_energy(g: &Game, amount: Dec) -> Dec {
+    let mut num = amount;
+    each!(g, G, modify_max_energy, |l| {
+        num = call_hook!(g, l, modify_max_energy(num));
+    });
+    num
+}
+
+pub fn modify_odds_increase_for_unrolled_room_type(g: &Game, room_type: RoomType, odds_increase: f32) -> f32 {
+    let mut v = odds_increase;
+    each!(g, RN, modify_odds_increase_for_unrolled_room_type, |l| {
+        v = call_hook!(g, l, modify_odds_increase_for_unrolled_room_type(room_type, v));
+    });
+    v
+}
+
+pub fn modify_orb_passive_trigger_count(g: &Game, orb: OrbRef, trigger_count: i32) -> (i32, Modifiers) {
+    let mut mods = Modifiers::new();
+    let mut n = trigger_count;
+    each!(g, G, modify_orb_passive_trigger_counts, |l| {
+        let before = n;
+        n = call_hook!(g, l, modify_orb_passive_trigger_counts(orb, n));
+        if n != before {
+            mods.push(l);
+        }
+    });
+    (n, mods)
+}
+
+pub fn modify_orb_value(g: &Game, orb: &OrbInst, amount: Dec) -> Dec {
+    let mut num = amount;
+    each!(g, G, modify_orb_value, |l| {
+        num = call_hook!(g, l, modify_orb_value(orb, num));
+    });
+    num
+}
+
+pub fn modify_power_amount_given(g: &Game, power: PowerId, giver: CreatureId, amount: Dec, target: Option<CreatureId>, card_source: Option<CardUid>) -> (Dec, Modifiers) {
+    let mut num = amount;
+    let mut mods = Modifiers::new();
+    each!(g, G, modify_power_amount_given_additive, |l| {
+        let d = call_hook!(g, l, modify_power_amount_given_additive(power, giver, num, target, card_source));
+        num += d;
+        if d != Dec::ZERO {
+            mods.push(l);
+        }
+    });
+    each!(g, G, modify_power_amount_given_multiplicative, |l| {
+        let d = call_hook!(g, l, modify_power_amount_given_multiplicative(power, giver, num, target, card_source));
+        num *= d;
+        if d != Dec::ONE {
+            mods.push(l);
+        }
+    });
+    (num, mods)
+}
+
+pub fn modify_power_amount_received(g: &Game, power: PowerId, target: CreatureId, amount: Dec, giver: Option<CreatureId>) -> (Dec, Modifiers) {
+    let mut num = amount;
+    let mut mods = Modifiers::new();
+    each!(g, G, try_modify_power_amount_received, |l| {
+        if let Some(v) = call_hook!(g, l, try_modify_power_amount_received(power, target, num, giver)) {
+            num = v;
+            mods.push(l);
+        }
+    });
+    (num, mods)
+}
+
+pub fn modify_rest_site_heal_amount(g: &Game, creature: CreatureId, amount: Dec) -> Dec {
+    let mut num = amount;
+    each!(g, RN, modify_rest_site_heal_amount, |l| {
+        num = call_hook!(g, l, modify_rest_site_heal_amount(creature, num));
+    });
+    num
+}
+
+pub fn modify_star_cost(g: &Game, card: CardUid, original: Dec) -> Dec {
+    if original < Dec::ZERO {
+        return original;
+    }
+    let mut cost = original;
+    each!(g, G, try_modify_star_cost, |l| {
+        if let Some(c) = call_hook!(g, l, try_modify_star_cost(card, cost)) {
+            cost = c;
+        }
+    });
+    cost
+}
+
+pub fn modify_summon_amount(g: &Game, amount: Dec, source: Option<ModelRef>) -> Dec {
+    let mut num = amount;
+    each!(g, G, modify_summon_amount, |l| {
+        num = call_hook!(g, l, modify_summon_amount(num, source));
+    });
+    num
+}
+
+pub fn modify_unblocked_damage_target(g: &Game, original: CreatureId, amount: Dec, props: ValueProp, dealer: Option<CreatureId>) -> CreatureId {
+    let mut t = original;
+    each!(g, C, modify_unblocked_damage_target, |l| {
+        t = call_hook!(g, l, modify_unblocked_damage_target(t, amount, props, dealer));
+    });
+    t
+}
+
+pub fn modify_x_value(g: &Game, card: CardUid, original: i32) -> i32 {
+    let mut n = original;
+    each!(g, G, modify_x_value, |l| {
+        n = call_hook!(g, l, modify_x_value(card, n));
+    });
+    n
+}
+
+/// First listener returning `false` wins; returns it as the preventer.
+macro_rules! should_all {
+    ($g:ident, $scope:ident, $hook:ident ( $($a:expr),* )) => {{
+        let mut preventer: Option<ModelRef> = None;
+        'outer: for stage in 0..stage_count(Scope::$scope) {
+            let ls = stage_listeners($g, Scope::$scope, stage, HookId::$hook);
+            for l in ls {
+                if still_listening($g, l) && !call_hook!($g, l, $hook($($a),*)) {
+                    preventer = Some(l);
+                    break 'outer;
+                }
+            }
+        }
+        preventer
+    }};
+}
+
+/// True if any listener returns `true`.
+macro_rules! should_any {
+    ($g:ident, $scope:ident, $hook:ident ( $($a:expr),* )) => {{
+        let mut found = false;
+        'outer: for stage in 0..stage_count(Scope::$scope) {
+            let ls = stage_listeners($g, Scope::$scope, stage, HookId::$hook);
+            for l in ls {
+                if still_listening($g, l) && call_hook!($g, l, $hook($($a),*)) {
+                    found = true;
+                    break 'outer;
+                }
+            }
+        }
+        found
+    }};
+}
+
+pub fn should_add_to_deck(g: &Game, card: CardUid) -> Result<(), ModelRef> {
+    match should_all!(g, RN, should_add_to_deck(card)) {
+        Some(p) => Err(p),
+        None => Ok(()),
+    }
+}
+pub fn should_afflict(g: &Game, card: CardUid, affliction: AfflictionId) -> bool {
+    should_all!(g, G, should_afflict(card, affliction)).is_none()
+}
+pub fn should_allow_hitting(g: &Game, creature: CreatureId) -> bool {
+    should_all!(g, G, should_allow_hitting(creature)).is_none()
+}
+pub fn should_allow_merchant_card_removal(g: &Game) -> bool {
+    should_all!(g, RN, should_allow_merchant_card_removal()).is_none()
+}
+pub fn should_allow_targeting(g: &Game, target: CreatureId) -> Result<(), ModelRef> {
+    match should_all!(g, G, should_allow_targeting(target)) {
+        Some(p) => Err(p),
+        None => Ok(()),
+    }
+}
+pub fn should_clear_block(g: &Game, creature: CreatureId) -> Result<(), ModelRef> {
+    match should_all!(g, G, should_clear_block(creature)) {
+        Some(p) => Err(p),
+        None => Ok(()),
+    }
+}
+pub fn should_creature_be_removed_from_combat_after_death(g: &Game, creature: CreatureId) -> bool {
+    should_all!(g, C, should_creature_be_removed_from_combat_after_death(creature)).is_none()
+}
+pub fn should_die(g: &Game, creature: CreatureId) -> Result<(), ModelRef> {
+    if let Some(p) = should_all!(g, RC, should_die(creature)) {
+        return Err(p);
+    }
+    if let Some(p) = should_all!(g, RC, should_die_late(creature)) {
+        return Err(p);
+    }
+    Ok(())
+}
+pub fn should_disable_remaining_rest_site_options(g: &Game) -> bool {
+    should_all!(g, RN, should_disable_remaining_rest_site_options()).is_none()
+}
+pub fn should_draw(g: &Game, from_hand_draw: bool) -> Result<(), ModelRef> {
+    match should_all!(g, G, should_draw(from_hand_draw)) {
+        Some(p) => Err(p),
+        None => Ok(()),
+    }
+}
+pub fn should_ethereal_trigger(g: &Game, card: CardUid) -> bool {
+    should_all!(g, G, should_ethereal_trigger(card)).is_none()
+}
+pub fn should_flush(g: &Game) -> bool {
+    should_all!(g, G, should_flush()).is_none()
+}
+pub fn should_generate_treasure(g: &Game) -> bool {
+    should_all!(g, RN, should_generate_treasure()).is_none()
+}
+pub fn should_gain_stars(g: &Game, amount: Dec) -> bool {
+    should_all!(g, G, should_gain_stars(amount)).is_none()
+}
+pub fn should_pay_excess_energy_cost_with_stars(g: &Game) -> bool {
+    should_any!(g, G, should_pay_excess_energy_cost_with_stars())
+}
+pub fn should_play(g: &Game, card: CardUid, auto_play_type: AutoPlayType) -> Result<(), ModelRef> {
+    match should_all!(g, G, should_play(card, auto_play_type)) {
+        Some(p) => Err(p),
+        None => Ok(()),
+    }
+}
+pub fn should_player_reset_energy(g: &Game) -> bool {
+    should_all!(g, G, should_player_reset_energy()).is_none()
+}
+pub fn should_proceed_to_next_map_point(g: &Game) -> bool {
+    should_all!(g, RN, should_proceed_to_next_map_point()).is_none()
+}
+pub fn should_procure_potion(g: &Game, potion: PotionId) -> bool {
+    should_all!(g, RC, should_procure_potion(potion)).is_none()
+}
+pub fn should_stop_combat_from_ending(g: &Game) -> bool {
+    should_any!(g, C, should_stop_combat_from_ending())
+}
+pub fn should_take_extra_turn(g: &Game) -> bool {
+    should_any!(g, G, should_take_extra_turn())
+}
+pub fn should_force_potion_reward(g: &Game, room_type: RoomType) -> bool {
+    // C# evaluates every listener (`flag = flag || ...` still short-circuits the call once true).
+    should_any!(g, RN, should_force_potion_reward(room_type))
+}
+pub fn should_allow_free_travel(g: &Game) -> bool {
+    should_any!(g, RN, should_allow_free_travel())
+}
+pub fn should_power_be_removed_on_death(g: &Game, power: PowerRef) -> bool {
+    if !g.creature(power.owner).in_combat {
+        return true;
+    }
+    should_all!(g, C, should_power_be_removed_on_death(power)).is_none()
+}

@@ -1,0 +1,5 @@
+#!/bin/sh
+# Print a decompiled C# file compactly: no usings, doc comments, blank or brace-only lines; tabs -> 1 space.
+# usage: cs <path relative to .reference/src> [sed-range]
+f="/home/cmcarrico/Source/sts2rl/.reference/src/$1"
+grep -vE '^\s*(///|using |\{\s*$|\}\s*;?\s*$|$)' "$f" | sed -E 's/\t/ /g' | sed -n "${2:-1,\$}p"

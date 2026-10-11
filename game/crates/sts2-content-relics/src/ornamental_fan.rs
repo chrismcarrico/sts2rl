@@ -1,0 +1,118 @@
+// PORT-STATUS: stub
+//! `OrnamentalFan` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/OrnamentalFan.cs`
+//
+// Hooks overridden in C#: BeforeSideTurnStart, AfterCardPlayed, AfterCombatEnd
+// Other overrides: Rarity, ShowCounter, DisplayAmount
+//
+// namespace MegaCrit.Sts2.Core.Models.Relics;
+// public sealed class OrnamentalFan : RelicModel
+// {
+//     private bool _isActivating;
+//     private int _attacksPlayedThisTurn;
+//     public override RelicRarity Rarity => RelicRarity.Uncommon;
+//     public override bool ShowCounter => CombatManager.Instance.IsInProgress;
+//     public override int DisplayAmount
+//     {
+//         get
+//         {
+//             if (!IsActivating)
+//             {
+//                 return AttacksPlayedThisTurn % DynamicVars.Cards.IntValue;
+//             }
+//             return DynamicVars.Cards.IntValue;
+//         }
+//     }
+//     protected override IEnumerable<DynamicVar> CanonicalVars => new _003C_003Ez__ReadOnlyArray<DynamicVar>(new DynamicVar[2]
+//     {
+//         new CardsVar(3),
+//         new BlockVar(4m, ValueProp.Unpowered)
+//     });
+//     protected override IEnumerable<IHoverTip> ExtraHoverTips => new _003C_003Ez__ReadOnlySingleElementList<IHoverTip>(HoverTipFactory.Static(StaticHoverTip.Block));
+//     private bool IsActivating
+//     {
+//         get
+//         {
+//             return _isActivating;
+//         }
+//         set
+//         {
+//             AssertMutable();
+//             _isActivating = value;
+//             UpdateDisplay();
+//         }
+//     }
+//     private int AttacksPlayedThisTurn
+//     {
+//         get
+//         {
+//             return _attacksPlayedThisTurn;
+//         }
+//         set
+//         {
+//             AssertMutable();
+//             _attacksPlayedThisTurn = value;
+//             UpdateDisplay();
+//         }
+//     }
+//     private void UpdateDisplay()
+//     {
+//         if (IsActivating || !CombatManager.Instance.IsInProgress)
+//         {
+//             Status = RelicStatus.Normal;
+//         }
+//         else
+//         {
+//             int intValue = DynamicVars.Cards.IntValue;
+//             Status = ((AttacksPlayedThisTurn % intValue == intValue - 1) ? RelicStatus.Active : RelicStatus.Normal);
+//         }
+//         InvokeDisplayAmountChanged();
+//     }
+//     public override Task BeforeSideTurnStart(PlayerChoiceContext choiceContext, CombatSide side, IReadOnlyList<Creature> participants, ICombatState combatState)
+//     {
+//         if (!participants.Contains(Owner.Creature))
+//         {
+//             return Task.CompletedTask;
+//         }
+//         AttacksPlayedThisTurn = 0;
+//         Status = RelicStatus.Normal;
+//         return Task.CompletedTask;
+//     }
+//     public override async Task AfterCardPlayed(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+//     {
+//         if (cardPlay.Card.Owner == Owner && CombatManager.Instance.IsInProgress && cardPlay.Card.Type == CardType.Attack)
+//         {
+//             AttacksPlayedThisTurn++;
+//             int intValue = DynamicVars.Cards.IntValue;
+//             if (AttacksPlayedThisTurn % intValue == 0)
+//             {
+//                 TaskHelper.RunSafely(DoActivateVisuals());
+//                 await CreatureCmd.GainBlock(Owner.Creature, DynamicVars.Block, null);
+//             }
+//         }
+//     }
+//     private async Task DoActivateVisuals()
+//     {
+//         IsActivating = true;
+//         Flash();
+//         await Cmd.Wait(1f);
+//         IsActivating = false;
+//     }
+//     public override Task AfterCombatEnd(CombatRoom _)
+//     {
+//         IsActivating = false;
+//         return Task.CompletedTask;
+//     }
+// }
+
+#[allow(unused_imports)]
+use sts2_core::prelude::*;
+
+pub struct OrnamentalFan;
+
+impl Hooks<RelicRef> for OrnamentalFan {}
+
+impl RelicBehavior for OrnamentalFan {
+    fn ported(&self) -> bool {
+        false
+    }
+}

@@ -1,0 +1,69 @@
+// PORT-STATUS: stub
+//! `LavaRock` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/LavaRock.cs`
+//
+// Hooks overridden in C#: TryModifyRewards
+// Other overrides: Rarity, ShowCounter
+//
+// namespace MegaCrit.Sts2.Core.Models.Relics;
+// public sealed class LavaRock : RelicModel
+// {
+//     private const string _relicsKey = "Relics";
+//     private bool _hasTriggered;
+//     public override RelicRarity Rarity => RelicRarity.Ancient;
+//     public override bool ShowCounter => false;
+//     [SavedProperty]
+//     public bool HasTriggered
+//     {
+//         get
+//         {
+//             return _hasTriggered;
+//         }
+//         set
+//         {
+//             AssertMutable();
+//             _hasTriggered = value;
+//             InvokeDisplayAmountChanged();
+//         }
+//     }
+//     protected override IEnumerable<DynamicVar> CanonicalVars => new _003C_003Ez__ReadOnlySingleElementList<DynamicVar>(new DynamicVar("Relics", 2m));
+//     public override bool TryModifyRewards(Player player, List<Reward> rewards, AbstractRoom? room)
+//     {
+//         if (player != Owner)
+//         {
+//             return false;
+//         }
+//         if (room == null || room.RoomType != RoomType.Boss)
+//         {
+//             return false;
+//         }
+//         if (Owner.RunState.CurrentActIndex != 0)
+//         {
+//             return false;
+//         }
+//         if (HasTriggered)
+//         {
+//             return false;
+//         }
+//         Flash();
+//         for (int i = 0; i < DynamicVars["Relics"].IntValue; i++)
+//         {
+//             rewards.Add(new RelicReward(player));
+//         }
+//         HasTriggered = true;
+//         Status = RelicStatus.Disabled;
+//         return true;
+//     }
+// }
+
+#[allow(unused_imports)]
+use sts2_core::prelude::*;
+
+pub struct LavaRock;
+
+impl Hooks<RelicRef> for LavaRock {}
+
+impl RelicBehavior for LavaRock {
+    fn ported(&self) -> bool {
+        false
+    }
+}

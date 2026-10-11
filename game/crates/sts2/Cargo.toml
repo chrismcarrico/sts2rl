@@ -1,0 +1,17 @@
+[package]
+name = "sts2"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+sts2-core = { path = "../sts2-core" }
+sts2-content-powers = { path = "../sts2-content-powers" }
+sts2-content-cards-ironclad = { path = "../sts2-content-cards-ironclad" }
+sts2-content-cards-silent = { path = "../sts2-content-cards-silent" }
+sts2-content-cards-defect = { path = "../sts2-content-cards-defect" }
+sts2-content-cards-necrobinder = { path = "../sts2-content-cards-necrobinder" }
+sts2-content-cards-regent = { path = "../sts2-content-cards-regent" }
+sts2-content-cards-shared = { path = "../sts2-content-cards-shared" }
+sts2-content-relics = { path = "../sts2-content-relics" }
+sts2-content-monsters = { path = "../sts2-content-monsters" }
+sts2-content-misc = { path = "../sts2-content-misc" }

@@ -1,0 +1,432 @@
+//! The public simulation API: construct a game, list legal actions, step.
+//!
+//! Every decision the game can ask for, including choices raised in the middle of an
+//! effect, is one [`Action`] taken from [`Sim::legal_actions`].
+
+use serde::{Deserialize, Serialize};
+
+use crate::card;
+use crate::combat::{self, CombatSetup};
+use crate::dispatch as hook;
+use crate::dotnet::hash::{canonicalize_seed, seed_from_string};
+use crate::dotnet::Rng;
+use crate::exec::*;
+use crate::gen::*;
+use crate::registry::Spawn;
+use crate::run;
+use crate::state::*;
+use crate::types::*;
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+pub enum Action {
+    /// Play the card at `hand` (index into the hand) at `target`.
+    PlayCard { hand: u8, target: Option<CreatureId> },
+    UsePotion { slot: u8, target: Option<CreatureId> },
+    DiscardPotion { slot: u8 },
+    EndTurn,
+    /// Toggle-on option `idx` of the pending selection.
+    Select { idx: u16 },
+    /// Finish a selection that allows a variable number of picks.
+    Confirm,
+    /// Decline a skippable choice.
+    Skip,
+}
+
+/// The decision context the game is waiting in.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+pub enum Context {
+    /// Player's turn in combat.
+    CombatPlay,
+    /// A mid-effect selection (see [`Sim::pending_choice`]).
+    Choice(SelectKind),
+    /// Combat is over (sandbox) and nothing further can be done.
+    CombatOver { victory: bool },
+    /// The run has ended.
+    GameOver,
+}
+
+/// A re-runnable top-level operation. When a choice suspends it, the engine restores the
+/// snapshot taken before it started and runs it again with the recorded answers.
+#[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+pub enum Root {
+    StartCombat(SandboxCombat),
+    PlayCard { card: CardUid, target: Option<CreatureId> },
+    UsePotion { slot: u8, target: Option<CreatureId> },
+    EndTurn,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+pub enum SandboxCombat {
+    Encounter(EncounterId),
+    Monsters(Vec<MonsterId>),
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+pub struct Pending {
+    /// State before the root began.
+    pub base: Game,
+    pub root: Root,
+    pub answers: Vec<Answer>,
+    pub request: ChoiceRequest,
+    /// Picks made so far for `request`.
+    pub partial: Vec<u16>,
+    /// Log entries already delivered to the caller for this root.
+    pub delivered: usize,
+}
+
+/// Starting configuration for a sandbox game (no run layer).
+#[derive(Clone, Debug)]
+pub struct SandboxSpec {
+    pub seed: String,
+    pub character: CharacterId,
+    pub ascension: u8,
+    /// `None` uses the character's starting deck.
+    pub deck: Option<Vec<(CardId, u8)>>,
+    /// `None` uses the character's starting relics.
+    pub relics: Option<Vec<RelicId>>,
+    pub potions: Vec<PotionId>,
+    pub hp: Option<i32>,
+    pub max_hp: Option<i32>,
+    pub gold: Option<i32>,
+    pub act_index: i32,
+    pub total_floor: i32,
+}
+
+impl SandboxSpec {
+    pub fn new(seed: &str, character: CharacterId) -> SandboxSpec {
+        SandboxSpec {
+            seed: seed.to_string(),
+            character,
+            ascension: 0,
+            deck: None,
+            relics: None,
+            potions: Vec::new(),
+            hp: None,
+            max_hp: None,
+            gold: None,
+            act_index: 0,
+            total_floor: 1,
+        }
+    }
+}
+
+/// A game plus the transient machinery around it (pending choice, scratch snapshot, log).
+#[derive(Clone)]
+pub struct Sim {
+    pub g: Game,
+    pub pending: Option<Box<Pending>>,
+    log: Vec<LogEvent>,
+    pub log_enabled: bool,
+    scratch: Option<Box<Game>>,
+    legal: Vec<Action>,
+    legal_valid: bool,
+}
+
+/// `new Player(...)` + `RunRngSet` + `PlayerRngSet` for a fresh game.
+pub fn new_game(seed: &str, character: CharacterId, ascension: u8) -> Game {
+    let seed_string = canonicalize_seed(seed);
+    let seed = seed_from_string(&seed_string);
+    let ch = character.def();
+    let rngs: [Rng; 12] = std::array::from_fn(|i| Rng::named(seed, STREAM_NAMES[i]));
+    // PlayerRngSet seed = hash(seed) + slotIndex (slot 0).
+    let player_rngs: [Rng; 3] = std::array::from_fn(|i| Rng::named(seed, PSTREAM_NAMES[i]));
+    Game {
+        seed_string,
+        seed,
+        ascension,
+        rngs,
+        player_rngs,
+        player: Player {
+            character,
+            gold: ch.gold,
+            max_energy: ch.max_energy,
+            base_orb_slots: ch.orb_slots,
+            relics: Vec::new(),
+            potions: vec![None; 3],
+            deck: Vec::new(),
+            active_for_hooks: true,
+            can_remove_potions: true,
+            next_relic_uid: 0,
+            next_potion_uid: 0,
+        },
+        creatures: vec![Creature {
+            block: 0,
+            hp: ch.hp,
+            max_hp: ch.hp,
+            side: CombatSide::Player,
+            in_combat: false,
+            combat_id: 0,
+            slot: -1,
+            monster: None,
+            is_player: true,
+            is_pet: false,
+            powers: Default::default(),
+            monster_max_hp_before_modification: 0,
+        }],
+        cards: Vec::new(),
+        free_cards: Vec::new(),
+        combat: None,
+        act_index: 0,
+        total_floor: 0,
+        lost: false,
+    }
+}
+
+/// `Player.AddRelicInternal` without pickup effects.
+pub fn add_relic_silently(g: &mut Game, id: RelicId) -> RelicRef {
+    let uid = RelicRef(g.player.next_relic_uid);
+    g.player.next_relic_uid += 1;
+    g.player.relics.push(RelicInst { id, uid, is_wax: false, is_melted: false, stack_count: 1, floor_added: g.total_floor, state: [0; 6] });
+    uid
+}
+
+/// `Player.AddPotionInternal`: returns false when there is no free slot.
+pub fn add_potion_silently(g: &mut Game, id: PotionId) -> bool {
+    let Some(i) = g.player.potions.iter().position(|p| p.is_none()) else { return false };
+    let uid = PotionRef(g.player.next_potion_uid);
+    g.player.next_potion_uid += 1;
+    g.player.potions[i] = Some(PotionInst { id, uid, queued: false });
+    true
+}
+
+impl Sim {
+    fn from_game(g: Game) -> Sim {
+        Sim { g, pending: None, log: Vec::new(), log_enabled: true, scratch: None, legal: Vec::new(), legal_valid: false }
+    }
+
+    /// A game outside of any run: a character with a deck, relics and potions, ready to fight.
+    pub fn sandbox(spec: &SandboxSpec) -> Sim {
+        let mut g = new_game(&spec.seed, spec.character, spec.ascension);
+        g.act_index = spec.act_index;
+        g.total_floor = spec.total_floor;
+        let ch = spec.character.def();
+        match &spec.deck {
+            Some(d) => {
+                for &(id, upgrades) in d {
+                    let c = run::add_starting_card(&mut g, id);
+                    for _ in 0..upgrades {
+                        card::upgrade_internal(&mut g, c);
+                    }
+                }
+            }
+            None => {
+                for &id in ch.deck {
+                    run::add_starting_card(&mut g, id);
+                }
+            }
+        }
+        for &id in spec.relics.as_deref().unwrap_or(ch.relics) {
+            add_relic_silently(&mut g, id);
+        }
+        for &p in &spec.potions {
+            add_potion_silently(&mut g, p);
+        }
+        if let Some(m) = spec.max_hp {
+            g.creatures[0].max_hp = m;
+            g.creatures[0].hp = m;
+        }
+        if let Some(h) = spec.hp {
+            g.creatures[0].hp = h.min(g.creatures[0].max_hp);
+        }
+        if let Some(gold) = spec.gold {
+            g.player.gold = gold;
+        }
+        Sim::from_game(g)
+    }
+
+    // ---- observation
+
+    pub fn context(&self) -> Context {
+        if let Some(p) = &self.pending {
+            return Context::Choice(p.request.kind);
+        }
+        if self.g.lost {
+            return Context::GameOver;
+        }
+        match self.g.combat.as_deref() {
+            Some(c) if c.in_progress && c.phase == TurnPhase::Play => Context::CombatPlay,
+            Some(c) if c.ended => Context::CombatOver { victory: c.victory },
+            _ => Context::GameOver,
+        }
+    }
+
+    /// The selection the game is waiting on, with the picks made so far.
+    pub fn pending_choice(&self) -> Option<(&ChoiceRequest, &[u16])> {
+        self.pending.as_deref().map(|p| (&p.request, p.partial.as_slice()))
+    }
+
+    /// Takes the structured log accumulated since the last call.
+    pub fn drain_events(&mut self) -> Vec<LogEvent> {
+        std::mem::take(&mut self.log)
+    }
+
+    /// A hash of the complete game state (including any pending choice).
+    pub fn state_hash(&self) -> u64 {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        self.g.hash(&mut h);
+        self.pending.hash(&mut h);
+        h.finish()
+    }
+
+    pub fn legal_actions(&mut self) -> &[Action] {
+        if !self.legal_valid {
+            self.legal.clear();
+            self.compute_legal();
+            self.legal_valid = true;
+        }
+        &self.legal
+    }
+
+    fn compute_legal(&mut self) {
+        if let Some(p) = &self.pending {
+            let n = if p.request.cards.is_empty() { p.request.option_count as usize } else { p.request.cards.len() };
+            let picked = p.partial.len();
+            if picked < p.request.max as usize {
+                for i in 0..n as u16 {
+                    if !p.partial.contains(&i) {
+                        self.legal.push(Action::Select { idx: i });
+                    }
+                }
+            }
+            if p.request.min != p.request.max && picked >= p.request.min as usize {
+                self.legal.push(Action::Confirm);
+            }
+            if p.request.can_skip && picked == 0 {
+                self.legal.push(Action::Skip);
+            }
+            return;
+        }
+        let g = &self.g;
+        if g.lost {
+            return;
+        }
+        let Some(c) = g.combat.as_deref() else { return };
+        if !c.in_progress || c.phase != TurnPhase::Play {
+            return;
+        }
+        for (i, &cu) in c.hand.iter().enumerate() {
+            if !card::can_play(g, cu) {
+                continue;
+            }
+            match card::target_type(g, cu) {
+                TargetType::AnyEnemy => {
+                    for &e in &c.enemies {
+                        if card::is_valid_target(g, cu, Some(e)) && g.is_hittable(e) {
+                            self.legal.push(Action::PlayCard { hand: i as u8, target: Some(e) });
+                        }
+                    }
+                }
+                TargetType::AnyAlly => {}
+                _ => self.legal.push(Action::PlayCard { hand: i as u8, target: None }),
+            }
+        }
+        crate::potion::legal_potion_actions(g, &mut self.legal);
+        self.legal.push(Action::EndTurn);
+    }
+
+    // ---- stepping
+
+    /// Starts a combat (sandbox).
+    pub fn start_combat(&mut self, combat: SandboxCombat) {
+        assert!(self.pending.is_none(), "a choice is pending");
+        self.run_root(Root::StartCombat(combat));
+    }
+
+    /// Applies one action. Panics if the action is not legal.
+    pub fn step(&mut self, action: Action) {
+        debug_assert!(self.legal_actions().contains(&action), "illegal action {action:?}");
+        self.legal_valid = false;
+        match action {
+            Action::Select { idx } => {
+                let p = self.pending.as_mut().expect("no pending choice");
+                p.partial.push(idx);
+                let done = p.request.min == p.request.max && p.partial.len() == p.request.max as usize;
+                if done {
+                    self.answer_pending();
+                }
+            }
+            Action::Confirm => self.answer_pending(),
+            Action::Skip => {
+                self.pending.as_mut().expect("no pending choice").partial.clear();
+                self.answer_pending();
+            }
+            Action::PlayCard { hand, target } => {
+                let card = self.g.combat().hand[hand as usize];
+                self.run_root(Root::PlayCard { card, target });
+            }
+            Action::UsePotion { slot, target } => self.run_root(Root::UsePotion { slot, target }),
+            Action::DiscardPotion { slot } => {
+                let mut x = Exec { log_enabled: self.log_enabled, ..Default::default() };
+                let mut cx = Cx::new(&mut self.g, &mut x);
+                let _ = crate::potion::discard(&mut cx, slot);
+                self.log.append(&mut x.log);
+            }
+            Action::EndTurn => self.run_root(Root::EndTurn),
+        }
+    }
+
+    fn execute(cx: &mut Cx, root: &Root) -> R {
+        match root {
+            Root::StartCombat(c) => {
+                let setup = match c {
+                    SandboxCombat::Encounter(e) => CombatSetup::Encounter(*e),
+                    SandboxCombat::Monsters(m) => CombatSetup::Monsters(m.iter().map(|id| Spawn::new(*id)).collect()),
+                };
+                combat::start_combat(cx, setup)
+            }
+            Root::PlayCard { card, target } => combat::play_card_action(cx, *card, *target).map(|_| ()),
+            Root::UsePotion { slot, target } => crate::potion::use_potion_action(cx, *slot, *target),
+            Root::EndTurn => combat::end_player_turn(cx),
+        }
+    }
+
+    fn run_root(&mut self, root: Root) {
+        self.legal_valid = false;
+        // Snapshot before the root so a mid-effect choice can replay it.
+        let mut base = self.scratch.take().unwrap_or_else(|| Box::new(self.g.clone()));
+        Game::clone_from(&mut base, &self.g);
+        let mut x = Exec { log_enabled: self.log_enabled, ..Default::default() };
+        let r = Self::execute(&mut Cx::new(&mut self.g, &mut x), &root);
+        let delivered = x.log.len();
+        self.log.append(&mut x.log);
+        match r {
+            Ok(()) => self.scratch = Some(base),
+            Err(Interrupt::Suspend) => {
+                let request = x.request.take().expect("suspended without a request");
+                self.pending = Some(Box::new(Pending { base: *base, root, answers: Vec::new(), request, partial: Vec::new(), delivered }));
+            }
+        }
+    }
+
+    fn answer_pending(&mut self) {
+        self.legal_valid = false;
+        let mut p = self.pending.take().expect("no pending choice");
+        let fp = fingerprint(&p.request);
+        p.answers.push(Answer { picks: std::mem::take(&mut p.partial), fingerprint: fp });
+        self.g.clone_from(&p.base);
+        let mut x = Exec { log_enabled: self.log_enabled, answers: std::mem::take(&mut p.answers), log_skip: p.delivered, ..Default::default() };
+        let r = Self::execute(&mut Cx::new(&mut self.g, &mut x), &p.root);
+        p.delivered += x.log.len();
+        self.log.append(&mut x.log);
+        match r {
+            Ok(()) => {}
+            Err(Interrupt::Suspend) => {
+                p.request = x.request.take().expect("suspended without a request");
+                p.answers = std::mem::take(&mut x.answers);
+                self.pending = Some(p);
+            }
+        }
+    }
+
+    /// Discards the finished combat (sandbox): frees its cards and creatures.
+    pub fn end_combat(&mut self) {
+        self.legal_valid = false;
+        combat::dispose(&mut self.g);
+    }
+
+    /// Whether combat is currently being fought.
+    pub fn in_combat(&self) -> bool {
+        hook::in_progress(&self.g)
+    }
+}

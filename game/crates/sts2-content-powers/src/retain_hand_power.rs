@@ -1,0 +1,40 @@
+// PORT-STATUS: stub
+//! `RetainHandPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/RetainHandPower.cs`
+//
+// Hooks overridden in C#: ShouldFlush, AfterSideTurnEnd
+// Other overrides: Type, StackType
+//
+// namespace MegaCrit.Sts2.Core.Models.Powers;
+// public sealed class RetainHandPower : PowerModel
+// {
+//     public override PowerType Type => PowerType.Buff;
+//     public override PowerStackType StackType => PowerStackType.Counter;
+//     public override bool ShouldFlush(Player player)
+//     {
+//         if (player != Owner.Player)
+//         {
+//             return true;
+//         }
+//         return false;
+//     }
+//     public override async Task AfterSideTurnEnd(PlayerChoiceContext choiceContext, CombatSide side, IEnumerable<Creature> participants)
+//     {
+//         if (participants.Contains(Owner))
+//         {
+//             await PowerCmd.Decrement(this);
+//         }
+//     }
+// }
+
+#[allow(unused_imports)]
+use sts2_core::prelude::*;
+
+pub struct RetainHandPower;
+
+impl Hooks<PowerRef> for RetainHandPower {}
+
+impl PowerBehavior for RetainHandPower {
+    fn ported(&self) -> bool {
+        false
+    }
+}

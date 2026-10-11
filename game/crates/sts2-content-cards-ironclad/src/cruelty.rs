@@ -1,0 +1,37 @@
+// PORT-STATUS: stub
+//! `Cruelty` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Cruelty.cs`
+//
+// Other overrides: OnPlay, OnUpgrade
+//
+// namespace MegaCrit.Sts2.Core.Models.Cards;
+// public sealed class Cruelty : CardModel
+// {
+//     protected override IEnumerable<DynamicVar> CanonicalVars => new _003C_003Ez__ReadOnlySingleElementList<DynamicVar>(new PowerVar<CrueltyPower>(25m));
+//     protected override IEnumerable<IHoverTip> ExtraHoverTips => new _003C_003Ez__ReadOnlySingleElementList<IHoverTip>(HoverTipFactory.FromPower<VulnerablePower>());
+//     public Cruelty()
+//         : base(1, CardType.Power, CardRarity.Rare, TargetType.Self)
+//     {
+//     }
+//     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+//     {
+//         await CreatureCmd.TriggerAnim(Owner.Creature, "PowerUp", Owner.Character.PowerUpAnimDelay);
+//         await PowerCmd.Apply<CrueltyPower>(choiceContext, Owner.Creature, DynamicVars["CrueltyPower"].BaseValue, Owner.Creature, this);
+//     }
+//     protected override void OnUpgrade()
+//     {
+//         DynamicVars["CrueltyPower"].UpgradeValueBy(25m);
+//     }
+// }
+
+#[allow(unused_imports)]
+use sts2_core::prelude::*;
+
+pub struct Cruelty;
+
+impl Hooks<CardUid> for Cruelty {}
+
+impl CardBehavior for Cruelty {
+    fn ported(&self) -> bool {
+        false
+    }
+}

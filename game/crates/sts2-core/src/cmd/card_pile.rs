@@ -1,0 +1,399 @@
+//! Port of `MegaCrit.Sts2.Core.Commands.CardPileCmd`.
+
+use crate::cmd::card as card_cmd;
+use crate::combat;
+use crate::dispatch as hook;
+use crate::dotnet::{introsort, Dec};
+use crate::exec::{Cx, LogEvent, R};
+use crate::gen::*;
+use crate::state::*;
+use crate::types::*;
+
+/// `CardPileAddResult`
+#[derive(Clone, Copy, Debug)]
+pub struct AddResult {
+    pub card: CardUid,
+    pub success: bool,
+    pub old_pile: PileType,
+}
+
+// ---- pile internals
+
+/// `CardModel.RemoveFromCurrentPile()`
+pub fn remove_from_current_pile(g: &mut Game, card: CardUid) {
+    let pile = g.card(card).pile;
+    match pile {
+        PileType::None => {}
+        PileType::Deck => g.player.deck.retain(|c| *c != card),
+        p => {
+            if let Some(c) = g.combat.as_deref_mut() {
+                c.pile_mut(p).retain(|x| *x != card);
+            }
+        }
+    }
+    g.card_mut(card).pile = PileType::None;
+}
+
+/// `CardPile.AddInternal(card, index)`; `index < 0` appends (bottom), 0 is the top.
+pub fn pile_add_internal(g: &mut Game, card: CardUid, pile: PileType, index: i32) {
+    let v = if pile == PileType::Deck { &mut g.player.deck } else { g.combat_mut().pile_mut(pile) };
+    debug_assert!(!v.contains(&card), "Card pile already contains {card:?}");
+    if index >= 0 {
+        v.insert(index as usize, card);
+    } else {
+        v.push(card);
+    }
+    g.card_mut(card).pile = pile;
+}
+
+/// `CardModel.RemoveFromState()`
+pub fn remove_from_state(g: &mut Game, card: CardUid) {
+    remove_from_current_pile(g, card);
+    g.card_mut(card).removed = true;
+}
+
+pub fn pile_cards(g: &Game, pile: PileType) -> &[CardUid] {
+    if pile == PileType::Deck {
+        &g.player.deck
+    } else {
+        g.combat().pile(pile)
+    }
+}
+
+// ---- commands
+
+/// `CardPileCmd.RemoveFromDeck(cards)`
+pub fn remove_from_deck(cx: &mut Cx, cards: &[CardUid]) -> R {
+    for &card in cards {
+        assert!(cx.card(card).pile == PileType::Deck, "You cannot remove a card that is not in the deck.");
+        hook::before_card_removed(cx, card)?;
+        remove_from_state(cx.g, card);
+        cx.g.free_card(card);
+    }
+    Ok(())
+}
+
+/// `CardPileCmd.RemoveFromCombat(cards)`
+pub fn remove_from_combat(cx: &mut Cx, cards: &[CardUid]) -> R {
+    if cards.is_empty() {
+        return Ok(());
+    }
+    let mut old: Vec<(CardUid, PileType)> = Vec::with_capacity(cards.len());
+    for &card in cards {
+        let p = cx.card(card).pile;
+        assert!(p.is_combat_pile(), "Card must be in a combat pile for it to be removed");
+        old.push((card, p));
+        remove_from_current_pile(cx.g, card);
+    }
+    for (card, p) in old {
+        hook::after_card_changed_piles(cx, card, p, None)?;
+        remove_from_state(cx.g, card);
+    }
+    Ok(())
+}
+
+/// `CardPileCmd.AddGeneratedCardsToCombat(cards, newPileType, creator, position)`.
+/// `by_player` is whether `creator` was non-null (the player generated it).
+pub fn add_generated_cards_to_combat(cx: &mut Cx, cards: &[CardUid], new_pile: PileType, by_player: bool, position: CardPilePosition) -> R<Vec<AddResult>> {
+    if cards.is_empty() || !hook::in_progress(cx.g) {
+        return Ok(Vec::new());
+    }
+    assert!(cards.iter().all(|c| cx.card(*c).pile == PileType::None), "You are not allowed to generate cards that already have a pile");
+    assert!(new_pile.is_combat_pile(), "You are not allowed to added generated cards to a non combat pile");
+    let mut results = Vec::with_capacity(cards.len());
+    for &card in cards {
+        cx.history_add(Some(CreatureId::PLAYER), HistoryKind::CardGenerated { card, by_player });
+        results.push(add(cx, card, new_pile, position, None)?);
+        hook::after_card_generated_for_combat(cx, card, by_player)?;
+    }
+    Ok(results)
+}
+
+pub fn add_generated_card_to_combat(cx: &mut Cx, card: CardUid, new_pile: PileType, by_player: bool, position: CardPilePosition) -> R<Option<AddResult>> {
+    Ok(add_generated_cards_to_combat(cx, &[card], new_pile, by_player, position)?.into_iter().next())
+}
+
+/// `CardPileCmd.Add(card, newPileType, position, clonedBy)`
+pub fn add(cx: &mut Cx, card: CardUid, new_pile: PileType, position: CardPilePosition, cloned_by: Option<ModelRef>) -> R<AddResult> {
+    Ok(add_many(cx, &[card], new_pile, position, cloned_by)?[0])
+}
+
+/// `CardPileCmd.Add(card, newPileType)` with the default position (bottom).
+pub fn add_to(cx: &mut Cx, card: CardUid, new_pile: PileType) -> R<AddResult> {
+    add(cx, card, new_pile, CardPilePosition::Bottom, None)
+}
+
+/// `CardPileCmd.Add(cards, newPile, position, clonedBy)`
+pub fn add_many(cx: &mut Cx, cards: &[CardUid], new_pile: PileType, position: CardPilePosition, cloned_by: Option<ModelRef>) -> R<Vec<AddResult>> {
+    if cards.is_empty() {
+        return Ok(Vec::new());
+    }
+    if new_pile.is_combat_pile() && hook::is_ending(cx.g) {
+        return Ok(cards.iter().map(|&c| AddResult { card: c, success: false, old_pile: cx.card(c).pile }).collect());
+    }
+    let mut results: Vec<AddResult> = Vec::with_capacity(cards.len());
+    let player_dead = cx.is_dead(CreatureId::PLAYER);
+    let player_in_combat = cx.creature(CreatureId::PLAYER).in_combat;
+    for &c in cards {
+        let ci = cx.card(c);
+        let old_pile = ci.pile;
+        let fail = ci.removed || player_dead || (old_pile.is_combat_pile() && !player_in_combat);
+        results.push(AddResult { card: c, success: !fail, old_pile });
+    }
+    if new_pile == PileType::Deck {
+        for r in results.iter_mut() {
+            if !r.success {
+                continue;
+            }
+            match hook::should_add_to_deck(cx.g, r.card) {
+                Ok(()) => {
+                    let floor = cx.total_floor;
+                    cx.card_mut(r.card).floor_added = floor;
+                }
+                Err(_preventer) => {
+                    r.success = false;
+                }
+            }
+        }
+    }
+    if new_pile.is_combat_pile() && !hook::in_progress(cx.g) {
+        return Ok(results);
+    }
+    if !results.iter().any(|r| r.success) {
+        return Ok(results);
+    }
+    for i in 0..results.len() {
+        let r = results[i];
+        if !r.success {
+            continue;
+        }
+        let card = r.card;
+        let mut target = new_pile;
+        let full_hand_add = target == PileType::Hand && cx.combat().hand.len() >= MAX_CARDS_IN_HAND;
+        if full_hand_add {
+            target = PileType::Discard;
+        }
+        if r.old_pile != PileType::None {
+            remove_from_current_pile(cx.g, card);
+        } else if target == PileType::Deck {
+            crate::run::modify_card_being_added_to_deck(cx, card)?;
+        }
+        let index = match position {
+            CardPilePosition::Bottom => -1,
+            CardPilePosition::Top => 0,
+            CardPilePosition::Random => {
+                let n = pile_cards(cx.g, target).len() as i32;
+                cx.rng(Stream::Shuffle).next_int(n + 1)
+            }
+            CardPilePosition::None => panic!("position"),
+        };
+        pile_add_internal(cx.g, card, target, index);
+        cx.log(LogEvent::CardMoved { card, from: r.old_pile, to: target });
+        if r.old_pile == PileType::None && target.is_combat_pile() {
+            hook::after_card_entered_combat(cx, card)?;
+        }
+    }
+    for r in &results {
+        if r.success {
+            hook::after_card_changed_piles(cx, r.card, r.old_pile, cloned_by)?;
+        }
+    }
+    Ok(results)
+}
+
+/// `CardPileCmd.AddDuringManualCardPlay(card)`
+pub fn add_during_manual_card_play(cx: &mut Cx, card: CardUid) -> R {
+    if hook::is_over_or_ending(cx.g) {
+        return Ok(());
+    }
+    let old = cx.card(card).pile;
+    remove_from_current_pile(cx.g, card);
+    pile_add_internal(cx.g, card, PileType::Play, -1);
+    hook::after_card_changed_piles(cx, card, old, None)
+}
+
+fn draw_is_possible(g: &Game) -> bool {
+    let c = g.combat();
+    if c.draw.len() + c.discard.len() == 0 {
+        return false;
+    }
+    if c.hand.len() >= MAX_CARDS_IN_HAND {
+        return false;
+    }
+    true
+}
+
+/// `CardPileCmd.Draw(ctx, player)`: draws one card.
+pub fn draw_one(cx: &mut Cx) -> R<Option<CardUid>> {
+    Ok(draw(cx, Dec::ONE, false)?.into_iter().next())
+}
+
+/// `CardPileCmd.Draw(ctx, count, player, fromHandDraw)`
+pub fn draw(cx: &mut Cx, count: Dec, from_hand_draw: bool) -> R<Vec<CardUid>> {
+    if hook::is_over_or_ending(cx.g) {
+        return Ok(Vec::new());
+    }
+    if let Err(modifier) = hook::should_draw(cx.g, from_hand_draw) {
+        hook::after_preventing_draw(cx, modifier)?;
+        return Ok(Vec::new());
+    }
+    let mut result = Vec::new();
+    let requested = if count > Dec::ZERO { count.ceil().trunc_i32() } else { 0 };
+    if requested == 0 {
+        return Ok(result);
+    }
+    let mut room = MAX_CARDS_IN_HAND.saturating_sub(cx.combat().hand.len());
+    if room == 0 {
+        return Ok(result);
+    }
+    for _ in 0..requested {
+        if room == 0 {
+            break;
+        }
+        if hook::is_over_or_ending(cx.g) {
+            break;
+        }
+        if !draw_is_possible(cx.g) {
+            break;
+        }
+        shuffle_if_necessary(cx)?;
+        if !draw_is_possible(cx.g) {
+            break;
+        }
+        let Some(&card) = cx.combat().draw.first() else { break };
+        if cx.combat().hand.len() >= MAX_CARDS_IN_HAND {
+            break;
+        }
+        result.push(card);
+        add_to(cx, card, PileType::Hand)?;
+        cx.history_add(Some(CreatureId::PLAYER), HistoryKind::CardDrawn { card, from_hand_draw });
+        cx.log(LogEvent::CardDrawn { card });
+        hook::after_card_drawn(cx, card, from_hand_draw)?;
+        room = MAX_CARDS_IN_HAND.saturating_sub(cx.combat().hand.len());
+    }
+    Ok(result)
+}
+
+/// `List<CardModel>.StableShuffle(rng)`: introsort by (ModelId ordinal, upgrade level), then Fisher-Yates.
+pub fn stable_shuffle_cards(g: &mut Game, list: &mut [CardUid], stream: Stream) {
+    {
+        let cards = &g.cards;
+        introsort::sort_by(list, |a, b| {
+            let (ca, cb) = (&cards[a.idx()], &cards[b.idx()]);
+            if a == b {
+                return std::cmp::Ordering::Equal;
+            }
+            ca.id.sort_rank().cmp(&cb.id.sort_rank()).then(ca.upgrade.cmp(&cb.upgrade))
+        });
+    }
+    g.rng(stream).shuffle(list);
+}
+
+/// `CardPileCmd.Shuffle(ctx, player)`
+pub fn shuffle(cx: &mut Cx) -> R {
+    if hook::is_over_or_ending(cx.g) {
+        return Ok(());
+    }
+    let mut list: Vec<CardUid> = cx.combat().discard.clone();
+    let draw_pile_cards: Vec<CardUid> = cx.combat().draw.clone();
+    list.extend(draw_pile_cards.iter().copied());
+    stable_shuffle_cards(cx.g, &mut list, Stream::Shuffle);
+    // `Hook.ModifyShuffleOrder` reorders the pending list; expose it as the draw pile while hooks run.
+    for &c in &draw_pile_cards {
+        cx.combat_mut().draw.retain(|x| *x != c);
+        cx.card_mut(c).pile = PileType::None;
+    }
+    cx.combat_mut().shuffle_scratch = list;
+    hook::modify_shuffle_order(cx, false)?;
+    let list = std::mem::take(&mut cx.combat_mut().shuffle_scratch);
+    cx.log(LogEvent::Shuffled);
+    for card in list {
+        if !draw_pile_cards.contains(&card) {
+            add_to(cx, card, PileType::Draw)?;
+            if hook::is_over_or_ending(cx.g) {
+                return Ok(());
+            }
+        } else {
+            pile_add_internal(cx.g, card, PileType::Draw, -1);
+        }
+    }
+    if !hook::is_over_or_ending(cx.g) {
+        hook::after_shuffle(cx)?;
+    }
+    Ok(())
+}
+
+/// `CardPileCmd.ShuffleIfNecessary`
+pub fn shuffle_if_necessary(cx: &mut Cx) -> R {
+    let c = cx.combat();
+    if c.draw.is_empty() && !c.discard.is_empty() {
+        shuffle(cx)?;
+    }
+    Ok(())
+}
+
+/// `CardPileCmd.AutoPlayFromDrawPile(ctx, player, count, position, forceExhaust)`
+pub fn auto_play_from_draw_pile(cx: &mut Cx, count: i32, position: CardPilePosition, force_exhaust: bool) -> R {
+    if hook::is_over_or_ending(cx.g) {
+        return Ok(());
+    }
+    let mut cards = Vec::with_capacity(count.max(0) as usize);
+    for _ in 0..count {
+        shuffle_if_necessary(cx)?;
+        let pick = match position {
+            CardPilePosition::Bottom => cx.combat().draw.last().copied(),
+            CardPilePosition::Top => cx.combat().draw.first().copied(),
+            CardPilePosition::Random => {
+                let pile = cx.combat().draw.clone();
+                cx.rng(Stream::CombatCardSelection).next_item(&pile)
+            }
+            CardPilePosition::None => panic!("position"),
+        };
+        let Some(card) = pick else { break };
+        cards.push(card);
+        add_to(cx, card, PileType::Play)?;
+    }
+    for card in cards {
+        if cx.is_dead(CreatureId::PLAYER) {
+            break;
+        }
+        cx.card_mut(card).exhaust_on_next_play = force_exhaust;
+        card_cmd::auto_play(cx, card, None, crate::hooks::AutoPlayType::Default, false)?;
+    }
+    Ok(())
+}
+
+/// `CardPileCmd.AddToCombatAndPreview<T>(target, pileType, count, creator, position)`:
+/// creates `count` copies of `id` for the player and adds them to a combat pile.
+pub fn add_to_combat_and_preview(cx: &mut Cx, id: CardId, pile: PileType, count: i32, by_player: bool, position: CardPilePosition) -> R<Vec<AddResult>> {
+    let mut out = Vec::new();
+    if cx.is_dead(CreatureId::PLAYER) {
+        return Ok(out);
+    }
+    for _ in 0..count {
+        if !cx.in_combat() {
+            continue;
+        }
+        let card = combat::create_card(cx.g, id);
+        if let Some(r) = add_generated_card_to_combat(cx, card, pile, by_player, position)? {
+            out.push(r);
+        }
+    }
+    Ok(out)
+}
+
+/// `CardPileCmd.AddCursesToDeck(curses, owner)`
+pub fn add_curses_to_deck(cx: &mut Cx, curses: &[CardId]) -> R<Vec<AddResult>> {
+    let mut results = Vec::new();
+    for &id in curses {
+        assert!(id.def().ty == CardType::Curse, "{id:?} is not a curse");
+        let card = crate::run::create_card(cx.g, id);
+        results.push(add_to(cx, card, PileType::Deck)?);
+    }
+    Ok(results)
+}
+
+/// `CardPileCmd.AddCurseToDeck<T>(owner)`
+pub fn add_curse_to_deck(cx: &mut Cx, id: CardId) -> R<Option<CardUid>> {
+    Ok(add_curses_to_deck(cx, &[id])?.first().map(|r| r.card))
+}

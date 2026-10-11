@@ -1,0 +1,33 @@
+// PORT-STATUS: stub
+//! `EnergyPotion` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/EnergyPotion.cs`
+//
+// Other overrides: Rarity, Usage, TargetType, OnUse
+//
+// namespace MegaCrit.Sts2.Core.Models.Potions;
+// public sealed class EnergyPotion : PotionModel
+// {
+//     public override PotionRarity Rarity => PotionRarity.Common;
+//     public override PotionUsage Usage => PotionUsage.CombatOnly;
+//     public override TargetType TargetType => TargetType.AnyPlayer;
+//     protected override IEnumerable<DynamicVar> CanonicalVars => new _003C_003Ez__ReadOnlySingleElementList<DynamicVar>(new EnergyVar(2));
+//     public override IEnumerable<IHoverTip> ExtraHoverTips => new _003C_003Ez__ReadOnlySingleElementList<IHoverTip>(HoverTipFactory.ForEnergy(this));
+//     protected override async Task OnUse(PlayerChoiceContext choiceContext, Creature? target)
+//     {
+//         PotionModel.AssertValidForTargetedPotion(target);
+//         NCombatRoom.Instance?.PlaySplashVfx(target, new Color("f2e35c"));
+//         await PlayerCmd.GainEnergy(DynamicVars.Energy.BaseValue, target.Player);
+//     }
+// }
+
+#[allow(unused_imports)]
+use sts2_core::prelude::*;
+
+pub struct EnergyPotion;
+
+impl Hooks<PotionRef> for EnergyPotion {}
+
+impl PotionBehavior for EnergyPotion {
+    fn ported(&self) -> bool {
+        false
+    }
+}

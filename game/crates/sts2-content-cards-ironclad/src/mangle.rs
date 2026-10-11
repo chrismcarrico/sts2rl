@@ -1,0 +1,48 @@
+// PORT-STATUS: stub
+//! `Mangle` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Mangle.cs`
+//
+// Other overrides: OnPlay, OnUpgrade
+//
+// namespace MegaCrit.Sts2.Core.Models.Cards;
+// public sealed class Mangle : CardModel
+// {
+//     private const string _strengthLossKey = "StrengthLoss";
+//     protected override IEnumerable<DynamicVar> CanonicalVars => new _003C_003Ez__ReadOnlyArray<DynamicVar>(new DynamicVar[2]
+//     {
+//         new DamageVar(15m, ValueProp.Move),
+//         new DynamicVar("StrengthLoss", 10m)
+//     });
+//     protected override IEnumerable<IHoverTip> ExtraHoverTips => new _003C_003Ez__ReadOnlySingleElementList<IHoverTip>(HoverTipFactory.FromPower<StrengthPower>());
+//     public Mangle()
+//         : base(3, CardType.Attack, CardRarity.Rare, TargetType.AnyEnemy)
+//     {
+//     }
+//     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+//     {
+//         ArgumentNullException.ThrowIfNull(cardPlay.Target, "cardPlay.Target");
+//         await DamageCmd.Attack(DynamicVars.Damage.BaseValue).FromCard(this).Targeting(cardPlay.Target)
+//             .WithAttackerAnim(Ironclad.GetHeavyAnimIfApplicable(Owner.Character), Ironclad.GetHeavyAttackDelayIfApplicable(Owner.Character))
+//             .WithHitFx("vfx/vfx_heavy_blunt", null, "heavy_attack.mp3")
+//             .WithHitVfxSpawnedAtBase()
+//             .Execute(choiceContext);
+//         await PowerCmd.Apply<ManglePower>(choiceContext, cardPlay.Target, DynamicVars["StrengthLoss"].BaseValue, Owner.Creature, this);
+//     }
+//     protected override void OnUpgrade()
+//     {
+//         DynamicVars.Damage.UpgradeValueBy(5m);
+//         DynamicVars["StrengthLoss"].UpgradeValueBy(5m);
+//     }
+// }
+
+#[allow(unused_imports)]
+use sts2_core::prelude::*;
+
+pub struct Mangle;
+
+impl Hooks<CardUid> for Mangle {}
+
+impl CardBehavior for Mangle {
+    fn ported(&self) -> bool {
+        false
+    }
+}

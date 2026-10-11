@@ -1,0 +1,50 @@
+// PORT-STATUS: stub
+//! `DreamCatcher` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/DreamCatcher.cs`
+//
+// Hooks overridden in C#: TryModifyRestSiteHealRewards, ModifyExtraRestSiteHealText
+// Other overrides: Rarity
+//
+// namespace MegaCrit.Sts2.Core.Models.Relics;
+// public sealed class DreamCatcher : RelicModel
+// {
+//     public override RelicRarity Rarity => RelicRarity.Event;
+//     public override bool TryModifyRestSiteHealRewards(Player player, List<Reward> rewards, bool isMimicked)
+//     {
+//         if (player != Owner)
+//         {
+//             return false;
+//         }
+//         rewards.Add(new CardReward(CardCreationOptions.ForRoom(player, RoomType.Monster), 3, Owner));
+//         Flash();
+//         return true;
+//     }
+//     public override IReadOnlyList<LocString> ModifyExtraRestSiteHealText(Player player, IReadOnlyList<LocString> currentExtraText)
+//     {
+//         if (!LocalContext.IsMe(Owner))
+//         {
+//             return currentExtraText;
+//         }
+//         int num = 0;
+//         LocString[] array = new LocString[1 + currentExtraText.Count];
+//         foreach (LocString item in currentExtraText)
+//         {
+//             array[num] = item;
+//             num++;
+//         }
+//         array[num] = AdditionalRestSiteHealText;
+//         return new _003C_003Ez__ReadOnlyArray<LocString>(array);
+//     }
+// }
+
+#[allow(unused_imports)]
+use sts2_core::prelude::*;
+
+pub struct DreamCatcher;
+
+impl Hooks<RelicRef> for DreamCatcher {}
+
+impl RelicBehavior for DreamCatcher {
+    fn ported(&self) -> bool {
+        false
+    }
+}

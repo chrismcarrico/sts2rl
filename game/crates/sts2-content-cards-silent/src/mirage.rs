@@ -1,0 +1,43 @@
+// PORT-STATUS: stub
+//! `Mirage` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Mirage.cs`
+//
+// Other overrides: GainsBlock, CanonicalKeywords, OnPlay, OnUpgrade
+//
+// namespace MegaCrit.Sts2.Core.Models.Cards;
+// public sealed class Mirage : CardModel
+// {
+//     public override bool GainsBlock => true;
+//     protected override IEnumerable<DynamicVar> CanonicalVars => new _003C_003Ez__ReadOnlyArray<DynamicVar>(new DynamicVar[3]
+//     {
+//         new CalculationBaseVar(0m),
+//         new CalculationExtraVar(1m),
+//         new CalculatedBlockVar(ValueProp.Move).WithMultiplier((CardModel card, Creature? _) => card.CombatState?.Enemies.Where((Creature c) => c.IsAlive).Sum((Creature c) => c.GetPowerAmount<PoisonPower>()) ?? 0)
+//     });
+//     protected override IEnumerable<IHoverTip> ExtraHoverTips => new _003C_003Ez__ReadOnlySingleElementList<IHoverTip>(HoverTipFactory.FromPower<PoisonPower>());
+//     public override IEnumerable<CardKeyword> CanonicalKeywords => new _003C_003Ez__ReadOnlySingleElementList<CardKeyword>(CardKeyword.Exhaust);
+//     public Mirage()
+//         : base(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
+//     {
+//     }
+//     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+//     {
+//         await CreatureCmd.GainBlock(Owner.Creature, DynamicVars.CalculatedBlock.Calculate(cardPlay.Target), DynamicVars.CalculatedBlock.Props, cardPlay);
+//     }
+//     protected override void OnUpgrade()
+//     {
+//         EnergyCost.UpgradeBy(-1);
+//     }
+// }
+
+#[allow(unused_imports)]
+use sts2_core::prelude::*;
+
+pub struct Mirage;
+
+impl Hooks<CardUid> for Mirage {}
+
+impl CardBehavior for Mirage {
+    fn ported(&self) -> bool {
+        false
+    }
+}

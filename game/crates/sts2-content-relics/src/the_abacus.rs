@@ -1,0 +1,34 @@
+// PORT-STATUS: stub
+//! `TheAbacus` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/TheAbacus.cs`
+//
+// Hooks overridden in C#: AfterShuffle
+// Other overrides: Rarity
+//
+// namespace MegaCrit.Sts2.Core.Models.Relics;
+// public sealed class TheAbacus : RelicModel
+// {
+//     public override RelicRarity Rarity => RelicRarity.Shop;
+//     protected override IEnumerable<DynamicVar> CanonicalVars => new _003C_003Ez__ReadOnlySingleElementList<DynamicVar>(new BlockVar(6m, ValueProp.Unpowered));
+//     protected override IEnumerable<IHoverTip> ExtraHoverTips => new _003C_003Ez__ReadOnlySingleElementList<IHoverTip>(HoverTipFactory.Static(StaticHoverTip.Block));
+//     public override async Task AfterShuffle(PlayerChoiceContext choiceContext, Player shuffler)
+//     {
+//         if (shuffler == Owner)
+//         {
+//             Flash();
+//             await CreatureCmd.GainBlock(Owner.Creature, DynamicVars.Block, null);
+//         }
+//     }
+// }
+
+#[allow(unused_imports)]
+use sts2_core::prelude::*;
+
+pub struct TheAbacus;
+
+impl Hooks<RelicRef> for TheAbacus {}
+
+impl RelicBehavior for TheAbacus {
+    fn ported(&self) -> bool {
+        false
+    }
+}
