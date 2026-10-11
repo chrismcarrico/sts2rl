@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `OblivionPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/OblivionPower.cs`
 //
 // Hooks overridden in C#: BeforeCardPlayed, AfterCardPlayed, AfterSideTurnEnd
@@ -53,10 +53,36 @@ use sts2_core::prelude::*;
 
 pub struct OblivionPower;
 
-impl Hooks<PowerRef> for OblivionPower {}
+// `Data.amountsForPlayedCards` (`Dictionary<CardModel, int>`) is `PowerInst::cards`.
 
-impl PowerBehavior for OblivionPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for OblivionPower {
+    fn before_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        // Applier?.Player == null (the card-owner check that follows is always true in single player).
+        if !cx.power(me).applier.is_some_and(|a| cx.creature(a).is_player) {
+            return Ok(());
+        }
+        let amount = cx.power(me).amount;
+        // `Dictionary.Add` throws on a duplicate key.
+        assert!(!cx.power(me).cards.iter().any(|(c, _)| *c == play.card), "An item with the same key has already been added.");
+        cx.power_mut(me).cards.push((play.card, amount));
+        Ok(())
     }
-}
+
+    fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        if let Some(i) = cx.power(me).cards.iter().position(|(c, _)| *c == play.card) {
+            let (_, value) = cx.power_mut(me).cards.remove(i);
+            let applier = cx.power(me).applier;
+            PowerCmd::apply(cx, PowerId::DoomPower, me.owner, Dec::from_i32(value), applier, None)?;
+        }
+        Ok(())
+    }
+
+    fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, side: CombatSide, _participants: &[CreatureId]) -> R {
+        if side == CombatSide::Player {
+            PowerCmd::remove(cx, me)?;
+        }
+        Ok(())
+    }
+}}
+
+impl PowerBehavior for OblivionPower {}

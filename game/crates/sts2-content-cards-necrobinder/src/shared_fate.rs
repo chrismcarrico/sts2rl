@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SharedFate` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/SharedFate.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -40,7 +40,10 @@ pub struct SharedFate;
 impl Hooks<CardUid> for SharedFate {}
 
 impl CardBehavior for SharedFate {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        PowerCmd::apply(cx, PowerId::StrengthPower, cx.player_creature(), -cx.card(me).var(Var::PlayerStrengthLoss), Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::StrengthPower, target, -cx.card(me).var(Var::EnemyStrengthLoss), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

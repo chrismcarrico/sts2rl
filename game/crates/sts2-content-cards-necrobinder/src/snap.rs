@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Snap` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Snap.cs`
 //
 // Other overrides: ShouldGlowRedInternal, CanonicalTags, OnPlay, OnUpgrade
@@ -43,7 +43,17 @@ pub struct Snap;
 impl Hooks<CardUid> for Snap {}
 
 impl CardBehavior for Snap {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        if !crate::helpers_necrobinder::osty_check_missing(cx.g) {
+            let osty = cx.osty().expect("Owner.Osty");
+            DamageCmd::attack(cx.card(me).var(Var::OstyDamage)).from_osty(osty, me).targeting(cx.g, target).execute(cx)?;
+        }
+        let filter = |g: &Game, c: CardUid| !card::has_keyword(g, c, Keywords::RETAIN);
+        let sel = CardSelectCmd::from_hand(cx, Prefs::source(1), Some(&filter), ModelRef::Card(me))?;
+        if let Some(&c) = sel.first() {
+            CardCmd::apply_keyword(cx.g, c, Keywords::RETAIN);
+        }
+        Ok(())
     }
 }

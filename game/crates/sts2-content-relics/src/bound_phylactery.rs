@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BoundPhylactery` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/BoundPhylactery.cs`
 //
 // Hooks overridden in C#: BeforeCombatStart, AfterEnergyResetLate
@@ -33,10 +33,25 @@ use sts2_core::prelude::*;
 
 pub struct BoundPhylactery;
 
-impl Hooks<RelicRef> for BoundPhylactery {}
-
-impl RelicBehavior for BoundPhylactery {
-    fn ported(&self) -> bool {
-        false
-    }
+/// `SummonPet`
+fn summon_pet(cx: &mut Cx, me: RelicRef) -> R {
+    let amount = cx.relic_var(RelicId::BoundPhylactery, Var::Summon);
+    OstyCmd::summon(cx, amount, Some(ModelRef::Relic(me)))?;
+    Ok(())
 }
+
+hooks! { impl Hooks<RelicRef> for BoundPhylactery {
+    fn before_combat_start(&self, cx: &mut Cx, me: RelicRef) -> R {
+        summon_pet(cx, me)
+    }
+
+    fn after_energy_reset_late(&self, cx: &mut Cx, me: RelicRef) -> R {
+        if cx.combat().turn_number != 1 {
+            summon_pet(cx, me)?;
+        }
+        Ok(())
+    }
+}}
+
+// `SpawnsPets` only tells the combat room to reserve a pet node (presentation).
+impl RelicBehavior for BoundPhylactery {}

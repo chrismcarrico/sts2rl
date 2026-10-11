@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SculptingStrike` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/SculptingStrike.cs`
 //
 // Other overrides: CanonicalTags, OnPlay, OnUpgrade
@@ -39,7 +39,15 @@ pub struct SculptingStrike;
 impl Hooks<CardUid> for SculptingStrike {}
 
 impl CardBehavior for SculptingStrike {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        // `GetKeywordsWithSources(KeywordSources.Local)`: the card's own keywords, without combat modifiers.
+        let filter = |g: &Game, c: CardUid| !g.card(c).keywords.contains(Keywords::ETHEREAL);
+        let sel = CardSelectCmd::from_hand(cx, Prefs::source(1), Some(&filter), ModelRef::Card(me))?;
+        if let Some(&c) = sel.first() {
+            CardCmd::apply_keyword(cx.g, c, Keywords::ETHEREAL);
+        }
+        Ok(())
     }
 }

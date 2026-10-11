@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `IvoryTile` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/IvoryTile.cs`
 //
 // Hooks overridden in C#: AfterCardPlayed
@@ -30,10 +30,14 @@ use sts2_core::prelude::*;
 
 pub struct IvoryTile;
 
-impl Hooks<RelicRef> for IvoryTile {}
-
-impl RelicBehavior for IvoryTile {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for IvoryTile {
+    fn after_card_played(&self, cx: &mut Cx, _me: RelicRef, play: &CardPlay) -> R {
+        if play.resources.energy_value >= cx.relic_var(RelicId::IvoryTile, Var::EnergyThreshold).trunc_i32() {
+            let energy = cx.relic_var(RelicId::IvoryTile, Var::Energy);
+            PlayerCmd::gain_energy(cx, energy)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for IvoryTile {}

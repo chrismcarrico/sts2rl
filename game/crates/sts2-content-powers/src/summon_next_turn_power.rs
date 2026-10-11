@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SummonNextTurnPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/SummonNextTurnPower.cs`
 //
 // Hooks overridden in C#: AfterPlayerTurnStart
@@ -25,10 +25,16 @@ use sts2_core::prelude::*;
 
 pub struct SummonNextTurnPower;
 
-impl Hooks<PowerRef> for SummonNextTurnPower {}
-
-impl PowerBehavior for SummonNextTurnPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for SummonNextTurnPower {
+    fn after_player_turn_start(&self, cx: &mut Cx, me: PowerRef) -> R {
+        // player == Owner.Player
+        if cx.creature(me.owner).is_player && cx.power(me).amount_on_turn_start != 0 {
+            let amount = Dec::from_i32(cx.power(me).amount);
+            OstyCmd::summon(cx, amount, Some(ModelRef::Power(me)))?;
+            PowerCmd::remove(cx, me)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for SummonNextTurnPower {}

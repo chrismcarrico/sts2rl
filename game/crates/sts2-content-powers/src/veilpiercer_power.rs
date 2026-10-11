@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `VeilpiercerPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/VeilpiercerPower.cs`
 //
 // Hooks overridden in C#: TryModifyEnergyCostInCombatLate, BeforeCardPlayed
@@ -67,10 +67,32 @@ use sts2_core::prelude::*;
 
 pub struct VeilpiercerPower;
 
-impl Hooks<PowerRef> for VeilpiercerPower {}
-
-impl PowerBehavior for VeilpiercerPower {
-    fn ported(&self) -> bool {
-        false
-    }
+/// `card.Pile?.Type` is `Hand` or `Play`.
+fn in_hand_or_play(g: &Game, card: CardUid) -> bool {
+    matches!(g.card(card).pile, PileType::Hand | PileType::Play)
 }
+
+hooks! { impl Hooks<PowerRef> for VeilpiercerPower {
+    fn try_modify_energy_cost_in_combat_late(&self, g: &Game, me: PowerRef, card: CardUid, _original_cost: Dec) -> Option<Dec> {
+        // card.Owner.Creature != Owner
+        if g.player_creature() != me.owner {
+            return None;
+        }
+        if !card::has_keyword(g, card, Keywords::ETHEREAL) {
+            return None;
+        }
+        if !in_hand_or_play(g, card) {
+            return None;
+        }
+        Some(Dec::ZERO)
+    }
+
+    fn before_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        if cx.player_creature() == me.owner && card::has_keyword(cx.g, play.card, Keywords::ETHEREAL) && in_hand_or_play(cx.g, play.card) {
+            PowerCmd::decrement(cx, me)?;
+        }
+        Ok(())
+    }
+}}
+
+impl PowerBehavior for VeilpiercerPower {}

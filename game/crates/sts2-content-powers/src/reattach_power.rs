@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ReattachPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/ReattachPower.cs`
 //
 // Hooks overridden in C#: AfterDeath, ShouldAllowHitting, ShouldCreatureBeRemovedFromCombatAfterDeath
@@ -131,10 +131,70 @@ use sts2_core::prelude::*;
 
 pub struct ReattachPower;
 
-impl Hooks<PowerRef> for ReattachPower {}
+/// `Data.isReviving`
+pub const IS_REVIVING: usize = 0;
+
+/// `GetOtherSegments()` / `AreAllOtherSegmentsDead()`
+fn are_all_other_segments_dead(g: &Game, me: PowerRef) -> bool {
+    g.teammates_of(me.owner).into_iter().filter(|&c| c != me.owner && g.has_power(c, PowerId::ReattachPower)).all(|s| g.is_dead(s))
+}
+
+/// `ReattachPower.DoReattach()`: called by `DecimillipedeSegment.ReattachMove` (the node calls are presentation).
+pub fn do_reattach(cx: &mut Cx, me: PowerRef) -> R {
+    if !are_all_other_segments_dead(cx.g, me) {
+        cx.power_mut(me).data[IS_REVIVING] = 0;
+        let amount = Dec::from_i32(cx.power(me).amount);
+        CreatureCmd::heal(cx, me.owner, amount)?;
+    }
+    Ok(())
+}
+
+hooks! { impl Hooks<PowerRef> for ReattachPower {
+    fn after_death(&self, cx: &mut Cx, me: PowerRef, creature: CreatureId, was_removal_prevented: bool) -> R {
+        if was_removal_prevented || me.owner != creature {
+            return Ok(());
+        }
+        if !are_all_other_segments_dead(cx.g, me) || !cx.is_dead(me.owner) {
+            cx.power_mut(me).data[IS_REVIVING] = 1;
+            // `creature.Monster is DecimillipedeSegment`: `SetMoveImmediate(segment.DeadState)`.
+            if matches!(
+                cx.creature(creature).monster_id(),
+                Some(MonsterId::DecimillipedeSegmentFront | MonsterId::DecimillipedeSegmentMiddle | MonsterId::DecimillipedeSegmentBack)
+            ) {
+                // The lookup only fails while the segment monsters are still unported stubs (no DEAD_MOVE state).
+                if let Some(dead) = monster::graph_of(cx.g, me.owner).index_of("DEAD_MOVE") {
+                    monster::set_move_immediate(cx.g, me.owner, dead, false);
+                }
+            }
+        }
+        // else: only the fade-out VFX of all segments.
+        Ok(())
+    }
+
+    fn should_allow_hitting(&self, g: &Game, me: PowerRef, creature: CreatureId) -> bool {
+        if creature != me.owner {
+            return true;
+        }
+        if g.power(me).data[IS_REVIVING] != 0 {
+            return false;
+        }
+        true
+    }
+
+    fn should_creature_be_removed_from_combat_after_death(&self, _g: &Game, me: PowerRef, creature: CreatureId) -> bool {
+        if creature != me.owner {
+            return true;
+        }
+        false
+    }
+}}
 
 impl PowerBehavior for ReattachPower {
-    fn ported(&self) -> bool {
+    fn should_power_be_removed_after_owner_death(&self, _g: &Game, _me: PowerRef) -> bool {
         false
+    }
+
+    fn should_owner_death_trigger_fatal(&self, g: &Game, me: PowerRef) -> bool {
+        are_all_other_segments_dead(g, me)
     }
 }

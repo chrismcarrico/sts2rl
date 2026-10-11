@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Eidolon` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Eidolon.cs`
 //
 // Other overrides: ShouldGlowGoldInternal, OnPlay, OnUpgrade
@@ -54,10 +54,22 @@ use sts2_core::prelude::*;
 
 pub struct Eidolon;
 
+/// `_intangibleThreshold`
+const INTANGIBLE_THRESHOLD: i32 = 9;
+
 impl Hooks<CardUid> for Eidolon {}
 
 impl CardBehavior for Eidolon {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let list: Vec<CardUid> = cx.combat().hand.clone();
+        let mut exhausted_count = 0;
+        for item in list {
+            CardCmd::exhaust(cx, item, false)?;
+            exhausted_count += 1;
+        }
+        if exhausted_count >= INTANGIBLE_THRESHOLD {
+            PowerCmd::apply(cx, PowerId::IntangiblePower, cx.player_creature(), Dec::ONE, Some(cx.player_creature()), Some(me))?;
+        }
+        Ok(())
     }
 }

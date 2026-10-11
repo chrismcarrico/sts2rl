@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Eradicate` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Eradicate.cs`
 //
 // Other overrides: HasEnergyCostX, CanonicalKeywords, OnPlay, OnUpgrade
@@ -35,7 +35,10 @@ pub struct Eradicate;
 impl Hooks<CardUid> for Eradicate {}
 
 impl CardBehavior for Eradicate {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        let hits = card::resolve_energy_x_value(cx.g, me);
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(hits).from_card(me).targeting(cx.g, target).execute(cx)?;
+        Ok(())
     }
 }

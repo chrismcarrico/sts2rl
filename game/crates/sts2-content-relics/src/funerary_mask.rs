@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FuneraryMask` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/FuneraryMask.cs`
 //
 // Hooks overridden in C#: BeforeHandDraw
@@ -29,10 +29,19 @@ use sts2_core::prelude::*;
 
 pub struct FuneraryMask;
 
-impl Hooks<RelicRef> for FuneraryMask {}
-
-impl RelicBehavior for FuneraryMask {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for FuneraryMask {
+    fn before_hand_draw(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        if cx.combat().turn_number == 1 {
+            let cards = cx.relic_var(RelicId::FuneraryMask, Var::Cards);
+            let mut i = 0;
+            while Dec::from_i32(i) < cards {
+                let card = combat::create_card(cx.g, CardId::Soul);
+                CardPileCmd::add_generated_card_to_combat(cx, card, PileType::Draw, true, CardPilePosition::Random)?;
+                i += 1;
+            }
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for FuneraryMask {}

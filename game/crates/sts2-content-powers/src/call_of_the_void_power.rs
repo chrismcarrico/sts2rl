@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CallOfTheVoidPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/CallOfTheVoidPower.cs`
 //
 // Hooks overridden in C#: BeforeHandDraw
@@ -41,10 +41,27 @@ use sts2_core::prelude::*;
 
 pub struct CallOfTheVoidPower;
 
-impl Hooks<PowerRef> for CallOfTheVoidPower {}
-
-impl PowerBehavior for CallOfTheVoidPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for CallOfTheVoidPower {
+    fn before_hand_draw(&self, cx: &mut Cx, me: PowerRef) -> R {
+        // player != Owner.Player
+        if !cx.creature(me.owner).is_player {
+            return Ok(());
+        }
+        let pool: Vec<CardId> =
+            CardFactory::character_cards(cx.g).into_iter().filter(|c| !matches!(c.def().rarity, CardRarity::Basic | CardRarity::Ancient)).collect();
+        if !pool.is_empty() {
+            let amount = cx.power(me).amount;
+            let mut array: Vec<CardUid> = Vec::new();
+            for _ in 0..amount {
+                // `GetDistinctForCombat(player, pool, 1, rng).First()`: one whole-pool shuffle per card.
+                let card = CardFactory::get_distinct_for_combat(cx.g, &pool, 1, Stream::CombatCardGeneration).into_iter().next().expect("First()");
+                CardCmd::apply_keyword(cx.g, card, Keywords::ETHEREAL);
+                array.push(card);
+            }
+            CardPileCmd::add_generated_cards_to_combat(cx, &array, PileType::Hand, true, CardPilePosition::Bottom)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for CallOfTheVoidPower {}

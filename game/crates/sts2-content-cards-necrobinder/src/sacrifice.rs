@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Sacrifice` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Sacrifice.cs`
 //
 // Other overrides: ShouldGlowRedInternal, CanonicalKeywords, GainsBlock, OnPlay, OnUpgrade
@@ -43,7 +43,22 @@ pub struct Sacrifice;
 impl Hooks<CardUid> for Sacrifice {}
 
 impl CardBehavior for Sacrifice {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        if !crate::helpers_necrobinder::osty_check_missing(cx.g) {
+            let block_gain = vars::calculate(cx.g, me, Var::CalculatedBlock, play.target);
+            let osty = cx.osty().expect("Owner.Osty");
+            CreatureCmd::kill(cx, osty, false)?;
+            let props = cx.card(me).var_def(Var::CalculatedBlock).props;
+            CreatureCmd::gain_block(cx, cx.player_creature(), block_gain, props, Some(play))?;
+        }
+        Ok(())
+    }
+
+    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        if g.is_osty_alive() {
+            Dec::from_i32(g.creature(g.osty().expect("Owner.Osty")).max_hp * 2)
+        } else {
+            Dec::ZERO
+        }
     }
 }

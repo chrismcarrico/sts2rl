@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Afterlife` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Afterlife.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -32,7 +32,8 @@ pub struct Afterlife;
 impl Hooks<CardUid> for Afterlife {}
 
 impl CardBehavior for Afterlife {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        OstyCmd::summon(cx, cx.card(me).var(Var::Summon), Some(ModelRef::Card(me)))?;
+        Ok(())
     }
 }

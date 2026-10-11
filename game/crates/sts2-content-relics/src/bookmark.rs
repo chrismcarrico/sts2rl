@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Bookmark` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Bookmark.cs`
 //
 // Hooks overridden in C#: AfterFlush
@@ -31,10 +31,19 @@ use sts2_core::prelude::*;
 
 pub struct Bookmark;
 
-impl Hooks<RelicRef> for Bookmark {}
-
-impl RelicBehavior for Bookmark {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for Bookmark {
+    fn after_flush(&self, cx: &mut Cx, _me: RelicRef, _flushed: &[CardUid], retained: &[CardUid]) -> R {
+        // `GetWithModifiers(CostModifiers.Local)`
+        let list: Vec<CardUid> =
+            retained.iter().copied().filter(|&c| !cx.card(c).cost.costs_x && card::cost_with_modifiers(cx.g, c, true, false) > 0).collect();
+        if list.is_empty() {
+            return Ok(());
+        }
+        if let Some(c) = cx.rng(Stream::CombatCardSelection).next_item(&list) {
+            cx.card_mut(c).cost.add_until_played(-1, false);
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for Bookmark {}

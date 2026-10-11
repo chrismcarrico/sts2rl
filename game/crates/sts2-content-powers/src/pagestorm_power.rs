@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PagestormPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/PagestormPower.cs`
 //
 // Hooks overridden in C#: AfterCardDrawn
@@ -25,10 +25,14 @@ use sts2_core::prelude::*;
 
 pub struct PagestormPower;
 
-impl Hooks<PowerRef> for PagestormPower {}
-
-impl PowerBehavior for PagestormPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for PagestormPower {
+    fn after_card_drawn(&self, cx: &mut Cx, me: PowerRef, card: CardUid, _from_hand_draw: bool) -> R {
+        if cx.player_creature() == me.owner && card::has_keyword(cx.g, card, Keywords::ETHEREAL) {
+            let amount = Dec::from_i32(cx.power(me).amount);
+            CardPileCmd::draw(cx, amount, false)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for PagestormPower {}

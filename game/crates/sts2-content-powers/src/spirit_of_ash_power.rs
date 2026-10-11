@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SpiritOfAshPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/SpiritOfAshPower.cs`
 //
 // Hooks overridden in C#: BeforeCardPlayed
@@ -28,10 +28,15 @@ use sts2_core::prelude::*;
 
 pub struct SpiritOfAshPower;
 
-impl Hooks<PowerRef> for SpiritOfAshPower {}
-
-impl PowerBehavior for SpiritOfAshPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for SpiritOfAshPower {
+    fn before_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        // cardPlay.Card.Owner == Owner.Player
+        if cx.creature(me.owner).is_player && card::has_keyword(cx.g, play.card, Keywords::ETHEREAL) {
+            let amount = Dec::from_i32(cx.power(me).amount);
+            CreatureCmd::gain_block(cx, me.owner, amount, ValueProp::UNPOWERED, None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for SpiritOfAshPower {}

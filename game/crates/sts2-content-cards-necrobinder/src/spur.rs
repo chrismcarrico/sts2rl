@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Spur` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Spur.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -38,7 +38,13 @@ pub struct Spur;
 impl Hooks<CardUid> for Spur {}
 
 impl CardBehavior for Spur {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        OstyCmd::summon(cx, cx.card(me).var(Var::Summon), Some(ModelRef::Card(me)))?;
+        // `CreatureCmd.Heal(Owner.Osty, ..)`: Osty exists after any non-zero summon. If a hook reduced the
+        // summon to 0 and there never was an Osty, the C# dereferences null; here the heal is skipped.
+        if let Some(osty) = cx.osty() {
+            CreatureCmd::heal(cx, osty, cx.card(me).var(Var::Heal))?;
+        }
+        Ok(())
     }
 }

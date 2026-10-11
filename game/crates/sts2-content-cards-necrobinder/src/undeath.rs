@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Undeath` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Undeath.cs`
 //
 // Other overrides: GainsBlock, OnPlay, OnUpgrade
@@ -32,7 +32,10 @@ pub struct Undeath;
 impl Hooks<CardUid> for Undeath {}
 
 impl CardBehavior for Undeath {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        let clone = card::create_clone(cx.g, me);
+        CardPileCmd::add_generated_card_to_combat(cx, clone, PileType::Discard, true, CardPilePosition::Bottom)?;
+        Ok(())
     }
 }

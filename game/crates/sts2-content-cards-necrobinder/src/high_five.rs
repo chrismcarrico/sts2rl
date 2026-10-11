@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `HighFive` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/HighFive.cs`
 //
 // Other overrides: ShouldGlowRedInternal, IsPlayable, CanonicalTags, OnPlay, OnUpgrade
@@ -44,7 +44,17 @@ pub struct HighFive;
 impl Hooks<CardUid> for HighFive {}
 
 impl CardBehavior for HighFive {
-    fn ported(&self) -> bool {
-        false
+    fn is_playable(&self, g: &Game, _me: CardUid) -> bool {
+        !g.is_osty_missing()
+    }
+
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        if !crate::helpers_necrobinder::osty_check_missing(cx.g) {
+            let osty = cx.osty().expect("Owner.Osty");
+            DamageCmd::attack(cx.card(me).var(Var::OstyDamage)).from_osty(osty, me).targeting_all_opponents(cx.g).execute(cx)?;
+            let enemies = cx.hittable_enemies();
+            PowerCmd::apply_all(cx, PowerId::VulnerablePower, &enemies, cx.card(me).var(Var::VulnerablePower), Some(cx.player_creature()), Some(me))?;
+        }
+        Ok(())
     }
 }

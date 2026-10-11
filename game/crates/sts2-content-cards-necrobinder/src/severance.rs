@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Severance` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Severance.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -38,7 +38,13 @@ pub struct Severance;
 impl Hooks<CardUid> for Severance {}
 
 impl CardBehavior for Severance {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        let souls = crate::helpers_necrobinder::soul_create(cx.g, 3);
+        CardPileCmd::add_generated_card_to_combat(cx, souls[0], PileType::Draw, true, CardPilePosition::Random)?;
+        CardPileCmd::add_generated_card_to_combat(cx, souls[1], PileType::Discard, true, CardPilePosition::Bottom)?;
+        CardPileCmd::add_generated_card_to_combat(cx, souls[2], PileType::Hand, true, CardPilePosition::Bottom)?;
+        Ok(())
     }
 }

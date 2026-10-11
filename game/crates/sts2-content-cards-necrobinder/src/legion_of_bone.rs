@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `LegionOfBone` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/LegionOfBone.cs`
 //
 // Other overrides: CanonicalKeywords, MultiplayerConstraint, OnPlay, OnUpgrade
@@ -36,8 +36,13 @@ pub struct LegionOfBone;
 
 impl Hooks<CardUid> for LegionOfBone {}
 
+// Multiplayer only (`MultiplayerConstraint`); ported literally since it is cheap.
 impl CardBehavior for LegionOfBone {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let creatures: Vec<CreatureId> = cx.player_creatures().into_iter().filter(|&c| cx.is_alive(c)).collect();
+        for _item in creatures {
+            OstyCmd::summon(cx, cx.card(me).var(Var::Summon), Some(ModelRef::Card(me)))?;
+        }
+        Ok(())
     }
 }

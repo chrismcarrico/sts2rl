@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Fetch` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Fetch.cs`
 //
 // Other overrides: CanonicalTags, ShouldGlowRedInternal, ShouldGlowGoldInternal, OnPlay, OnUpgrade
@@ -46,8 +46,21 @@ pub struct Fetch;
 
 impl Hooks<CardUid> for Fetch {}
 
+/// `HasBeenPlayedThisTurn`
+fn has_been_played_this_turn(g: &Game, me: CardUid) -> bool {
+    g.card_plays_finished().any(|(e, play)| play.card == me && e.happened_this_turn(g))
+}
+
 impl CardBehavior for Fetch {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        if !crate::helpers_necrobinder::osty_check_missing(cx.g) {
+            let osty = cx.osty().expect("Owner.Osty");
+            DamageCmd::attack(cx.card(me).var(Var::OstyDamage)).from_osty(osty, me).targeting(cx.g, target).execute(cx)?;
+            if !has_been_played_this_turn(cx.g, me) {
+                CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+            }
+        }
+        Ok(())
     }
 }

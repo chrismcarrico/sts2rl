@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Friendship` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Friendship.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -36,7 +36,9 @@ pub struct Friendship;
 impl Hooks<CardUid> for Friendship {}
 
 impl CardBehavior for Friendship {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        PowerCmd::apply(cx, PowerId::StrengthPower, cx.player_creature(), -cx.card(me).var(Var::StrengthPower), Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::FriendshipPower, cx.player_creature(), cx.card(me).var(Var::Energy), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

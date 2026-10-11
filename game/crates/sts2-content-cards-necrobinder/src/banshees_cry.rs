@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BansheesCry` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/BansheesCry.cs`
 //
 // Hooks overridden in C#: AfterCardEnteredCombat, AfterCardPlayed
@@ -61,10 +61,33 @@ use sts2_core::prelude::*;
 
 pub struct BansheesCry;
 
-impl Hooks<CardUid> for BansheesCry {}
+hooks! { impl Hooks<CardUid> for BansheesCry {
+    fn after_card_entered_combat(&self, cx: &mut Cx, me: CardUid, card: CardUid) -> R {
+        if card != me {
+            return Ok(());
+        }
+        if cx.card(me).is_clone() {
+            return Ok(());
+        }
+        let num = cx.card_plays_finished().filter(|(e, _)| matches!(e.kind, HistoryKind::CardPlayFinished { was_ethereal: true, .. })).count() as i32;
+        let energy = cx.card(me).var_int(Var::Energy);
+        cx.card_mut(me).cost.add_this_combat(-num * energy);
+        Ok(())
+    }
+
+    fn after_card_played(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        if !card::has_keyword(cx.g, play.card, Keywords::ETHEREAL) {
+            return Ok(());
+        }
+        let energy = cx.card(me).var_int(Var::Energy);
+        cx.card_mut(me).cost.add_this_combat(-energy);
+        Ok(())
+    }
+}}
 
 impl CardBehavior for BansheesCry {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting_all_opponents(cx.g).execute(cx)?;
+        Ok(())
     }
 }

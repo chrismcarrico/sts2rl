@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `GraveWarden` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/GraveWarden.cs`
 //
 // Other overrides: GainsBlock, OnPlay, OnUpgrade
@@ -37,7 +37,10 @@ pub struct GraveWarden;
 impl Hooks<CardUid> for GraveWarden {}
 
 impl CardBehavior for GraveWarden {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        let cards = crate::helpers_necrobinder::soul_create(cx.g, cx.card(me).var_int(Var::Cards));
+        CardPileCmd::add_generated_cards_to_combat(cx, &cards, PileType::Draw, true, CardPilePosition::Random)?;
+        Ok(())
     }
 }

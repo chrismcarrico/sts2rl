@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Parse` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Parse.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -30,7 +30,8 @@ pub struct Parse;
 impl Hooks<CardUid> for Parse {}
 
 impl CardBehavior for Parse {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        CardPileCmd::draw(cx, Dec::from_i32(cx.card(me).var_int(Var::Cards)), false)?;
+        Ok(())
     }
 }

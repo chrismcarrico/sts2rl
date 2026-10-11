@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Calcify` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Calcify.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -30,7 +30,8 @@ pub struct Calcify;
 impl Hooks<CardUid> for Calcify {}
 
 impl CardBehavior for Calcify {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        PowerCmd::apply(cx, PowerId::CalcifyPower, cx.player_creature(), cx.card(me).var(Var::CalcifyPower), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

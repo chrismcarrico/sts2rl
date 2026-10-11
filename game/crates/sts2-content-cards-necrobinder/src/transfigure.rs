@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Transfigure` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Transfigure.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -44,7 +44,15 @@ pub struct Transfigure;
 impl Hooks<CardUid> for Transfigure {}
 
 impl CardBehavior for Transfigure {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let card_to_transfigure = CardSelectCmd::from_hand(cx, Prefs::source(1), None, ModelRef::Card(me))?;
+        for item in card_to_transfigure {
+            // `GetWithModifiers(CostModifiers.None)`
+            if !cx.card(item).cost.costs_x && card::cost_with_modifiers(cx.g, item, false, false) >= 0 {
+                cx.card_mut(item).cost.add_this_combat(1);
+            }
+            cx.card_mut(item).base_replay_count += 1;
+        }
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `UndyingSigil` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/UndyingSigil.cs`
 //
 // Hooks overridden in C#: ModifyDamageMultiplicative
@@ -42,10 +42,23 @@ use sts2_core::prelude::*;
 
 pub struct UndyingSigil;
 
-impl Hooks<RelicRef> for UndyingSigil {}
-
-impl RelicBehavior for UndyingSigil {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for UndyingSigil {
+    fn modify_damage_multiplicative(&self, g: &Game, _me: RelicRef, target: Option<CreatureId>, _amount: Dec, props: ValueProp, dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> Dec {
+        let Some(dealer) = dealer else { return Dec::ONE };
+        if !props.is_powered_attack() {
+            return Dec::ONE;
+        }
+        if target != Some(g.player_creature()) {
+            return Dec::ONE;
+        }
+        if dealer == g.player_creature() {
+            return Dec::ONE;
+        }
+        if g.creature(dealer).hp > g.power_amount(dealer, PowerId::DoomPower) {
+            return Dec::ONE;
+        }
+        g.relic_var(RelicId::UndyingSigil, Var::DamageDecrease)
     }
-}
+}}
+
+impl RelicBehavior for UndyingSigil {}

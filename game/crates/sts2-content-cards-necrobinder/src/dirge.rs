@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Dirge` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Dirge.cs`
 //
 // Other overrides: HasEnergyCostX, CanonicalKeywords, OnPlay, OnUpgrade
@@ -50,7 +50,18 @@ pub struct Dirge;
 impl Hooks<CardUid> for Dirge {}
 
 impl CardBehavior for Dirge {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let x_value = card::resolve_energy_x_value(cx.g, me);
+        for _ in 0..x_value {
+            OstyCmd::summon(cx, cx.card(me).var(Var::Summon), Some(ModelRef::Card(me)))?;
+        }
+        let list = crate::helpers_necrobinder::soul_create(cx.g, x_value);
+        if cx.card(me).is_upgraded() {
+            for &item in &list {
+                CardCmd::upgrade(cx.g, item);
+            }
+        }
+        CardPileCmd::add_generated_cards_to_combat(cx, &list, PileType::Draw, true, CardPilePosition::Random)?;
+        Ok(())
     }
 }

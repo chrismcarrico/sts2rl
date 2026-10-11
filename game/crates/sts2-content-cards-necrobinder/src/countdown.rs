@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Countdown` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Countdown.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -31,7 +31,8 @@ pub struct Countdown;
 impl Hooks<CardUid> for Countdown {}
 
 impl CardBehavior for Countdown {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        PowerCmd::apply(cx, PowerId::CountdownPower, cx.player_creature(), cx.card(me).var(Var::CountdownPower), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

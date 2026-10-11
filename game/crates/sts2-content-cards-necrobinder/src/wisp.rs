@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Wisp` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Wisp.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -31,7 +31,8 @@ pub struct Wisp;
 impl Hooks<CardUid> for Wisp {}
 
 impl CardBehavior for Wisp {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        PlayerCmd::gain_energy(cx, Dec::from_i32(cx.card(me).var_int(Var::Energy)))?;
+        Ok(())
     }
 }

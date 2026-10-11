@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TheScythe` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/TheScythe.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade, AfterDowngraded
@@ -81,10 +81,46 @@ use sts2_core::prelude::*;
 
 pub struct TheScythe;
 
+/// `_baseDamage`
+const BASE_DAMAGE: i32 = 13;
+/// `_increasedDamage` (`[SavedProperty] IncreasedDamage`)
+const INCREASED_DAMAGE: usize = 0;
+// `_currentDamage` (`[SavedProperty] CurrentDamage`) is always `13 + IncreasedDamage` and is mirrored into the
+// `Damage` var by its setter, so the var itself is the field.
+
+/// `UpdateDamage`: `CurrentDamage = 13 + IncreasedDamage` (the setter writes `DynamicVars.Damage.BaseValue`).
+fn update_damage(g: &mut Game, c: CardUid) {
+    let current = BASE_DAMAGE + g.card(c).state[INCREASED_DAMAGE];
+    g.card_mut(c).set_var(Var::Damage, Dec::from_i32(current));
+}
+
+/// `BuffFromPlay`
+fn buff_from_play(g: &mut Game, c: CardUid, extra_damage: i32) {
+    g.card_mut(c).state[INCREASED_DAMAGE] += extra_damage;
+    update_damage(g, c);
+}
+
 impl Hooks<CardUid> for TheScythe {}
 
 impl CardBehavior for TheScythe {
-    fn ported(&self) -> bool {
-        false
+    /// `CanonicalVars` builds `new DamageVar(CurrentDamage, ..)` from the field initialiser (13); the generated
+    /// table has 0 for it, so the initial value is set here.
+    fn after_created(&self, g: &mut Game, me: CardUid) {
+        update_damage(g, me);
+    }
+
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        let int_value = cx.card(me).var_int(Var::Increase);
+        buff_from_play(cx.g, me, int_value);
+        if let Some(deck) = cx.card(me).deck_version {
+            buff_from_play(cx.g, deck, int_value);
+        }
+        Ok(())
+    }
+
+    fn after_downgraded(&self, g: &mut Game, me: CardUid) {
+        update_damage(g, me);
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Lethality` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Lethality.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -31,7 +31,8 @@ pub struct Lethality;
 impl Hooks<CardUid> for Lethality {}
 
 impl CardBehavior for Lethality {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        PowerCmd::apply(cx, PowerId::LethalityPower, cx.player_creature(), cx.card(me).var(Var::LethalityPower), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

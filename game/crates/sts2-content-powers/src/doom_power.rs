@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DoomPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/DoomPower.cs`
 //
 // Hooks overridden in C#: BeforeSideTurnEnd
@@ -118,10 +118,39 @@ use sts2_core::prelude::*;
 
 pub struct DoomPower;
 
-impl Hooks<PowerRef> for DoomPower {}
-
-impl PowerBehavior for DoomPower {
-    fn ported(&self) -> bool {
-        false
+/// `DoomPower.DoomKill(creatures)`. `PlayVfx` (and with it `Monster.OnDieToDoom`, which only hides nodes) is presentation.
+pub fn doom_kill(cx: &mut Cx, creatures: &[CreatureId]) -> R {
+    if creatures.is_empty() {
+        return Ok(());
     }
+    for &creature in creatures {
+        CreatureCmd::kill(cx, creature, false)?;
+    }
+    hook::after_died_to_doom(cx, creatures)
 }
+
+/// `DoomPower.GetDoomedCreatures(creatures)`
+pub fn get_doomed_creatures(g: &Game, creatures: &[CreatureId]) -> Vec<CreatureId> {
+    creatures.iter().copied().filter(|&c| g.get_power(c, PowerId::DoomPower).is_some_and(|p| is_owner_doomed(g, p))).collect()
+}
+
+/// `IsOwnerDoomed()`
+pub fn is_owner_doomed(g: &Game, me: PowerRef) -> bool {
+    g.creature(me.owner).hp <= g.power(me).amount
+}
+
+hooks! { impl Hooks<PowerRef> for DoomPower {
+    fn before_side_turn_end(&self, cx: &mut Cx, me: PowerRef, side: CombatSide, participants: &[CreatureId]) -> R {
+        if !hook::is_over_or_ending(cx.g) && participants.contains(&me.owner) && !cx.is_dead(me.owner) && is_owner_doomed(cx.g, me) {
+            let on_side: Vec<CreatureId> = cx.creatures_on_side(side).to_vec();
+            let doomed_creatures = get_doomed_creatures(cx.g, &on_side);
+            // Only the first doomed creature's power performs the kill, for all of them at once.
+            if doomed_creatures.first() == Some(&me.owner) {
+                doom_kill(cx, &doomed_creatures)?;
+            }
+        }
+        Ok(())
+    }
+}}
+
+impl PowerBehavior for DoomPower {}

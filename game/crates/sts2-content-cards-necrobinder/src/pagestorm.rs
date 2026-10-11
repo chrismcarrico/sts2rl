@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Pagestorm` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Pagestorm.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -31,7 +31,8 @@ pub struct Pagestorm;
 impl Hooks<CardUid> for Pagestorm {}
 
 impl CardBehavior for Pagestorm {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        PowerCmd::apply(cx, PowerId::PagestormPower, cx.player_creature(), cx.card(me).var(Var::Cards), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DebilitatePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/DebilitatePower.cs`
 //
 // Hooks overridden in C#: AfterSideTurnEnd
@@ -52,10 +52,16 @@ use sts2_core::prelude::*;
 
 pub struct DebilitatePower;
 
-impl Hooks<PowerRef> for DebilitatePower {}
+// `ModifyVulnerableMultiplier` / `ModifyWeakMultiplier` are called by `VulnerablePower` / `WeakPower` and live in
+// `sts2_core::shared::multipliers` (`debilitate_vulnerable`, `debilitate_weak`).
 
-impl PowerBehavior for DebilitatePower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for DebilitatePower {
+    fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) {
+            PowerCmd::decrement(cx, me)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for DebilitatePower {}

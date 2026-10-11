@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Reave` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Reave.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -46,7 +46,17 @@ pub struct Reave;
 impl Hooks<CardUid> for Reave {}
 
 impl CardBehavior for Reave {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        // `Soul.Create` returns a materialised `List`, so the upgrade loop and the add see the same cards.
+        let souls = crate::helpers_necrobinder::soul_create(cx.g, cx.card(me).var_int(Var::Cards));
+        if cx.card(me).is_upgraded() {
+            for &item in &souls {
+                CardCmd::upgrade(cx.g, item);
+            }
+        }
+        CardPileCmd::add_generated_cards_to_combat(cx, &souls, PileType::Draw, true, CardPilePosition::Random)?;
+        Ok(())
     }
 }

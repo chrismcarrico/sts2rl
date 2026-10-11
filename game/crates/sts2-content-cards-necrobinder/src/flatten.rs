@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Flatten` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Flatten.cs`
 //
 // Hooks overridden in C#: AfterCardEnteredCombat, AfterAttack
@@ -67,10 +67,48 @@ use sts2_core::prelude::*;
 
 pub struct Flatten;
 
-impl Hooks<CardUid> for Flatten {}
+/// `HasOstyAttackedThisTurn`
+fn has_osty_attacked_this_turn(g: &Game) -> bool {
+    let osty = g.osty();
+    g.history().iter().any(|e| matches!(e.kind, HistoryKind::CreatureAttacked { .. }) && e.actor == osty && e.happened_this_turn(g))
+}
+
+/// `ReduceCost`
+fn reduce_cost(g: &mut Game, me: CardUid) {
+    g.card_mut(me).cost.set_this_turn(0, false);
+}
+
+hooks! { impl Hooks<CardUid> for Flatten {
+    fn after_card_entered_combat(&self, cx: &mut Cx, me: CardUid, card: CardUid) -> R {
+        if card != me {
+            return Ok(());
+        }
+        if !has_osty_attacked_this_turn(cx.g) {
+            return Ok(());
+        }
+        reduce_cost(cx.g, me);
+        Ok(())
+    }
+
+    fn after_attack(&self, cx: &mut Cx, me: CardUid, command: &DamageCmd::AttackCommand) -> R {
+        if command.attacker.is_none() {
+            return Ok(());
+        }
+        if command.attacker != cx.osty() {
+            return Ok(());
+        }
+        reduce_cost(cx.g, me);
+        Ok(())
+    }
+}}
 
 impl CardBehavior for Flatten {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        if !crate::helpers_necrobinder::osty_check_missing(cx.g) {
+            let osty = cx.osty().expect("Owner.Osty");
+            DamageCmd::attack(cx.card(me).var(Var::OstyDamage)).from_osty(osty, me).targeting(cx.g, target).execute(cx)?;
+        }
+        Ok(())
     }
 }

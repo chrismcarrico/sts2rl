@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `HauntPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/HauntPower.cs`
 //
 // Hooks overridden in C#: AfterCardPlayed
@@ -28,10 +28,18 @@ use sts2_core::prelude::*;
 
 pub struct HauntPower;
 
-impl Hooks<PowerRef> for HauntPower {}
-
-impl PowerBehavior for HauntPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for HauntPower {
+    fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        if cx.card(play.card).id == CardId::Soul && cx.player_creature() == me.owner {
+            let hittable_enemies = cx.hittable_enemies();
+            if !hittable_enemies.is_empty() {
+                let item = cx.rng(Stream::CombatTargets).next_item(&hittable_enemies).expect("non-empty");
+                let amount = Dec::from_i32(cx.power(me).amount);
+                CreatureCmd::damage(cx, &[item], amount, ValueProp::UNBLOCKABLE | ValueProp::UNPOWERED, None, None)?;
+            }
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for HauntPower {}

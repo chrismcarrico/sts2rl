@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `EndOfDays` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/EndOfDays.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -46,7 +46,13 @@ pub struct EndOfDays;
 impl Hooks<CardUid> for EndOfDays {}
 
 impl CardBehavior for EndOfDays {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        for enemy in cx.hittable_enemies() {
+            PowerCmd::apply(cx, PowerId::DoomPower, enemy, cx.card(me).var(Var::DoomPower), Some(cx.player_creature()), Some(me))?;
+        }
+        let enemies = cx.hittable_enemies();
+        let doomed = crate::helpers_necrobinder::get_doomed_creatures(cx.g, &enemies);
+        crate::helpers_necrobinder::doom_kill(cx, &doomed)?;
+        Ok(())
     }
 }

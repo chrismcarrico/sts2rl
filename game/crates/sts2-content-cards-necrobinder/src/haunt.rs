@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Haunt` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Haunt.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -31,7 +31,8 @@ pub struct Haunt;
 impl Hooks<CardUid> for Haunt {}
 
 impl CardBehavior for Haunt {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        PowerCmd::apply(cx, PowerId::HauntPower, cx.player_creature(), cx.card(me).var(Var::HpLoss), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

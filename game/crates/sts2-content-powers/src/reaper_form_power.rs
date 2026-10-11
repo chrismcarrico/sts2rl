@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ReaperFormPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/ReaperFormPower.cs`
 //
 // Hooks overridden in C#: AfterDamageGiven
@@ -24,10 +24,15 @@ use sts2_core::prelude::*;
 
 pub struct ReaperFormPower;
 
-impl Hooks<PowerRef> for ReaperFormPower {}
-
-impl PowerBehavior for ReaperFormPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for ReaperFormPower {
+    fn after_damage_given(&self, cx: &mut Cx, me: PowerRef, dealer: Option<CreatureId>, result: &DamageResult, props: ValueProp, target: CreatureId, _card_source: Option<CardUid>) -> R {
+        let Some(dealer) = dealer else { return Ok(()) };
+        if (dealer == me.owner || crate::helpers_necrobinder::pet_owner_creature(cx.g, dealer) == Some(me.owner)) && props.is_powered_attack() && result.total_damage() > 0 {
+            let amount = Dec::from_i32(result.total_damage() * cx.power(me).amount);
+            PowerCmd::apply(cx, PowerId::DoomPower, target, amount, Some(me.owner), None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for ReaperFormPower {}

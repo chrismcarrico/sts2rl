@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DanseMacabrePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/DanseMacabrePower.cs`
 //
 // Hooks overridden in C#: BeforeCardPlayed
@@ -26,10 +26,14 @@ use sts2_core::prelude::*;
 
 pub struct DanseMacabrePower;
 
-impl Hooks<PowerRef> for DanseMacabrePower {}
-
-impl PowerBehavior for DanseMacabrePower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for DanseMacabrePower {
+    fn before_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        if cx.player_creature() == me.owner && card::cost_resolved(cx.g, play.card) >= cx.power_var(PowerId::DanseMacabrePower, Var::Energy).trunc_i32() {
+            let amount = Dec::from_i32(cx.power(me).amount);
+            CreatureCmd::gain_block(cx, me.owner, amount, ValueProp::UNPOWERED, None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for DanseMacabrePower {}

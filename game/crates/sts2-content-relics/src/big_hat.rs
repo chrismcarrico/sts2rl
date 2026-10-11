@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BigHat` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/BigHat.cs`
 //
 // Hooks overridden in C#: AfterSideTurnStart
@@ -33,10 +33,19 @@ use sts2_core::prelude::*;
 
 pub struct BigHat;
 
-impl Hooks<RelicRef> for BigHat {}
-
-impl RelicBehavior for BigHat {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for BigHat {
+    fn after_side_turn_start(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&cx.player_creature()) && cx.combat().turn_number <= 1 {
+            // `c.Keywords` of a canonical card: its canonical keywords.
+            let pool: Vec<CardId> = CardFactory::character_cards(cx.g).into_iter().filter(|c| c.def().keywords.contains(Keywords::ETHEREAL)).collect();
+            if !pool.is_empty() {
+                let n = cx.relic_var(RelicId::BigHat, Var::Cards).trunc_i32().max(0) as usize;
+                let cards = CardFactory::get_distinct_for_combat(cx.g, &pool, n, Stream::CombatCardGeneration);
+                CardPileCmd::add_generated_cards_to_combat(cx, &cards, PileType::Hand, true, CardPilePosition::Bottom)?;
+            }
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for BigHat {}

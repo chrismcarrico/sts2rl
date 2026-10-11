@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PullFromBelow` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/PullFromBelow.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -41,7 +41,15 @@ pub struct PullFromBelow;
 impl Hooks<CardUid> for PullFromBelow {}
 
 impl CardBehavior for PullFromBelow {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        let hits = vars::calculate_int(cx.g, me, Var::CalculatedHits, Some(target));
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(hits).from_card(me).targeting(cx.g, target).execute(cx)?;
+        Ok(())
+    }
+
+    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        let n = g.history().iter().filter(|e| matches!(e.kind, HistoryKind::CardPlayFinished { was_ethereal: true, .. })).count();
+        Dec::from_i32(n as i32)
     }
 }

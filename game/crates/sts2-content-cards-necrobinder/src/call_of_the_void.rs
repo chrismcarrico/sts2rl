@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CallOfTheVoid` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/CallOfTheVoid.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -31,7 +31,8 @@ pub struct CallOfTheVoid;
 impl Hooks<CardUid> for CallOfTheVoid {}
 
 impl CardBehavior for CallOfTheVoid {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        PowerCmd::apply(cx, PowerId::CallOfTheVoidPower, cx.player_creature(), cx.card(me).var(Var::Cards), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }
