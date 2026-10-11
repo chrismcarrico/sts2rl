@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PotionShapedRock` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/PotionShapedRock.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -20,12 +20,18 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_misc::*;
+
 pub struct PotionShapedRock;
 
 impl Hooks<PotionRef> for PotionShapedRock {}
 
 impl PotionBehavior for PotionShapedRock {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
+        // PotionModel.AssertValidForTargetedPotion(target)
+        let target = target.expect("target");
+        let (damage, props) = potion_var_with_props(PotionId::PotionShapedRock, Var::Damage);
+        CreatureCmd::damage_one(cx, target, damage, props, Some(cx.player_creature()), None)?;
+        Ok(())
     }
 }

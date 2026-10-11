@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SwiftPotion` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/SwiftPotion.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -26,7 +26,10 @@ pub struct SwiftPotion;
 impl Hooks<PotionRef> for SwiftPotion {}
 
 impl PotionBehavior for SwiftPotion {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
+        // PotionModel.AssertValidForTargetedPotion(target)
+        let _target = target.expect("target");
+        CardPileCmd::draw(cx, cx.potion_var(PotionId::SwiftPotion, Var::Cards), false)?;
+        Ok(())
     }
 }

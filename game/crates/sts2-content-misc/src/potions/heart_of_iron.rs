@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `HeartOfIron` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/HeartOfIron.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -30,7 +30,11 @@ pub struct HeartOfIron;
 impl Hooks<PotionRef> for HeartOfIron {}
 
 impl PotionBehavior for HeartOfIron {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
+        // PotionModel.AssertValidForTargetedPotion(target)
+        let target = target.expect("target");
+        let amount = cx.potion_var(PotionId::HeartOfIron, Var::PlatingPower);
+        PowerCmd::apply(cx, PowerId::PlatingPower, target, amount, Some(cx.player_creature()), None)?;
+        Ok(())
     }
 }

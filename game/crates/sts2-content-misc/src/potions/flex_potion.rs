@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FlexPotion` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/FlexPotion.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -27,7 +27,11 @@ pub struct FlexPotion;
 impl Hooks<PotionRef> for FlexPotion {}
 
 impl PotionBehavior for FlexPotion {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
+        // PotionModel.AssertValidForTargetedPotion(target)
+        let target = target.expect("target");
+        let amount = cx.potion_var(PotionId::FlexPotion, Var::StrengthPower);
+        PowerCmd::apply(cx, PowerId::FlexPotionPower, target, amount, Some(cx.player_creature()), None)?;
+        Ok(())
     }
 }

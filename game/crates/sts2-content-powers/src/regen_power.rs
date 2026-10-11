@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `RegenPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/RegenPower.cs`
 //
 // Hooks overridden in C#: AfterSideTurnEnd
@@ -26,10 +26,15 @@ use sts2_core::prelude::*;
 
 pub struct RegenPower;
 
-impl Hooks<PowerRef> for RegenPower {}
-
-impl PowerBehavior for RegenPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for RegenPower {
+    fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) && !cx.is_dead(me.owner) {
+            let amount = Dec::from_i32(cx.power(me).amount);
+            CreatureCmd::heal(cx, me.owner, amount)?;
+            PowerCmd::decrement(cx, me)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for RegenPower {}

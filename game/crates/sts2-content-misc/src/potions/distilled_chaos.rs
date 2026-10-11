@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DistilledChaos` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/DistilledChaos.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -25,7 +25,8 @@ pub struct DistilledChaos;
 impl Hooks<PotionRef> for DistilledChaos {}
 
 impl PotionBehavior for DistilledChaos {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
+        let count = cx.potion_var(PotionId::DistilledChaos, Var::Repeat).trunc_i32();
+        CardPileCmd::auto_play_from_draw_pile(cx, count, CardPilePosition::Top, false)
     }
 }

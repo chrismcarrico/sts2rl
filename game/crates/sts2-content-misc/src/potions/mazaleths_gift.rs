@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MazalethsGift` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/MazalethsGift.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -30,7 +30,11 @@ pub struct MazalethsGift;
 impl Hooks<PotionRef> for MazalethsGift {}
 
 impl PotionBehavior for MazalethsGift {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
+        // PotionModel.AssertValidForTargetedPotion(target)
+        let target = target.expect("target");
+        let amount = cx.potion_var(PotionId::MazalethsGift, Var::RitualPower);
+        PowerCmd::apply(cx, PowerId::RitualPower, target, amount, Some(cx.player_creature()), None)?;
+        Ok(())
     }
 }

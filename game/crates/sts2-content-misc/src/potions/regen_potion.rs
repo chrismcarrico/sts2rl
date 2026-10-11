@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `RegenPotion` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/RegenPotion.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, CanBeGeneratedInCombat, OnUse
@@ -27,7 +27,11 @@ pub struct RegenPotion;
 impl Hooks<PotionRef> for RegenPotion {}
 
 impl PotionBehavior for RegenPotion {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
+        // PotionModel.AssertValidForTargetedPotion(target)
+        let target = target.expect("target");
+        let amount = cx.potion_var(PotionId::RegenPotion, Var::RegenPower);
+        PowerCmd::apply(cx, PowerId::RegenPower, target, amount, Some(cx.player_creature()), None)?;
+        Ok(())
     }
 }

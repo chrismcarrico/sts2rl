@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Tainted` (affliction). C# source: `src/MegaCrit.Sts2.Core.Models.Afflictions/Tainted.cs`
 //
 // Other overrides: IsStackable, HasExtraCardText, CanAfflictCardType
@@ -23,7 +23,7 @@ pub struct Tainted;
 impl Hooks<CardUid> for Tainted {}
 
 impl AfflictionBehavior for Tainted {
-    fn ported(&self) -> bool {
-        false
+    fn can_afflict_card_type(&self, ty: CardType) -> bool {
+        ty == CardType::Skill
     }
 }

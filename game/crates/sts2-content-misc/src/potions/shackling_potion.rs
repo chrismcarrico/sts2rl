@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ShacklingPotion` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/ShacklingPotion.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -30,7 +30,11 @@ pub struct ShacklingPotion;
 impl Hooks<PotionRef> for ShacklingPotion {}
 
 impl PotionBehavior for ShacklingPotion {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
+        let creature = cx.player_creature();
+        let targets = cx.hittable_enemies();
+        let amount = Dec::from_i32(cx.potion_var(PotionId::ShacklingPotion, Var::StrengthPower).trunc_i32());
+        PowerCmd::apply_all(cx, PowerId::ShacklingPotionPower, &targets, amount, Some(creature), None)?;
+        Ok(())
     }
 }

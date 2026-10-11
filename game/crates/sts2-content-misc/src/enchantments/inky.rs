@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Inky` (enchantment). C# source: `src/MegaCrit.Sts2.Core.Models.Enchantments/Inky.cs`
 //
 // Other overrides: HasExtraCardText, ShowAmount, OnPlay, EnchantDamageAdditive
@@ -41,12 +41,38 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_misc::*;
+
 pub struct Inky;
 
 impl Hooks<CardUid> for Inky {}
 
 impl EnchantmentBehavior for Inky {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, card: CardUid, play: &CardPlay) -> R {
+        let targets: Vec<CreatureId> = if card::target_type(cx.g, card) != TargetType::AllEnemies {
+            match play.target {
+                Some(t) => vec![t],
+                None => {
+                    // C# builds a one-element list holding a null creature; `PowerCmd.Apply` returns before
+                    // touching it only when combat is ending, and throws otherwise.
+                    if hook::is_ending(cx.g) {
+                        return Ok(());
+                    }
+                    panic!("Inky: cardPlay.Target is null for a card that does not target all enemies");
+                }
+            }
+        } else {
+            cx.hittable_enemies()
+        };
+        let weak = enchantment_var(EnchantmentId::Inky, Var::WeakPower);
+        PowerCmd::apply_all(cx, PowerId::WeakPower, &targets, weak, Some(cx.player_creature()), Some(card))?;
+        Ok(())
+    }
+
+    fn enchant_damage_additive(&self, _g: &Game, _card: CardUid, _original: Dec, props: ValueProp) -> Dec {
+        if !props.is_powered_attack() {
+            return Dec::ZERO;
+        }
+        enchantment_var(EnchantmentId::Inky, Var::Damage)
     }
 }

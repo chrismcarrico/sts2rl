@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BlockPotion` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/BlockPotion.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -21,12 +21,17 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_misc::*;
+
 pub struct BlockPotion;
 
 impl Hooks<PotionRef> for BlockPotion {}
 
 impl PotionBehavior for BlockPotion {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
+        // PotionModel.AssertValidForTargetedPotion(target)
+        let target = target.expect("target");
+        gain_block_potion_var(cx, target, PotionId::BlockPotion, Var::Block)?;
+        Ok(())
     }
 }

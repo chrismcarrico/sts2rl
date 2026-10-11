@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DexterityPotion` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/DexterityPotion.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -26,7 +26,11 @@ pub struct DexterityPotion;
 impl Hooks<PotionRef> for DexterityPotion {}
 
 impl PotionBehavior for DexterityPotion {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
+        // PotionModel.AssertValidForTargetedPotion(target)
+        let target = target.expect("target");
+        let amount = cx.potion_var(PotionId::DexterityPotion, Var::DexterityPower);
+        PowerCmd::apply(cx, PowerId::DexterityPower, target, amount, Some(cx.player_creature()), None)?;
+        Ok(())
     }
 }

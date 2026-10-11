@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CureAll` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/CureAll.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -32,7 +32,11 @@ pub struct CureAll;
 impl Hooks<PotionRef> for CureAll {}
 
 impl PotionBehavior for CureAll {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
+        // PotionModel.AssertValidForTargetedPotion(target)
+        let _target = target.expect("target");
+        PlayerCmd::gain_energy(cx, cx.potion_var(PotionId::CureAll, Var::Energy))?;
+        CardPileCmd::draw(cx, cx.potion_var(PotionId::CureAll, Var::Cards), false)?;
+        Ok(())
     }
 }

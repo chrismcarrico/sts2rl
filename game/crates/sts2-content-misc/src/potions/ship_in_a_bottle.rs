@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ShipInABottle` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/ShipInABottle.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -22,12 +22,19 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_misc::*;
+
 pub struct ShipInABottle;
 
 impl Hooks<PotionRef> for ShipInABottle {}
 
 impl PotionBehavior for ShipInABottle {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
+        // PotionModel.AssertValidForTargetedPotion(target)
+        let target = target.expect("target");
+        gain_block_potion_var(cx, target, PotionId::ShipInABottle, Var::Block)?;
+        let amount = cx.potion_var(PotionId::ShipInABottle, Var::Block).trunc_i32();
+        PowerCmd::apply(cx, PowerId::BlockNextTurnPower, target, Dec::from_i32(amount), Some(cx.player_creature()), None)?;
+        Ok(())
     }
 }

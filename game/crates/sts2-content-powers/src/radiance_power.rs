@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `RadiancePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/RadiancePower.cs`
 //
 // Hooks overridden in C#: AfterEnergyReset
@@ -26,10 +26,16 @@ use sts2_core::prelude::*;
 
 pub struct RadiancePower;
 
-impl Hooks<PowerRef> for RadiancePower {}
-
-impl PowerBehavior for RadiancePower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for RadiancePower {
+    fn after_energy_reset(&self, cx: &mut Cx, me: PowerRef) -> R {
+        // `player == Owner.Player`
+        if cx.creature(me.owner).is_player {
+            let energy = cx.power_var(PowerId::RadiancePower, Var::Energy).trunc_i32();
+            PlayerCmd::gain_energy(cx, Dec::from_i32(energy))?;
+            PowerCmd::decrement(cx, me)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for RadiancePower {}

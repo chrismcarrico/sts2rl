@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ClarityPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/ClarityPower.cs`
 //
 // Hooks overridden in C#: ModifyHandDraw, AfterSideTurnStart
@@ -31,10 +31,21 @@ use sts2_core::prelude::*;
 
 pub struct ClarityPower;
 
-impl Hooks<PowerRef> for ClarityPower {}
-
-impl PowerBehavior for ClarityPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for ClarityPower {
+    fn modify_hand_draw(&self, g: &Game, me: PowerRef, count: Dec) -> Dec {
+        // `player != Owner.Player`
+        if !g.creature(me.owner).is_player {
+            return count;
+        }
+        count + Dec::ONE
     }
-}
+
+    fn after_side_turn_start(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) {
+            PowerCmd::decrement(cx, me)?;
+        }
+        Ok(())
+    }
+}}
+
+impl PowerBehavior for ClarityPower {}

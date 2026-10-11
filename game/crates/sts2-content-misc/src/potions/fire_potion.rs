@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FirePotion` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/FirePotion.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -22,12 +22,18 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_misc::*;
+
 pub struct FirePotion;
 
 impl Hooks<PotionRef> for FirePotion {}
 
 impl PotionBehavior for FirePotion {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
+        // PotionModel.AssertValidForTargetedPotion(target)
+        let target = target.expect("target");
+        let (damage, props) = potion_var_with_props(PotionId::FirePotion, Var::Damage);
+        CreatureCmd::damage_one(cx, target, damage, props, Some(cx.player_creature()), None)?;
+        Ok(())
     }
 }

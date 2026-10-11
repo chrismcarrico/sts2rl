@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SkillPotion` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/SkillPotion.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -31,7 +31,14 @@ pub struct SkillPotion;
 impl Hooks<PotionRef> for SkillPotion {}
 
 impl PotionBehavior for SkillPotion {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
+        let pool: Vec<CardId> = CardFactory::character_cards(cx.g).into_iter().filter(|c| c.def().ty == CardType::Skill).collect();
+        let cards = CardFactory::get_distinct_for_combat(cx.g, &pool, 3, Stream::CombatCardGeneration);
+        let card_model = CardSelectCmd::from_choose_a_card_screen(cx, &cards, true)?;
+        if let Some(card_model) = card_model {
+            cx.card_mut(card_model).set_to_free_this_turn();
+            CardPileCmd::add_generated_card_to_combat(cx, card_model, PileType::Hand, true, CardPilePosition::Bottom)?;
+        }
+        Ok(())
     }
 }

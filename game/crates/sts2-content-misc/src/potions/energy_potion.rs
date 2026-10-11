@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `EnergyPotion` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/EnergyPotion.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -27,7 +27,9 @@ pub struct EnergyPotion;
 impl Hooks<PotionRef> for EnergyPotion {}
 
 impl PotionBehavior for EnergyPotion {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
+        // PotionModel.AssertValidForTargetedPotion(target)
+        let _target = target.expect("target");
+        PlayerCmd::gain_energy(cx, cx.potion_var(PotionId::EnergyPotion, Var::Energy))
     }
 }

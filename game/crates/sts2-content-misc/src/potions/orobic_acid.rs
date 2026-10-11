@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `OrobicAcid` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/OrobicAcid.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -37,7 +37,18 @@ pub struct OrobicAcid;
 impl Hooks<PotionRef> for OrobicAcid {}
 
 impl PotionBehavior for OrobicAcid {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
+        let mut list: Vec<CardUid> = Vec::new();
+        let pool: Vec<CardId> = CardFactory::character_cards(cx.g).into_iter().filter(|c| c.def().ty == CardType::Attack).collect();
+        list.extend(CardFactory::get_distinct_for_combat(cx.g, &pool, 1, Stream::CombatCardGeneration));
+        let pool: Vec<CardId> = CardFactory::character_cards(cx.g).into_iter().filter(|c| c.def().ty == CardType::Skill).collect();
+        list.extend(CardFactory::get_distinct_for_combat(cx.g, &pool, 1, Stream::CombatCardGeneration));
+        let pool: Vec<CardId> = CardFactory::character_cards(cx.g).into_iter().filter(|c| c.def().ty == CardType::Power).collect();
+        list.extend(CardFactory::get_distinct_for_combat(cx.g, &pool, 1, Stream::CombatCardGeneration));
+        for &item in &list {
+            cx.card_mut(item).set_to_free_this_turn();
+        }
+        CardPileCmd::add_generated_cards_to_combat(cx, &list, PileType::Hand, true, CardPilePosition::Bottom)?;
+        Ok(())
     }
 }

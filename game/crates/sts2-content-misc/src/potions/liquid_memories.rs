@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `LiquidMemories` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/LiquidMemories.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -29,7 +29,12 @@ pub struct LiquidMemories;
 impl Hooks<PotionRef> for LiquidMemories {}
 
 impl PotionBehavior for LiquidMemories {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
+        let card_model = CardSelectCmd::from_combat_pile(cx, PileType::Discard, Prefs::source(1), None)?.first().copied();
+        if let Some(card_model) = card_model {
+            cx.card_mut(card_model).set_to_free_this_turn();
+            CardPileCmd::add_to(cx, card_model, PileType::Hand)?;
+        }
+        Ok(())
     }
 }

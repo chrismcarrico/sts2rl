@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SlumberingEssence` (enchantment). C# source: `src/MegaCrit.Sts2.Core.Models.Enchantments/SlumberingEssence.cs`
 //
 // Hooks overridden in C#: BeforeFlush
@@ -27,10 +27,14 @@ use sts2_core::prelude::*;
 
 pub struct SlumberingEssence;
 
-impl Hooks<CardUid> for SlumberingEssence {}
-
-impl EnchantmentBehavior for SlumberingEssence {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<CardUid> for SlumberingEssence {
+    fn before_flush(&self, cx: &mut Cx, me: CardUid) -> R {
+        if cx.card(me).pile != PileType::Hand {
+            return Ok(());
+        }
+        cx.card_mut(me).cost.add_until_played(-1, false);
+        Ok(())
     }
-}
+}}
+
+impl EnchantmentBehavior for SlumberingEssence {}

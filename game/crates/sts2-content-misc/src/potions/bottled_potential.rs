@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BottledPotential` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/BottledPotential.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -28,7 +28,13 @@ pub struct BottledPotential;
 impl Hooks<PotionRef> for BottledPotential {}
 
 impl PotionBehavior for BottledPotential {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
+        // PotionModel.AssertValidForTargetedPotion(target)
+        let _target = target.expect("target");
+        let hand: Vec<CardUid> = cx.combat().hand.clone();
+        CardPileCmd::add_many(cx, &hand, PileType::Draw, CardPilePosition::Bottom, None)?;
+        CardPileCmd::shuffle(cx)?;
+        CardPileCmd::draw(cx, cx.potion_var(PotionId::BottledPotential, Var::Cards), false)?;
+        Ok(())
     }
 }

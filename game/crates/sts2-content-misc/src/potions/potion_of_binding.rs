@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PotionOfBinding` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/PotionOfBinding.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -39,7 +39,14 @@ pub struct PotionOfBinding;
 impl Hooks<PotionRef> for PotionOfBinding {}
 
 impl PotionBehavior for PotionOfBinding {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
+        let owner = cx.player_creature();
+        let targets = cx.hittable_enemies();
+        // The C# reads the two vars crossed (Weak uses "VulnerablePower", Vulnerable uses "WeakPower"); kept.
+        let weak = Dec::from_i32(cx.potion_var(PotionId::PotionOfBinding, Var::VulnerablePower).trunc_i32());
+        PowerCmd::apply_all(cx, PowerId::WeakPower, &targets, weak, Some(owner), None)?;
+        let vulnerable = Dec::from_i32(cx.potion_var(PotionId::PotionOfBinding, Var::WeakPower).trunc_i32());
+        PowerCmd::apply_all(cx, PowerId::VulnerablePower, &targets, vulnerable, Some(owner), None)?;
+        Ok(())
     }
 }

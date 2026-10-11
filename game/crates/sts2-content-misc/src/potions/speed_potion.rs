@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SpeedPotion` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/SpeedPotion.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -27,7 +27,11 @@ pub struct SpeedPotion;
 impl Hooks<PotionRef> for SpeedPotion {}
 
 impl PotionBehavior for SpeedPotion {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
+        // PotionModel.AssertValidForTargetedPotion(target)
+        let target = target.expect("target");
+        let amount = cx.potion_var(PotionId::SpeedPotion, Var::DexterityPower);
+        PowerCmd::apply(cx, PowerId::SpeedPotionPower, target, amount, Some(cx.player_creature()), None)?;
+        Ok(())
     }
 }

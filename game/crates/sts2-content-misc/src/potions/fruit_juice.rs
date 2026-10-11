@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FruitJuice` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/FruitJuice.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, CanBeGeneratedInCombat, OnUse
@@ -26,7 +26,9 @@ pub struct FruitJuice;
 impl Hooks<PotionRef> for FruitJuice {}
 
 impl PotionBehavior for FruitJuice {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
+        // PotionModel.AssertValidForTargetedPotion(target)
+        let target = target.expect("target");
+        CreatureCmd::gain_max_hp(cx, target, cx.potion_var(PotionId::FruitJuice, Var::MaxHp))
     }
 }

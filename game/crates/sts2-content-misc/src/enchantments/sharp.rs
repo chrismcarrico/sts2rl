@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Sharp` (enchantment). C# source: `src/MegaCrit.Sts2.Core.Models.Enchantments/Sharp.cs`
 //
 // Other overrides: ShowAmount, CanEnchantCardType, EnchantDamageAdditive
@@ -24,12 +24,21 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_misc::*;
+
 pub struct Sharp;
 
 impl Hooks<CardUid> for Sharp {}
 
 impl EnchantmentBehavior for Sharp {
-    fn ported(&self) -> bool {
-        false
+    fn can_enchant_card_type(&self, ty: CardType) -> bool {
+        ty == CardType::Attack
+    }
+
+    fn enchant_damage_additive(&self, g: &Game, card: CardUid, _original: Dec, props: ValueProp) -> Dec {
+        if !props.is_powered_attack() {
+            return Dec::ZERO;
+        }
+        Dec::from_i32(enchantment(g, card).amount)
     }
 }

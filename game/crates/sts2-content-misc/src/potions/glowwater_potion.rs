@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `GlowwaterPotion` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/GlowwaterPotion.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -31,7 +31,12 @@ pub struct GlowwaterPotion;
 impl Hooks<PotionRef> for GlowwaterPotion {}
 
 impl PotionBehavior for GlowwaterPotion {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
+        let list: Vec<CardUid> = cx.combat().hand.clone();
+        for item in list {
+            CardCmd::exhaust(cx, item, false)?;
+        }
+        CardPileCmd::draw(cx, cx.potion_var(PotionId::GlowwaterPotion, Var::Cards), false)?;
+        Ok(())
     }
 }

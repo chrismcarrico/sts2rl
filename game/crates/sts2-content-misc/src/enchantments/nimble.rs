@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Nimble` (enchantment). C# source: `src/MegaCrit.Sts2.Core.Models.Enchantments/Nimble.cs`
 //
 // Other overrides: ShowAmount, CanEnchant, EnchantBlockAdditive
@@ -24,12 +24,19 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_misc::*;
+
 pub struct Nimble;
 
 impl Hooks<CardUid> for Nimble {}
 
 impl EnchantmentBehavior for Nimble {
-    fn ported(&self) -> bool {
-        false
+    fn can_enchant(&self, g: &Game, card: CardUid) -> bool {
+        // `card.GainsBlock`
+        g.card(card).def().gains_block
+    }
+
+    fn enchant_block_additive(&self, g: &Game, card: CardUid, _original: Dec) -> Dec {
+        Dec::from_i32(enchantment(g, card).amount)
     }
 }

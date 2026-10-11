@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FyshOil` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/FyshOil.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -35,7 +35,12 @@ pub struct FyshOil;
 impl Hooks<PotionRef> for FyshOil {}
 
 impl PotionBehavior for FyshOil {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
+        // PotionModel.AssertValidForTargetedPotion(target)
+        let target = target.expect("target");
+        let owner = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::StrengthPower, target, cx.potion_var(PotionId::FyshOil, Var::StrengthPower), Some(owner), None)?;
+        PowerCmd::apply(cx, PowerId::DexterityPower, target, cx.potion_var(PotionId::FyshOil, Var::DexterityPower), Some(owner), None)?;
+        Ok(())
     }
 }

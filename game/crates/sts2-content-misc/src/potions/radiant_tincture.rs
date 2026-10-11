@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `RadiantTincture` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/RadiantTincture.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -31,7 +31,13 @@ pub struct RadiantTincture;
 impl Hooks<PotionRef> for RadiantTincture {}
 
 impl PotionBehavior for RadiantTincture {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
+        // PotionModel.AssertValidForTargetedPotion(target)
+        let target = target.expect("target");
+        let energy = cx.potion_var(PotionId::RadiantTincture, Var::Energy).trunc_i32();
+        PlayerCmd::gain_energy(cx, Dec::from_i32(energy))?;
+        let amount = cx.potion_var(PotionId::RadiantTincture, Var::RadiancePower);
+        PowerCmd::apply(cx, PowerId::RadiancePower, target, amount, Some(cx.player_creature()), None)?;
+        Ok(())
     }
 }

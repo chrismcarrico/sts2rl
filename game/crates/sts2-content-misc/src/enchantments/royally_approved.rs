@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `RoyallyApproved` (enchantment). C# source: `src/MegaCrit.Sts2.Core.Models.Enchantments/RoyallyApproved.cs`
 //
 // Other overrides: CanEnchantCardType, OnEnchant
@@ -34,7 +34,13 @@ pub struct RoyallyApproved;
 impl Hooks<CardUid> for RoyallyApproved {}
 
 impl EnchantmentBehavior for RoyallyApproved {
-    fn ported(&self) -> bool {
-        false
+    fn can_enchant_card_type(&self, ty: CardType) -> bool {
+        // `(uint)(cardType - 1) <= 1u`
+        matches!(ty, CardType::Attack | CardType::Skill)
+    }
+
+    fn on_enchant(&self, g: &mut Game, card: CardUid) {
+        g.card_mut(card).add_keyword(Keywords::INNATE);
+        g.card_mut(card).add_keyword(Keywords::RETAIN);
     }
 }

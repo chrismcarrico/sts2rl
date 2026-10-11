@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `StrengthPotion` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/StrengthPotion.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -27,7 +27,11 @@ pub struct StrengthPotion;
 impl Hooks<PotionRef> for StrengthPotion {}
 
 impl PotionBehavior for StrengthPotion {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
+        // PotionModel.AssertValidForTargetedPotion(target)
+        let target = target.expect("target");
+        let amount = cx.potion_var(PotionId::StrengthPotion, Var::StrengthPower);
+        PowerCmd::apply(cx, PowerId::StrengthPower, target, amount, Some(cx.player_creature()), None)?;
+        Ok(())
     }
 }

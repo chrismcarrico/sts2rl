@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Duplicator` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/Duplicator.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -23,7 +23,9 @@ pub struct Duplicator;
 impl Hooks<PotionRef> for Duplicator {}
 
 impl PotionBehavior for Duplicator {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
+        let owner = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::DuplicationPower, owner, Dec::ONE, Some(owner), None)?;
+        Ok(())
     }
 }

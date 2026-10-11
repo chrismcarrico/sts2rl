@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DemisePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/DemisePower.cs`
 //
 // Hooks overridden in C#: AfterSideTurnEnd
@@ -24,10 +24,14 @@ use sts2_core::prelude::*;
 
 pub struct DemisePower;
 
-impl Hooks<PowerRef> for DemisePower {}
-
-impl PowerBehavior for DemisePower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for DemisePower {
+    fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) {
+            let amount = Dec::from_i32(cx.power(me).amount);
+            CreatureCmd::damage_one(cx, me.owner, amount, ValueProp::UNBLOCKABLE | ValueProp::UNPOWERED, None, None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for DemisePower {}

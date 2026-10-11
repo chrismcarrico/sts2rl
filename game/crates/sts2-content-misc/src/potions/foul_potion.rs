@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: blocked
 //! `FoulPotion` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/FoulPotion.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, PassesCustomUsabilityCheck, OnUse
@@ -125,11 +125,67 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_misc::*;
+
 pub struct FoulPotion;
+
+// DROPPED: ShowPotionVfx, GetFoulPotionMerchantTarget: they only locate UI nodes. The one gameplay fact they
+// carry ("the merchant's inventory screen is not open") has no counterpart in the engine's shop flow, so the
+// usability check below reduces to "the current room is a merchant / the FakeMerchant event".
+
+/// `Owner.RunState.CurrentRoom is MerchantRoom`
+fn in_merchant_room(g: &Game) -> bool {
+    g.in_run() && !g.in_combat() && g.run().room_type == RoomType::Shop && g.run().event.is_none()
+}
+
+/// `Owner.RunState.CurrentRoom is EventRoom eventRoom && eventRoom.CanonicalEvent is FakeMerchant`
+fn in_fake_merchant_event(g: &Game) -> bool {
+    g.in_run() && !g.in_combat() && g.run().event.as_ref().is_some_and(|e| e.id == EventId::FakeMerchant)
+}
 
 impl Hooks<PotionRef> for FoulPotion {}
 
 impl PotionBehavior for FoulPotion {
+    fn target_type(&self, g: &Game, _id: PotionId) -> TargetType {
+        if !hook::in_progress(g) {
+            return TargetType::TargetedNoCreature;
+        }
+        TargetType::AllEnemies
+    }
+
+    fn passes_custom_usability_check(&self, g: &Game, _me: PotionRef) -> bool {
+        if hook::in_progress(g) {
+            return true;
+        }
+        if in_merchant_room(g) {
+            return true;
+        }
+        if in_fake_merchant_event(g) {
+            return true;
+        }
+        false
+    }
+
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
+        if hook::in_progress(cx.g) {
+            let creature = cx.player_creature();
+            let (damage, props) = potion_var_with_props(PotionId::FoulPotion, Var::Damage);
+            // `CombatState.Creatures.Where(c => !c.IsPet)`: allies then enemies, the player included.
+            let targets: Vec<CreatureId> = cx.all_creatures().into_iter().filter(|c| !cx.creature(*c).is_pet).collect();
+            CreatureCmd::damage(cx, &targets, damage, props, Some(creature), None)?;
+        } else if in_merchant_room(cx.g) {
+            PlayerCmd::gain_gold(cx, cx.potion_var(PotionId::FoulPotion, Var::Gold))?;
+        } else {
+            if !in_fake_merchant_event(cx.g) {
+                return Ok(());
+            }
+            // BLOCKED(core): fake-merchant-foul-potion-thrown
+            // `FakeMerchant.FoulPotionThrown(this)` is a method of an event class (it starts the
+            // FakeMerchantEventEncounter fight with the rug and the stocked relics as rewards).
+        }
+        Ok(())
+    }
+
     fn ported(&self) -> bool {
         false
     }

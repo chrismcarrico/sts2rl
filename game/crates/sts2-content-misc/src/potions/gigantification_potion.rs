@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `GigantificationPotion` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/GigantificationPotion.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -26,7 +26,11 @@ pub struct GigantificationPotion;
 impl Hooks<PotionRef> for GigantificationPotion {}
 
 impl PotionBehavior for GigantificationPotion {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
+        // PotionModel.AssertValidForTargetedPotion(target)
+        let target = target.expect("target");
+        let amount = cx.potion_var(PotionId::GigantificationPotion, Var::GigantificationPower);
+        PowerCmd::apply(cx, PowerId::GigantificationPower, target, amount, Some(cx.player_creature()), None)?;
+        Ok(())
     }
 }
