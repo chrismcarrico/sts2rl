@@ -1050,13 +1050,16 @@ fn fresnel_lens_enchants_cards_entering_the_deck_and_reward_options() {
     let options = CardCreationOptions::for_room(&s.g, RoomType::Monster);
     let cards = s.with_cx(|cx| rewards::create_for_reward(cx, 3, &options));
     assert_eq!(cards.len(), 3);
-    assert!(cards.iter().all(|c| nimble(&s, *c) == Some(2) || s.g.card(*c).enchant.is_none()));
-    assert!(cards.iter().any(|c| nimble(&s, *c) == Some(2)));
+    // Nimble only goes on cards that gain block.
+    for c in &cards {
+        let expect = s.g.card(*c).def().gains_block.then_some(2);
+        assert_eq!(nimble(&s, *c), expect, "{:?}", s.g.card(*c).id);
+    }
 
-    let mut shop_cards = vec![s.with_cx(|cx| Ok(run::create_card(cx.g, CardId::Anger)))];
+    let mut shop_cards = vec![s.with_cx(|cx| Ok(run::create_card(cx.g, CardId::ShrugItOff)))];
     s.with_cx(|cx| hook::modify_merchant_card_creation_results(cx, &mut shop_cards));
     assert_eq!(nimble(&s, shop_cards[0]), Some(2));
-    assert_eq!(s.g.card(shop_cards[0]).id, CardId::Anger);
+    assert_eq!(s.g.card(shop_cards[0]).id, CardId::ShrugItOff);
 }
 
 #[test]
