@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Monologue` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Monologue.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -31,12 +31,24 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::apply_self;
+
+/// `MonologuePower.DynamicVars.Strength` of an instance is kept as a delta over the canonical
+/// value in `data[0]` of the power (see `monologue_power.rs`, `STRENGTH_DELTA`).
+const MONOLOGUE_POWER_STRENGTH_DELTA: usize = 0;
+
 pub struct Monologue;
 
 impl Hooks<CardUid> for Monologue {}
 
 impl CardBehavior for Monologue {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let monologue_power = apply_self(cx, me, PowerId::MonologuePower, Dec::ONE)?;
+        if let Some(p) = monologue_power {
+            // `monologuePower.DynamicVars.Strength.BaseValue = DynamicVars["Power"].BaseValue`
+            let delta = (cx.card(me).var(Var::Power) - cx.power_var(PowerId::MonologuePower, Var::StrengthPower)).trunc_i32();
+            cx.power_mut(p).data[MONOLOGUE_POWER_STRENGTH_DELTA] = delta;
+        }
+        Ok(())
     }
 }

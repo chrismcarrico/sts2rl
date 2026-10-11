@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `AstralPulse` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/AstralPulse.cs`
 //
 // Other overrides: CanonicalStarCost, OnPlay, OnUpgrade
@@ -34,7 +34,8 @@ pub struct AstralPulse;
 impl Hooks<CardUid> for AstralPulse {}
 
 impl CardBehavior for AstralPulse {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting_all_opponents(cx.g).with_hit_count(2).execute(cx)?;
+        Ok(())
     }
 }

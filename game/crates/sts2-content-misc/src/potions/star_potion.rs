@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `StarPotion` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/StarPotion.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -24,7 +24,7 @@ pub struct StarPotion;
 impl Hooks<PotionRef> for StarPotion {}
 
 impl PotionBehavior for StarPotion {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
+        PlayerCmd::gain_stars(cx, cx.potion_var(PotionId::StarPotion, Var::Stars))
     }
 }

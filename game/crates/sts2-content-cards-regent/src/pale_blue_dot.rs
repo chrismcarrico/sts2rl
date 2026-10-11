@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PaleBlueDot` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/PaleBlueDot.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -29,12 +29,15 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::apply_self;
+
 pub struct PaleBlueDot;
 
 impl Hooks<CardUid> for PaleBlueDot {}
 
 impl CardBehavior for PaleBlueDot {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        apply_self(cx, me, PowerId::PaleBlueDotPower, cx.card(me).var(Var::Cards))?;
+        Ok(())
     }
 }

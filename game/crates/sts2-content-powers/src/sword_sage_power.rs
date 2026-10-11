@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SwordSagePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/SwordSagePower.cs`
 //
 // Hooks overridden in C#: AfterPowerAmountChanged, AfterCardEnteredCombat
@@ -77,10 +77,59 @@ use sts2_core::prelude::*;
 
 pub struct SwordSagePower;
 
-impl Hooks<PowerRef> for SwordSagePower {}
+/// `Owner.Player?.PlayerCombatState?.AllCards ?? Array.Empty<CardModel>()`
+fn all_cards(g: &Game, owner: CreatureId) -> Vec<CardUid> {
+    if !g.creature(owner).is_player {
+        return Vec::new();
+    }
+    let cb = g.combat();
+    ALL_PILES.iter().flat_map(|p| cb.pile(*p).iter().copied()).collect()
+}
+
+/// `TryAddReplays(card, amount)`
+fn try_add_replays(g: &mut Game, me: PowerRef, card: CardUid, amount: i32) -> bool {
+    // `card.Owner != Owner.Player`
+    if !g.creature(me.owner).is_player {
+        return false;
+    }
+    if g.card(card).id != CardId::SovereignBlade {
+        return false;
+    }
+    g.card_mut(card).base_replay_count += amount;
+    true
+}
+
+hooks! { impl Hooks<PowerRef> for SwordSagePower {
+    fn after_power_amount_changed(&self, cx: &mut Cx, me: PowerRef, power: PowerRef, amount: Dec, _applier: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
+        if cx.power(power).id != PowerId::SwordSagePower {
+            return Ok(());
+        }
+        if power.owner != me.owner {
+            return Ok(());
+        }
+        for item in all_cards(cx.g, me.owner) {
+            try_add_replays(cx.g, me, item, amount.trunc_i32());
+        }
+        Ok(())
+    }
+    fn after_card_entered_combat(&self, cx: &mut Cx, me: PowerRef, card: CardUid) -> R {
+        if cx.card(card).is_clone() {
+            return Ok(());
+        }
+        let amount = cx.power(me).amount;
+        try_add_replays(cx.g, me, card, amount);
+        Ok(())
+    }
+}}
 
 impl PowerBehavior for SwordSagePower {
-    fn ported(&self) -> bool {
-        false
+    fn after_removed(&self, cx: &mut Cx, me: PowerRef, old_owner: CreatureId) -> R {
+        let amount = cx.power(me).amount;
+        for item in all_cards(cx.g, old_owner) {
+            if cx.card(item).id == CardId::SovereignBlade {
+                cx.card_mut(item).base_replay_count -= amount;
+            }
+        }
+        Ok(())
     }
 }

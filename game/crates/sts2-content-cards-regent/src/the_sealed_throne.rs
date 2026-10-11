@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TheSealedThrone` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/TheSealedThrone.cs`
 //
 // Other overrides: CanonicalStarCost, OnPlay, OnUpgrade
@@ -25,12 +25,15 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::apply_self;
+
 pub struct TheSealedThrone;
 
 impl Hooks<CardUid> for TheSealedThrone {}
 
 impl CardBehavior for TheSealedThrone {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        apply_self(cx, me, PowerId::TheSealedThronePower, Dec::ONE)?;
+        Ok(())
     }
 }

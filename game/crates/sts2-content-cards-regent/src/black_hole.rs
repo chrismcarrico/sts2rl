@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BlackHole` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/BlackHole.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -25,12 +25,15 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::apply_self;
+
 pub struct BlackHole;
 
 impl Hooks<CardUid> for BlackHole {}
 
 impl CardBehavior for BlackHole {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        apply_self(cx, me, PowerId::BlackHolePower, cx.card(me).var(Var::BlackHolePower))?;
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `LunarPastry` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/LunarPastry.cs`
 //
 // Hooks overridden in C#: AfterSideTurnEnd
@@ -23,10 +23,13 @@ use sts2_core::prelude::*;
 
 pub struct LunarPastry;
 
-impl Hooks<RelicRef> for LunarPastry {}
-
-impl RelicBehavior for LunarPastry {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for LunarPastry {
+    fn after_side_turn_end(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&cx.player_creature()) {
+            PlayerCmd::gain_stars(cx, cx.relic_var(RelicId::LunarPastry, Var::Stars))?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for LunarPastry {}

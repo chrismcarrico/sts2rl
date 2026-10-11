@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MeteorShower` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/MeteorShower.cs`
 //
 // Other overrides: CanonicalStarCost, OnPlay, OnUpgrade
@@ -44,7 +44,13 @@ pub struct MeteorShower;
 impl Hooks<CardUid> for MeteorShower {}
 
 impl CardBehavior for MeteorShower {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting_all_opponents(cx.g).execute(cx)?;
+        // `HittableEnemies` is evaluated afresh for each of the two applications.
+        let enemies = cx.hittable_enemies();
+        PowerCmd::apply_all(cx, PowerId::WeakPower, &enemies, cx.card(me).var(Var::WeakPower), Some(cx.player_creature()), Some(me))?;
+        let enemies = cx.hittable_enemies();
+        PowerCmd::apply_all(cx, PowerId::VulnerablePower, &enemies, cx.card(me).var(Var::VulnerablePower), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

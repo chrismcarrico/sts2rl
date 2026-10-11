@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SevenStars` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/SevenStars.cs`
 //
 // Other overrides: CanonicalStarCost, OnPlay, OnUpgrade
@@ -38,7 +38,8 @@ pub struct SevenStars;
 impl Hooks<CardUid> for SevenStars {}
 
 impl CardBehavior for SevenStars {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(cx.card(me).var_int(Var::Repeat)).from_card(me).targeting_all_opponents(cx.g).execute(cx)?;
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PaleBlueDotPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/PaleBlueDotPower.cs`
 //
 // Hooks overridden in C#: ModifyHandDraw, AfterModifyingHandDraw
@@ -37,10 +37,18 @@ use sts2_core::prelude::*;
 
 pub struct PaleBlueDotPower;
 
-impl Hooks<PowerRef> for PaleBlueDotPower {}
-
-impl PowerBehavior for PaleBlueDotPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for PaleBlueDotPower {
+    fn modify_hand_draw(&self, g: &Game, me: PowerRef, count: Dec) -> Dec {
+        if !g.creature(me.owner).is_player {
+            return count;
+        }
+        let num = g.card_plays_finished().filter(|(e, _)| e.happened_last_player_turn(g)).count() as i32;
+        if num < g.power_var(PowerId::PaleBlueDotPower, Var::CardPlay).trunc_i32() {
+            return count;
+        }
+        count + Dec::from_i32(g.power(me).amount)
     }
-}
+    // DROPPED(AfterModifyingHandDraw): only `Flash()`.
+}}
+
+impl PowerBehavior for PaleBlueDotPower {}

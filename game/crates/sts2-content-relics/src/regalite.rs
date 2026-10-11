@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Regalite` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Regalite.cs`
 //
 // Hooks overridden in C#: AfterCardGeneratedForCombat
@@ -24,10 +24,15 @@ use sts2_core::prelude::*;
 
 pub struct Regalite;
 
-impl Hooks<RelicRef> for Regalite {}
-
-impl RelicBehavior for Regalite {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for Regalite {
+    fn after_card_generated_for_combat(&self, cx: &mut Cx, _me: RelicRef, _card: CardUid, by_player: bool) -> R {
+        if by_player {
+            // `CreatureCmd.GainBlock(Owner.Creature, DynamicVars.Block, null, fast: true)`: the var's props are Unpowered.
+            let block = cx.relic_var(RelicId::Regalite, Var::Block);
+            CreatureCmd::gain_block(cx, cx.player_creature(), block, ValueProp::UNPOWERED, None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for Regalite {}

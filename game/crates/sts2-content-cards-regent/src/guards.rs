@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Guards` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Guards.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay
@@ -36,7 +36,15 @@ pub struct Guards;
 impl Hooks<CardUid> for Guards {}
 
 impl CardBehavior for Guards {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let list = CardSelectCmd::from_hand(cx, Prefs::range(Prompt::Source, 0, 999999999), None, ModelRef::Card(me))?;
+        for item in list {
+            let card_model = combat::create_card(cx.g, CardId::MinionSacrifice);
+            if cx.card(me).is_upgraded() {
+                CardCmd::upgrade(cx.g, card_model);
+            }
+            CardCmd::transform(cx, item, card_model)?;
+        }
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `StrikeRegent` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/StrikeRegent.cs`
 //
 // Other overrides: CanonicalTags, OnPlay, OnUpgrade
@@ -28,12 +28,15 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::attack_target;
+
 pub struct StrikeRegent;
 
 impl Hooks<CardUid> for StrikeRegent {}
 
 impl CardBehavior for StrikeRegent {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        attack_target(cx, me, play)?;
+        Ok(())
     }
 }

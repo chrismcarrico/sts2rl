@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ChildOfTheStarsPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/ChildOfTheStarsPower.cs`
 //
 // Hooks overridden in C#: AfterStarsSpent
@@ -24,10 +24,14 @@ use sts2_core::prelude::*;
 
 pub struct ChildOfTheStarsPower;
 
-impl Hooks<PowerRef> for ChildOfTheStarsPower {}
-
-impl PowerBehavior for ChildOfTheStarsPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for ChildOfTheStarsPower {
+    fn after_stars_spent(&self, cx: &mut Cx, me: PowerRef, amount: i32) -> R {
+        if amount > 0 && cx.creature(me.owner).is_player {
+            let block = Dec::from_i32(cx.power(me).amount * amount);
+            CreatureCmd::gain_block(cx, me.owner, block, ValueProp::UNPOWERED, None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for ChildOfTheStarsPower {}

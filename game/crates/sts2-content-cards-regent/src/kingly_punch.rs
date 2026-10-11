@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `KinglyPunch` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/KinglyPunch.cs`
 //
 // Hooks overridden in C#: AfterCardDrawn
@@ -63,12 +63,31 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::attack_target;
+
+// `_extraDamage` (a `decimal`) lives in `dec_state`.
+
 pub struct KinglyPunch;
 
-impl Hooks<CardUid> for KinglyPunch {}
+hooks! { impl Hooks<CardUid> for KinglyPunch {
+    fn after_card_drawn(&self, cx: &mut Cx, me: CardUid, card: CardUid, _from_hand_draw: bool) -> R {
+        if card != me {
+            return Ok(());
+        }
+        let base_value = cx.card(me).var(Var::Increase);
+        cx.card_mut(me).add_var(Var::Damage, base_value);
+        cx.card_mut(me).dec_state += base_value;
+        Ok(())
+    }
+}}
 
 impl CardBehavior for KinglyPunch {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        attack_target(cx, me, play)?;
+        Ok(())
+    }
+    fn after_downgraded(&self, g: &mut Game, me: CardUid) {
+        let extra = g.card(me).dec_state;
+        g.card_mut(me).add_var(Var::Damage, extra);
     }
 }

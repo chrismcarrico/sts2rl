@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ManifestAuthority` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/ManifestAuthority.cs`
 //
 // Other overrides: GainsBlock, OnPlay, OnUpgrade
@@ -35,12 +35,22 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::colorless_cards;
+
 pub struct ManifestAuthority;
 
 impl Hooks<CardUid> for ManifestAuthority {}
 
 impl CardBehavior for ManifestAuthority {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        let card_model = CardFactory::get_distinct_for_combat(cx.g, &colorless_cards(), 1, Stream::CombatCardGeneration).first().copied();
+        if let Some(card_model) = card_model {
+            if cx.card(me).is_upgraded() {
+                CardCmd::upgrade(cx.g, card_model);
+            }
+            CardPileCmd::add_generated_card_to_combat(cx, card_model, PileType::Hand, true, CardPilePosition::Bottom)?;
+        }
+        Ok(())
     }
 }

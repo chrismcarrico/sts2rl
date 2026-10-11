@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `HeavenlyDrill` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/HeavenlyDrill.cs`
 //
 // Other overrides: HasEnergyCostX, ShouldGlowGoldInternal, OnPlay, OnUpgrade
@@ -44,7 +44,13 @@ pub struct HeavenlyDrill;
 impl Hooks<CardUid> for HeavenlyDrill {}
 
 impl CardBehavior for HeavenlyDrill {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        let mut num = card::resolve_energy_x_value(cx.g, me);
+        if num >= cx.card(me).var_int(Var::Energy) {
+            num *= 2;
+        }
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(num).from_card(me).targeting(cx.g, target).execute(cx)?;
+        Ok(())
     }
 }

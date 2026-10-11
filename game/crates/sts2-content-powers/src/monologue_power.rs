@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MonologuePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/MonologuePower.cs`
 //
 // Hooks overridden in C#: BeforeCardPlayed, AfterCardPlayed, AfterSideTurnEnd
@@ -68,12 +68,56 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+/// `DynamicVars.Strength.BaseValue` of this instance, as a delta over the canonical value
+/// (the `Monologue` card assigns it right after applying the power).
+pub const STRENGTH_DELTA: usize = 0;
+/// `DynamicVars["StrengthApplied"].BaseValue` (canonical 0).
+pub const STRENGTH_APPLIED: usize = 1;
+// `Data.amountsForPlayedCards` (a `Dictionary<CardModel, int>`) is `cards`.
+
+/// `DynamicVars.Strength.IntValue`
+fn strength(g: &Game, me: PowerRef) -> i32 {
+    g.power_var(PowerId::MonologuePower, Var::StrengthPower).trunc_i32() + g.power(me).data[STRENGTH_DELTA]
+}
+
 pub struct MonologuePower;
 
-impl Hooks<PowerRef> for MonologuePower {}
+hooks! { impl Hooks<PowerRef> for MonologuePower {
+    fn before_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        if cx.player_creature() != me.owner {
+            return Ok(());
+        }
+        // `Dictionary.Add` throws on a duplicate key.
+        assert!(!cx.power(me).cards.iter().any(|(c, _)| *c == play.card), "An item with the same key has already been added.");
+        let value = strength(cx.g, me);
+        cx.power_mut(me).cards.push((play.card, value));
+        Ok(())
+    }
+    fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        if cx.creature(me.owner).is_player {
+            if let Some(i) = cx.power(me).cards.iter().position(|(k, _)| *k == play.card) {
+                let (_, value) = cx.power_mut(me).cards.remove(i);
+                PowerCmd::apply(cx, PowerId::StrengthPower, me.owner, Dec::from_i32(value), Some(me.owner), None)?;
+                let s = strength(cx.g, me);
+                cx.power_mut(me).data[STRENGTH_APPLIED] += s;
+            }
+        }
+        Ok(())
+    }
+    fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) {
+            PowerCmd::remove(cx, me)?;
+            let applied = Dec::from_i32(cx.power(me).data[STRENGTH_APPLIED]);
+            PowerCmd::apply(cx, PowerId::StrengthPower, me.owner, -applied, Some(me.owner), None)?;
+        }
+        Ok(())
+    }
+}}
 
+// DROPPED: StackType (computed: Counter once StrengthApplied != 0, else None): only decides whether the
+// icon shows a number; the engine never branches on a power's stack type.
 impl PowerBehavior for MonologuePower {
-    fn ported(&self) -> bool {
-        false
+    fn display_amount(&self, g: &Game, me: PowerRef) -> i32 {
+        g.power(me).data[STRENGTH_APPLIED]
     }
 }

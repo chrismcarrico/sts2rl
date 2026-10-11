@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Quasar` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Quasar.cs`
 //
 // Other overrides: CanonicalStarCost, OnPlay
@@ -29,12 +29,22 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::colorless_cards;
+
 pub struct Quasar;
 
 impl Hooks<CardUid> for Quasar {}
 
 impl CardBehavior for Quasar {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let cards = CardFactory::get_distinct_for_combat(cx.g, &colorless_cards(), 3, Stream::CombatCardGeneration);
+        if cx.card(me).is_upgraded() {
+            CardCmd::upgrade_many(cx.g, &cards);
+        }
+        let card_model = CardSelectCmd::from_choose_a_card_screen(cx, &cards, true)?;
+        if let Some(card_model) = card_model {
+            CardPileCmd::add_generated_card_to_combat(cx, card_model, PileType::Hand, true, CardPilePosition::Bottom)?;
+        }
+        Ok(())
     }
 }

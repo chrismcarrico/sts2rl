@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TyrannyPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/TyrannyPower.cs`
 //
 // Hooks overridden in C#: ModifyHandDraw, AfterPlayerTurnStart
@@ -36,10 +36,23 @@ use sts2_core::prelude::*;
 
 pub struct TyrannyPower;
 
-impl Hooks<PowerRef> for TyrannyPower {}
-
-impl PowerBehavior for TyrannyPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for TyrannyPower {
+    fn modify_hand_draw(&self, g: &Game, me: PowerRef, count: Dec) -> Dec {
+        if !g.creature(me.owner).is_player {
+            return count;
+        }
+        count + Dec::from_i32(g.power(me).amount)
     }
-}
+    fn after_player_turn_start(&self, cx: &mut Cx, me: PowerRef) -> R {
+        if !cx.creature(me.owner).is_player {
+            return Ok(());
+        }
+        let amount = cx.power(me).amount;
+        for item in CardSelectCmd::from_hand(cx, Prefs::exhaust(amount), None, ModelRef::Power(me))? {
+            CardCmd::exhaust(cx, item, false)?;
+        }
+        Ok(())
+    }
+}}
+
+impl PowerBehavior for TyrannyPower {}

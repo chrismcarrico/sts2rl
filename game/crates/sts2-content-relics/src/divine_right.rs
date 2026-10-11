@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DivineRight` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/DivineRight.cs`
 //
 // Hooks overridden in C#: AfterRoomEntered
@@ -23,10 +23,13 @@ use sts2_core::prelude::*;
 
 pub struct DivineRight;
 
-impl Hooks<RelicRef> for DivineRight {}
-
-impl RelicBehavior for DivineRight {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for DivineRight {
+    fn after_room_entered(&self, cx: &mut Cx, _me: RelicRef, room: &RoomInfo) -> R {
+        if room.is_combat {
+            PlayerCmd::gain_stars(cx, cx.relic_var(RelicId::DivineRight, Var::Stars))?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for DivineRight {}

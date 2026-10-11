@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Glimmer` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Glimmer.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -39,7 +39,12 @@ pub struct Glimmer;
 impl Hooks<CardUid> for Glimmer {}
 
 impl CardBehavior for Glimmer {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        let array = CardSelectCmd::from_hand(cx, Prefs::source(cx.card(me).var_int(Var::PutBack)), None, ModelRef::Card(me))?;
+        if !array.is_empty() {
+            CardPileCmd::add_many(cx, &array, PileType::Draw, CardPilePosition::Top, None)?;
+        }
+        Ok(())
     }
 }

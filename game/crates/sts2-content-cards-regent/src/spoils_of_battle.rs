@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SpoilsOfBattle` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/SpoilsOfBattle.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -30,12 +30,16 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::forge_var;
+
 pub struct SpoilsOfBattle;
 
 impl Hooks<CardUid> for SpoilsOfBattle {}
 
 impl CardBehavior for SpoilsOfBattle {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        forge_var(cx, me)?;
+        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        Ok(())
     }
 }

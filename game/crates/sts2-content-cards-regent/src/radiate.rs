@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Radiate` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Radiate.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -43,7 +43,20 @@ pub struct Radiate;
 impl Hooks<CardUid> for Radiate {}
 
 impl CardBehavior for Radiate {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let hits = vars::calculate_int(cx.g, me, Var::CalculatedHits, play.target);
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(hits).from_card(me).targeting_all_opponents(cx.g).execute(cx)?;
+        Ok(())
+    }
+    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        let mut sum = 0;
+        for e in g.history() {
+            if let HistoryKind::StarsModified { amount } = e.kind {
+                if e.happened_this_turn(g) && amount > 0 && e.actor == Some(g.player_creature()) {
+                    sum += amount;
+                }
+            }
+        }
+        Dec::from_i32(sum)
     }
 }

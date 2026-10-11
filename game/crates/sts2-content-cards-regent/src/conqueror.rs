@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Conqueror` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Conqueror.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -28,12 +28,17 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::forge_var;
+
 pub struct Conqueror;
 
 impl Hooks<CardUid> for Conqueror {}
 
 impl CardBehavior for Conqueror {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        forge_var(cx, me)?;
+        PowerCmd::apply(cx, PowerId::ConquerorPower, target, Dec::ONE, Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

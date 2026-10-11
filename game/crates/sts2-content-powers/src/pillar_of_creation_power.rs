@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PillarOfCreationPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/PillarOfCreationPower.cs`
 //
 // Hooks overridden in C#: AfterCardGeneratedForCombat
@@ -25,10 +25,14 @@ use sts2_core::prelude::*;
 
 pub struct PillarOfCreationPower;
 
-impl Hooks<PowerRef> for PillarOfCreationPower {}
-
-impl PowerBehavior for PillarOfCreationPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for PillarOfCreationPower {
+    fn after_card_generated_for_combat(&self, cx: &mut Cx, me: PowerRef, _card: CardUid, by_player: bool) -> R {
+        if by_player && cx.player_creature() == me.owner {
+            let amount = Dec::from_i32(cx.power(me).amount);
+            CreatureCmd::gain_block(cx, me.owner, amount, ValueProp::UNPOWERED, None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for PillarOfCreationPower {}

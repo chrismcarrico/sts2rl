@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `OrbitPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/OrbitPower.cs`
 //
 // Hooks overridden in C#: AfterEnergySpent
@@ -44,12 +44,33 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+/// `Data.energySpent`
+const ENERGY_SPENT: usize = 0;
+/// `Data.triggerCount`
+const TRIGGER_COUNT: usize = 1;
+/// `_energyIncrement`
+const ENERGY_INCREMENT: i32 = 4;
+
 pub struct OrbitPower;
 
-impl Hooks<PowerRef> for OrbitPower {}
+hooks! { impl Hooks<PowerRef> for OrbitPower {
+    fn after_energy_spent(&self, cx: &mut Cx, me: PowerRef, _card: CardUid, amount: i32) -> R {
+        if cx.player_creature() == me.owner && amount > 0 {
+            cx.power_mut(me).data[ENERGY_SPENT] += amount;
+            let data = cx.power(me).data;
+            let triggers = data[ENERGY_SPENT] / ENERGY_INCREMENT - data[TRIGGER_COUNT];
+            if triggers > 0 {
+                let gain = Dec::from_i32(cx.power(me).amount * triggers);
+                PlayerCmd::gain_energy(cx, gain)?;
+                cx.power_mut(me).data[TRIGGER_COUNT] += triggers;
+            }
+        }
+        Ok(())
+    }
+}}
 
 impl PowerBehavior for OrbitPower {
-    fn ported(&self) -> bool {
-        false
+    fn display_amount(&self, g: &Game, me: PowerRef) -> i32 {
+        ENERGY_INCREMENT - g.power(me).data[ENERGY_SPENT] % ENERGY_INCREMENT
     }
 }

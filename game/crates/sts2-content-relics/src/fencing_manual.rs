@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FencingManual` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/FencingManual.cs`
 //
 // Hooks overridden in C#: AfterSideTurnStart
@@ -24,10 +24,14 @@ use sts2_core::prelude::*;
 
 pub struct FencingManual;
 
-impl Hooks<RelicRef> for FencingManual {}
-
-impl RelicBehavior for FencingManual {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for FencingManual {
+    fn after_side_turn_start(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&cx.player_creature()) && cx.combat().turn_number <= 1 {
+            let amount = cx.relic_var(RelicId::FencingManual, Var::Forge);
+            ForgeCmd::forge(cx, amount, Some(ModelRef::Relic(me)))?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for FencingManual {}

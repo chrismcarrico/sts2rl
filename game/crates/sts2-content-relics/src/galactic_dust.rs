@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `GalacticDust` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/GalacticDust.cs`
 //
 // Hooks overridden in C#: AfterStarsSpent
@@ -94,12 +94,32 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+/// `StarsSpent` (`[SavedProperty]`)
+const STARS_SPENT: usize = 0;
+// DROPPED: `_isActivating` / `DoActivateVisuals` / `UpdateDisplay`: only drive the counter display
+// (the counter shows the threshold for one second after a trigger).
+
 pub struct GalacticDust;
 
-impl Hooks<RelicRef> for GalacticDust {}
+hooks! { impl Hooks<RelicRef> for GalacticDust {
+    fn after_stars_spent(&self, cx: &mut Cx, me: RelicRef, amount: i32) -> R {
+        cx.relic_mut(me).unwrap().state[STARS_SPENT] += amount;
+        let stars = cx.relic_var(RelicId::GalacticDust, Var::Stars).trunc_i32();
+        if cx.relic(me).unwrap().state[STARS_SPENT] >= stars {
+            let stars_spent = cx.relic(me).unwrap().state[STARS_SPENT];
+            // `Mathf.FloorToInt((float)StarsSpent / (float)Stars) * Block`
+            let times = (stars_spent as f32 / stars as f32).floor() as i32;
+            let block = times * cx.relic_var(RelicId::GalacticDust, Var::Block).trunc_i32();
+            CreatureCmd::gain_block(cx, cx.player_creature(), Dec::from_i32(block), ValueProp::UNPOWERED, None)?;
+            cx.relic_mut(me).unwrap().state[STARS_SPENT] %= stars;
+        }
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for GalacticDust {
-    fn ported(&self) -> bool {
-        false
+    fn display_amount(&self, g: &Game, me: RelicRef) -> Option<i32> {
+        let stars = g.relic_var(RelicId::GalacticDust, Var::Stars).trunc_i32();
+        Some(g.relic(me).unwrap().state[STARS_SPENT] % stars)
     }
 }

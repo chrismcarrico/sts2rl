@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DefendRegent` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/DefendRegent.cs`
 //
 // Other overrides: GainsBlock, CanonicalTags, OnPlay, OnUpgrade
@@ -31,7 +31,8 @@ pub struct DefendRegent;
 impl Hooks<CardUid> for DefendRegent {}
 
 impl CardBehavior for DefendRegent {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FurnacePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/FurnacePower.cs`
 //
 // Hooks overridden in C#: AfterSideTurnStart
@@ -24,10 +24,14 @@ use sts2_core::prelude::*;
 
 pub struct FurnacePower;
 
-impl Hooks<PowerRef> for FurnacePower {}
-
-impl PowerBehavior for FurnacePower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for FurnacePower {
+    fn after_side_turn_start(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) {
+            let amount = Dec::from_i32(cx.power(me).amount);
+            ForgeCmd::forge(cx, amount, Some(ModelRef::Power(me)))?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for FurnacePower {}

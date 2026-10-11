@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `HeirloomHammer` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/HeirloomHammer.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -40,12 +40,25 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::{attack_target, is_visually_colorless};
+
 pub struct HeirloomHammer;
 
 impl Hooks<CardUid> for HeirloomHammer {}
 
 impl CardBehavior for HeirloomHammer {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        attack_target(cx, me, play)?;
+        let filter = |g: &Game, c: CardUid| is_visually_colorless(g, c);
+        let sel = CardSelectCmd::from_hand(cx, Prefs::source(1), Some(&filter), ModelRef::Card(me))?;
+        if let Some(&selection) = sel.first() {
+            let mut i = 0;
+            while i < cx.card(me).var_int(Var::Repeat) {
+                let card = card::create_clone(cx.g, selection);
+                CardPileCmd::add_generated_card_to_combat(cx, card, PileType::Hand, true, CardPilePosition::Bottom)?;
+                i += 1;
+            }
+        }
+        Ok(())
     }
 }

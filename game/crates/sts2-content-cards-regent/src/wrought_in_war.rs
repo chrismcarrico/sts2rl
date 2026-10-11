@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `WroughtInWar` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/WroughtInWar.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -34,12 +34,15 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::{attack_target, forge_var};
+
 pub struct WroughtInWar;
 
 impl Hooks<CardUid> for WroughtInWar {}
 
 impl CardBehavior for WroughtInWar {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        attack_target(cx, me, play)?;
+        forge_var(cx, me)
     }
 }

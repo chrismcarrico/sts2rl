@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CloakOfStars` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/CloakOfStars.cs`
 //
 // Other overrides: CanonicalStarCost, GainsBlock, OnPlay, OnUpgrade
@@ -31,7 +31,8 @@ pub struct CloakOfStars;
 impl Hooks<CardUid> for CloakOfStars {}
 
 impl CardBehavior for CloakOfStars {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        Ok(())
     }
 }

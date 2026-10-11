@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Terraforming` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Terraforming.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -25,12 +25,15 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::apply_self;
+
 pub struct Terraforming;
 
 impl Hooks<CardUid> for Terraforming {}
 
 impl CardBehavior for Terraforming {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        apply_self(cx, me, PowerId::VigorPower, Dec::from_i32(cx.card(me).var_int(Var::VigorPower)))?;
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `GenesisPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/GenesisPower.cs`
 //
 // Hooks overridden in C#: AfterEnergyReset
@@ -24,10 +24,14 @@ use sts2_core::prelude::*;
 
 pub struct GenesisPower;
 
-impl Hooks<PowerRef> for GenesisPower {}
-
-impl PowerBehavior for GenesisPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for GenesisPower {
+    fn after_energy_reset(&self, cx: &mut Cx, me: PowerRef) -> R {
+        if cx.creature(me.owner).is_player {
+            let amount = Dec::from_i32(cx.power(me).amount);
+            PlayerCmd::gain_stars(cx, amount)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for GenesisPower {}

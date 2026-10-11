@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Furnace` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Furnace.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -26,12 +26,15 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::apply_self;
+
 pub struct Furnace;
 
 impl Hooks<CardUid> for Furnace {}
 
 impl CardBehavior for Furnace {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        apply_self(cx, me, PowerId::FurnacePower, cx.card(me).var(Var::Forge))?;
+        Ok(())
     }
 }

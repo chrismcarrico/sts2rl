@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CelestialMight` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/CelestialMight.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -37,7 +37,9 @@ pub struct CelestialMight;
 impl Hooks<CardUid> for CelestialMight {}
 
 impl CardBehavior for CelestialMight {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(cx.card(me).var_int(Var::Repeat)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        Ok(())
     }
 }

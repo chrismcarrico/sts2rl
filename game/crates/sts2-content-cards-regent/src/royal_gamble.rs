@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `RoyalGamble` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/RoyalGamble.cs`
 //
 // Other overrides: CanonicalStarCost, CanonicalKeywords, OnPlay, OnUpgrade
@@ -32,7 +32,7 @@ pub struct RoyalGamble;
 impl Hooks<CardUid> for RoyalGamble {}
 
 impl CardBehavior for RoyalGamble {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        PlayerCmd::gain_stars(cx, cx.card(me).var(Var::Stars))
     }
 }

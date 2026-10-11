@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Tyranny` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Tyranny.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -25,12 +25,15 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::apply_self;
+
 pub struct Tyranny;
 
 impl Hooks<CardUid> for Tyranny {}
 
 impl CardBehavior for Tyranny {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        apply_self(cx, me, PowerId::TyrannyPower, Dec::ONE)?;
+        Ok(())
     }
 }

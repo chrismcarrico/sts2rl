@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CosmicConcoction` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/CosmicConcoction.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -29,7 +29,16 @@ pub struct CosmicConcoction;
 impl Hooks<PotionRef> for CosmicConcoction {}
 
 impl PotionBehavior for CosmicConcoction {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
+        // LAZY: the C# enumerable creates each card just before it is upgraded and added; the shuffle
+        // happens once, before the first card, as it does here.
+        let n = cx.potion_var(PotionId::CosmicConcoction, Var::Cards).trunc_i32().max(0) as usize;
+        let pool = CardFactory::unlocked_cards(CardPoolId::ColorlessCardPool);
+        let distinct_for_combat = CardFactory::get_distinct_for_combat(cx.g, &pool, n, Stream::CombatCardGeneration);
+        for item in distinct_for_combat {
+            CardCmd::upgrade(cx.g, item);
+            CardPileCmd::add_generated_card_to_combat(cx, item, PileType::Hand, true, CardPilePosition::Bottom)?;
+        }
+        Ok(())
     }
 }

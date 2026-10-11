@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Supermassive` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Supermassive.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -37,7 +37,14 @@ pub struct Supermassive;
 impl Hooks<CardUid> for Supermassive {}
 
 impl CardBehavior for Supermassive {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack_calculated(me, Var::CalculatedDamage).from_card(me).targeting(cx.g, target).execute(cx)?;
+        Ok(())
+    }
+    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        // `History.Entries.OfType<CardGeneratedEntry>().Count(c => c.Creator == card.Owner)`
+        let n = g.history().iter().filter(|e| matches!(e.kind, HistoryKind::CardGenerated { by_player: true, .. })).count();
+        Dec::from_i32(n as i32)
     }
 }

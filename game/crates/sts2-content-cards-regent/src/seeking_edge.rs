@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SeekingEdge` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/SeekingEdge.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -27,12 +27,15 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::{apply_self, forge_var};
+
 pub struct SeekingEdge;
 
 impl Hooks<CardUid> for SeekingEdge {}
 
 impl CardBehavior for SeekingEdge {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        apply_self(cx, me, PowerId::SeekingEdgePower, Dec::ONE)?;
+        forge_var(cx, me)
     }
 }

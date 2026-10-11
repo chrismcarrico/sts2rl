@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Reflect` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Reflect.cs`
 //
 // Other overrides: CanonicalStarCost, GainsBlock, OnPlay, OnUpgrade
@@ -28,12 +28,16 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::apply_self;
+
 pub struct Reflect;
 
 impl Hooks<CardUid> for Reflect {}
 
 impl CardBehavior for Reflect {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        apply_self(cx, me, PowerId::ReflectPower, Dec::ONE)?;
+        Ok(())
     }
 }
