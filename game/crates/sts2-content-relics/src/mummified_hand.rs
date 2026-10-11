@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MummifiedHand` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/MummifiedHand.cs`
 //
 // Hooks overridden in C#: AfterCardPlayed
@@ -48,10 +48,34 @@ use sts2_core::prelude::*;
 
 pub struct MummifiedHand;
 
-impl Hooks<RelicRef> for MummifiedHand {}
-
-impl RelicBehavior for MummifiedHand {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for MummifiedHand {
+    fn after_card_played(&self, cx: &mut Cx, _me: RelicRef, play: &CardPlay) -> R {
+        if !hook::in_progress(cx.g) {
+            return Ok(());
+        }
+        if cx.card(play.card).ty() != CardType::Power {
+            return Ok(());
+        }
+        let cards = cx.combat().hand.clone();
+        let list: Vec<CardUid> =
+            cards.iter().copied().filter(|&c| card::cost_with_modifiers(cx.g, c, false, false) > 0 || cx.card(c).base_star_cost > 0).collect();
+        let first: Vec<CardUid> = list.iter().copied().filter(|&c| card::costs_energy_or_stars(cx.g, c, true)).collect();
+        let mut card_model = cx.rng(Stream::CombatCardSelection).next_item(&first);
+        if card_model.is_none() {
+            let second: Vec<CardUid> = cards.iter().copied().filter(|&c| card::costs_energy_or_stars(cx.g, c, true)).collect();
+            card_model = cx.rng(Stream::CombatCardSelection).next_item(&second);
+        }
+        if card_model.is_none() {
+            card_model = cx.rng(Stream::CombatCardSelection).next_item(&list);
+        }
+        if card_model.is_none() {
+            card_model = cx.rng(Stream::CombatCardSelection).next_item(&cards);
+        }
+        if let Some(c) = card_model {
+            cx.card_mut(c).set_to_free_this_turn();
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for MummifiedHand {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `InfusedCore` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/InfusedCore.cs`
 //
 // Hooks overridden in C#: AfterSideTurnStart, ModifyOrbValue
@@ -49,10 +49,25 @@ use sts2_core::prelude::*;
 
 pub struct InfusedCore;
 
-impl Hooks<RelicRef> for InfusedCore {}
-
-impl RelicBehavior for InfusedCore {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for InfusedCore {
+    fn after_side_turn_start(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&cx.player_creature()) && cx.combat().turn_number <= 1 {
+            let lightning = cx.relic_var(RelicId::InfusedCore, Var::Lightning);
+            let mut i = 0;
+            while Dec::from_i32(i) < lightning {
+                OrbCmd::channel(cx, OrbId::LightningOrb)?;
+                i += 1;
+            }
+        }
+        Ok(())
     }
-}
+
+    fn modify_orb_value(&self, g: &Game, _me: RelicRef, orb: &OrbInst, value: Dec) -> Dec {
+        if orb.id != OrbId::LightningOrb {
+            return value;
+        }
+        value + g.relic_var(RelicId::InfusedCore, Var::ExtraDamage)
+    }
+}}
+
+impl RelicBehavior for InfusedCore {}

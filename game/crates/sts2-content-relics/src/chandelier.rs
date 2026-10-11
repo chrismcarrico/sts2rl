@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Chandelier` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Chandelier.cs`
 //
 // Hooks overridden in C#: AfterSideTurnStart
@@ -30,10 +30,14 @@ use sts2_core::prelude::*;
 
 pub struct Chandelier;
 
-impl Hooks<RelicRef> for Chandelier {}
-
-impl RelicBehavior for Chandelier {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for Chandelier {
+    fn after_side_turn_start(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&cx.player_creature()) && cx.combat().turn_number == 3 {
+            let energy = cx.relic_var(RelicId::Chandelier, Var::Energy);
+            PlayerCmd::gain_energy(cx, energy)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for Chandelier {}

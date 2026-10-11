@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BagOfPreparation` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/BagOfPreparation.cs`
 //
 // Hooks overridden in C#: ModifyHandDraw
@@ -28,10 +28,13 @@ use sts2_core::prelude::*;
 
 pub struct BagOfPreparation;
 
-impl Hooks<RelicRef> for BagOfPreparation {}
-
-impl RelicBehavior for BagOfPreparation {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for BagOfPreparation {
+    fn modify_hand_draw(&self, g: &Game, _me: RelicRef, count: Dec) -> Dec {
+        if g.combat().turn_number > 1 {
+            return count;
+        }
+        count + g.relic_var(RelicId::BagOfPreparation, Var::Cards)
     }
-}
+}}
+
+impl RelicBehavior for BagOfPreparation {}

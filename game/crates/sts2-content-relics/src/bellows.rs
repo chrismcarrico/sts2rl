@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Bellows` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Bellows.cs`
 //
 // Hooks overridden in C#: AfterPlayerTurnStart
@@ -29,10 +29,15 @@ use sts2_core::prelude::*;
 
 pub struct Bellows;
 
-impl Hooks<RelicRef> for Bellows {}
-
-impl RelicBehavior for Bellows {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for Bellows {
+    fn after_player_turn_start(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        if cx.combat().turn_number > 1 {
+            return Ok(());
+        }
+        let hand = cx.combat().hand.clone();
+        CardCmd::upgrade_many(cx.g, &hand);
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for Bellows {}

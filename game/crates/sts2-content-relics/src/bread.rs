@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Bread` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Bread.cs`
 //
 // Hooks overridden in C#: ModifyMaxEnergy, AfterSideTurnStart
@@ -43,10 +43,22 @@ use sts2_core::prelude::*;
 
 pub struct Bread;
 
-impl Hooks<RelicRef> for Bread {}
-
-impl RelicBehavior for Bread {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for Bread {
+    fn modify_max_energy(&self, g: &Game, _me: RelicRef, amount: Dec) -> Dec {
+        // `Owner.PlayerCombatState` is null outside combat.
+        if g.combat.as_deref().is_some_and(|c| c.turn_number == 1) {
+            return amount;
+        }
+        amount + g.relic_var(RelicId::Bread, Var::GainEnergy)
     }
-}
+
+    fn after_side_turn_start(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&cx.player_creature()) && cx.combat().turn_number == 1 {
+            let lose = cx.relic_var(RelicId::Bread, Var::LoseEnergy);
+            PlayerCmd::lose_energy(cx, lose)?;
+        }
+        Ok(())
+    }
+}}
+
+impl RelicBehavior for Bread {}

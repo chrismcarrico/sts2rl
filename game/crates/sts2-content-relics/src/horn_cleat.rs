@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `HornCleat` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/HornCleat.cs`
 //
 // Hooks overridden in C#: AfterBlockCleared
@@ -25,10 +25,14 @@ use sts2_core::prelude::*;
 
 pub struct HornCleat;
 
-impl Hooks<RelicRef> for HornCleat {}
-
-impl RelicBehavior for HornCleat {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for HornCleat {
+    fn after_block_cleared(&self, cx: &mut Cx, _me: RelicRef, creature: CreatureId) -> R {
+        if creature == cx.player_creature() && cx.combat().turn_number == 2 {
+            let block = cx.relic_var(RelicId::HornCleat, Var::Block);
+            CreatureCmd::gain_block(cx, cx.player_creature(), block, ValueProp::UNPOWERED, None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for HornCleat {}

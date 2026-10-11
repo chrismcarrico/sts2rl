@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `JossPaper` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/JossPaper.cs`
 //
 // Hooks overridden in C#: AfterCardExhausted, AfterSideTurnEnd, AfterCombatEnd
@@ -121,10 +121,53 @@ use sts2_core::prelude::*;
 
 pub struct JossPaper;
 
-impl Hooks<RelicRef> for JossPaper {}
+/// `CardsExhausted` (`[SavedProperty]`)
+const CARDS_EXHAUSTED: usize = 0;
+/// `_etherealCount`
+const ETHEREAL_COUNT: usize = 1;
+// DROPPED: `_isActivating` / `DoActivateVisuals`: flash and counter animation only.
+
+/// `DrawIfThresholdMet(choiceContext)`
+fn draw_if_threshold_met(cx: &mut Cx, me: RelicRef) -> R {
+    let exhaust_amount = cx.relic_var(RelicId::JossPaper, Var::ExhaustAmount);
+    let cards_exhausted = Dec::from_i32(cx.relic(me).unwrap().state[CARDS_EXHAUSTED]);
+    if !(cards_exhausted < exhaust_amount) {
+        let count = (cards_exhausted / exhaust_amount).trunc_i32();
+        CardPileCmd::draw(cx, Dec::from_i32(count), false)?;
+        let r = cx.relic_mut(me).unwrap();
+        r.state[CARDS_EXHAUSTED] %= exhaust_amount.trunc_i32();
+    }
+    Ok(())
+}
+
+hooks! { impl Hooks<RelicRef> for JossPaper {
+    fn after_card_exhausted(&self, cx: &mut Cx, me: RelicRef, _card: CardUid, caused_by_ethereal: bool) -> R {
+        if caused_by_ethereal {
+            cx.relic_mut(me).unwrap().state[ETHEREAL_COUNT] += 1;
+            return Ok(());
+        }
+        cx.relic_mut(me).unwrap().state[CARDS_EXHAUSTED] += 1;
+        draw_if_threshold_met(cx, me)
+    }
+
+    fn after_side_turn_end(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&cx.player_creature()) {
+            let r = cx.relic_mut(me).unwrap();
+            r.state[CARDS_EXHAUSTED] += r.state[ETHEREAL_COUNT];
+            r.state[ETHEREAL_COUNT] = 0;
+            draw_if_threshold_met(cx, me)?;
+        }
+        Ok(())
+    }
+
+    fn after_combat_end(&self, cx: &mut Cx, me: RelicRef, _room: &RoomInfo) -> R {
+        cx.relic_mut(me).unwrap().state[ETHEREAL_COUNT] = 0;
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for JossPaper {
-    fn ported(&self) -> bool {
-        false
+    fn display_amount(&self, g: &Game, me: RelicRef) -> Option<i32> {
+        Some(g.relic(me).unwrap().state[CARDS_EXHAUSTED])
     }
 }

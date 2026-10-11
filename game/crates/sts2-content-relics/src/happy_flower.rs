@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `HappyFlower` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/HappyFlower.cs`
 //
 // Hooks overridden in C#: AfterSideTurnStart, AfterCombatEnd
@@ -89,10 +89,28 @@ use sts2_core::prelude::*;
 
 pub struct HappyFlower;
 
-impl Hooks<RelicRef> for HappyFlower {}
+/// `TurnsSeen` (`[SavedProperty]`)
+const TURNS_SEEN: usize = 0;
+// DROPPED: `_isActivating` / `DoActivateVisuals`: flash and counter animation only.
+// DROPPED(AfterCombatEnd): Status only.
+
+hooks! { impl Hooks<RelicRef> for HappyFlower {
+    fn after_side_turn_start(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&cx.player_creature()) {
+            let turns = cx.relic_var(RelicId::HappyFlower, Var::Turns).trunc_i32();
+            let r = cx.relic_mut(me).unwrap();
+            r.state[TURNS_SEEN] = (r.state[TURNS_SEEN] + 1) % turns;
+            if r.state[TURNS_SEEN] == 0 {
+                let energy = cx.relic_var(RelicId::HappyFlower, Var::Energy);
+                PlayerCmd::gain_energy(cx, energy)?;
+            }
+        }
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for HappyFlower {
-    fn ported(&self) -> bool {
-        false
+    fn display_amount(&self, g: &Game, me: RelicRef) -> Option<i32> {
+        Some(g.relic(me).unwrap().state[TURNS_SEEN])
     }
 }

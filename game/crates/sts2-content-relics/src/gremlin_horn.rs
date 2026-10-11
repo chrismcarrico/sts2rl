@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `GremlinHorn` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/GremlinHorn.cs`
 //
 // Hooks overridden in C#: AfterDeath
@@ -30,10 +30,16 @@ use sts2_core::prelude::*;
 
 pub struct GremlinHorn;
 
-impl Hooks<RelicRef> for GremlinHorn {}
-
-impl RelicBehavior for GremlinHorn {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for GremlinHorn {
+    fn after_death(&self, cx: &mut Cx, _me: RelicRef, target: CreatureId, _was_removal_prevented: bool) -> R {
+        if cx.creature(target).side != cx.creature(cx.player_creature()).side {
+            let energy = cx.relic_var(RelicId::GremlinHorn, Var::Energy);
+            PlayerCmd::gain_energy(cx, energy)?;
+            let cards = cx.relic_var(RelicId::GremlinHorn, Var::Cards);
+            CardPileCmd::draw(cx, cards, false)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for GremlinHorn {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `VexingPuzzlebox` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/VexingPuzzlebox.cs`
 //
 // Hooks overridden in C#: AfterPlayerTurnStart
@@ -25,10 +25,16 @@ use sts2_core::prelude::*;
 
 pub struct VexingPuzzlebox;
 
-impl Hooks<RelicRef> for VexingPuzzlebox {}
-
-impl RelicBehavior for VexingPuzzlebox {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for VexingPuzzlebox {
+    fn after_player_turn_start(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        if cx.combat().turn_number == 1 {
+            let pool = CardFactory::character_cards(cx.g);
+            let card_model = *CardFactory::get_distinct_for_combat(cx.g, &pool, 1, Stream::CombatCardGeneration).first().expect("First()");
+            cx.card_mut(card_model).set_to_free_this_turn();
+            CardPileCmd::add_generated_card_to_combat(cx, card_model, PileType::Hand, true, CardPilePosition::Bottom)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for VexingPuzzlebox {}

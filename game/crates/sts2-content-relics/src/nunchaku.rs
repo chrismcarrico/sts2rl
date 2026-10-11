@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Nunchaku` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Nunchaku.cs`
 //
 // Hooks overridden in C#: AfterCardPlayed
@@ -95,10 +95,26 @@ use sts2_core::prelude::*;
 
 pub struct Nunchaku;
 
-impl Hooks<RelicRef> for Nunchaku {}
+/// `AttacksPlayed` (`[SavedProperty]`)
+const ATTACKS_PLAYED: usize = 0;
+// DROPPED: `_isActivating` / `DoActivateVisuals` / `UpdateDisplay`: flash and status only.
+
+hooks! { impl Hooks<RelicRef> for Nunchaku {
+    fn after_card_played(&self, cx: &mut Cx, me: RelicRef, play: &CardPlay) -> R {
+        if cx.card(play.card).ty() == CardType::Attack {
+            cx.relic_mut(me).unwrap().state[ATTACKS_PLAYED] += 1;
+            let int_value = cx.relic_var(RelicId::Nunchaku, Var::Cards).trunc_i32();
+            if hook::in_progress(cx.g) && cx.relic(me).unwrap().state[ATTACKS_PLAYED] % int_value == 0 {
+                let energy = cx.relic_var(RelicId::Nunchaku, Var::Energy);
+                PlayerCmd::gain_energy(cx, energy)?;
+            }
+        }
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for Nunchaku {
-    fn ported(&self) -> bool {
-        false
+    fn display_amount(&self, g: &Game, me: RelicRef) -> Option<i32> {
+        Some(g.relic(me).unwrap().state[ATTACKS_PLAYED] % g.relic_var(RelicId::Nunchaku, Var::Cards).trunc_i32())
     }
 }

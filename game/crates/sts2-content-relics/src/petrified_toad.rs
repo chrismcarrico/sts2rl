@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PetrifiedToad` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/PetrifiedToad.cs`
 //
 // Hooks overridden in C#: BeforeCombatStartLate
@@ -21,10 +21,11 @@ use sts2_core::prelude::*;
 
 pub struct PetrifiedToad;
 
-impl Hooks<RelicRef> for PetrifiedToad {}
-
-impl RelicBehavior for PetrifiedToad {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for PetrifiedToad {
+    fn before_combat_start_late(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        PotionCmd::try_to_procure(cx, PotionId::PotionShapedRock)?;
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for PetrifiedToad {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MiniatureCannon` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/MiniatureCannon.cs`
 //
 // Hooks overridden in C#: ModifyDamageAdditive
@@ -37,10 +37,18 @@ use sts2_core::prelude::*;
 
 pub struct MiniatureCannon;
 
-impl Hooks<RelicRef> for MiniatureCannon {}
-
-impl RelicBehavior for MiniatureCannon {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for MiniatureCannon {
+    fn modify_damage_additive(&self, g: &Game, _me: RelicRef, _target: Option<CreatureId>, _amount: Dec, props: ValueProp, _dealer: Option<CreatureId>, card_source: Option<CardUid>) -> Dec {
+        if !props.is_powered_attack() {
+            return Dec::ZERO;
+        }
+        let Some(card_source) = card_source else { return Dec::ZERO };
+        if !g.card(card_source).is_upgraded() {
+            return Dec::ZERO;
+        }
+        // `dealer != Owner.Creature && cardSource.Owner != Owner`: every card belongs to the player, so this never holds.
+        g.relic_var(RelicId::MiniatureCannon, Var::ExtraDamage)
     }
-}
+}}
+
+impl RelicBehavior for MiniatureCannon {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `UnceasingTop` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/UnceasingTop.cs`
 //
 // Hooks overridden in C#: AfterHandEmptied
@@ -32,10 +32,18 @@ use sts2_core::prelude::*;
 
 pub struct UnceasingTop;
 
-impl Hooks<RelicRef> for UnceasingTop {}
-
-impl RelicBehavior for UnceasingTop {
-    fn ported(&self) -> bool {
-        false
-    }
+/// `IsValidPhase(phase)`: `(uint)(phase - 2) <= 2u`, i.e. AutoPrePlay, Play or AutoPostPlay.
+fn is_valid_phase(phase: TurnPhase) -> bool {
+    matches!(phase, TurnPhase::AutoPrePlay | TurnPhase::Play | TurnPhase::AutoPostPlay)
 }
+
+hooks! { impl Hooks<RelicRef> for UnceasingTop {
+    fn after_hand_emptied(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        if is_valid_phase(cx.combat().phase) {
+            CardPileCmd::draw_one(cx)?;
+        }
+        Ok(())
+    }
+}}
+
+impl RelicBehavior for UnceasingTop {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `RedMask` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/RedMask.cs`
 //
 // Hooks overridden in C#: BeforeSideTurnStart
@@ -25,10 +25,16 @@ use sts2_core::prelude::*;
 
 pub struct RedMask;
 
-impl Hooks<RelicRef> for RedMask {}
-
-impl RelicBehavior for RedMask {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for RedMask {
+    fn before_side_turn_start(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        let owner = cx.player_creature();
+        if participants.contains(&owner) && cx.combat().turn_number <= 1 {
+            let targets = cx.hittable_enemies();
+            let amount = cx.relic_var(RelicId::RedMask, Var::WeakPower);
+            PowerCmd::apply_all(cx, PowerId::WeakPower, &targets, amount, Some(owner), None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for RedMask {}

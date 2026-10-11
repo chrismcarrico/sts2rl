@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Toolbox` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Toolbox.cs`
 //
 // Hooks overridden in C#: BeforeHandDraw
@@ -29,10 +29,19 @@ use sts2_core::prelude::*;
 
 pub struct Toolbox;
 
-impl Hooks<RelicRef> for Toolbox {}
-
-impl RelicBehavior for Toolbox {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for Toolbox {
+    fn before_hand_draw(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        if cx.combat().turn_number == 1 {
+            let pool = CardFactory::unlocked_cards(CardPoolId::ColorlessCardPool);
+            let count = cx.relic_var(RelicId::Toolbox, Var::Cards).trunc_i32() as usize;
+            let cards = CardFactory::get_distinct_for_combat(cx.g, &pool, count, Stream::CombatCardGeneration);
+            let card_model = CardSelectCmd::from_choose_a_card_screen(cx, &cards, false)?;
+            if let Some(c) = card_model {
+                CardPileCmd::add_generated_card_to_combat(cx, c, PileType::Hand, true, CardPilePosition::Bottom)?;
+            }
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for Toolbox {}

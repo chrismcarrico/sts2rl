@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `RippleBasin` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/RippleBasin.cs`
 //
 // Hooks overridden in C#: BeforeSideTurnEnd, AfterCardPlayed, BeforeSideTurnStart, AfterCombatEnd
@@ -53,10 +53,18 @@ use sts2_core::prelude::*;
 
 pub struct RippleBasin;
 
-impl Hooks<RelicRef> for RippleBasin {}
+// DROPPED(AfterCardPlayed), DROPPED(BeforeSideTurnStart), DROPPED(AfterCombatEnd): Status only.
 
-impl RelicBehavior for RippleBasin {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for RippleBasin {
+    fn before_side_turn_end(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&cx.player_creature())
+            && !cx.card_plays_finished().any(|(e, play)| e.happened_this_turn(cx.g) && cx.card(play.card).ty() == CardType::Attack)
+        {
+            let block = cx.relic_var(RelicId::RippleBasin, Var::Block);
+            CreatureCmd::gain_block(cx, cx.player_creature(), block, ValueProp::UNPOWERED, None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for RippleBasin {}

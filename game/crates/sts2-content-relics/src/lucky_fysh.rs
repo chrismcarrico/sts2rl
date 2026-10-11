@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `LuckyFysh` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/LuckyFysh.cs`
 //
 // Hooks overridden in C#: AfterCardChangedPiles
@@ -30,10 +30,20 @@ use sts2_core::prelude::*;
 
 pub struct LuckyFysh;
 
-impl Hooks<RelicRef> for LuckyFysh {}
+hooks! { impl Hooks<RelicRef> for LuckyFysh {
+    fn after_card_changed_piles(&self, cx: &mut Cx, _me: RelicRef, card: CardUid, _old_pile: PileType, _cloned_by: Option<ModelRef>) -> R {
+        if cx.card(card).pile == PileType::Deck {
+            let gold = cx.relic_var(RelicId::LuckyFysh, Var::Gold);
+            PlayerCmd::gain_gold(cx, gold)?;
+        }
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for LuckyFysh {
-    fn ported(&self) -> bool {
-        false
+    fn is_allowed(&self, g: &Game) -> bool {
+        // `RelicModel.IsBeforeAct3TreasureChest(runState)`: `TotalFloor < 41` in single player.
+        let total_floor = if g.in_run() { run::total_floor_of(g) } else { g.total_floor };
+        total_floor < 41
     }
 }

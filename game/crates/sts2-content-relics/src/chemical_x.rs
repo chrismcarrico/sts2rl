@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ChemicalX` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/ChemicalX.cs`
 //
 // Hooks overridden in C#: BeforeCardPlayed, ModifyXValue
@@ -38,10 +38,12 @@ use sts2_core::prelude::*;
 
 pub struct ChemicalX;
 
-impl Hooks<RelicRef> for ChemicalX {}
+// DROPPED(BeforeCardPlayed): Flash only.
 
-impl RelicBehavior for ChemicalX {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for ChemicalX {
+    fn modify_x_value(&self, g: &Game, _me: RelicRef, _card: CardUid, original_value: i32) -> i32 {
+        original_value + g.relic_var(RelicId::ChemicalX, Var::Increase).trunc_i32()
     }
-}
+}}
+
+impl RelicBehavior for ChemicalX {}

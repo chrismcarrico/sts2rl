@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ParryingShield` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/ParryingShield.cs`
 //
 // Hooks overridden in C#: AfterSideTurnEnd
@@ -32,10 +32,19 @@ use sts2_core::prelude::*;
 
 pub struct ParryingShield;
 
-impl Hooks<RelicRef> for ParryingShield {}
-
-impl RelicBehavior for ParryingShield {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for ParryingShield {
+    fn after_side_turn_end(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        let owner = cx.player_creature();
+        if participants.contains(&owner) && !(Dec::from_i32(cx.creature(owner).block) < cx.relic_var(RelicId::ParryingShield, Var::Block)) {
+            let enemies = cx.hittable_enemies();
+            let creature = cx.rng(Stream::CombatTargets).next_item(&enemies);
+            if let Some(creature) = creature {
+                let damage = cx.relic_var(RelicId::ParryingShield, Var::Damage);
+                CreatureCmd::damage_one(cx, creature, damage, ValueProp::UNPOWERED, Some(owner), None)?;
+            }
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for ParryingShield {}

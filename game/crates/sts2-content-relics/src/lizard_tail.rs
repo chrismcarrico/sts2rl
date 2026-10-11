@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `LizardTail` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/LizardTail.cs`
 //
 // Hooks overridden in C#: ShouldDieLate, AfterPreventingDeath
@@ -54,10 +54,31 @@ use sts2_core::prelude::*;
 
 pub struct LizardTail;
 
-impl Hooks<RelicRef> for LizardTail {}
+/// `WasUsed` (`[SavedProperty]`)
+const WAS_USED: usize = 0;
+
+hooks! { impl Hooks<RelicRef> for LizardTail {
+    fn should_die_late(&self, g: &Game, me: RelicRef, creature: CreatureId) -> bool {
+        if creature != g.player_creature() {
+            return true;
+        }
+        if g.relic(me).unwrap().state[WAS_USED] != 0 {
+            return true;
+        }
+        false
+    }
+
+    fn after_preventing_death(&self, cx: &mut Cx, me: RelicRef, creature: CreatureId) -> R {
+        cx.relic_mut(me).unwrap().state[WAS_USED] = 1;
+        let heal = cx.relic_var(RelicId::LizardTail, Var::Heal);
+        let amount = Dec::ONE.max(Dec::from_i32(cx.creature(creature).max_hp) * (heal / dec!(100)));
+        CreatureCmd::heal(cx, creature, amount)?;
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for LizardTail {
-    fn ported(&self) -> bool {
-        false
+    fn is_used_up(&self, g: &Game, me: RelicRef) -> bool {
+        g.relic(me).unwrap().state[WAS_USED] != 0
     }
 }

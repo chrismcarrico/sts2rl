@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ScreamingFlagon` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/ScreamingFlagon.cs`
 //
 // Hooks overridden in C#: BeforeSideTurnEnd
@@ -24,10 +24,15 @@ use sts2_core::prelude::*;
 
 pub struct ScreamingFlagon;
 
-impl Hooks<RelicRef> for ScreamingFlagon {}
-
-impl RelicBehavior for ScreamingFlagon {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for ScreamingFlagon {
+    fn before_side_turn_end(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&cx.player_creature()) && cx.combat().hand.is_empty() {
+            let targets = cx.hittable_enemies();
+            let damage = cx.relic_var(RelicId::ScreamingFlagon, Var::Damage);
+            CreatureCmd::damage(cx, &targets, damage, ValueProp::UNPOWERED, Some(cx.player_creature()), None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for ScreamingFlagon {}

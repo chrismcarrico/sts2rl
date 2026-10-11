@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MysticLighter` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/MysticLighter.cs`
 //
 // Hooks overridden in C#: ModifyDamageAdditive
@@ -32,10 +32,17 @@ use sts2_core::prelude::*;
 
 pub struct MysticLighter;
 
-impl Hooks<RelicRef> for MysticLighter {}
-
-impl RelicBehavior for MysticLighter {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for MysticLighter {
+    fn modify_damage_additive(&self, g: &Game, _me: RelicRef, _target: Option<CreatureId>, _amount: Dec, props: ValueProp, _dealer: Option<CreatureId>, card_source: Option<CardUid>) -> Dec {
+        if !props.is_powered_attack() {
+            return Dec::ZERO;
+        }
+        let Some(card_source) = card_source else { return Dec::ZERO };
+        if g.card(card_source).enchant.is_none() {
+            return Dec::ZERO;
+        }
+        Dec::from_i32(g.relic_var(RelicId::MysticLighter, Var::Damage).trunc_i32())
     }
-}
+}}
+
+impl RelicBehavior for MysticLighter {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FestivePopper` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/FestivePopper.cs`
 //
 // Hooks overridden in C#: AfterPlayerTurnStart
@@ -29,10 +29,16 @@ use sts2_core::prelude::*;
 
 pub struct FestivePopper;
 
-impl Hooks<RelicRef> for FestivePopper {}
-
-impl RelicBehavior for FestivePopper {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for FestivePopper {
+    fn after_player_turn_start(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        if cx.combat().turn_number == 1 {
+            // `CreatureCmd.Damage(ctx, targets, DynamicVars.Damage, Owner.Creature)`: the var's value and props (Unpowered).
+            let targets = cx.hittable_enemies();
+            let damage = cx.relic_var(RelicId::FestivePopper, Var::Damage);
+            CreatureCmd::damage(cx, &targets, damage, ValueProp::UNPOWERED, Some(cx.player_creature()), None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for FestivePopper {}

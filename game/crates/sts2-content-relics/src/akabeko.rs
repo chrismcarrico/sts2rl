@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Akabeko` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Akabeko.cs`
 //
 // Hooks overridden in C#: AfterSideTurnStart
@@ -25,10 +25,15 @@ use sts2_core::prelude::*;
 
 pub struct Akabeko;
 
-impl Hooks<RelicRef> for Akabeko {}
-
-impl RelicBehavior for Akabeko {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for Akabeko {
+    fn after_side_turn_start(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        let owner = cx.player_creature();
+        if participants.contains(&owner) && cx.combat().turn_number <= 1 {
+            let amount = Dec::from_i32(cx.relic_var(RelicId::Akabeko, Var::VigorPower).trunc_i32());
+            PowerCmd::apply(cx, PowerId::VigorPower, owner, amount, Some(owner), None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for Akabeko {}

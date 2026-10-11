@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TungstenRod` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/TungstenRod.cs`
 //
 // Hooks overridden in C#: ModifyHpLostAfterOsty, AfterModifyingHpLostAfterOsty
@@ -30,10 +30,15 @@ use sts2_core::prelude::*;
 
 pub struct TungstenRod;
 
-impl Hooks<RelicRef> for TungstenRod {}
+// DROPPED(AfterModifyingHpLostAfterOsty): Flash only.
 
-impl RelicBehavior for TungstenRod {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for TungstenRod {
+    fn modify_hp_lost_after_osty(&self, g: &Game, _me: RelicRef, target: CreatureId, amount: Dec, _props: ValueProp, _dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> Dec {
+        if target != g.player_creature() {
+            return amount;
+        }
+        Dec::ZERO.max(amount - g.relic_var(RelicId::TungstenRod, Var::HpLossReduction))
     }
-}
+}}
+
+impl RelicBehavior for TungstenRod {}
