@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CursedPearl` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/CursedPearl.cs`
 //
 // Other overrides: Rarity, AfterObtained
@@ -24,7 +24,8 @@ pub struct CursedPearl;
 impl Hooks<RelicRef> for CursedPearl {}
 
 impl RelicBehavior for CursedPearl {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        CardPileCmd::add_curse_to_deck(cx, CardId::Greed)?;
+        PlayerCmd::gain_gold(cx, cx.relic_var(RelicId::CursedPearl, Var::Gold))
     }
 }

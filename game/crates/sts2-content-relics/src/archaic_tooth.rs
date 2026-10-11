@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ArchaicTooth` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/ArchaicTooth.cs`
 //
 // Other overrides: Rarity, AfterCloned, AfterObtained
@@ -145,12 +145,42 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_relics_event_a::{enchant_with_clone_of, TRANSCENDENCE_UPGRADES};
+
 pub struct ArchaicTooth;
+
+// DROPPED: StarterCard / AncientCard / SetupForPlayer / SetupForTests: they only feed the description's
+// StringVars; AfterObtained recomputes both cards from the deck. (`SetupForPlayer`'s bool result is the
+// Orobas event's offer condition: "the deck has a card in TRANSCENDENCE_UPGRADES".)
+
+/// `GetTranscendenceStarterCard(player)`
+fn transcendence_starter_card(g: &Game) -> Option<CardUid> {
+    g.player.deck.iter().copied().find(|c| TRANSCENDENCE_UPGRADES.iter().any(|(s, _)| *s == g.card(*c).id))
+}
+
+/// `GetTranscendenceTransformedCard(starterCard)`
+fn transcendence_transformed_card(g: &mut Game, starter: CardUid) -> CardUid {
+    let sid = g.card(starter).id;
+    if let Some((_, value)) = TRANSCENDENCE_UPGRADES.iter().find(|(s, _)| *s == sid) {
+        let card = run::create_card(g, *value);
+        if g.card(starter).is_upgraded() {
+            CardCmd::upgrade(g, card);
+        }
+        if g.card(starter).enchant.is_some() {
+            enchant_with_clone_of(g, starter, card);
+        }
+        return card;
+    }
+    run::create_card(g, CardId::Doubt)
+}
 
 impl Hooks<RelicRef> for ArchaicTooth {}
 
 impl RelicBehavior for ArchaicTooth {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let starter = transcendence_starter_card(cx.g).expect("GetTranscendenceStarterCard(Owner)");
+        let replacement = transcendence_transformed_card(cx.g, starter);
+        CardCmd::transform(cx, starter, replacement)?;
+        Ok(())
     }
 }

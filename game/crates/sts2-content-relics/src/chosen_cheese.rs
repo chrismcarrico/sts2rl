@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ChosenCheese` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/ChosenCheese.cs`
 //
 // Hooks overridden in C#: AfterCombatEnd
@@ -21,10 +21,11 @@ use sts2_core::prelude::*;
 
 pub struct ChosenCheese;
 
-impl Hooks<RelicRef> for ChosenCheese {}
-
-impl RelicBehavior for ChosenCheese {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for ChosenCheese {
+    fn after_combat_end(&self, cx: &mut Cx, _me: RelicRef, _room: &RoomInfo) -> R {
+        let max_hp = cx.relic_var(RelicId::ChosenCheese, Var::MaxHp);
+        CreatureCmd::gain_max_hp(cx, cx.player_creature(), max_hp)
     }
-}
+}}
+
+impl RelicBehavior for ChosenCheese {}

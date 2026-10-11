@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BrilliantScarf` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/BrilliantScarf.cs`
 //
 // Hooks overridden in C#: TryModifyEnergyCostInCombatLate, TryModifyStarCost, BeforeSideTurnStart, AfterCardPlayed, AfterCombatEnd
@@ -130,10 +130,64 @@ use sts2_core::prelude::*;
 
 pub struct BrilliantScarf;
 
-impl Hooks<RelicRef> for BrilliantScarf {}
+/// `_cardsPlayedThisTurn`
+const CARDS_PLAYED: usize = 0;
+
+/// `ShouldModifyCost(card)`
+fn should_modify_cost(g: &Game, me: RelicRef, card: CardUid) -> bool {
+    if !hook::in_progress(g) {
+        return false;
+    }
+    let played = g.relic(me).map_or(0, |r| r.state[CARDS_PLAYED]);
+    if Dec::from_i32(played) != g.relic_var(RelicId::BrilliantScarf, Var::Cards) - Dec::ONE {
+        return false;
+    }
+    matches!(g.card(card).pile, PileType::Hand | PileType::Play)
+}
+
+hooks! { impl Hooks<RelicRef> for BrilliantScarf {
+    fn try_modify_energy_cost_in_combat_late(&self, g: &Game, me: RelicRef, card: CardUid, _original_cost: Dec) -> Option<Dec> {
+        if !should_modify_cost(g, me, card) {
+            return None;
+        }
+        Some(Dec::ZERO)
+    }
+    fn try_modify_star_cost(&self, g: &Game, me: RelicRef, card: CardUid, _original_cost: Dec) -> Option<Dec> {
+        if !should_modify_cost(g, me, card) {
+            return None;
+        }
+        Some(Dec::ZERO)
+    }
+    fn before_side_turn_start(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if !participants.contains(&cx.player_creature()) {
+            return Ok(());
+        }
+        cx.relic_mut(me).expect("relic").state[CARDS_PLAYED] = 0;
+        Ok(())
+    }
+    fn after_card_played(&self, cx: &mut Cx, me: RelicRef, play: &CardPlay) -> R {
+        if !hook::in_progress(cx.g) {
+            return Ok(());
+        }
+        if play.is_auto_play {
+            return Ok(());
+        }
+        cx.relic_mut(me).expect("relic").state[CARDS_PLAYED] += 1;
+        Ok(())
+    }
+    fn after_combat_end(&self, cx: &mut Cx, me: RelicRef, _room: &RoomInfo) -> R {
+        cx.relic_mut(me).expect("relic").state[CARDS_PLAYED] = 0;
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for BrilliantScarf {
-    fn ported(&self) -> bool {
-        false
+    fn display_amount(&self, g: &Game, me: RelicRef) -> Option<i32> {
+        let played = g.relic(me)?.state[CARDS_PLAYED];
+        if hook::in_progress(g) && played < g.relic_var(RelicId::BrilliantScarf, Var::Cards).trunc_i32() {
+            Some(played)
+        } else {
+            None
+        }
     }
 }

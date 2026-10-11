@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CallingBell` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/CallingBell.cs`
 //
 // Other overrides: Rarity, HasUponPickupEffect, AfterObtained
@@ -58,7 +58,10 @@ pub struct CallingBell;
 impl Hooks<RelicRef> for CallingBell {}
 
 impl RelicBehavior for CallingBell {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        CardPileCmd::add_curse_to_deck(cx, CardId::CurseOfTheBell)?;
+        // GenerateRewards(), TestMode.IsOff branch.
+        let list = vec![Reward::relic_of_rarity(RelicRarity::Common), Reward::relic_of_rarity(RelicRarity::Uncommon), Reward::relic_of_rarity(RelicRarity::Rare)];
+        rewards::offer_custom(cx, list)
     }
 }

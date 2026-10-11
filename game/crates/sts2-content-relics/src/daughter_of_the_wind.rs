@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DaughterOfTheWind` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/DaughterOfTheWind.cs`
 //
 // Hooks overridden in C#: AfterCardPlayed
@@ -24,10 +24,14 @@ use sts2_core::prelude::*;
 
 pub struct DaughterOfTheWind;
 
-impl Hooks<RelicRef> for DaughterOfTheWind {}
-
-impl RelicBehavior for DaughterOfTheWind {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for DaughterOfTheWind {
+    fn after_card_played(&self, cx: &mut Cx, _me: RelicRef, play: &CardPlay) -> R {
+        if cx.card(play.card).ty() == CardType::Attack {
+            let block = cx.relic_var(RelicId::DaughterOfTheWind, Var::Block);
+            CreatureCmd::gain_block(cx, cx.player_creature(), block, ValueProp::UNPOWERED, None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for DaughterOfTheWind {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BiiigHug` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/BiiigHug.cs`
 //
 // Hooks overridden in C#: AfterShuffle
@@ -33,10 +33,19 @@ use sts2_core::prelude::*;
 
 pub struct BiiigHug;
 
-impl Hooks<RelicRef> for BiiigHug {}
+hooks! { impl Hooks<RelicRef> for BiiigHug {
+    fn after_shuffle(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let soot = combat::create_card(cx.g, CardId::Soot);
+        CardPileCmd::add_generated_card_to_combat(cx, soot, PileType::Draw, true, CardPilePosition::Random)?;
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for BiiigHug {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let count = cx.relic_var(RelicId::BiiigHug, Var::Cards).trunc_i32();
+        let cards = CardSelectCmd::from_deck_for_removal(cx, Prefs::remove(count), None)?;
+        CardPileCmd::remove_from_deck(cx, &cards)?;
+        Ok(())
     }
 }

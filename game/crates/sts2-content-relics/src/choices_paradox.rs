@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ChoicesParadox` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/ChoicesParadox.cs`
 //
 // Hooks overridden in C#: AfterPlayerTurnStart
@@ -41,10 +41,26 @@ use sts2_core::prelude::*;
 
 pub struct ChoicesParadox;
 
-impl Hooks<RelicRef> for ChoicesParadox {}
-
-impl RelicBehavior for ChoicesParadox {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for ChoicesParadox {
+    fn after_player_turn_start(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        if cx.combat().turn_number != 1 {
+            return Ok(());
+        }
+        let pool = CardFactory::character_cards(cx.g);
+        let count = cx.relic_var(RelicId::ChoicesParadox, Var::Cards).trunc_i32();
+        let list = CardFactory::get_distinct_for_combat(cx.g, &pool, count as usize, Stream::CombatCardGeneration);
+        if list.is_empty() {
+            return Ok(());
+        }
+        for &item in &list {
+            CardCmd::apply_keyword(cx.g, item, Keywords::RETAIN);
+        }
+        let chosen = CardSelectCmd::from_simple_grid(cx, &list, Prefs::source(1))?;
+        for item in chosen {
+            CardPileCmd::add_generated_card_to_combat(cx, item, PileType::Hand, true, CardPilePosition::Bottom)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for ChoicesParadox {}

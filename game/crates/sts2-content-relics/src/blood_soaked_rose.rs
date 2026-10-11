@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BloodSoakedRose` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/BloodSoakedRose.cs`
 //
 // Hooks overridden in C#: ModifyMaxEnergy
@@ -39,10 +39,15 @@ use sts2_core::prelude::*;
 
 pub struct BloodSoakedRose;
 
-impl Hooks<RelicRef> for BloodSoakedRose {}
+hooks! { impl Hooks<RelicRef> for BloodSoakedRose {
+    fn modify_max_energy(&self, g: &Game, _me: RelicRef, amount: Dec) -> Dec {
+        amount + g.relic_var(RelicId::BloodSoakedRose, Var::Energy)
+    }
+}}
 
 impl RelicBehavior for BloodSoakedRose {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        CardPileCmd::add_curse_to_deck(cx, CardId::Enthralled)?;
+        Ok(())
     }
 }
