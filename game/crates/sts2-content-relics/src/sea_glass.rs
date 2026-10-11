@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SeaGlass` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/SeaGlass.cs`
 //
 // Other overrides: Rarity, HasUponPickupEffect, AfterObtained
@@ -78,10 +78,41 @@ use sts2_core::prelude::*;
 
 pub struct SeaGlass;
 
+/// `CharacterId` (`[SavedProperty]`): `CharacterId as i32 + 1`, 0 = null. Whoever creates the relic
+/// (Orobas) sets it before the relic is obtained.
+pub const CHARACTER_ID: usize = 0;
+
+// DROPPED: `Title`, the `Character` StringVar (text only).
+
+/// `Character`
+fn character(g: &Game, me: RelicRef) -> Option<CharacterId> {
+    match g.relic(me).unwrap().state[CHARACTER_ID] {
+        0 => None,
+        v => Some(CharacterId::ALL[(v - 1) as usize]),
+    }
+}
+
 impl Hooks<RelicRef> for SeaGlass {}
 
 impl RelicBehavior for SeaGlass {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, me: RelicRef) -> R {
+        if character(cx.g, me).is_none() {
+            // "Sea Glass was obtained without a character ID assigned! ... Defaulting to Ironclad"
+            cx.relic_mut(me).unwrap().state[CHARACTER_ID] = CharacterId::Ironclad as i32 + 1;
+        }
+        let pool = character(cx.g, me).expect("character").def().card_pool.expect("character has a card pool");
+        let card_count = (cx.relic_var(RelicId::SeaGlass, Var::Cards).trunc_i32() / 3).max(0) as usize;
+        let flags = CardCreationFlags::NO_RARITY_MODIFICATION | CardCreationFlags::NO_CARD_POOL_MODIFICATIONS;
+        let options = CardCreationOptions::for_non_combat_with_uniform_odds(vec![pool], CardFilter::Rarity(CardRarity::Common)).with_flags(flags);
+        let options2 = CardCreationOptions::for_non_combat_with_uniform_odds(vec![pool], CardFilter::Rarity(CardRarity::Uncommon)).with_flags(flags);
+        let options3 = CardCreationOptions::for_non_combat_with_uniform_odds(vec![pool], CardFilter::Rarity(CardRarity::Rare)).with_flags(flags);
+        let mut list = rewards::create_for_reward(cx, card_count, &options)?;
+        list.extend(rewards::create_for_reward(cx, card_count, &options2)?);
+        list.extend(rewards::create_for_reward(cx, card_count, &options3)?);
+        let prefs = Prefs::range(Prompt::Source, 0, list.len() as i32);
+        for item in CardSelectCmd::from_simple_grid_for_rewards(cx, &list, prefs)? {
+            CardPileCmd::add_to(cx, item, PileType::Deck)?;
+        }
+        Ok(())
     }
 }

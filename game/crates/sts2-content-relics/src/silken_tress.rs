@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SilkenTress` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/SilkenTress.cs`
 //
 // Hooks overridden in C#: TryModifyCardRewardOptionsLate, AfterModifyingCardRewardOptions
@@ -75,10 +75,44 @@ use sts2_core::prelude::*;
 
 pub struct SilkenTress;
 
-impl Hooks<RelicRef> for SilkenTress {}
+/// `IsUsed` (`[SavedProperty]`)
+const IS_USED: usize = 0;
+
+hooks! { impl Hooks<RelicRef> for SilkenTress {
+    fn try_modify_card_reward_options_late(&self, cx: &mut Cx, me: RelicRef, cards: &mut Vec<CardUid>, options: &CardCreationOptions, modified: &mut bool) -> R {
+        if !options.flags.contains(CardCreationFlags::IS_CARD_REWARD) {
+            return Ok(());
+        }
+        if cx.relic(me).unwrap().state[IS_USED] != 0 {
+            return Ok(());
+        }
+        for card_reward in cards.iter_mut() {
+            let card = *card_reward;
+            if CardCmd::can_enchant(cx.g, EnchantmentId::Glam, card) {
+                let card2 = run::clone_card(cx.g, card);
+                CardCmd::enchant(cx.g, EnchantmentId::Glam, card2, Dec::ONE);
+                // `cardReward.ModifyCard(card2, this)`
+                *card_reward = card2;
+            }
+        }
+        *modified = true;
+        Ok(())
+    }
+    fn after_modifying_card_reward_options(&self, cx: &mut Cx, me: RelicRef) -> R {
+        if cx.relic(me).unwrap().state[IS_USED] != 0 {
+            return Ok(());
+        }
+        cx.relic_mut(me).unwrap().state[IS_USED] = 1;
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for SilkenTress {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let gold = cx.player.gold;
+        PlayerCmd::lose_gold(cx, Dec::from_i32(gold))
+    }
+    fn is_used_up(&self, g: &Game, me: RelicRef) -> bool {
+        g.relic(me).unwrap().state[IS_USED] != 0
     }
 }

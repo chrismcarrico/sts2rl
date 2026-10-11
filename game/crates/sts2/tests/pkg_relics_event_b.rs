@@ -650,3 +650,333 @@ fn prismatic_gem_gives_energy_and_opens_card_rewards_to_every_character_pool() {
     expect.push(CardPoolId::ColorlessCardPool);
     assert_eq!(o.card_pools, expect);
 }
+
+// ------------------------------------------------------------------ batch 2: P-S
+
+#[test]
+fn pumpkin_candle_burns_for_5_combats_and_can_be_rekindled() {
+    let mut sim = new_run("CANDLE");
+    obtain(&mut sim, RelicId::PumpkinCandle);
+    assert_eq!(state(&sim, RelicId::PumpkinCandle)[0], 5);
+    let r = sim.g.player.relics.iter().find(|r| r.id == RelicId::PumpkinCandle).unwrap().uid;
+    assert_eq!(relic_b(RelicId::PumpkinCandle).display_amount(&sim.g, r), Some(5));
+    start_room_combat(&mut sim, EASY);
+    assert_eq!(en(&sim), 4);
+    win_combat(&mut sim);
+    skip_to_map(&mut sim);
+    assert_eq!(state(&sim, RelicId::PumpkinCandle)[0], 4);
+    // Burnt out: no energy, and the count does not go below 0.
+    set_state(&mut sim, RelicId::PumpkinCandle, 0, 0);
+    start_room_combat(&mut sim, EASY);
+    assert_eq!(en(&sim), 3);
+    win_combat(&mut sim);
+    skip_to_map(&mut sim);
+    assert_eq!(state(&sim, RelicId::PumpkinCandle)[0], 0);
+    // The rest site offers KINDLE, which adds 5.
+    let options = sim.with_cx(|cx| run::rest::generate_options(cx));
+    assert_eq!(options, vec![RestOption::Heal, RestOption::Smith { count: 1 }, RestOption::Kindle]);
+    sim.with_cx(|cx| relic_b(RelicId::PumpkinCandle).on_rest_site_option(cx, r, RestOption::Kindle));
+    assert_eq!(state(&sim, RelicId::PumpkinCandle)[0], 5);
+}
+
+#[test]
+fn radiant_pearl_adds_a_luminesce_on_turn_1_only() {
+    let mut sim = sandbox(&of(DEF, 12), &[RelicId::RadiantPearl]);
+    fight(&mut sim, &[DUMMY]);
+    let hand = hand_ids(&sim);
+    assert_eq!(hand.len(), 6);
+    assert_eq!(hand[0], CardId::Luminesce);
+    assert_eq!(hand.iter().filter(|c| **c == CardId::Luminesce).count(), 1);
+    play(&mut sim, CardId::Luminesce, None);
+    end_turns(&mut sim, 1);
+    assert_eq!(hand_ids(&sim).iter().filter(|c| **c == CardId::Luminesce).count(), 0);
+    assert_eq!(hand_ids(&sim).len(), 5);
+}
+
+#[test]
+fn royal_poison_deals_4_unblockable_on_turn_1() {
+    let mut sim = sandbox(&of(DEF, 12), &[RelicId::RoyalPoison]);
+    let hp = player_hp(&sim);
+    fight(&mut sim, &[DUMMY]);
+    assert_eq!(damage_events(&mut sim, P), vec![(0, 4)]);
+    assert_eq!(player_hp(&sim), hp - 4);
+    end_turns(&mut sim, 2);
+    assert_eq!(damage_events(&mut sim, P), vec![]);
+    assert_eq!(player_hp(&sim), hp - 4);
+    // Unblockable | Unpowered: block does not absorb it.
+    let mut sim = sandbox(&of(DEF, 12), &[RelicId::RoyalPoison, RelicId::Sai]);
+    fight(&mut sim, &[DUMMY]);
+    assert_eq!(damage_events(&mut sim, P), vec![(0, 4)]);
+}
+
+#[test]
+fn runic_pyramid_keeps_the_hand() {
+    let mut sim = sandbox(&of(DEF, 20), &[RelicId::RunicPyramid]);
+    fight(&mut sim, &[DUMMY]);
+    assert_eq!(hand_ids(&sim).len(), 5);
+    end_turns(&mut sim, 1);
+    assert_eq!(hand_ids(&sim).len(), 10);
+    assert_eq!(pile_ids(&sim, PileType::Discard).len(), 0);
+}
+
+#[test]
+fn sai_gives_7_unpowered_block_every_turn() {
+    let mut sim = sandbox(&of(DEF, 12), &[RelicId::Sai]);
+    fight(&mut sim, &[DUMMY]);
+    assert_eq!(block(&sim, P), 7);
+    apply_power(&mut sim, P, PowerId::DexterityPower, 3);
+    apply_power(&mut sim, P, PowerId::FrailPower, 3);
+    end_turns(&mut sim, 1);
+    assert_eq!(block(&sim, P), 7);
+}
+
+#[test]
+fn sand_castle_upgrades_6_random_upgradable_cards() {
+    let mut deck = of(STRIKE, 5);
+    deck.extend(of(DEF, 4));
+    deck.push((BASH, 1));
+    let mut sim = run_with_deck("CASTLE", &deck);
+    let mut niche = sim.g.rngs[Stream::Niche as usize].clone();
+    let mut nine = [0u8; 9];
+    niche.shuffle(&mut nine);
+    obtain(&mut sim, RelicId::SandCastle);
+    assert_eq!(upgraded_in_deck(&sim), 1 + 6);
+    // One shuffle of the 9 upgradable cards on the Niche stream.
+    assert_eq!(sim.g.rngs[Stream::Niche as usize], niche);
+    // Fewer than 6 upgradable cards: all of them.
+    let mut sim = run_with_deck("CASTLE2", &[(STRIKE, 0), (DEF, 0), (BASH, 1)]);
+    obtain(&mut sim, RelicId::SandCastle);
+    assert_eq!(upgraded_in_deck(&sim), 3);
+}
+
+#[test]
+fn scroll_boxes_offers_two_bundles_of_two_commons_and_an_uncommon() {
+    let mut sim = run_with_deck("SCROLL", &of(STRIKE, 5));
+    assert!(relic_b(RelicId::ScrollBoxes).is_allowed_at_neow(&sim.g));
+    obtain_via_reward(&mut sim, RelicId::ScrollBoxes);
+    assert_eq!(kind(&sim), SelectKind::ChooseABundle);
+    let (req, _) = sim.pending_choice().unwrap();
+    assert_eq!(req.groups, vec![3, 3]);
+    let ids: Vec<CardId> = req.cards.iter().map(|c| sim.g.card(*c).id).collect();
+    let rar: Vec<CardRarity> = ids.iter().map(|c| c.def().rarity).collect();
+    use CardRarity::{Common as C, Uncommon as U};
+    assert_eq!(rar, vec![C, C, U, C, C, U]);
+    assert!(ids.iter().all(|c| c.def().pool == Some(CardPoolId::IroncladCardPool)));
+    for i in 0..6 {
+        for j in 0..i {
+            assert_ne!(ids[i], ids[j]);
+        }
+    }
+    select(&mut sim, 1);
+    let deck = deck_ids(&sim);
+    assert_eq!(deck.len(), 8);
+    assert_eq!(&deck[5..], &ids[3..]);
+}
+
+#[test]
+fn scroll_boxes_bundles_use_the_rewards_stream() {
+    let mut sim = run_with_deck("SCROLL2", &of(STRIKE, 5));
+    let mut rng = sim.g.player_rngs[PStream::Rewards as usize].clone();
+    let pool = sts2::core::factory::unlocked_cards(CardPoolId::IroncladCardPool);
+    let commons: Vec<CardId> = pool.iter().copied().filter(|c| c.def().rarity == CardRarity::Common).collect();
+    let uncommons: Vec<CardId> = pool.iter().copied().filter(|c| c.def().rarity == CardRarity::Uncommon).collect();
+    let mut used: Vec<CardId> = Vec::new();
+    let mut expect: Vec<Vec<CardId>> = Vec::new();
+    for _ in 0..2 {
+        let mut l: Vec<CardId> = commons.iter().copied().filter(|c| !used.contains(c)).collect();
+        let mut b = Vec::new();
+        for _ in 0..2 {
+            let c = rng.next_item(&l).unwrap();
+            l.retain(|x| *x != c);
+            used.push(c);
+            b.push(c);
+        }
+        let u = rng.next_item(&uncommons).unwrap();
+        used.push(u);
+        b.push(u);
+        expect.push(b);
+    }
+    let got = sim.with_cx(|cx| sts2_content_relics::scroll_boxes::generate_random_bundles(cx));
+    assert_eq!(got, expect);
+    assert_eq!(sim.g.player_rngs[PStream::Rewards as usize], rng);
+}
+
+#[test]
+fn sea_glass_offers_5_cards_of_each_rarity_and_adds_the_chosen_ones() {
+    let mut sim = run_with_deck("GLASS", &of(STRIKE, 5));
+    obtain_via_reward(&mut sim, RelicId::SeaGlass);
+    assert_eq!(kind(&sim), SelectKind::SimpleGridForRewards);
+    let (req, _) = sim.pending_choice().unwrap();
+    assert_eq!((req.min, req.max, req.option_count), (0, 15, 15));
+    let ids: Vec<CardId> = req.cards.iter().map(|c| sim.g.card(*c).id).collect();
+    use CardRarity::{Common as C, Rare as Ra, Uncommon as U};
+    assert_eq!(ids.iter().map(|c| c.def().rarity).collect::<Vec<_>>(), vec![C, C, C, C, C, U, U, U, U, U, Ra, Ra, Ra, Ra, Ra]);
+    // No character assigned: defaults to Ironclad (slot 0 holds CharacterId + 1).
+    assert!(ids.iter().all(|c| c.def().pool == Some(CardPoolId::IroncladCardPool)));
+    assert_eq!(state(&sim, RelicId::SeaGlass)[0], CharacterId::Ironclad as i32 + 1);
+    select(&mut sim, 0);
+    select(&mut sim, 12);
+    sim.step(Action::Confirm);
+    let deck = deck_ids(&sim);
+    assert_eq!(deck.len(), 7);
+    assert_eq!(&deck[5..], &[ids[0], ids[12]]);
+}
+
+#[test]
+fn seal_of_gold_trades_5_gold_for_1_energy_each_turn() {
+    let mut sim = sandbox(&of(DEF, 12), &[RelicId::SealOfGold]);
+    sim.g.player.gold = 12;
+    fight(&mut sim, &[DUMMY]);
+    assert_eq!((en(&sim), sim.g.player.gold), (4, 7));
+    end_turns(&mut sim, 1);
+    assert_eq!((en(&sim), sim.g.player.gold), (4, 2));
+    end_turns(&mut sim, 1);
+    assert_eq!((en(&sim), sim.g.player.gold), (3, 2));
+}
+
+#[test]
+fn sere_talon_adds_2_curses_and_3_wishes() {
+    let mut sim = run_with_deck("TALON", &of(STRIKE, 5));
+    let mut niche = sim.g.rngs[Stream::Niche as usize].clone();
+    // Clumsy, Debt, Decay, Doubt, Guilty, Injury, Normality, Regret, Shame, Writhe in id order.
+    let mut avail = vec![CardId::Clumsy, CardId::Debt, CardId::Decay, CardId::Doubt, CardId::Guilty, CardId::Injury, CardId::Normality, CardId::Regret, CardId::Shame, CardId::Writhe];
+    let a = niche.next_item(&avail).unwrap();
+    avail.retain(|c| *c != a);
+    let b = niche.next_item(&avail).unwrap();
+    obtain(&mut sim, RelicId::SereTalon);
+    let deck = deck_ids(&sim);
+    assert_eq!(&deck[5..], &[a, b, CardId::Wish, CardId::Wish, CardId::Wish]);
+    assert_eq!(sim.g.rngs[Stream::Niche as usize], niche);
+}
+
+#[test]
+fn signet_ring_gives_999_gold() {
+    let mut sim = new_run("SIGNET");
+    let gold = sim.g.player.gold;
+    obtain(&mut sim, RelicId::SignetRing);
+    assert_eq!(sim.g.player.gold, gold + 999);
+}
+
+fn open_card_reward(sim: &mut Sim) -> Vec<CardUid> {
+    let idx = reward_index(sim, |i| matches!(i, ChoiceItem::CardPack(_)));
+    let (req, _) = sim.pending_choice().unwrap();
+    match &req.items[idx as usize] {
+        ChoiceItem::CardPack(c) => c.clone(),
+        _ => unreachable!(),
+    }
+}
+
+#[test]
+fn silken_tress_takes_all_gold_and_glams_the_next_card_reward_only() {
+    let mut sim = new_run("TRESS");
+    assert!(sim.g.player.gold > 0);
+    obtain(&mut sim, RelicId::SilkenTress);
+    assert_eq!(sim.g.player.gold, 0);
+    let r = sim.g.player.relics.iter().find(|r| r.id == RelicId::SilkenTress).unwrap().uid;
+    assert!(!relic_b(RelicId::SilkenTress).is_used_up(&sim.g, r));
+    fight_to_rewards(&mut sim, EASY, vec![]);
+    let cards = open_card_reward(&mut sim);
+    assert_eq!(cards.len(), 3);
+    for c in &cards {
+        let e = sim.g.card(*c).enchant.as_ref().expect("Glam");
+        assert_eq!((e.id, e.amount), (EnchantmentId::Glam, 1));
+    }
+    assert!(relic_b(RelicId::SilkenTress).is_used_up(&sim.g, r));
+    skip_to_map(&mut sim);
+    fight_to_rewards(&mut sim, EASY, vec![]);
+    let cards = open_card_reward(&mut sim);
+    assert!(cards.iter().all(|c| sim.g.card(*c).enchant.is_none()));
+}
+
+#[test]
+fn silver_crucible_upgrades_the_first_3_card_rewards_and_skips_the_first_chest() {
+    let mut sim = new_run("CRUCIBLE");
+    obtain(&mut sim, RelicId::SilverCrucible);
+    assert!(relic_b(RelicId::SilverCrucible).is_allowed(&sim.g));
+    let r = sim.g.player.relics.iter().find(|r| r.id == RelicId::SilverCrucible).unwrap().uid;
+    for n in 1..=3 {
+        fight_to_rewards(&mut sim, EASY, vec![]);
+        let cards = open_card_reward(&mut sim);
+        assert!(cards.iter().all(|c| sim.g.card(*c).upgrade == 1), "reward {n}");
+        assert_eq!(state(&sim, RelicId::SilverCrucible)[0], n);
+        assert_eq!(relic_b(RelicId::SilverCrucible).display_amount(&sim.g, r), if n < 3 { Some(3 - n) } else { None });
+        skip_to_map(&mut sim);
+    }
+    fight_to_rewards(&mut sim, EASY, vec![]);
+    let cards = open_card_reward(&mut sim);
+    assert!(cards.iter().all(|c| sim.g.card(*c).upgrade == 0));
+    assert_eq!(state(&sim, RelicId::SilverCrucible)[0], 3);
+    skip_to_map(&mut sim);
+    // Not used up until a treasure room has been entered.
+    assert!(!relic_b(RelicId::SilverCrucible).is_used_up(&sim.g, r));
+    // First chest: no relic, no gold.
+    let gold = sim.g.player.gold;
+    let relics = sim.g.player.relics.len();
+    sim.with_cx(|cx| run::treasure::visit(cx));
+    assert_eq!((sim.g.player.gold, sim.g.player.relics.len()), (gold, relics));
+    assert_eq!(state(&sim, RelicId::SilverCrucible)[1], 1);
+    assert!(!hook::should_generate_treasure(&sim.g));
+    assert!(relic_b(RelicId::SilverCrucible).is_used_up(&sim.g, r));
+    // From the second chest on, treasure is generated again.
+    sim.with_cx(|cx| hook::after_room_entered(cx, &run::room_info_for(RoomType::Treasure)));
+    assert_eq!(state(&sim, RelicId::SilverCrucible)[1], 2);
+    assert!(hook::should_generate_treasure(&sim.g));
+}
+
+#[test]
+fn small_capsule_offers_a_random_relic() {
+    let mut sim = new_run("CAPSULE");
+    let relics = sim.g.player.relics.len();
+    obtain_via_reward(&mut sim, RelicId::SmallCapsule);
+    assert_eq!(kind(&sim), SelectKind::Rewards);
+    let (req, _) = sim.pending_choice().unwrap();
+    assert_eq!(req.items.len(), 1);
+    let ChoiceItem::Relic(r) = req.items[0] else { panic!("not a relic") };
+    select(&mut sim, 0);
+    assert!(has(&sim, r));
+    assert!(sim.g.player.relics.len() >= relics + 2);
+}
+
+#[test]
+fn snecko_eye_confuses_and_draws_2_more() {
+    let mut sim = sandbox(&of(DEF, 20), &[RelicId::SneckoEye]);
+    fight(&mut sim, &[DUMMY]);
+    assert_eq!(hand_ids(&sim).len(), 7);
+    assert_eq!(power(&sim, P, PowerId::ConfusedPower), 1);
+    end_turns(&mut sim, 1);
+    assert_eq!(hand_ids(&sim).len(), 7);
+    // Obtained mid-combat it applies immediately; outside combat it does nothing.
+    let mut sim = sandbox(&of(DEF, 20), &[]);
+    obtain(&mut sim, RelicId::SneckoEye);
+    fight(&mut sim, &[DUMMY]);
+    assert_eq!(power(&sim, P, PowerId::ConfusedPower), 1);
+    let mut sim = sandbox(&of(DEF, 20), &[]);
+    fight(&mut sim, &[DUMMY]);
+    assert_eq!(power(&sim, P, PowerId::ConfusedPower), 0);
+    obtain(&mut sim, RelicId::SneckoEye);
+    assert_eq!(power(&sim, P, PowerId::ConfusedPower), 1);
+}
+
+#[test]
+fn sozu_gives_energy_and_blocks_potions() {
+    let mut sim = sandbox(&of(DEF, 12), &[RelicId::Sozu]);
+    fight(&mut sim, &[DUMMY]);
+    assert_eq!(en(&sim), 4);
+    let got = sim.with_cx(|cx| sts2::core::potion::try_to_procure(cx, PotionId::BlockPotion));
+    assert!(!got);
+    assert_eq!(sim.g.player.potions.iter().flatten().count(), 0);
+}
+
+#[test]
+fn spiked_gauntlets_give_energy_and_make_powers_cost_1_more() {
+    let mut deck = of(CardId::Inflame, 2);
+    deck.extend(of(STRIKE, 3));
+    let mut sim = sandbox(&deck, &[RelicId::SpikedGauntlets]);
+    fight(&mut sim, &[DUMMY]);
+    assert_eq!(en(&sim), 4);
+    play(&mut sim, CardId::Inflame, None);
+    assert_eq!(en(&sim), 2);
+    let t = e0(&sim);
+    play(&mut sim, STRIKE, Some(t));
+    assert_eq!(en(&sim), 1);
+}

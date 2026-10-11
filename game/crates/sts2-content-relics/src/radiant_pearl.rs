@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `RadiantPearl` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/RadiantPearl.cs`
 //
 // Hooks overridden in C#: BeforeHandDraw
@@ -38,10 +38,17 @@ use sts2_core::prelude::*;
 
 pub struct RadiantPearl;
 
-impl Hooks<RelicRef> for RadiantPearl {}
-
-impl RelicBehavior for RadiantPearl {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for RadiantPearl {
+    fn before_hand_draw(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        if cx.combat().turn_number == 1 {
+            let mut list: Vec<CardUid> = Vec::new();
+            for _ in 0..cx.relic_var(RelicId::RadiantPearl, Var::Cards).trunc_i32() {
+                list.push(combat::create_card(cx.g, CardId::Luminesce));
+            }
+            CardPileCmd::add_generated_cards_to_combat(cx, &list, PileType::Hand, true, CardPilePosition::Bottom)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for RadiantPearl {}

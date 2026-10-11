@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `RoyalPoison` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/RoyalPoison.cs`
 //
 // Hooks overridden in C#: AfterPlayerTurnStart
@@ -22,12 +22,18 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_relics_event_b::var_props;
+
 pub struct RoyalPoison;
 
-impl Hooks<RelicRef> for RoyalPoison {}
-
-impl RelicBehavior for RoyalPoison {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for RoyalPoison {
+    fn after_player_turn_start(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        if cx.combat().turn_number <= 1 {
+            let amount = cx.relic_var(RelicId::RoyalPoison, Var::Damage);
+            CreatureCmd::damage_one(cx, cx.player_creature(), amount, var_props(RelicId::RoyalPoison, Var::Damage), None, None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for RoyalPoison {}

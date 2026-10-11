@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SpikedGauntlets` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/SpikedGauntlets.cs`
 //
 // Hooks overridden in C#: ModifyMaxEnergy, TryModifyEnergyCostInCombat
@@ -39,10 +39,16 @@ use sts2_core::prelude::*;
 
 pub struct SpikedGauntlets;
 
-impl Hooks<RelicRef> for SpikedGauntlets {}
-
-impl RelicBehavior for SpikedGauntlets {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for SpikedGauntlets {
+    fn modify_max_energy(&self, g: &Game, _me: RelicRef, amount: Dec) -> Dec {
+        amount + Dec::from_i32(g.relic_var(RelicId::SpikedGauntlets, Var::Energy).trunc_i32())
     }
-}
+    fn try_modify_energy_cost_in_combat(&self, g: &Game, _me: RelicRef, card: CardUid, original_cost: Dec) -> Option<Dec> {
+        if g.card(card).ty() != CardType::Power {
+            return None;
+        }
+        Some(original_cost + Dec::ONE)
+    }
+}}
+
+impl RelicBehavior for SpikedGauntlets {}

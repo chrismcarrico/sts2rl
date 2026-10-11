@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SneckoEye` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/SneckoEye.cs`
 //
 // Hooks overridden in C#: BeforeCombatStart, ModifyHandDraw
@@ -60,10 +60,29 @@ use sts2_core::prelude::*;
 
 pub struct SneckoEye;
 
-impl Hooks<RelicRef> for SneckoEye {}
+// DROPPED: `_testEnergyCostOverride` / `SetTestEnergyCostOverride` (test-mode only).
+
+/// `ApplyPower()`
+fn apply_power(cx: &mut Cx) -> R {
+    let owner = cx.player_creature();
+    PowerCmd::apply(cx, PowerId::ConfusedPower, owner, Dec::ONE, Some(owner), None)?;
+    Ok(())
+}
+
+hooks! { impl Hooks<RelicRef> for SneckoEye {
+    fn before_combat_start(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        apply_power(cx)
+    }
+    fn modify_hand_draw(&self, g: &Game, _me: RelicRef, count: Dec) -> Dec {
+        count + g.relic_var(RelicId::SneckoEye, Var::Cards)
+    }
+}}
 
 impl RelicBehavior for SneckoEye {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        if hook::in_progress(cx.g) {
+            apply_power(cx)?;
+        }
+        Ok(())
     }
 }
