@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PossessSpeedPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/PossessSpeedPower.cs`
 //
 // Hooks overridden in C#: AfterPowerAmountChanged, AfterDeath
@@ -62,10 +62,43 @@ use sts2_core::prelude::*;
 
 pub struct PossessSpeedPower;
 
-impl Hooks<PowerRef> for PossessSpeedPower {}
+// `Data.stolenDexterity` is a `Dictionary<Creature, decimal>` keyed by player creatures; there is one player, so it is
+// "has an entry" plus that entry's value. Power amounts are whole numbers, so the value fits an `i32`.
+/// Whether `StolenDexterity` has an entry for the player.
+const HAS_ENTRY: usize = 0;
+/// `StolenDexterity[player]` (zero or negative).
+const STOLEN: usize = 1;
 
-impl PowerBehavior for PossessSpeedPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for PossessSpeedPower {
+    fn after_power_amount_changed(&self, cx: &mut Cx, me: PowerRef, power: PowerRef, amount: Dec, applier: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
+        if applier != Some(me.owner) {
+            return Ok(());
+        }
+        if !cx.creature(power.owner).is_player {
+            return Ok(());
+        }
+        if cx.power(power).id != PowerId::DexterityPower {
+            return Ok(());
+        }
+        if amount >= Dec::ZERO {
+            return Ok(());
+        }
+        let p = cx.power_mut(me);
+        p.data[HAS_ENTRY] = 1;
+        p.data[STOLEN] += amount.trunc_i32();
+        Ok(())
     }
-}
+
+    fn after_death(&self, cx: &mut Cx, me: PowerRef, creature: CreatureId, was_removal_prevented: bool) -> R {
+        if was_removal_prevented || creature != me.owner {
+            return Ok(());
+        }
+        if cx.power(me).data[HAS_ENTRY] != 0 {
+            let stolen = cx.power(me).data[STOLEN];
+            PowerCmd::apply(cx, PowerId::DexterityPower, CreatureId::PLAYER, Dec::from_i32(-stolen), None, None)?;
+        }
+        Ok(())
+    }
+}}
+
+impl PowerBehavior for PossessSpeedPower {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Axebot` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/Axebot.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, AfterAddedToRoom, GenerateMoveStateMachine, GenerateAnimator
@@ -123,15 +123,80 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_glory::{attack, multi_attack};
+
 pub struct Axebot;
+
+/// `_stockOverrideAmount.HasValue` (set by `StockPower` on the respawned Axebot).
+pub const HAS_STOCK_OVERRIDE: usize = 0;
+/// `_stockOverrideAmount` when it has a value.
+pub const STOCK_OVERRIDE_AMOUNT: usize = 1;
+// DROPPED: ShouldPlaySpawnAnimation / _shouldPlaySpawnAnimation: only picks the animator's first state.
+
+const ONE_TWO_REPEAT: i32 = 2;
+const BOOT_UP_BLOCK: AscValue = AscValue::new(Ascension::DeadlyEnemies, 15, 10);
+const ONE_TWO_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 10, 9);
+const BOOT_UP_STR_GAIN: AscValue = AscValue::new(Ascension::DeadlyEnemies, 4, 3);
+const HAMMER_UPPERCUT_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 14, 12);
 
 impl Hooks<CreatureId> for Axebot {}
 
+/// `StockAmount`: `_stockOverrideAmount ?? 2`
+fn stock_amount(g: &Game, me: CreatureId) -> i32 {
+    let m = g.monster(me);
+    if m.state[HAS_STOCK_OVERRIDE] != 0 {
+        m.state[STOCK_OVERRIDE_AMOUNT]
+    } else {
+        2
+    }
+}
+
+fn build(b: &mut GraphBuilder, has_override: bool) {
+    let boot_up = b.mv("BOOT_UP_MOVE", boot_up_move, vec![Intent::Defend, Intent::Buff]);
+    let one_two = b.mv("ONE_TWO_MOVE", one_two_move, vec![Intent::MultiAttack(ONE_TWO_DAMAGE.into(), ONE_TWO_REPEAT.into())]);
+    let uppercut = b.mv("HAMMER_UPPERCUT_MOVE", hammer_uppercut_move, vec![Intent::SingleAttack(HAMMER_UPPERCUT_DAMAGE.into()), Intent::Debuff]);
+    b.follow(boot_up, uppercut);
+    b.follow(uppercut, one_two);
+    b.follow(one_two, uppercut);
+    if has_override {
+        b.initial(boot_up);
+    } else {
+        b.initial(uppercut);
+    }
+}
+
 impl MonsterBehavior for Axebot {
-    fn ported(&self) -> bool {
-        false
+    fn graph(&self, g: &Game, me: CreatureId) -> &'static MoveGraph {
+        if g.monster(me).state[HAS_STOCK_OVERRIDE] != 0 {
+            graph!(|b| { build(b, true) })
+        } else {
+            graph!(|b| { build(b, false) })
+        }
     }
-    fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        let stock = stock_amount(cx.g, me);
+        if stock > 0 {
+            PowerCmd::apply(cx, PowerId::StockPower, me, Dec::from_i32(stock), None, None)?;
+        }
+        Ok(())
     }
+}
+
+fn boot_up_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    CreatureCmd::gain_block(cx, me, Dec::from_i32(cx.asc(BOOT_UP_BLOCK)), ValueProp::MOVE, None)?;
+    let strength = cx.asc(BOOT_UP_STR_GAIN) * (2 - stock_amount(cx.g, me));
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(strength), Some(me), None)?;
+    Ok(())
+}
+
+fn one_two_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    multi_attack(cx, me, cx.asc(ONE_TWO_DAMAGE), ONE_TWO_REPEAT)
+}
+
+fn hammer_uppercut_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(HAMMER_UPPERCUT_DAMAGE))?;
+    PowerCmd::apply_all(cx, PowerId::WeakPower, targets, Dec::from_i32(2), Some(me), None)?;
+    PowerCmd::apply_all(cx, PowerId::FrailPower, targets, Dec::from_i32(2), Some(me), None)?;
+    Ok(())
 }

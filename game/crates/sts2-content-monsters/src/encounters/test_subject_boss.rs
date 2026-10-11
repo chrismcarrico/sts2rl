@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TestSubjectBoss` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/TestSubjectBoss.cs`
 //
 // Other overrides: RoomType, BossNodePath, CustomBgm, BossNodeSpineResource, HasCustomBackground, AllPossibleMonsters, GenerateMonsters
@@ -24,10 +24,7 @@ use sts2_core::prelude::*;
 pub struct TestSubjectBoss;
 
 impl EncounterBehavior for TestSubjectBoss {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::new(MonsterId::TestSubject)]
     }
 }

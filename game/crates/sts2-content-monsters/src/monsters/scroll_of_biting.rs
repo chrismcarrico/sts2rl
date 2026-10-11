@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ScrollOfBiting` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/ScrollOfBiting.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, HasDeathSfx, DeathSfx, SetupSkins, AfterAddedToRoom, GenerateMoveStateMachine, GenerateAnimator
@@ -116,15 +116,62 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_glory::{attack, multi_attack};
+
 pub struct ScrollOfBiting;
+
+/// `StarterMoveIdx` (set by the encounters).
+pub const STARTER_MOVE_IDX: usize = 0;
+
+const CHEW_REPEAT: i32 = 2;
+const BUFF_AMT: i32 = 2;
+const CHOMP_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 16, 14);
+const CHEW_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 6, 5);
 
 impl Hooks<CreatureId> for ScrollOfBiting {}
 
+fn build(b: &mut GraphBuilder, starter: i32) {
+    let chomp = b.mv("CHOMP", chomp_move, vec![Intent::SingleAttack(CHOMP_DAMAGE.into())]);
+    let chew = b.mv("CHEW", chew_state, vec![Intent::MultiAttack(CHEW_DAMAGE.into(), CHEW_REPEAT.into())]);
+    let more_teeth = b.mv("MORE_TEETH", more_teeth_move, vec![Intent::Buff]);
+    let rand = b.random("rand");
+    b.follow(chomp, more_teeth);
+    b.follow(chew, rand);
+    b.follow(more_teeth, chew);
+    // AddBranch(state, MoveRepeatType.CannotRepeat); AddBranch(state, maxRepeats: 2)
+    b.branch(rand, chomp, MoveRepeatType::CannotRepeat, 1.0);
+    b.branch_times(rand, chew, 2, 1.0);
+    match starter {
+        0 => b.initial(chomp),
+        1 => b.initial(chew),
+        _ => b.initial(more_teeth),
+    }
+}
+
 impl MonsterBehavior for ScrollOfBiting {
-    fn ported(&self) -> bool {
-        false
+    fn graph(&self, g: &Game, me: CreatureId) -> &'static MoveGraph {
+        match g.monster(me).state[STARTER_MOVE_IDX] % 3 {
+            0 => graph!(|b| { build(b, 0) }),
+            1 => graph!(|b| { build(b, 1) }),
+            _ => graph!(|b| { build(b, 2) }),
+        }
     }
-    fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        PowerCmd::apply(cx, PowerId::PaperCutsPower, me, Dec::from_i32(2), Some(me), None)?;
+        Ok(())
     }
+}
+
+fn chomp_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(CHOMP_DAMAGE))
+}
+
+fn chew_state(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    multi_attack(cx, me, cx.asc(CHEW_DAMAGE), CHEW_REPEAT)
+}
+
+fn more_teeth_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(BUFF_AMT), Some(me), None)?;
+    Ok(())
 }

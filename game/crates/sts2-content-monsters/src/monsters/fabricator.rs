@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Fabricator` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/Fabricator.cs`
 //
 // Other overrides: HurtSfx, MinInitialHp, MaxInitialHp, ShouldFadeAfterDeath, GenerateMoveStateMachine, GenerateAnimator, ShouldShowMoveInBestiary
@@ -117,15 +117,78 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_glory::attack;
+
 pub struct Fabricator;
+
+/// `_lastSpawned`: 0 for null, otherwise the `MonsterId` as an integer plus one.
+const LAST_SPAWNED: usize = 0;
+
+/// `aggroSpawns` (a `HashSet` that is only ever enumerated in insertion order).
+pub const AGGRO_SPAWNS: [MonsterId; 2] = [MonsterId::Zapbot, MonsterId::Stabbot];
+/// `defenseSpawns`
+pub const DEFENSE_SPAWNS: [MonsterId; 2] = [MonsterId::Guardbot, MonsterId::Noisebot];
+
+const FABRICATING_STRIKE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 21, 18);
+const DISINTEGRATE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 13, 11);
 
 impl Hooks<CreatureId> for Fabricator {}
 
+/// `CanFabricate`
+fn can_fabricate(g: &Game, me: CreatureId) -> bool {
+    g.teammates_of(me).iter().filter(|c| g.is_alive(**c)).count() < 4
+}
+fn cannot_fabricate(g: &Game, me: CreatureId) -> bool {
+    !can_fabricate(g, me)
+}
+
 impl MonsterBehavior for Fabricator {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let fabricate = b.mv("FABRICATE_MOVE", fabricate_move, vec![Intent::Summon]);
+            let strike = b.mv("FABRICATING_STRIKE_MOVE", fabricating_strike_move, vec![Intent::SingleAttack(FABRICATING_STRIKE_DAMAGE.into()), Intent::Summon]);
+            let disintegrate = b.mv("DISINTEGRATE_MOVE", disintegrate_move, vec![Intent::SingleAttack(DISINTEGRATE_DAMAGE.into())]);
+            let rand = b.random("RAND");
+            // AddBranch(state, MoveRepeatType.CanRepeatForever, () => 1f)
+            b.branch(rand, fabricate, MoveRepeatType::CanRepeatForever, 1.0);
+            b.branch(rand, strike, MoveRepeatType::CanRepeatForever, 1.0);
+            let branch = b.conditional("fabricateBranch");
+            b.cond(branch, rand, can_fabricate);
+            b.cond(branch, disintegrate, cannot_fabricate);
+            b.follow(fabricate, branch);
+            b.follow(disintegrate, branch);
+            b.follow(strike, branch);
+            b.initial(branch);
+        })
     }
+}
+
+fn fabricate_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    // SpawnDefensiveBot(), SpawnAggroBot()
+    spawn_bot(cx, me, &DEFENSE_SPAWNS)?;
+    spawn_bot(cx, me, &AGGRO_SPAWNS)?;
+    Ok(())
+}
+
+fn fabricating_strike_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(FABRICATING_STRIKE_DAMAGE))?;
+    spawn_bot(cx, me, &AGGRO_SPAWNS)?;
+    Ok(())
+}
+
+fn disintegrate_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(DISINTEGRATE_DAMAGE))
+}
+
+/// `SpawnBot(options)`
+fn spawn_bot(cx: &mut Cx, me: CreatureId, options: &[MonsterId]) -> R {
+    let last_spawned = cx.monster(me).state[LAST_SPAWNED];
+    let items: Vec<MonsterId> = options.iter().copied().filter(|m| *m as i32 + 1 != last_spawned).collect();
+    let pick = cx.rng(Stream::MonsterAi).next_item(&items).expect("a bot to spawn");
+    cx.monster_mut(me).state[LAST_SPAWNED] = pick as i32 + 1;
+    // CombatState.Encounter.GetNextSlot(CombatState)
+    let slot = combat::next_free_slot(cx.g);
+    let target = CreatureCmd::add(cx, pick, Some(slot))?;
+    PowerCmd::apply(cx, PowerId::MinionPower, target, Dec::ONE, Some(me), None)?;
+    Ok(())
 }

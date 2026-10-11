@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MechaKnight` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/MechaKnight.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, DeathSfx, HurtSfx, AfterAddedToRoom, GenerateMoveStateMachine, GenerateAnimator
@@ -138,15 +138,54 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_glory::attack;
+
 pub struct MechaKnight;
+
+const FLAMETHROWER_CARD_COUNT: i32 = 4;
+const WINDUP_BLOCK: i32 = 15;
+const CHARGE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 30, 25);
+const HEAVY_CLEAVE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 40, 35);
+// DROPPED: IsWoundUp / _isWoundUp: only read by the animator.
 
 impl Hooks<CreatureId> for MechaKnight {}
 
 impl MonsterBehavior for MechaKnight {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let charge = b.mv("CHARGE_MOVE", charge_move, vec![Intent::SingleAttack(CHARGE_DAMAGE.into())]);
+            let flamethrower = b.mv("FLAMETHROWER_MOVE", flamethrower_move, vec![Intent::Status(FLAMETHROWER_CARD_COUNT)]);
+            let windup = b.mv("WINDUP_MOVE", windup_move, vec![Intent::Defend, Intent::Buff]);
+            let heavy_cleave = b.mv("HEAVY_CLEAVE_MOVE", heavy_cleave_move, vec![Intent::SingleAttack(HEAVY_CLEAVE_DAMAGE.into())]);
+            b.follow(charge, flamethrower);
+            b.follow(flamethrower, windup);
+            b.follow(windup, heavy_cleave);
+            b.follow(heavy_cleave, flamethrower);
+            b.initial(charge);
+        })
     }
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        PowerCmd::apply(cx, PowerId::ArtifactPower, me, Dec::from_i32(3), Some(me), None)?;
+        Ok(())
+    }
+}
+
+fn charge_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(CHARGE_DAMAGE))
+}
+
+fn heavy_cleave_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(HEAVY_CLEAVE_DAMAGE))
+}
+
+fn windup_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    CreatureCmd::gain_block(cx, me, Dec::from_i32(WINDUP_BLOCK), ValueProp::MOVE, None)?;
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(5), Some(me), None)?;
+    Ok(())
+}
+
+fn flamethrower_move(cx: &mut Cx, _me: CreatureId, _targets: &[CreatureId]) -> R {
+    CardPileCmd::add_to_combat_and_preview(cx, CardId::Burn, PileType::Hand, FLAMETHROWER_CARD_COUNT, false, CardPilePosition::Bottom)?;
+    Ok(())
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FrogKnight` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/FrogKnight.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, AfterAddedToRoom, GenerateMoveStateMachine, GenerateAnimator
@@ -121,15 +121,73 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_glory::attack;
+
 pub struct FrogKnight;
+
+/// `_hasBeetleCharged`
+const HAS_BEETLE_CHARGED: usize = 0;
+
+const STRIKE_DOWN_EVIL_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 23, 21);
+const TONGUE_LASH_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 14, 13);
+const BEETLE_CHARGE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 40, 35);
+const PLATING_AMOUNT: AscValue = AscValue::new(Ascension::ToughEnemies, 19, 15);
 
 impl Hooks<CreatureId> for FrogKnight {}
 
+fn has_beetle_charged(g: &Game, me: CreatureId) -> bool {
+    g.monster(me).state[HAS_BEETLE_CHARGED] != 0
+}
+/// `HasBeetleCharged || Creature.CurrentHp >= Creature.MaxHp / 2`
+fn to_tongue_lash(g: &Game, me: CreatureId) -> bool {
+    has_beetle_charged(g, me) || g.creature(me).hp >= g.creature(me).max_hp / 2
+}
+/// `!HasBeetleCharged && Creature.CurrentHp < Creature.MaxHp / 2`
+fn to_beetle_charge(g: &Game, me: CreatureId) -> bool {
+    !has_beetle_charged(g, me) && g.creature(me).hp < g.creature(me).max_hp / 2
+}
+
 impl MonsterBehavior for FrogKnight {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let for_the_queen = b.mv("FOR_THE_QUEEN", for_the_queen_move, vec![Intent::Buff]);
+            let strike_down_evil = b.mv("STRIKE_DOWN_EVIL", strike_down_evil_move, vec![Intent::SingleAttack(STRIKE_DOWN_EVIL_DAMAGE.into())]);
+            let tongue_lash = b.mv("TONGUE_LASH", tongue_lash_move, vec![Intent::SingleAttack(TONGUE_LASH_DAMAGE.into()), Intent::Debuff]);
+            let beetle_charge = b.mv("BEETLE_CHARGE", beetle_charge_move, vec![Intent::SingleAttack(BEETLE_CHARGE_DAMAGE.into())]);
+            let half_health = b.conditional("HALF_HEALTH");
+            b.cond(half_health, tongue_lash, to_tongue_lash);
+            b.cond(half_health, beetle_charge, to_beetle_charge);
+            b.follow(for_the_queen, half_health);
+            b.follow(strike_down_evil, for_the_queen);
+            b.follow(tongue_lash, strike_down_evil);
+            b.follow(beetle_charge, tongue_lash);
+            b.initial(tongue_lash);
+        })
     }
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        PowerCmd::apply(cx, PowerId::PlatingPower, me, Dec::from_i32(cx.asc(PLATING_AMOUNT)), Some(me), None)?;
+        cx.monster_mut(me).state[HAS_BEETLE_CHARGED] = 0;
+        Ok(())
+    }
+}
+
+fn for_the_queen_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(5), Some(me), None)?;
+    Ok(())
+}
+
+fn strike_down_evil_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(STRIKE_DOWN_EVIL_DAMAGE))
+}
+
+fn tongue_lash_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(TONGUE_LASH_DAMAGE))?;
+    PowerCmd::apply_all(cx, PowerId::FrailPower, targets, Dec::from_i32(2), Some(me), None)?;
+    Ok(())
+}
+
+fn beetle_charge_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    cx.monster_mut(me).state[HAS_BEETLE_CHARGED] = 1;
+    attack(cx, me, cx.asc(BEETLE_CHARGE_DAMAGE))
 }

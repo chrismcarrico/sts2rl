@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `QueenBoss` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/QueenBoss.cs`
 //
 // Other overrides: RoomType, Slots, CustomBgm, HasCustomBackground, HasScene, AllPossibleMonsters, ExtraAssetPaths, GetCameraScaling, GetCameraOffset, GenerateMonsters
@@ -43,10 +43,7 @@ use sts2_core::prelude::*;
 pub struct QueenBoss;
 
 impl EncounterBehavior for QueenBoss {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::at(MonsterId::TorchHeadAmalgam, "amalgam"), Spawn::at(MonsterId::Queen, "queen")]
     }
 }

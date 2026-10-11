@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ConstructMenagerieNormal` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/ConstructMenagerieNormal.cs`
 //
 // Other overrides: RoomType, AllPossibleMonsters, GenerateMonsters
@@ -29,10 +29,7 @@ use sts2_core::prelude::*;
 pub struct ConstructMenagerieNormal;
 
 impl EncounterBehavior for ConstructMenagerieNormal {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::new(MonsterId::PunchConstruct), Spawn::new(MonsterId::CubexConstruct), Spawn::new(MonsterId::CubexConstruct)]
     }
 }

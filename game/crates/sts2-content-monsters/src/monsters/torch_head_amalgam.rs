@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TorchHeadAmalgam` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/TorchHeadAmalgam.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, AfterAddedToRoom, GenerateMoveStateMachine, OnDieToDoom, GenerateAnimator
@@ -115,15 +115,49 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_glory::{attack, multi_attack};
+
 pub struct TorchHeadAmalgam;
+
+const SOUL_BEAM_REPEAT: i32 = 3;
+const TACKLE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 19, 18);
+const WEAK_TACKLE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 15, 14);
+const SOUL_BEAM_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 8, 8);
 
 impl Hooks<CreatureId> for TorchHeadAmalgam {}
 
 impl MonsterBehavior for TorchHeadAmalgam {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let tackle = b.mv("TACKLE_MOVE", tackle_move, vec![Intent::SingleAttack(TACKLE_DAMAGE.into())]);
+            let tackle2 = b.mv("TACKLE_2_MOVE", tackle_move, vec![Intent::SingleAttack(TACKLE_DAMAGE.into())]);
+            let beam = b.mv("BEAM_MOVE", soul_beam_move, vec![Intent::MultiAttack(SOUL_BEAM_DAMAGE.into(), SOUL_BEAM_REPEAT.into())]);
+            let tackle3 = b.mv("TACKLE_3_MOVE", weak_tackle_move, vec![Intent::SingleAttack(WEAK_TACKLE_DAMAGE.into())]);
+            let tackle4 = b.mv("TACKLE_4_MOVE", weak_tackle_move, vec![Intent::SingleAttack(WEAK_TACKLE_DAMAGE.into())]);
+            b.follow(tackle, tackle2);
+            b.follow(tackle2, beam);
+            b.follow(beam, tackle3);
+            b.follow(tackle3, tackle4);
+            b.follow(tackle4, beam);
+            b.initial(tackle);
+        })
     }
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        PowerCmd::apply(cx, PowerId::MinionPower, me, Dec::ONE, Some(me), None)?;
+        Ok(())
+    }
+    // DROPPED: OnDieToDoom: hides light nodes.
+}
+
+fn tackle_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(TACKLE_DAMAGE))
+}
+
+fn weak_tackle_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(WEAK_TACKLE_DAMAGE))
+}
+
+fn soul_beam_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    multi_attack(cx, me, cx.asc(SOUL_BEAM_DAMAGE), SOUL_BEAM_REPEAT)
 }

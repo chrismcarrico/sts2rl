@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `RampartPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/RampartPower.cs`
 //
 // Hooks overridden in C#: AfterSideTurnStart
@@ -29,10 +29,20 @@ use sts2_core::prelude::*;
 
 pub struct RampartPower;
 
-impl Hooks<PowerRef> for RampartPower {}
-
-impl PowerBehavior for RampartPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for RampartPower {
+    fn after_side_turn_start(&self, cx: &mut Cx, me: PowerRef, side: CombatSide, _participants: &[CreatureId]) -> R {
+        // CombatManager.Instance.PlayersTakingExtraTurn.Count > 0
+        if side != CombatSide::Player || cx.combat().taking_extra_turn {
+            return Ok(());
+        }
+        let enumerable: Vec<CreatureId> = cx.enemies().into_iter().filter(|c| cx.creature(*c).monster_id() == Some(MonsterId::TurretOperator)).collect();
+        for item in enumerable {
+            let amount = cx.power(me).amount;
+            CreatureCmd::gain_block(cx, item, Dec::from_i32(amount), ValueProp::UNPOWERED, None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+// DROPPED: ShouldScaleInMultiplayer.
+impl PowerBehavior for RampartPower {}

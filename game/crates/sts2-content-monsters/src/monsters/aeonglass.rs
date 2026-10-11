@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Aeonglass` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/Aeonglass.cs`
 //
 // Hooks overridden in C#: AfterDeath, AfterCardGeneratedForCombat
@@ -135,15 +135,98 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_glory::{attack, multi_attack, wither_fake_upgrade};
+
 pub struct Aeonglass;
 
-impl Hooks<CreatureId> for Aeonglass {}
+/// `_additionalStrength`
+const ADDITIONAL_STRENGTH: usize = 0;
+/// `_witherUpgradeCount`
+pub const WITHER_UPGRADE_COUNT: usize = 1;
+
+const EBB_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 32, 26);
+const EBB_BLOCK: i32 = 33;
+const EYE_LASERS_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 12, 11);
+const EYE_LASERS_REPEAT: i32 = 2;
+const INCREASING_INTENSITY_BASE_STRENGTH: AscValue = AscValue::new(Ascension::DeadlyEnemies, 4, 3);
+const WITHER_AMOUNT: AscValue = AscValue::new(Ascension::DeadlyEnemies, 2, 1);
+
+hooks! { impl Hooks<CreatureId> for Aeonglass {
+    // DROPPED(AfterDeath): only updates a music parameter.
+
+    fn after_card_generated_for_combat(&self, cx: &mut Cx, me: CreatureId, card: CardUid, _by_player: bool) -> R {
+        if cx.card(card).id != CardId::Wither {
+            return Ok(());
+        }
+        // MatchWitherToUpgradeCount(wither)
+        for _ in 0..cx.monster(me).state[WITHER_UPGRADE_COUNT] {
+            wither_fake_upgrade(cx.g, card);
+        }
+        Ok(())
+    }
+}}
+
+/// `StatusIntent(WitherAmount)` is an ascension value; the intent holds a plain count.
+fn build(b: &mut GraphBuilder, wither_amount: i32) {
+    let ebb = b.mv("EBB_MOVE", ebb_move, vec![Intent::SingleAttack(EBB_DAMAGE.into()), Intent::Defend]);
+    let eye_lasers = b.mv("EYE_LASERS_MOVE", eye_lasers_move, vec![Intent::MultiAttack(EYE_LASERS_DAMAGE.into(), EYE_LASERS_REPEAT.into())]);
+    let intensity = b.mv("INCREASING_INTENSITY_MOVE", increasing_intensity_move, vec![Intent::Status(wither_amount), Intent::Buff]);
+    b.follow(ebb, eye_lasers);
+    b.follow(eye_lasers, intensity);
+    b.follow(intensity, ebb);
+    b.initial(ebb);
+}
 
 impl MonsterBehavior for Aeonglass {
-    fn ported(&self) -> bool {
-        false
+    fn graph(&self, g: &Game, _me: CreatureId) -> &'static MoveGraph {
+        if g.has_ascension(Ascension::DeadlyEnemies) {
+            graph!(|b| { build(b, 2) })
+        } else {
+            graph!(|b| { build(b, 1) })
+        }
     }
-    fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        for item in cx.opponents_of(me) {
+            // (WitheringPresencePower)ModelDb.Power<WitheringPresencePower>().ToMutable(); power.Target = item
+            let power = PowerCmd::new_instance(cx.g, PowerId::WitheringPresencePower, me);
+            cx.power_mut(power).target = Some(item);
+            PowerCmd::apply_instance(cx, power, me, Dec::from_i32(6), Some(me), None)?;
+        }
+        PowerCmd::apply(cx, PowerId::ArtifactPower, me, Dec::from_i32(3), Some(me), None)?;
+        Ok(())
     }
+}
+
+fn ebb_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(EBB_DAMAGE))?;
+    CreatureCmd::gain_block(cx, me, Dec::from_i32(EBB_BLOCK), ValueProp::MOVE, None)?;
+    Ok(())
+}
+
+fn eye_lasers_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    multi_attack(cx, me, cx.asc(EYE_LASERS_DAMAGE), EYE_LASERS_REPEAT)
+}
+
+fn increasing_intensity_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    for &target in targets {
+        // target.Player?.PlayerCombatState == null
+        if !cx.creature(target).is_player {
+            continue;
+        }
+        // PlayerCombatState.AllCards
+        let all_cards: Vec<CardUid> = ALL_PILES.iter().flat_map(|p| cx.combat().pile(*p).iter().copied()).collect();
+        for all_card in all_cards {
+            if cx.card(all_card).id == CardId::Wither {
+                wither_fake_upgrade(cx.g, all_card);
+            }
+        }
+    }
+    cx.monster_mut(me).state[WITHER_UPGRADE_COUNT] += 1;
+    CardPileCmd::add_to_combat_and_preview(cx, CardId::Wither, PileType::Discard, cx.asc(WITHER_AMOUNT), false, CardPilePosition::Bottom)?;
+    // IncreasingIntensityTotalStrength
+    let total = cx.asc(INCREASING_INTENSITY_BASE_STRENGTH) + cx.monster(me).state[ADDITIONAL_STRENGTH];
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(total), Some(me), None)?;
+    cx.monster_mut(me).state[ADDITIONAL_STRENGTH] += 1;
+    Ok(())
 }

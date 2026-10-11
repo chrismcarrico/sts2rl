@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `AxebotsNormal` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/AxebotsNormal.cs`
 //
 // Other overrides: Slots, HasScene, RoomType, AllPossibleMonsters, GenerateMonsters
@@ -23,10 +23,7 @@ use sts2_core::prelude::*;
 pub struct AxebotsNormal;
 
 impl EncounterBehavior for AxebotsNormal {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::at(MonsterId::Axebot, "front")]
     }
 }

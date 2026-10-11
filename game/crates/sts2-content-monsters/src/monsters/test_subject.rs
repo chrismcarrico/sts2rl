@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TestSubject` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/TestSubject.cs`
 //
 // Hooks overridden in C#: AfterDeath
@@ -352,15 +352,150 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_glory::{attack, multi_attack};
+
 pub struct TestSubject;
 
-impl Hooks<CreatureId> for TestSubject {}
+/// `_respawns`
+pub const RESPAWNS: usize = 0;
+/// `_extraMultiClawCount`
+const EXTRA_MULTI_CLAW_COUNT: usize = 1;
+
+/// `DeadState`'s id (`AdaptablePower` forces this move through `TriggerDeadState()`).
+pub const RESPAWN_MOVE: &str = "RESPAWN_MOVE";
+/// `AdaptablePower`'s `Data.isReviving` slot (`DoRevive()` clears it).
+const ADAPTABLE_IS_REVIVING: usize = 0;
+
+const PHASE3_LACERATE_REPEAT: i32 = 3;
+pub const FIRST_FORM_HP: AscValue = AscValue::new(Ascension::ToughEnemies, 111, 100);
+pub const SECOND_FORM_HP: AscValue = AscValue::new(Ascension::ToughEnemies, 212, 200);
+pub const THIRD_FORM_HP: AscValue = AscValue::new(Ascension::ToughEnemies, 313, 300);
+const ENRAGE_AMOUNT: AscValue = AscValue::new(Ascension::DeadlyEnemies, 3, 2);
+const BITE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 22, 20);
+const SKULL_BASH_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 16, 14);
+const MULTI_CLAW_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 11, 10);
+const BASE_MULTI_CLAW_COUNT: i32 = 3;
+const PHASE3_LACERATE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 11, 10);
+const BIG_POUNCE_DAMAGE: i32 = 45;
+const BURNING_GROWL_BURN_COUNT: AscValue = AscValue::new(Ascension::DeadlyEnemies, 5, 3);
+const BURNING_GROWL_STRENGTH_GAIN: AscValue = AscValue::new(Ascension::DeadlyEnemies, 3, 2);
+
+hooks! { impl Hooks<CreatureId> for TestSubject {
+    // DROPPED(AfterDeath): only resets the sprite colour and a music parameter.
+}}
+
+/// `MultiClawTotalCount`
+fn multi_claw_total_count(g: &Game, me: CreatureId) -> i32 {
+    BASE_MULTI_CLAW_COUNT + g.monster(me).state[EXTRA_MULTI_CLAW_COUNT]
+}
+fn respawns_under_two(g: &Game, me: CreatureId) -> bool {
+    g.monster(me).state[RESPAWNS] < 2
+}
+fn respawns_two_or_more(g: &Game, me: CreatureId) -> bool {
+    g.monster(me).state[RESPAWNS] >= 2
+}
+
+/// `StatusIntent(BurningGrowlBurnCount)` is an ascension value; the intent holds a plain count.
+fn build(b: &mut GraphBuilder, burn_count: i32) {
+    let dead = b.mv(RESPAWN_MOVE, respawn_move, vec![Intent::Heal, Intent::Buff]);
+    b.must_perform_once(dead);
+    let bite = b.mv("BITE_MOVE", bite_move, vec![Intent::SingleAttack(BITE_DAMAGE.into())]);
+    let skull_bash = b.mv("SKULL_BASH_MOVE", skull_bash_move, vec![Intent::SingleAttack(SKULL_BASH_DAMAGE.into()), Intent::Debuff]);
+    let multi_claw = b.mv("MULTI_CLAW_MOVE", multi_claw_move, vec![Intent::MultiAttack(MULTI_CLAW_DAMAGE.into(), Amt::Dyn(multi_claw_total_count))]);
+    let lacerate = b.mv("PHASE3_LACERATE_MOVE", phase3_lacerate_move, vec![Intent::MultiAttack(PHASE3_LACERATE_DAMAGE.into(), PHASE3_LACERATE_REPEAT.into())]);
+    let big_pounce = b.mv("BIG_POUNCE", big_pounce_move, vec![Intent::SingleAttack(BIG_POUNCE_DAMAGE.into())]);
+    let burning_growl = b.mv("BURNING_GROWL_MOVE", burning_growl_move, vec![Intent::Status(burn_count), Intent::Buff]);
+    let revive_branch = b.conditional("REVIVE_BRANCH");
+    b.follow(bite, skull_bash);
+    b.follow(skull_bash, bite);
+    b.follow(multi_claw, multi_claw);
+    b.follow(lacerate, big_pounce);
+    b.follow(big_pounce, burning_growl);
+    b.follow(burning_growl, lacerate);
+    b.follow(dead, revive_branch);
+    b.cond(revive_branch, multi_claw, respawns_under_two);
+    b.cond(revive_branch, lacerate, respawns_two_or_more);
+    b.initial(bite);
+}
 
 impl MonsterBehavior for TestSubject {
-    fn ported(&self) -> bool {
-        false
+    fn graph(&self, g: &Game, _me: CreatureId) -> &'static MoveGraph {
+        if g.has_ascension(Ascension::DeadlyEnemies) {
+            graph!(|b| { build(b, 5) })
+        } else {
+            graph!(|b| { build(b, 3) })
+        }
     }
-    fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        PowerCmd::apply(cx, PowerId::AdaptablePower, me, Dec::ONE, Some(me), None)?;
+        PowerCmd::apply(cx, PowerId::EnragePower, me, Dec::from_i32(cx.asc(ENRAGE_AMOUNT)), Some(me), None)?;
+        // DROPPED: Creature.PowerApplied / PowerRemoved handlers (sprite colour while Intangible).
+        Ok(())
     }
+
+    // DROPPED: ShouldDisappearFromDoom (`Respawns >= 2`): only read by DoomPower's VFX; the engine never reads it
+    // and the trait method has no access to the instance (see the notes).
+}
+
+fn respawn_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    cx.monster_mut(me).state[RESPAWNS] += 1;
+    if cx.creature(me).in_combat {
+        // Creature.GetPower<AdaptablePower>()?.DoRevive()
+        if let Some(p) = cx.get_power(me, PowerId::AdaptablePower) {
+            cx.power_mut(p).data[ADAPTABLE_IS_REVIVING] = 0;
+        }
+        match cx.monster(me).state[RESPAWNS] {
+            1 => {
+                revive(cx, me, cx.asc(SECOND_FORM_HP))?;
+                PowerCmd::apply(cx, PowerId::PainfulStabsPower, me, Dec::ONE, Some(me), None)?;
+            }
+            2 => {
+                revive(cx, me, cx.asc(THIRD_FORM_HP))?;
+                PowerCmd::apply(cx, PowerId::NemesisPower, me, Dec::ONE, Some(me), None)?;
+                PowerCmd::remove_by_id(cx, me, PowerId::AdaptablePower)?;
+                PowerCmd::remove_by_id(cx, me, PowerId::PainfulStabsPower)?;
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+fn bite_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(BITE_DAMAGE))
+}
+
+fn skull_bash_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(SKULL_BASH_DAMAGE))?;
+    PowerCmd::apply_all(cx, PowerId::VulnerablePower, targets, Dec::ONE, Some(me), None)?;
+    Ok(())
+}
+
+fn multi_claw_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    multi_attack(cx, me, cx.asc(MULTI_CLAW_DAMAGE), multi_claw_total_count(cx.g, me))?;
+    cx.monster_mut(me).state[EXTRA_MULTI_CLAW_COUNT] += 1;
+    Ok(())
+}
+
+fn phase3_lacerate_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    multi_attack(cx, me, cx.asc(PHASE3_LACERATE_DAMAGE), PHASE3_LACERATE_REPEAT)
+}
+
+fn big_pounce_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, BIG_POUNCE_DAMAGE)
+}
+
+fn burning_growl_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    CardPileCmd::add_to_combat_and_preview(cx, CardId::Burn, PileType::Discard, cx.asc(BURNING_GROWL_BURN_COUNT), false, CardPilePosition::Bottom)?;
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(cx.asc(BURNING_GROWL_STRENGTH_GAIN)), Some(me), None)?;
+    Ok(())
+}
+
+/// `Revive(baseRespawnHp)`: `ScaleHpForMultiplayer` is the identity for one player.
+fn revive(cx: &mut Cx, me: CreatureId, base_respawn_hp: i32) -> R {
+    let scaled_hp = Dec::from_i32(base_respawn_hp);
+    CreatureCmd::set_max_hp(cx, me, scaled_hp)?;
+    CreatureCmd::heal(cx, me, scaled_hp)?;
+    Ok(())
 }

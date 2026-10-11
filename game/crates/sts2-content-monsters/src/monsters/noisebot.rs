@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Noisebot` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/Noisebot.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, AfterAddedToRoom, GenerateMoveStateMachine
@@ -56,13 +56,28 @@ use sts2_core::prelude::*;
 
 pub struct Noisebot;
 
+const NOISE_STATUS_COUNT: i32 = 2;
+
 impl Hooks<CreatureId> for Noisebot {}
 
 impl MonsterBehavior for Noisebot {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let noise = b.mv("NOISE_MOVE", noise_move, vec![Intent::Status(NOISE_STATUS_COUNT)]);
+            b.follow(noise, noise);
+            b.initial(noise);
+        })
     }
+    // DROPPED: AfterAddedToRoom: only positions the creature node (FabricatorNormal.SetBotFallPosition).
+}
+
+fn noise_move(cx: &mut Cx, _me: CreatureId, targets: &[CreatureId]) -> R {
+    for _target in targets {
+        // Player player = target.Player ?? target.PetOwner (the one player)
+        let card = combat::create_card(cx.g, CardId::Dazed);
+        CardPileCmd::add_generated_card_to_combat(cx, card, PileType::Discard, false, CardPilePosition::Bottom)?;
+        let card2 = combat::create_card(cx.g, CardId::Dazed);
+        CardPileCmd::add_generated_card_to_combat(cx, card2, PileType::Draw, false, CardPilePosition::Random)?;
+    }
+    Ok(())
 }

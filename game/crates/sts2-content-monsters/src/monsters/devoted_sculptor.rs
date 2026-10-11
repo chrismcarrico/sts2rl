@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DevotedSculptor` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/DevotedSculptor.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, GenerateMoveStateMachine
@@ -44,15 +44,33 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_glory::attack;
+
 pub struct DevotedSculptor;
+
+/// `_ritualGain`
+const RITUAL_GAIN: i32 = 9;
+const SAVAGE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 15, 12);
 
 impl Hooks<CreatureId> for DevotedSculptor {}
 
 impl MonsterBehavior for DevotedSculptor {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let incantation = b.mv("FORBIDDEN_INCANTATION_MOVE", forbidden_incantation_move, vec![Intent::Buff]);
+            let savage = b.mv("SAVAGE_MOVE", savage_move, vec![Intent::SingleAttack(SAVAGE_DAMAGE.into())]);
+            b.follow(incantation, savage);
+            b.follow(savage, savage);
+            b.initial(incantation);
+        })
     }
+}
+
+fn forbidden_incantation_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    PowerCmd::apply(cx, PowerId::RitualPower, me, Dec::from_i32(RITUAL_GAIN), None, None)?;
+    Ok(())
+}
+
+fn savage_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(SAVAGE_DAMAGE))
 }

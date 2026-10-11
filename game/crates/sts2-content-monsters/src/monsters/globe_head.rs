@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `GlobeHead` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/GlobeHead.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, AfterAddedToRoom, GenerateMoveStateMachine, ShouldShowMoveInBestiary
@@ -70,15 +70,50 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_glory::{attack, multi_attack};
+
 pub struct GlobeHead;
+
+const THUNDER_STRIKE_REPEAT: i32 = 3;
+const SHOCKING_SLAP_FRAIL: i32 = 2;
+const GALVANIC_BURST_STR: i32 = 2;
+const THUNDER_STRIKE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 7, 6);
+const SHOCKING_SLAP_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 14, 13);
+const GALVANIC_BURST_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 17, 16);
 
 impl Hooks<CreatureId> for GlobeHead {}
 
 impl MonsterBehavior for GlobeHead {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let thunder_strike = b.mv("THUNDER_STRIKE", thunder_strike, vec![Intent::MultiAttack(THUNDER_STRIKE_DAMAGE.into(), THUNDER_STRIKE_REPEAT.into())]);
+            let shocking_slap = b.mv("SHOCKING_SLAP", shocking_slap, vec![Intent::SingleAttack(SHOCKING_SLAP_DAMAGE.into()), Intent::Debuff]);
+            let galvanic_burst = b.mv("GALVANIC_BURST", galvanic_burst_move, vec![Intent::SingleAttack(GALVANIC_BURST_DAMAGE.into()), Intent::Buff]);
+            b.follow(shocking_slap, thunder_strike);
+            b.follow(thunder_strike, galvanic_burst);
+            b.follow(galvanic_burst, shocking_slap);
+            b.initial(shocking_slap);
+        })
     }
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        PowerCmd::apply(cx, PowerId::GalvanicPower, me, Dec::from_i32(6), Some(me), None)?;
+        Ok(())
+    }
+}
+
+fn thunder_strike(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    multi_attack(cx, me, cx.asc(THUNDER_STRIKE_DAMAGE), THUNDER_STRIKE_REPEAT)
+}
+
+fn shocking_slap(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(SHOCKING_SLAP_DAMAGE))?;
+    PowerCmd::apply_all(cx, PowerId::FrailPower, targets, Dec::from_i32(SHOCKING_SLAP_FRAIL), Some(me), None)?;
+    Ok(())
+}
+
+fn galvanic_burst_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(GALVANIC_BURST_DAMAGE))?;
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(GALVANIC_BURST_STR), Some(me), None)?;
+    Ok(())
 }

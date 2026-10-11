@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SoarPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/SoarPower.cs`
 //
 // Hooks overridden in C#: ModifyDamageMultiplicative
@@ -30,10 +30,16 @@ use sts2_core::prelude::*;
 
 pub struct SoarPower;
 
-impl Hooks<PowerRef> for SoarPower {}
-
-impl PowerBehavior for SoarPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for SoarPower {
+    fn modify_damage_multiplicative(&self, g: &Game, me: PowerRef, target: Option<CreatureId>, _amount: Dec, props: ValueProp, _dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> Dec {
+        if target != Some(me.owner) {
+            return Dec::ONE;
+        }
+        if !props.is_powered_attack() {
+            return Dec::ONE;
+        }
+        g.power_var(PowerId::SoarPower, Var::DamageDecrease) / Dec::from_i32(100)
     }
-}
+}}
+
+impl PowerBehavior for SoarPower {}

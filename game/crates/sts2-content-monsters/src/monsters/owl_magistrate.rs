@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `OwlMagistrate` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/OwlMagistrate.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, HurtSfx, DeathSfx, BeforeRemovedFromRoom, GenerateMoveStateMachine, GenerateAnimator
@@ -162,15 +162,50 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_glory::{attack, multi_attack};
+
 pub struct OwlMagistrate;
+
+const PECK_ASSAULT_REPEAT: i32 = 6;
+const VERDICT_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 36, 33);
+const SCRUTINY_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 17, 16);
+const PECK_ASSAULT_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 4, 4);
+// DROPPED: IsFlying / _isFlying: only selects sound effects and animations.
 
 impl Hooks<CreatureId> for OwlMagistrate {}
 
 impl MonsterBehavior for OwlMagistrate {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let scrutiny = b.mv("MAGISTRATE_SCRUTINY", magistrate_scrutiny_move, vec![Intent::SingleAttack(SCRUTINY_DAMAGE.into())]);
+            let peck_assault = b.mv("PECK_ASSAULT", peck_assault_move, vec![Intent::MultiAttack(PECK_ASSAULT_DAMAGE.into(), PECK_ASSAULT_REPEAT.into())]);
+            let judicial_flight = b.mv("JUDICIAL_FLIGHT", judicial_flight_move, vec![Intent::Buff]);
+            let verdict = b.mv("VERDICT", verdict_move, vec![Intent::SingleAttack(VERDICT_DAMAGE.into()), Intent::Debuff]);
+            b.follow(scrutiny, peck_assault);
+            b.follow(peck_assault, judicial_flight);
+            b.follow(judicial_flight, verdict);
+            b.follow(verdict, scrutiny);
+            b.initial(scrutiny);
+        })
     }
+}
+
+fn magistrate_scrutiny_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(SCRUTINY_DAMAGE))
+}
+
+fn peck_assault_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    multi_attack(cx, me, cx.asc(PECK_ASSAULT_DAMAGE), PECK_ASSAULT_REPEAT)
+}
+
+fn judicial_flight_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    PowerCmd::apply(cx, PowerId::SoarPower, me, Dec::ONE, Some(me), None)?;
+    Ok(())
+}
+
+fn verdict_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(VERDICT_DAMAGE))?;
+    PowerCmd::apply_all(cx, PowerId::VulnerablePower, targets, Dec::from_i32(4), Some(me), None)?;
+    PowerCmd::remove_by_id(cx, me, PowerId::SoarPower)?;
+    Ok(())
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MechaKnightElite` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/MechaKnightElite.cs`
 //
 // Other overrides: RoomType, AllPossibleMonsters, GetCameraScaling, GetCameraOffset, GenerateMonsters
@@ -28,10 +28,7 @@ use sts2_core::prelude::*;
 pub struct MechaKnightElite;
 
 impl EncounterBehavior for MechaKnightElite {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::new(MonsterId::MechaKnight)]
     }
 }

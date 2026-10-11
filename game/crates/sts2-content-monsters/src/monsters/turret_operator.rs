@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TurretOperator` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/TurretOperator.cs`
 //
 // Other overrides: HurtSfx, MinInitialHp, MaxInitialHp, TakeDamageSfxType, GenerateMoveStateMachine, GenerateAnimator
@@ -65,15 +65,34 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_glory::multi_attack;
+
 pub struct TurretOperator;
+
+const FIRE_REPEAT: i32 = 5;
+const FIRE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 4, 3);
 
 impl Hooks<CreatureId> for TurretOperator {}
 
 impl MonsterBehavior for TurretOperator {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let unload = b.mv("UNLOAD_MOVE", unload_move, vec![Intent::MultiAttack(FIRE_DAMAGE.into(), FIRE_REPEAT.into())]);
+            let unload2 = b.mv("UNLOAD_MOVE_2", unload_move, vec![Intent::MultiAttack(FIRE_DAMAGE.into(), FIRE_REPEAT.into())]);
+            let reload = b.mv("RELOAD_MOVE", reload_move, vec![Intent::Buff]);
+            b.follow(unload, unload2);
+            b.follow(unload2, reload);
+            b.follow(reload, unload);
+            b.initial(unload);
+        })
     }
+}
+
+fn reload_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::ONE, Some(me), None)?;
+    Ok(())
+}
+
+fn unload_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    multi_attack(cx, me, cx.asc(FIRE_DAMAGE), FIRE_REPEAT)
 }

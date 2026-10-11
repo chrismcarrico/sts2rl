@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SpectralKnight` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/SpectralKnight.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, GenerateMoveStateMachine, GenerateAnimator
@@ -84,15 +84,45 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_glory::{attack, multi_attack};
+
 pub struct SpectralKnight;
+
+const SOUL_FLAME_REPEAT: i32 = 3;
+const SOUL_SLASH_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 17, 15);
+const SOUL_FLAME_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 4, 3);
 
 impl Hooks<CreatureId> for SpectralKnight {}
 
 impl MonsterBehavior for SpectralKnight {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let hex = b.mv("HEX", hex_move, vec![Intent::Debuff]);
+            let soul_slash = b.mv("SOUL_SLASH", soul_slash_move, vec![Intent::SingleAttack(SOUL_SLASH_DAMAGE.into())]);
+            let soul_flame = b.mv("SOUL_FLAME", soul_flame_move, vec![Intent::MultiAttack(SOUL_FLAME_DAMAGE.into(), SOUL_FLAME_REPEAT.into())]);
+            let rand = b.random("RAND");
+            b.follow(hex, soul_slash);
+            b.follow(soul_slash, rand);
+            b.follow(soul_flame, rand);
+            // AddBranch(state, maxRepeats: 2); AddBranch(state, MoveRepeatType.CannotRepeat)
+            b.branch_times(rand, soul_slash, 2, 1.0);
+            b.branch(rand, soul_flame, MoveRepeatType::CannotRepeat, 1.0);
+            b.initial(hex);
+        })
     }
+}
+
+fn hex_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    for &target in targets {
+        PowerCmd::apply(cx, PowerId::HexPower, target, Dec::from_i32(2), Some(me), None)?;
+    }
+    Ok(())
+}
+
+fn soul_slash_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(SOUL_SLASH_DAMAGE))
+}
+
+fn soul_flame_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    multi_attack(cx, me, cx.asc(SOUL_FLAME_DAMAGE), SOUL_FLAME_REPEAT)
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FabricatorNormal` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/FabricatorNormal.cs`
 //
 // Other overrides: RoomType, HasScene, Slots, AllPossibleMonsters, GenerateMonsters, GetCameraScaling, GetCameraOffset
@@ -64,10 +64,7 @@ use sts2_core::prelude::*;
 pub struct FabricatorNormal;
 
 impl EncounterBehavior for FabricatorNormal {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::at(MonsterId::Fabricator, "fabricator")]
     }
 }
