@@ -237,27 +237,44 @@ fn popup_key(sim: &Sim, nav: &mut Nav, key: Key, fx: &mut Effects) {
 }
 
 fn open(nav: &mut Nav, kind: PopupKind) {
-    nav.popups.push(Popup { kind, cursor: 0 });
+    // The map popup scrolls both ways from where the player is.
+    let cursor = if kind == PopupKind::Map { MAX_SCROLL / 2 } else { 0 };
+    nav.popups.push(Popup { kind, cursor });
 }
 
+/// Why the focused entry cannot be acted on, when that is worth a message rather than a popup.
 fn why_not(sim: &Sim, e: &Entry) -> Option<String> {
     use sts2::core::card::{unplayable_reason, Unplayable};
-    let Thing::Card(c) = &e.thing else { return None };
+    use sts2::core::exec::ChoiceItem;
+    let plain = |table: &str, key: &str| crate::fmt::format_plain(crate::loc::raw(table, key), &crate::fmt::Vars::new()).replace('\n', " ");
     let g = &sim.g;
-    if !g.in_combat() || g.card(*c).pile != PileType::Hand {
-        return None;
+    match &e.thing {
+        Thing::Card(c) => {
+            if sim.pending_choice().is_some() {
+                return Some(if e.picked { "Already picked.".to_string() } else { "Not available.".to_string() });
+            }
+            if !g.in_combat() || c.idx() >= g.cards.len() || g.card(*c).pile != PileType::Hand {
+                return None;
+            }
+            let r = unplayable_reason(g, *c);
+            let key = if r.contains(Unplayable::ENERGY_COST_TOO_HIGH) {
+                "NOT_ENOUGH_ENERGY"
+            } else if r.contains(Unplayable::STAR_COST_TOO_HIGH) {
+                "NOT_ENOUGH_STARS"
+            } else if r.contains(Unplayable::NO_LIVING_ALLIES) {
+                "NO_LIVING_ALLIES"
+            } else {
+                "UNPLAYABLE"
+            };
+            Some(plain("combat_messages", key))
+        }
+        Thing::Item(i) => match sim.pending_choice().and_then(|(req, _)| req.items.get(*i)) {
+            Some(ChoiceItem::ShopEntry { affordable: false, .. }) => Some(plain("merchant_room", "MERCHANT.talk.purchaseFailureGold.line1")),
+            _ => Some(if e.picked { "Already picked.".to_string() } else { "Not available.".to_string() }),
+        },
+        Thing::Bundle(_) | Thing::Button(_) => Some("Not available.".to_string()),
+        _ => None,
     }
-    let r = unplayable_reason(g, *c);
-    let key = if r.contains(Unplayable::ENERGY_COST_TOO_HIGH) {
-        "NOT_ENOUGH_ENERGY"
-    } else if r.contains(Unplayable::STAR_COST_TOO_HIGH) {
-        "NOT_ENOUGH_STARS"
-    } else if r.contains(Unplayable::NO_LIVING_ALLIES) {
-        "NO_LIVING_ALLIES"
-    } else {
-        "UNPLAYABLE"
-    };
-    Some(crate::fmt::format_plain(crate::loc::raw("combat_messages", key), &crate::fmt::Vars::new()).replace('\n', " "))
 }
 
 /// Activates the focused entry (or item `menu` of its menu).

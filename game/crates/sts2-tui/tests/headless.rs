@@ -211,23 +211,75 @@ fn run_character(ch: CharacterId, runs: u32) -> Stats {
 
 #[test]
 fn random_agent_ironclad() {
-    run_character(CharacterId::Ironclad, 3);
+    run_character(CharacterId::Ironclad, 8);
 }
 #[test]
 fn random_agent_silent() {
-    run_character(CharacterId::Silent, 3);
+    run_character(CharacterId::Silent, 8);
 }
 #[test]
 fn random_agent_defect() {
-    run_character(CharacterId::Defect, 3);
+    run_character(CharacterId::Defect, 8);
 }
 #[test]
 fn random_agent_necrobinder() {
-    run_character(CharacterId::Necrobinder, 3);
+    run_character(CharacterId::Necrobinder, 8);
 }
 #[test]
 fn random_agent_regent() {
-    run_character(CharacterId::Regent, 3);
+    run_character(CharacterId::Regent, 8);
+}
+
+/// Unusual terminal sizes (tiny, narrow, huge) must not panic anywhere, popups included.
+#[test]
+fn odd_terminal_sizes_do_not_panic() {
+    sts2::init();
+    let sizes = [(1u16, 1u16), (10, 3), (20, 6), (30, 8), (40, 10), (60, 15), (80, 12), (33, 60), (100, 20), (300, 100)];
+    let draw = |app: &App| {
+        for (w, h) in sizes {
+            let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+            term.draw(|f| render::draw(f, &app.sim, &app.ui)).unwrap();
+        }
+    };
+    let mut apps = vec![
+        App::new(Sim::new_run("ODD", CharacterId::Necrobinder, 3), "unused.save".into()),
+        sandbox(CharacterId::Defect, "ODD", None, vec![PotionId::FirePotion, PotionId::BlockPotion], SandboxCombat::Encounter(EncounterId::NibbitsNormal)),
+        sandbox(CharacterId::Necrobinder, "ODD2", None, vec![], SandboxCombat::Monsters(vec![MonsterId::BigDummy; 4])),
+    ];
+    for app in apps.iter_mut() {
+        let mut n = 0;
+        loop {
+            draw(app);
+            if n % 5 == 0 {
+                for opener in ['d', 'r', 'p', 'm', '?', 'o', 'w', 'g', 'x', 'i', 'q'] {
+                    app.ui.handle_key(&app.sim, Key::Char(opener));
+                    draw(app);
+                    app.ui.handle_key(&app.sim, Key::Enter);
+                    draw(app);
+                    for _ in 0..3 {
+                        app.ui.handle_key(&app.sim, Key::Esc);
+                    }
+                    app.ui.request = None;
+                }
+                // Target mode and menus.
+                for keys in [[Key::Char('1'), Key::Right], [Key::Char('p'), Key::Enter]] {
+                    for k in keys {
+                        if let Some(a) = app.ui.handle_key(&app.sim, k) {
+                            app.apply(a);
+                        }
+                        draw(app);
+                    }
+                    app.ui.handle_key(&app.sim, Key::Esc);
+                    app.ui.handle_key(&app.sim, Key::Esc);
+                }
+            }
+            n += 1;
+            if !app.agent_step() || n > 600 {
+                break;
+            }
+        }
+        draw(app);
+    }
 }
 
 #[test]

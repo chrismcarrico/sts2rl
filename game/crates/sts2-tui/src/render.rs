@@ -164,7 +164,7 @@ fn hint_line(ui: &UiState, width: u16) -> Line<'static> {
 
 // ------------------------------------------------------------------ map
 
-fn map_lines(sim: &Sim, ui: &UiState, area: Rect, interactive: bool) -> Vec<Line<'static>> {
+fn map_lines(sim: &Sim, ui: &UiState, area: Rect, interactive: bool, scroll: isize) -> Vec<Line<'static>> {
     let g = &sim.g;
     let Some(run) = g.run.as_deref() else { return vec![Line::from("No map.")] };
     let Some(m) = run.map.as_ref() else { return vec![Line::from("No map.")] };
@@ -237,7 +237,7 @@ fn map_lines(sim: &Sim, ui: &UiState, area: Rect, interactive: bool) -> Vec<Line
     // Keep the row of interest in view.
     let focus_row = focused.map(|c| c.row).or(current.map(|c| c.row + 1)).unwrap_or(0).min(top_row);
     let h = area.height as usize;
-    let start = scroll_for(y_of(focus_row), total, h);
+    let start = (scroll_for(y_of(focus_row), total, h) as isize + scroll).clamp(0, total.saturating_sub(h) as isize) as usize;
     grid.into_iter()
         .skip(start)
         .take(h)
@@ -281,13 +281,13 @@ fn legend_lines(sim: &Sim) -> Vec<Line<'static>> {
     out
 }
 
-fn draw_map(buf: &mut Buffer, area: Rect, sim: &Sim, ui: &UiState, interactive: bool) {
+fn draw_map(buf: &mut Buffer, area: Rect, sim: &Sim, ui: &UiState, interactive: bool, scroll: isize) {
     let side_w = if area.width >= 70 { 34 } else { 0 };
     let (main, side) = split_left(area, area.width - side_w);
     let title = if interactive && sim.g.run.as_deref().is_some_and(|r| r.visited.is_empty()) { loc::raw("map", "STARTING_ROOM_PROMPT") } else { "Map" };
     block(title, interactive).render(main, buf);
     let ia = inner(main);
-    lines(buf, ia, map_lines(sim, ui, ia, interactive));
+    lines(buf, ia, map_lines(sim, ui, ia, interactive, scroll));
     if side_w > 0 {
         let mut l = legend_lines(sim);
         if interactive {
@@ -413,6 +413,17 @@ fn player_lines(sim: &Sim, ui: &UiState, width: u16) -> Vec<Line<'static>> {
     if let Some(l) = orb_line(g) {
         out.push(prefix(l, vec![Span::raw("   ")]));
     }
+    if !g.player.relics.is_empty() {
+        let mut s = vec![Span::styled("   Relics (r) ", dim())];
+        for r in &g.player.relics {
+            let counter = view::relic_counter(g, r.uid).map(|n| format!(" {n}")).unwrap_or_default();
+            let st = if view::relic_used_up(g, r.uid) { dim() } else { Style::default().fg(Color::Yellow) };
+            s.push(Span::styled(format!("{}{counter}", text::relic_name(r.id)), st));
+            s.push(Span::styled(" · ", dim()));
+        }
+        s.pop();
+        out.push(Line::from(s));
+    }
     out
 }
 
@@ -458,7 +469,7 @@ fn hand_target(ui: &UiState) -> Option<CreatureId> {
     ui.nav.aimed(&ui.screen)
 }
 
-fn draw_hand(buf: &mut Buffer, area: Rect, sim: &Sim, ui: &UiState) {
+fn draw_hand(buf: &mut Buffer, area: Rect, sim: &Sim, ui: &UiState, boxes: bool, side_detail: bool) {
     let g = &sim.g;
     let Some((_, region)) = ui.screen.region(RegionKind::Hand) else {
         boxed(buf, area, "Hand", false, vec![Line::from(Span::styled("Your hand is empty.", dim()))]);
@@ -473,7 +484,7 @@ fn draw_hand(buf: &mut Buffer, area: Rect, sim: &Sim, ui: &UiState) {
     }
     let target = hand_target(ui);
     let card_w = (ia.width as usize / n).min(26);
-    if card_w >= 16 && ia.height >= 8 && ia.height <= 14 {
+    if boxes || (card_w >= 16 && ia.height >= 8 && ia.height <= 14) {
         // A row of card boxes.
         for (i, e) in region.entries.iter().enumerate() {
             let Thing::Card(c) = e.thing else { continue };
@@ -517,7 +528,7 @@ fn draw_hand(buf: &mut Buffer, area: Rect, sim: &Sim, ui: &UiState) {
         return;
     }
     // List mode: one line per card, the focused card's full text on the right.
-    let detail_w = if ia.width >= 60 { (ia.width / 2).min(44) } else { 0 };
+    let detail_w = if side_detail && ia.width >= 60 { (ia.width / 2).min(44) } else { 0 };
     let (list_area, detail_area) = split_left(ia, ia.width - detail_w);
     let start = scroll_for(focus.unwrap_or(0), n, list_area.height as usize);
     let mut out = Vec::new();
@@ -552,7 +563,7 @@ fn log_lines(ui: &UiState, height: usize, width: usize, scroll_back: usize) -> V
 
 /// Whether the hand is drawn as a row of card boxes (otherwise as a list).
 fn hand_boxes(width: u16, height: u16, n: usize) -> bool {
-    n > 0 && (width.saturating_sub(2) as usize / n) >= 16 && height >= 30
+    n > 0 && (width.saturating_sub(2) as usize / n) >= 13 && height >= 30
 }
 
 fn draw_combat(buf: &mut Buffer, area: Rect, sim: &Sim, ui: &UiState) {
@@ -573,7 +584,8 @@ fn draw_combat(buf: &mut Buffer, area: Rect, sim: &Sim, ui: &UiState) {
     let (bar_area, rest) = split_top(rest, 1);
     let (rest, blog) = split_bottom(rest, bottom_log_h);
     // Card boxes have a fixed height; spare rows show the focused entry in full.
-    let (focus_area, hand_area) = if boxes && rest.height >= 13 + 5 { split_bottom(rest, 13) } else { (Rect::default(), rest) };
+    let hand_h = if boxes { 13 } else { (cb.hand.len() as u16 + 2).max(6) };
+    let (focus_area, hand_area) = if rest.height >= hand_h + 5 { split_bottom(rest, hand_h) } else { (Rect::default(), rest) };
     draw_enemies(buf, enemies_area, sim, ui);
     boxed(buf, player_area, "You", region_focus(ui, RegionKind::Allies).is_some(), player);
     lines(buf, bar_area, vec![action_bar(sim, ui)]);
@@ -585,7 +597,7 @@ fn draw_combat(buf: &mut Buffer, area: Rect, sim: &Sim, ui: &UiState) {
         };
         boxed(buf, focus_area, "Focus (i)", false, content);
     }
-    draw_hand(buf, hand_area, sim, ui);
+    draw_hand(buf, hand_area, sim, ui, boxes, focus_area.height < 3);
     if side_log {
         let ia = inner(log_area);
         boxed(buf, log_area, "Log (o)", false, log_lines(ui, ia.height as usize, ia.width as usize, 0));
@@ -824,7 +836,7 @@ fn draw_popup(buf: &mut Buffer, area: Rect, sim: &Sim, ui: &UiState, popup: &Pop
         PopupKind::Map => {
             let r = centered(area, area.width.saturating_sub(4).max(20), area.height.saturating_sub(1).max(5));
             Clear.render(r, buf);
-            draw_map(buf, r, sim, ui, false);
+            draw_map(buf, r, sim, ui, false, popup.cursor as isize - (crate::ui::MAX_SCROLL / 2) as isize);
         }
         PopupKind::Detail(thing) => {
             let w = 64u16.min(area.width.saturating_sub(4)).max(20);
@@ -868,7 +880,7 @@ pub fn draw_buf(buf: &mut Buffer, area: Rect, sim: &Sim, ui: &UiState) {
     lines(buf, bottom, vec![hint_line(ui, area.width)]);
     let in_combat = sim.g.combat.as_deref().is_some_and(|c| !c.allies.is_empty());
     match ui.screen.kind {
-        ScreenKind::Map => draw_map(buf, body, sim, ui, true),
+        ScreenKind::Map => draw_map(buf, body, sim, ui, true, 0),
         ScreenKind::Combat if in_combat => {
             draw_combat(buf, body, sim, ui);
             draw_menu(buf, body, sim, ui);

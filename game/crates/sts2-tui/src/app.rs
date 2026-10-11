@@ -12,17 +12,19 @@ use crate::ui::{Key, Request, UiState};
 
 pub const USAGE: &str = "\
 sts2-tui [--seed S] [--character ironclad|silent|defect|necrobinder|regent] [--ascension N]
-         [--load FILE] [--save FILE] [--sandbox ENCOUNTER|MONSTER] [--agent random [--delay MS]]
-         [--print WxH [--steps N] [--keys \"K ...\"]]
+         [--load FILE] [--save FILE] [--agent random [--delay MS]]
+         [--sandbox ENCOUNTER|MONSTER [--deck CARDS] [--relics RELICS] [--potions POTIONS]]
+         [--print WxH [--steps N] [--keys 'K ...']]
 
   --seed S        run seed (random if omitted; shown in the top bar)
   --sandbox X     fight one encounter (e.g. NibbitsWeak) or monster (e.g. BigDummy) outside a run
+  --deck A,B+,..  sandbox deck by card name (+ for upgraded); likewise --relics and --potions
   --agent random  play automatically with uniformly random legal actions
   --delay MS      pause between agent actions (default 150)
   --load FILE     continue from a save file
   --save FILE     where S saves and L loads (default sts2-tui.save)
   --print WxH     no terminal: play --steps agent actions (default 0), press --keys, print one frame as text
-  --keys "K ..."  keys for --print: up down left right enter esc tab backtab pgup pgdn home end, or a character";
+  --keys 'K ...'  keys for --print: up down left right enter esc tab backtab pgup pgdn home end, or a character";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Options {
@@ -32,6 +34,10 @@ pub struct Options {
     pub load: Option<PathBuf>,
     pub save: PathBuf,
     pub sandbox: Option<String>,
+    /// Sandbox deck (`Bash,Strike+`), relics and potions; `None` uses the character's own.
+    pub deck: Option<String>,
+    pub relics: Option<String>,
+    pub potions: Option<String>,
     pub agent: bool,
     pub delay_ms: u64,
     pub print: Option<(u16, u16)>,
@@ -49,6 +55,9 @@ impl Default for Options {
             load: None,
             save: PathBuf::from("sts2-tui.save"),
             sandbox: None,
+            deck: None,
+            relics: None,
+            potions: None,
             agent: false,
             delay_ms: 150,
             print: None,
@@ -106,6 +115,9 @@ pub fn parse_args<I: IntoIterator<Item = String>>(args: I) -> Result<Options, St
             "--load" => o.load = Some(PathBuf::from(value("--load")?)),
             "--save" => o.save = PathBuf::from(value("--save")?),
             "--sandbox" => o.sandbox = Some(value("--sandbox")?),
+            "--deck" => o.deck = Some(value("--deck")?),
+            "--relics" => o.relics = Some(value("--relics")?),
+            "--potions" => o.potions = Some(value("--potions")?),
             "--agent" => {
                 let v = value("--agent")?;
                 if v != "random" {
@@ -156,7 +168,6 @@ pub fn random_seed() -> String {
 }
 
 fn sandbox_combat(name: &str) -> Result<SandboxCombat, String> {
-    let norm = |s: &str| s.replace(['_', '-', ' '], "").to_lowercase();
     let want = norm(name);
     if let Some(e) = EncounterId::ALL.iter().copied().find(|e| norm(e.name()) == want) {
         return Ok(SandboxCombat::Encounter(e));
@@ -165,6 +176,23 @@ fn sandbox_combat(name: &str) -> Result<SandboxCombat, String> {
         return Ok(SandboxCombat::Monsters(vec![m]));
     }
     Err(format!("unknown encounter or monster '{name}' (e.g. NibbitsWeak, BigDummy)"))
+}
+
+fn norm(s: &str) -> String {
+    s.replace(['_', '-', ' ', '\''], "").to_lowercase()
+}
+
+/// Looks `name` up among `all` by class name or English title, ignoring case and punctuation.
+fn find_by_name<T: Copy>(all: &[T], name: &str, what: &str, names: impl Fn(T) -> [&'static str; 2]) -> Result<T, String> {
+    let want = norm(name);
+    all.iter().copied().find(|x| names(*x).iter().any(|n| norm(n) == want)).ok_or_else(|| format!("unknown {what} '{name}'"))
+}
+
+fn parse_list<T>(list: &Option<String>, f: impl Fn(&str) -> Result<T, String>) -> Result<Option<Vec<T>>, String> {
+    match list {
+        None => Ok(None),
+        Some(s) => s.split(',').map(|t| t.trim()).filter(|t| !t.is_empty()).map(&f).collect::<Result<Vec<T>, String>>().map(Some),
+    }
 }
 
 /// Builds the simulator the options describe.
@@ -179,6 +207,15 @@ pub fn new_sim(o: &Options) -> Result<Sim, String> {
             let combat = sandbox_combat(name)?;
             let mut spec = SandboxSpec::new(&seed, o.character);
             spec.ascension = o.ascension;
+            spec.deck = parse_list(&o.deck, |t| {
+                let (name, up) = match t.strip_suffix('+') {
+                    Some(n) => (n, 1),
+                    None => (t, 0),
+                };
+                find_by_name(&CardId::ALL, name, "card", |c| [c.name(), c.title()]).map(|c| (c, up.min(c.def().max_upgrade)))
+            })?;
+            spec.relics = parse_list(&o.relics, |t| find_by_name(&RelicId::ALL, t, "relic", |r| [r.name(), r.title()]))?;
+            spec.potions = parse_list(&o.potions, |t| find_by_name(&PotionId::ALL, t, "potion", |p| [p.name(), p.title()]))?.unwrap_or_default();
             let mut sim = Sim::sandbox(&spec);
             sim.start_combat(combat);
             Ok(sim)

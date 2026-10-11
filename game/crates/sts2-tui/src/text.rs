@@ -545,10 +545,14 @@ pub fn rest_option(g: &Game, o: RestOption) -> (String, Vec<Seg>) {
     let (slug, vars) = match o {
         RestOption::Heal => ("HEAL", Vars::new().int("Heal", sts2::core::run::rest::heal_amount(g).trunc_i32() as i64).text("ExtraText", "")),
         RestOption::Smith { count } => ("SMITH", Vars::new().int("Count", count as i64)),
-        RestOption::Lift => ("LIFT", Vars::new()),
+        RestOption::Lift => {
+            // `3 - Girya.TimesLifted` (the relic's counter).
+            let lifted = g.get_relic(RelicId::Girya).and_then(|r| view::relic_counter(g, r)).unwrap_or(0);
+            ("LIFT", Vars::new().int("LiftsLeft", (3 - lifted).max(0) as i64))
+        }
         RestOption::Dig => ("DIG", Vars::new()),
         RestOption::Cook => ("COOK", Vars::new().int("Cards", 2).int("MaxHp", 9)),
-        RestOption::Kindle => ("KINDLE", Vars::new().text("RelicName", relic_name(RelicId::PumpkinCandle))),
+        RestOption::Kindle => ("KINDLE", Vars::new().int("RekindleAmount", 5).text("RelicName", relic_name(RelicId::PumpkinCandle))),
         RestOption::Clone => ("CLONE", Vars::new().text("EnchantmentName", enchantment_name(EnchantmentId::Clone))),
         RestOption::Hatch => ("HATCH", Vars::new()),
     };
@@ -602,7 +606,10 @@ pub fn choice_title(g: &Game, req: &ChoiceRequest) -> String {
         SelectKind::Event => g.run.as_deref().and_then(|r| r.event.as_ref()).map(|e| event_title(e.id)).unwrap_or_else(|| "Event".into()),
         SelectKind::DiscardPotion => "Potion slots are full: discard a potion".to_string(),
         SelectKind::Options => "Choose".to_string(),
-        _ => fmt::plain_text(&choice_prompt(g, req)),
+        SelectKind::Hand | SelectKind::HandForDiscard | SelectKind::HandForUpgrade => pile_name(PileType::Hand).to_string(),
+        SelectKind::CombatPile => pile_name(req.pile).to_string(),
+        SelectKind::DeckForUpgrade | SelectKind::DeckForTransformation | SelectKind::DeckForEnchantment | SelectKind::DeckForRemoval | SelectKind::DeckGeneric => pile_name(PileType::Deck).to_string(),
+        SelectKind::SimpleGrid | SelectKind::SimpleGridForRewards => "Cards".to_string(),
     }
 }
 
