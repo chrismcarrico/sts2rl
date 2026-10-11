@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MiniatureTent` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/MiniatureTent.cs`
 //
 // Hooks overridden in C#: ShouldDisableRemainingRestSiteOptions
@@ -24,10 +24,10 @@ use sts2_core::prelude::*;
 
 pub struct MiniatureTent;
 
-impl Hooks<RelicRef> for MiniatureTent {}
-
-impl RelicBehavior for MiniatureTent {
-    fn ported(&self) -> bool {
+hooks! { impl Hooks<RelicRef> for MiniatureTent {
+    fn should_disable_remaining_rest_site_options(&self, _g: &Game, _me: RelicRef) -> bool {
         false
     }
-}
+}}
+
+impl RelicBehavior for MiniatureTent {}

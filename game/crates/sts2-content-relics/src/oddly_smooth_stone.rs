@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `OddlySmoothStone` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/OddlySmoothStone.cs`
 //
 // Hooks overridden in C#: AfterRoomEntered
@@ -23,12 +23,14 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_relics_run as helpers;
+
 pub struct OddlySmoothStone;
 
-impl Hooks<RelicRef> for OddlySmoothStone {}
-
-impl RelicBehavior for OddlySmoothStone {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for OddlySmoothStone {
+    fn after_room_entered(&self, cx: &mut Cx, _me: RelicRef, room: &RoomInfo) -> R {
+        helpers::apply_power_on_combat_room(cx, room, RelicId::OddlySmoothStone, PowerId::DexterityPower, Var::DexterityPower)
     }
-}
+}}
+
+impl RelicBehavior for OddlySmoothStone {}

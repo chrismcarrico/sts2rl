@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Permafrost` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Permafrost.cs`
 //
 // Hooks overridden in C#: AfterRoomEntered, AfterCardPlayed
@@ -47,10 +47,25 @@ use sts2_core::prelude::*;
 
 pub struct Permafrost;
 
-impl Hooks<RelicRef> for Permafrost {}
+/// `_activatedThisCombat`
+const ACTIVATED_THIS_COMBAT: usize = 0;
 
-impl RelicBehavior for Permafrost {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for Permafrost {
+    fn after_room_entered(&self, cx: &mut Cx, me: RelicRef, room: &RoomInfo) -> R {
+        if !room.is_combat {
+            return Ok(());
+        }
+        cx.relic_mut(me).unwrap().state[ACTIVATED_THIS_COMBAT] = 0;
+        Ok(())
     }
-}
+    fn after_card_played(&self, cx: &mut Cx, me: RelicRef, play: &CardPlay) -> R {
+        if hook::in_progress(cx.g) && cx.card(play.card).ty() == CardType::Power && cx.relic(me).unwrap().state[ACTIVATED_THIS_COMBAT] == 0 {
+            let def = RelicId::Permafrost.def().vars.iter().find(|v| v.key == Var::Block).expect("Block var");
+            CreatureCmd::gain_block(cx, cx.player_creature(), def.base, def.props, None)?;
+            cx.relic_mut(me).unwrap().state[ACTIVATED_THIS_COMBAT] = 1;
+        }
+        Ok(())
+    }
+}}
+
+impl RelicBehavior for Permafrost {}

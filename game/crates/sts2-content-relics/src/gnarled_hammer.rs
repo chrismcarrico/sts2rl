@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `GnarledHammer` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/GnarledHammer.cs`
 //
 // Other overrides: Rarity, HasUponPickupEffect, AfterObtained
@@ -39,7 +39,14 @@ pub struct GnarledHammer;
 impl Hooks<RelicRef> for GnarledHammer {}
 
 impl RelicBehavior for GnarledHammer {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        // `Cancelable = false, RequireManualConfirmation = true`
+        let prefs = Prefs::range(Prompt::Enchant, 0, cx.relic_var(RelicId::GnarledHammer, Var::Cards).trunc_i32()).with_manual_confirmation();
+        let amount = Dec::from_i32(cx.relic_var(RelicId::GnarledHammer, Var::SharpAmount).trunc_i32());
+        let sel = CardSelectCmd::from_deck_for_enchantment(cx, EnchantmentId::Sharp, None, prefs)?;
+        for item in sel {
+            CardCmd::enchant(cx.g, EnchantmentId::Sharp, item, amount);
+        }
+        Ok(())
     }
 }

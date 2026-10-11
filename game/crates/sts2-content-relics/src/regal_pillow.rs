@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `RegalPillow` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/RegalPillow.cs`
 //
 // Hooks overridden in C#: ModifyRestSiteHealAmount, AfterRestSiteHeal, ModifyExtraRestSiteHealText, AfterRoomEntered
@@ -55,10 +55,18 @@ use sts2_core::prelude::*;
 
 pub struct RegalPillow;
 
-impl Hooks<RelicRef> for RegalPillow {}
-
-impl RelicBehavior for RegalPillow {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for RegalPillow {
+    fn modify_rest_site_heal_amount(&self, g: &Game, _me: RelicRef, creature: CreatureId, amount: Dec) -> Dec {
+        // `creature.Player != Owner && creature.PetOwner != Owner`
+        let is_pet = g.combat.as_deref().is_some_and(|c| c.pets.contains(&creature));
+        if !g.creature(creature).is_player && !is_pet {
+            return amount;
+        }
+        amount + g.relic_var(RelicId::RegalPillow, Var::Heal)
     }
-}
+    // DROPPED(AfterRestSiteHeal): Flash / Status only.
+    // DROPPED(ModifyExtraRestSiteHealText): rest-site button text.
+    // DROPPED(AfterRoomEntered): Status only.
+}}
+
+impl RelicBehavior for RegalPillow {}

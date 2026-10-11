@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PunchDagger` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/PunchDagger.cs`
 //
 // Other overrides: Rarity, HasUponPickupEffect, AfterObtained
@@ -31,7 +31,13 @@ pub struct PunchDagger;
 impl Hooks<RelicRef> for PunchDagger {}
 
 impl RelicBehavior for PunchDagger {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let prefs = Prefs::enchant(1);
+        let amount = Dec::from_i32(cx.relic_var(RelicId::PunchDagger, Var::Momentum).trunc_i32());
+        let sel = CardSelectCmd::from_deck_for_enchantment(cx, EnchantmentId::Momentum, None, prefs)?;
+        for item in sel {
+            CardCmd::enchant(cx.g, EnchantmentId::Momentum, item, amount);
+        }
+        Ok(())
     }
 }

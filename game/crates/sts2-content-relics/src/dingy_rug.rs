@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DingyRug` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/DingyRug.cs`
 //
 // Hooks overridden in C#: ModifyCardRewardCreationOptions
@@ -39,10 +39,26 @@ use sts2_core::prelude::*;
 
 pub struct DingyRug;
 
-impl Hooks<RelicRef> for DingyRug {}
-
-impl RelicBehavior for DingyRug {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for DingyRug {
+    fn modify_card_reward_creation_options(&self, _cx: &mut Cx, _me: RelicRef, options: &mut CardCreationOptions) -> R {
+        if options.flags.contains(CardCreationFlags::NO_CARD_POOL_MODIFICATIONS) {
+            return Ok(());
+        }
+        if !options.flags.contains(CardCreationFlags::IS_CARD_REWARD) {
+            return Ok(());
+        }
+        if options.card_pools.contains(&CardPoolId::ColorlessCardPool) {
+            return Ok(());
+        }
+        if options.custom_pool.is_some() {
+            return Ok(());
+        }
+        let mut pools = options.card_pools.clone();
+        pools.push(CardPoolId::ColorlessCardPool);
+        let filter = options.filter;
+        *options = options.clone().with_card_pools(pools, filter);
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for DingyRug {}

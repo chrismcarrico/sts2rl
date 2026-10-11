@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `JuzuBracelet` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/JuzuBracelet.cs`
 //
 // Hooks overridden in C#: ModifyUnknownMapPointRoomTypes
@@ -28,12 +28,20 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_relics_run as helpers;
+
 pub struct JuzuBracelet;
 
-impl Hooks<RelicRef> for JuzuBracelet {}
+hooks! { impl Hooks<RelicRef> for JuzuBracelet {
+    fn modify_unknown_map_point_room_types(&self, _g: &Game, _me: RelicRef, types: Vec<RoomType>) -> Vec<RoomType> {
+        let mut types = types;
+        types.retain(|t| *t != RoomType::Monster);
+        types
+    }
+}}
 
 impl RelicBehavior for JuzuBracelet {
-    fn ported(&self) -> bool {
-        false
+    fn is_allowed(&self, g: &Game) -> bool {
+        helpers::is_before_act3_treasure_chest(g)
     }
 }

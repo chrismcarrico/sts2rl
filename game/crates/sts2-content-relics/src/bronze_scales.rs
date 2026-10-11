@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BronzeScales` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/BronzeScales.cs`
 //
 // Hooks overridden in C#: AfterRoomEntered
@@ -23,12 +23,14 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_relics_run as helpers;
+
 pub struct BronzeScales;
 
-impl Hooks<RelicRef> for BronzeScales {}
-
-impl RelicBehavior for BronzeScales {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for BronzeScales {
+    fn after_room_entered(&self, cx: &mut Cx, _me: RelicRef, room: &RoomInfo) -> R {
+        helpers::apply_power_on_combat_room(cx, room, RelicId::BronzeScales, PowerId::ThornsPower, Var::ThornsPower)
     }
-}
+}}
+
+impl RelicBehavior for BronzeScales {}

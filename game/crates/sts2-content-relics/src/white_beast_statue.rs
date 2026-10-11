@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `WhiteBeastStatue` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/WhiteBeastStatue.cs`
 //
 // Hooks overridden in C#: ShouldForcePotionReward
@@ -29,12 +29,18 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_relics_run as helpers;
+
 pub struct WhiteBeastStatue;
 
-impl Hooks<RelicRef> for WhiteBeastStatue {}
+hooks! { impl Hooks<RelicRef> for WhiteBeastStatue {
+    fn should_force_potion_reward(&self, _g: &Game, _me: RelicRef, room_type: RoomType) -> bool {
+        helpers::is_combat_room(room_type)
+    }
+}}
 
 impl RelicBehavior for WhiteBeastStatue {
-    fn ported(&self) -> bool {
-        false
+    fn is_allowed(&self, g: &Game) -> bool {
+        helpers::is_before_act3_treasure_chest(g)
     }
 }

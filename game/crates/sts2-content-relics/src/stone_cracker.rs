@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `StoneCracker` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/StoneCracker.cs`
 //
 // Hooks overridden in C#: AfterRoomEntered
@@ -29,10 +29,16 @@ use sts2_core::prelude::*;
 
 pub struct StoneCracker;
 
-impl Hooks<RelicRef> for StoneCracker {}
-
-impl RelicBehavior for StoneCracker {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for StoneCracker {
+    fn after_room_entered(&self, cx: &mut Cx, _me: RelicRef, room: &RoomInfo) -> R {
+        if room.is_combat {
+            let mut cards: Vec<CardUid> = cx.combat().draw.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
+            CardPileCmd::stable_shuffle_cards(cx.g, &mut cards, Stream::CombatCardSelection);
+            cards.truncate(cx.relic_var(RelicId::StoneCracker, Var::Cards).trunc_i32().max(0) as usize);
+            CardCmd::upgrade_many(cx.g, &cards);
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for StoneCracker {}

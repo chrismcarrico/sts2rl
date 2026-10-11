@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PotionBelt` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/PotionBelt.cs`
 //
 // Other overrides: Rarity, HasUponPickupEffect, AfterObtained
@@ -24,7 +24,9 @@ pub struct PotionBelt;
 impl Hooks<RelicRef> for PotionBelt {}
 
 impl RelicBehavior for PotionBelt {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let n = cx.relic_var(RelicId::PotionBelt, Var::PotionSlots).trunc_i32();
+        PlayerCmd::gain_max_potion_count(cx.g, n);
+        Ok(())
     }
 }

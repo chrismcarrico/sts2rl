@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MembershipCard` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/MembershipCard.cs`
 //
 // Hooks overridden in C#: ModifyMerchantPrice
@@ -29,10 +29,10 @@ use sts2_core::prelude::*;
 
 pub struct MembershipCard;
 
-impl Hooks<RelicRef> for MembershipCard {}
-
-impl RelicBehavior for MembershipCard {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for MembershipCard {
+    fn modify_merchant_price(&self, g: &Game, _me: RelicRef, _entry: &ShopEntryInfo, cost: Dec) -> Dec {
+        cost * (g.relic_var(RelicId::MembershipCard, Var::Discount) / dec!(100))
     }
-}
+}}
+
+impl RelicBehavior for MembershipCard {}

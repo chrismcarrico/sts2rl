@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `WarPaint` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/WarPaint.cs`
 //
 // Other overrides: Rarity, HasUponPickupEffect, AfterObtained
@@ -29,7 +29,13 @@ pub struct WarPaint;
 impl Hooks<RelicRef> for WarPaint {}
 
 impl RelicBehavior for WarPaint {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let mut list: Vec<CardUid> = cx.player.deck.iter().copied().filter(|c| cx.card(*c).ty() == CardType::Skill && cx.card(*c).is_upgradable()).collect();
+        CardPileCmd::stable_shuffle_cards(cx.g, &mut list, Stream::Niche);
+        list.truncate(cx.relic_var(RelicId::WarPaint, Var::Cards).trunc_i32().max(0) as usize);
+        for item in list {
+            CardCmd::upgrade(cx.g, item);
+        }
+        Ok(())
     }
 }

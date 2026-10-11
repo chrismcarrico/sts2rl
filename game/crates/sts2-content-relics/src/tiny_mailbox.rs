@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TinyMailbox` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/TinyMailbox.cs`
 //
 // Hooks overridden in C#: TryModifyRestSiteHealRewards, ModifyExtraRestSiteHealText
@@ -42,10 +42,14 @@ use sts2_core::prelude::*;
 
 pub struct TinyMailbox;
 
-impl Hooks<RelicRef> for TinyMailbox {}
-
-impl RelicBehavior for TinyMailbox {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for TinyMailbox {
+    fn try_modify_rest_site_heal_rewards(&self, _cx: &mut Cx, _me: RelicRef, rewards: &mut Vec<Reward>, _is_mimicked: bool, modified: &mut bool) -> R {
+        rewards.push(Reward::random_potion());
+        rewards.push(Reward::random_potion());
+        *modified = true;
+        Ok(())
     }
-}
+    // DROPPED(ModifyExtraRestSiteHealText): rest-site button text.
+}}
+
+impl RelicBehavior for TinyMailbox {}

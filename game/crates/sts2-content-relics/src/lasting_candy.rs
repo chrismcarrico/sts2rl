@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `LastingCandy` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/LastingCandy.cs`
 //
 // Hooks overridden in C#: TryModifyCardRewardOptions, AfterCombatEnd
@@ -137,12 +137,68 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_relics_run as helpers;
+
 pub struct LastingCandy;
 
-impl Hooks<RelicRef> for LastingCandy {}
+/// `CombatsSeen` (`[SavedProperty]`)
+pub const COMBATS_SEEN: usize = 0;
+// DROPPED: _isActivating / DoActivateVisuals: only drives the counter animation.
+
+/// `IsInTriggeringCombat`
+fn is_in_triggering_combat(g: &Game, me: RelicRef) -> bool {
+    let n = g.relic(me).map_or(0, |r| r.state[COMBATS_SEEN]);
+    n > 0 && n % 2 == 0
+}
+
+hooks! { impl Hooks<RelicRef> for LastingCandy {
+    fn try_modify_card_reward_options(&self, cx: &mut Cx, me: RelicRef, cards: &mut Vec<CardUid>, options: &CardCreationOptions, modified: &mut bool) -> R {
+        if options.source != CardCreationSource::Encounter {
+            return Ok(());
+        }
+        if !is_in_triggering_combat(cx.g, me) {
+            return Ok(());
+        }
+        // `o.originalCard.Id`: the engine's list holds the (possibly modified) cards; a modification
+        // never changes a card's id before this non-late hook runs.
+        let offered: Vec<CardId> = cards.iter().map(|c| cx.card(*c).id).collect();
+        // LAZY: the C# passes this un-materialised query as the custom pool; it is evaluated inside the
+        // nested `CreateForReward`, before `options`/`cards` change, so evaluating it here is equivalent.
+        // NOTE(core relics-run#2): in C# `creationOptions` is the object `Hook.ModifyCardRewardCreationOptions`
+        // already mutated (Dingy Rug's `WithCardPools`), so with Dingy Rug the candidates include colorless
+        // Powers; the engine hands this hook the unmodified options.
+        let possible = options.possible_cards();
+        let mut enumerable: Vec<CardId> = possible.iter().copied().filter(|c| c.def().ty == CardType::Power && !offered.contains(c)).collect();
+        if enumerable.is_empty() {
+            enumerable = possible.iter().copied().filter(|c| c.def().ty == CardType::Power).collect();
+        }
+        if enumerable.is_empty() {
+            return Ok(());
+        }
+        // The C# constructor throws (`AssertUniformOddsIfSingleRarityPool`) if every candidate has the
+        // same rarity; no character pool has single-rarity Powers, so that cannot happen here.
+        let options2 = CardCreationOptions::custom(enumerable, CardCreationSource::Other, options.rarity_odds)
+            .with_flags(CardCreationFlags::NO_MODIFY_HOOKS | CardCreationFlags::NO_CARD_POOL_MODIFICATIONS);
+        let created = rewards::create_for_reward(cx, 1, &options2)?;
+        if let Some(&card_model) = created.first() {
+            cards.push(card_model);
+            *modified = true;
+        }
+        Ok(())
+    }
+    fn after_combat_end(&self, cx: &mut Cx, me: RelicRef, _room: &RoomInfo) -> R {
+        cx.relic_mut(me).unwrap().state[COMBATS_SEEN] += 1;
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for LastingCandy {
-    fn ported(&self) -> bool {
-        false
+    fn is_allowed(&self, g: &Game) -> bool {
+        // The `Ironclad with UnlockState.NumberOfRuns == 0` exclusion never applies: the engine
+        // plays with everything unlocked.
+        helpers::is_before_act3_treasure_chest(g)
+    }
+    fn display_amount(&self, g: &Game, me: RelicRef) -> Option<i32> {
+        g.relic(me).map(|r| r.state[COMBATS_SEEN] % 2)
     }
 }

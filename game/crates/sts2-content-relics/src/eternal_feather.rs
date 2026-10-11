@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `EternalFeather` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/EternalFeather.cs`
 //
 // Hooks overridden in C#: AfterRoomEntered
@@ -34,10 +34,15 @@ use sts2_core::prelude::*;
 
 pub struct EternalFeather;
 
-impl Hooks<RelicRef> for EternalFeather {}
-
-impl RelicBehavior for EternalFeather {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for EternalFeather {
+    fn after_room_entered(&self, cx: &mut Cx, _me: RelicRef, room: &RoomInfo) -> R {
+        if room.room_type == RoomType::RestSite {
+            let num = cx.player.deck.len() as i32 / cx.relic_var(RelicId::EternalFeather, Var::Cards).trunc_i32();
+            let heal_amount = cx.relic_var(RelicId::EternalFeather, Var::Heal) * Dec::from_i32(num);
+            CreatureCmd::heal(cx, cx.player_creature(), heal_amount)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for EternalFeather {}

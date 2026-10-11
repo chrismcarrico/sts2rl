@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ReptileTrinket` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/ReptileTrinket.cs`
 //
 // Hooks overridden in C#: AfterPotionUsed
@@ -25,10 +25,14 @@ use sts2_core::prelude::*;
 
 pub struct ReptileTrinket;
 
-impl Hooks<RelicRef> for ReptileTrinket {}
-
-impl RelicBehavior for ReptileTrinket {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for ReptileTrinket {
+    fn after_potion_used(&self, cx: &mut Cx, _me: RelicRef, _potion: PotionRef, _potion_id: PotionId, _target: Option<CreatureId>) -> R {
+        if hook::in_progress(cx.g) {
+            let amount = cx.relic_var(RelicId::ReptileTrinket, Var::StrengthPower);
+            PowerCmd::apply(cx, PowerId::ReptileTrinketPower, cx.player_creature(), amount, Some(cx.player_creature()), None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for ReptileTrinket {}

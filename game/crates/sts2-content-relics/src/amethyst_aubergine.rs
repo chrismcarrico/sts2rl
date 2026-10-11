@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `AmethystAubergine` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/AmethystAubergine.cs`
 //
 // Hooks overridden in C#: TryModifyRewards, AfterModifyingRewards
@@ -45,12 +45,29 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_relics_run as helpers;
+
 pub struct AmethystAubergine;
 
-impl Hooks<RelicRef> for AmethystAubergine {}
+hooks! { impl Hooks<RelicRef> for AmethystAubergine {
+    fn try_modify_rewards(&self, cx: &mut Cx, _me: RelicRef, rewards: &mut Vec<Reward>, room: Option<&RoomInfo>, modified: &mut bool) -> R {
+        let Some(room) = room else { return Ok(()) };
+        if !helpers::is_combat_room(room.room_type) {
+            return Ok(());
+        }
+        if room.room_type == RoomType::Boss && cx.act_index >= cx.run().acts.len() as i32 - 1 {
+            return Ok(());
+        }
+        let gold = cx.relic_var(RelicId::AmethystAubergine, Var::Gold).trunc_i32();
+        rewards.push(Reward::gold(gold));
+        *modified = true;
+        Ok(())
+    }
+    // DROPPED(AfterModifyingRewards): Flash only.
+}}
 
 impl RelicBehavior for AmethystAubergine {
-    fn ported(&self) -> bool {
-        false
+    fn is_allowed(&self, g: &Game) -> bool {
+        helpers::is_before_act3_treasure_chest(g)
     }
 }
