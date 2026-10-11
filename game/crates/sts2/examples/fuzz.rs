@@ -1,0 +1,65 @@
+//! Random-agent fuzzer: `cargo run --release -p sts2 --example fuzz -- [runs] [first-seed]`.
+//!
+//! Plays whole runs with uniformly random legal actions for every character and ascension,
+//! checking state invariants after each step and that clone/save copies stay in lockstep.
+
+use sts2::core::api::{Action, Context, Sim};
+use sts2::core::dotnet::Rng;
+use sts2::core::gen::CharacterId;
+use sts2::core::invariants;
+
+const CHARS: [CharacterId; 5] = [CharacterId::Ironclad, CharacterId::Silent, CharacterId::Defect, CharacterId::Necrobinder, CharacterId::Regent];
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let runs: u64 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(1000);
+    let first: u64 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(0);
+    sts2::init();
+    let start = std::time::Instant::now();
+    let (mut steps, mut wins, mut floors) = (0u64, 0u64, 0u64);
+    for i in first..first + runs {
+        let seed = format!("FUZZ{i}");
+        let ch = CHARS[(i % 5) as usize];
+        let asc = ((i / 5) % 11) as u8;
+        let mut sim = Sim::new_run(&seed, ch, asc);
+        sim.log_enabled = false;
+        // Every 16th run also drives a shadow copy through clone and save/load.
+        let mut shadow = (i % 16 == 0).then(|| sim.clone());
+        let mut rng = Rng::new(i as u32 ^ 0x5eed);
+        let mut n = 0u64;
+        loop {
+            if let Err(e) = invariants::check(&mut sim) {
+                panic!("invariant violated: {e}\n  seed={seed} character={ch:?} ascension={asc} step={n} context={:?}", sim.context());
+            }
+            if matches!(sim.context(), Context::RunOver { .. }) {
+                break;
+            }
+            let legal: Vec<Action> = sim.legal_actions().to_vec();
+            let a = legal[rng.next_int(legal.len() as i32) as usize];
+            sim.step(a);
+            if let Some(sh) = shadow.as_mut() {
+                if n % 7 == 0 {
+                    *sh = Sim::from_bytes(&sh.to_bytes()).expect("load");
+                } else if n % 3 == 0 {
+                    *sh = sh.clone();
+                }
+                sh.step(a);
+                assert_eq!(sh.state_hash(), sim.state_hash(), "shadow diverged: seed={seed} step={n} action={a:?}");
+            }
+            n += 1;
+            assert!(n < 500_000, "run does not terminate: seed={seed} context={:?}", sim.context());
+        }
+        steps += n;
+        floors += sim.g.total_floor as u64;
+        if sim.context() == (Context::RunOver { victory: true }) {
+            wins += 1;
+        }
+    }
+    let secs = start.elapsed().as_secs_f64();
+    println!(
+        "{runs} runs, {steps} steps, {wins} wins, avg floor {:.1}, {:.0} runs/s, {:.2} us/step",
+        floors as f64 / runs as f64,
+        runs as f64 / secs,
+        secs * 1e6 / steps.max(1) as f64
+    );
+}

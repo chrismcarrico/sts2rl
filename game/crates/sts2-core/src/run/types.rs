@@ -147,6 +147,8 @@ pub enum CardRewardAlt {
 pub enum Phase {
     /// Before the run has started.
     NotStarted,
+    /// Act 1 is set up; its first room is entered by the next root.
+    ActStart,
     /// Choosing the next map point.
     Map,
     /// In a combat.

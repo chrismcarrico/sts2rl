@@ -63,6 +63,8 @@ pub enum Root {
     Travel(crate::map::MapCoord),
     /// Enter an event room directly (tests and tools).
     DebugEvent(EventId),
+    /// Enters the first room of the run (continues `StartRun`).
+    ActStartRoom,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
@@ -489,6 +491,7 @@ impl Sim {
             Root::StartRun => run::start_run(cx),
             Root::Travel(c) => run::enter_map_coord(cx, *c),
             Root::DebugEvent(id) => run::debug_enter_event(cx, *id),
+            Root::ActStartRoom => run::enter_act_start_room(cx),
         }
     }
 
@@ -502,11 +505,21 @@ impl Sim {
         let delivered = x.log.len();
         self.log.append(&mut x.log);
         match r {
-            Ok(()) => self.scratch = Some(base),
+            Ok(()) => {
+                self.scratch = Some(base);
+                self.continue_if_needed();
+            }
             Err(Interrupt::Suspend) => {
                 let request = x.request.take().expect("suspended without a request");
                 self.pending = Some(Box::new(Pending { base: *base, root, answers: Vec::new(), request, partial: Vec::new(), delivered }));
             }
+        }
+    }
+
+    /// Some roots end by scheduling a follow-up root (a commit point that replays never cross).
+    fn continue_if_needed(&mut self) {
+        if self.g.run.as_deref().is_some_and(|r| r.phase == run::types::Phase::ActStart) {
+            self.run_root(Root::ActStartRoom);
         }
     }
 
@@ -521,7 +534,7 @@ impl Sim {
         p.delivered += x.log.len();
         self.log.append(&mut x.log);
         match r {
-            Ok(()) => {}
+            Ok(()) => self.continue_if_needed(),
             Err(Interrupt::Suspend) => {
                 p.request = x.request.take().expect("suspended without a request");
                 p.answers = std::mem::take(&mut x.answers);

@@ -3,7 +3,6 @@
 //! `MapPoint` has reference identity in C#, and its `HashSet<MapPoint>` parent/child sets are
 //! iterated after removals, so sets here are [`SlotSet`]s (which reproduce .NET's slot order).
 
-use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
@@ -489,23 +488,7 @@ fn prune_duplicate_segments(m: &mut ActMap, rng: &mut Rng) {
     }
 }
 
-fn find_all_paths(m: &ActMap, current: PointId) -> Vec<Vec<PointId>> {
-    let mut list = Vec::new();
-    if m.p(current).ty == MapPointType::Boss {
-        list.push(vec![current]);
-        return list;
-    }
-    for &child in m.p(current).children.iter() {
-        for sub in find_all_paths(m, child) {
-            let mut path = Vec::with_capacity(sub.len() + 1);
-            path.push(current);
-            path.extend(sub);
-            list.push(path);
-        }
-    }
-    list
-}
-
+/// `GenerateSegmentKey`
 fn segment_key(m: &ActMap, segment: &[PointId]) -> String {
     let first = m.p(segment[0]).coord;
     let last = m.p(segment[segment.len() - 1]).coord;
@@ -515,51 +498,132 @@ fn segment_key(m: &ActMap, segment: &[PointId]) -> String {
     s
 }
 
-fn overlapping_segment(a: &[PointId], b: &[PointId]) -> bool {
-    if a.len() < 3 || b.len() < 3 {
-        return false;
+/// The same information as [`segment_key`] in a compact form: equal exactly when the strings are.
+fn write_compact_key(m: &ActMap, segment: &[PointId], out: &mut Vec<u8>) {
+    let first = m.p(segment[0]).coord;
+    let last = m.p(segment[segment.len() - 1]).coord;
+    if first.row == 0 {
+        out.extend_from_slice(&[0, 0xff, last.col as u8, last.row as u8]);
+    } else {
+        out.extend_from_slice(&[first.row as u8, first.col as u8, last.col as u8, last.row as u8]);
     }
-    for i in 1..=a.len() - 2 {
-        if a[i] == b[i] {
-            return true;
+    out.extend(segment.iter().map(|p| m.p(*p).ty as u8));
+}
+
+/// A small multiplicative hasher: the maps below are only probed, never iterated in hash order.
+#[derive(Default)]
+struct FastHasher(u64);
+impl std::hash::Hasher for FastHasher {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+    fn write(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.0 = (self.0.rotate_left(5) ^ b as u64).wrapping_mul(0x517c_c1b7_2722_0a95);
         }
     }
-    false
+    fn write_u16(&mut self, v: u16) {
+        self.0 = (self.0.rotate_left(5) ^ v as u64).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+    fn write_usize(&mut self, v: usize) {
+        self.0 = (self.0.rotate_left(5) ^ v as u64).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+}
+type FastBuild = std::hash::BuildHasherDefault<FastHasher>;
+
+/// The segments accepted under one key, with their interior (index, node) pairs for the overlap test.
+#[derive(Default)]
+struct SegmentGroup {
+    list: Vec<Vec<PointId>>,
+    interior: Vec<(u16, PointId)>,
+}
+
+#[derive(Default)]
+struct SegmentTable {
+    index: std::collections::HashMap<Box<[u8]>, usize, FastBuild>,
+    groups: Vec<SegmentGroup>,
+    key: Vec<u8>,
 }
 
 /// `FindMatchingSegments`: groups of same-keyed, non-overlapping segments (key order is ordinal).
+///
+/// The C# walks every root-to-boss path and offers each of its segments to a dictionary; a
+/// segment is kept unless it overlaps one already kept under its key. Paths are visited here in
+/// the same depth-first order. A segment (an exact node sequence) offered a second time is always
+/// rejected, because it overlaps its first occurrence or whatever rejected that one, so for each
+/// path only the segments ending beyond the prefix shared with the previous path are offered.
 fn find_matching_segments(m: &ActMap) -> Vec<Vec<Vec<PointId>>> {
-    let paths = find_all_paths(m, m.start);
-    let mut segments: BTreeMap<String, Vec<Vec<PointId>>> = BTreeMap::new();
-    for path in &paths {
-        // AddSegmentsToDictionary
-        for i in 0..path.len().saturating_sub(1) {
-            let sp = m.p(path[i]);
-            // IsValidSegmentStartMapPoint
-            if !(sp.children.len() > 1 || sp.coord.row == 0) {
-                continue;
+    let mut table = SegmentTable::default();
+    // Depth-first walk with an explicit stack of (node, next child index).
+    let mut path: Vec<PointId> = vec![m.start];
+    let mut next_child: Vec<usize> = vec![0];
+    // Index of the first node of `path` that was not part of the previously completed path.
+    let mut fresh_from = 0usize;
+    while let Some(&cur) = path.last() {
+        let depth = path.len() - 1;
+        if m.p(cur).ty == MapPointType::Boss {
+            offer_path_segments(m, &path, fresh_from, &mut table);
+            path.pop();
+            next_child.pop();
+            fresh_from = path.len();
+            continue;
+        }
+        let k = next_child[depth];
+        match m.p(cur).children.iter().nth(k).copied() {
+            Some(child) => {
+                next_child[depth] = k + 1;
+                path.push(child);
+                next_child.push(0);
             }
-            for j in 2..path.len() - i {
-                let end = path[i + j];
-                // IsValidSegmentEndMapPoint
-                if m.p(end).parents.len() >= 2 {
-                    let seg: Vec<PointId> = path[i..=i + j].to_vec();
-                    let key = segment_key(m, &seg);
-                    match segments.get_mut(&key) {
-                        None => {
-                            segments.insert(key, vec![seg]);
-                        }
-                        Some(list) => {
-                            if !list.iter().any(|ex| overlapping_segment(ex, &seg)) {
-                                list.push(seg);
-                            }
-                        }
-                    }
-                }
+            None => {
+                path.pop();
+                next_child.pop();
+                fresh_from = fresh_from.min(path.len());
             }
         }
     }
-    segments.into_values().filter(|l| l.len() > 1).collect()
+    // Dictionary order in the C# is ordinal by the string key.
+    let mut out: Vec<(String, Vec<Vec<PointId>>)> = table.groups.into_iter().filter(|g| g.list.len() > 1).map(|g| (segment_key(m, &g.list[0]), g.list)).collect();
+    out.sort_by(|a, b| a.0.as_bytes().cmp(b.0.as_bytes()));
+    out.into_iter().map(|(_, l)| l).collect()
+}
+
+/// `AddSegmentsToDictionary` for one path, skipping segments that end inside the shared prefix.
+fn offer_path_segments(m: &ActMap, path: &[PointId], fresh_from: usize, table: &mut SegmentTable) {
+    for i in 0..path.len().saturating_sub(1) {
+        let sp = m.p(path[i]);
+        // IsValidSegmentStartMapPoint
+        if !(sp.children.len() > 1 || sp.coord.row == 0) {
+            continue;
+        }
+        let first_j = 2.max(fresh_from.saturating_sub(i));
+        for j in first_j..path.len() - i {
+            let end = path[i + j];
+            // IsValidSegmentEndMapPoint
+            if m.p(end).parents.len() < 2 {
+                continue;
+            }
+            let seg = &path[i..=i + j];
+            table.key.clear();
+            write_compact_key(m, seg, &mut table.key);
+            let gi = match table.index.get(table.key.as_slice()) {
+                Some(&gi) => gi,
+                None => {
+                    table.groups.push(SegmentGroup::default());
+                    table.index.insert(table.key.clone().into_boxed_slice(), table.groups.len() - 1);
+                    table.groups.len() - 1
+                }
+            };
+            let group = &mut table.groups[gi];
+            // `OverlappingSegment` against every kept segment: same key means same length, so two
+            // segments overlap iff they share an interior node at the same index.
+            let overlaps = (1..seg.len() - 1).any(|k| group.interior.contains(&(k as u16, seg[k])));
+            if !overlaps {
+                group.interior.extend((1..seg.len() - 1).map(|k| (k as u16, seg[k])));
+                group.list.push(seg.to_vec());
+            }
+        }
+    }
 }
 
 fn is_in_map(m: &ActMap, p: PointId) -> bool {

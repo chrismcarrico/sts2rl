@@ -332,14 +332,23 @@ pub fn enter_act(cx: &mut Cx, index: i32) -> R {
     odds::reset_unknown_odds(cx.run_mut());
     generate_map(cx)?;
     if index == 0 && cx.run().started_with_neow {
-        let start = {
-            let m = cx.run().map.as_ref().expect("map");
-            m.p(m.start).coord
-        };
-        enter_map_coord(cx, start)?;
+        // The first room is entered as its own root (see `enter_act_start_room`), so that its
+        // choices do not replay run setup and map generation.
+        cx.run_mut().phase = Phase::ActStart;
+        Ok(())
     } else {
         cx.run_mut().phase = Phase::Map;
+        hook::after_act_entered(cx)
     }
+}
+
+/// The tail of `RunManager.EnterAct(0)`: enter the starting (Neow) room, then `AfterActEntered`.
+pub fn enter_act_start_room(cx: &mut Cx) -> R {
+    let start = {
+        let m = cx.run().map.as_ref().expect("map");
+        m.p(m.start).coord
+    };
+    enter_map_coord(cx, start)?;
     hook::after_act_entered(cx)
 }
 
