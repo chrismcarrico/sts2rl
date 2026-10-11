@@ -323,6 +323,8 @@ Orbs (`orbs.rs`): `OrbCmd::{channel, evoke_next, evoke_last, passive, add_slots,
 `hook::modify_orb_value`, `cx.orb(r)` / `cx.orb_mut(r)` (`OrbInst::value`, `initial_value`),
 `cx.combat().orbs` / `.orb_capacity`; an orb class implements `OrbBehavior` (`passive_val`, `evoke_val`, `passive`, `evoke`, turn triggers).
 
+`ReattachPower.DoReattach()` -> `shared::reattach::do_reattach(cx, power_ref)`.
+
 A wrong value in a generated table (`sts2-core/src/gen/`) is a core request like any other.
 Test pitfalls: `AfterCardDrawn` fires for the opening hand; reward flows only run from a real
 root action (`sim.step`), not inside `with_cx`; state set on `sim.g` while a choice is pending is

@@ -131,23 +131,9 @@ use sts2_core::prelude::*;
 
 pub struct ReattachPower;
 
-/// `Data.isReviving`
-pub const IS_REVIVING: usize = 0;
-
-/// `GetOtherSegments()` / `AreAllOtherSegmentsDead()`
-fn are_all_other_segments_dead(g: &Game, me: PowerRef) -> bool {
-    g.teammates_of(me.owner).into_iter().filter(|&c| c != me.owner && g.has_power(c, PowerId::ReattachPower)).all(|s| g.is_dead(s))
-}
-
-/// `ReattachPower.DoReattach()`: called by `DecimillipedeSegment.ReattachMove` (the node calls are presentation).
-pub fn do_reattach(cx: &mut Cx, me: PowerRef) -> R {
-    if !are_all_other_segments_dead(cx.g, me) {
-        cx.power_mut(me).data[IS_REVIVING] = 0;
-        let amount = Dec::from_i32(cx.power(me).amount);
-        CreatureCmd::heal(cx, me.owner, amount)?;
-    }
-    Ok(())
-}
+// `Data.isReviving`, `AreAllOtherSegmentsDead()` and `DoReattach()` live in `shared::reattach`
+// (the Decimillipede segments call `DoReattach`).
+use sts2_core::shared::reattach::{are_all_other_segments_dead, IS_REVIVING};
 
 hooks! { impl Hooks<PowerRef> for ReattachPower {
     fn after_death(&self, cx: &mut Cx, me: PowerRef, creature: CreatureId, was_removal_prevented: bool) -> R {
