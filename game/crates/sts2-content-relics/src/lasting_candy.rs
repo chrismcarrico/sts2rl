@@ -162,6 +162,11 @@ hooks! { impl Hooks<RelicRef> for LastingCandy {
         // `o.originalCard.Id`: the engine's list holds the (possibly modified) cards; a modification
         // never changes a card's id before this non-late hook runs.
         let offered: Vec<CardId> = cards.iter().map(|c| cx.card(*c).id).collect();
+        // LAZY: the C# passes this un-materialised query as the custom pool; it is evaluated inside the
+        // nested `CreateForReward`, before `options`/`cards` change, so evaluating it here is equivalent.
+        // NOTE(core relics-run#2): in C# `creationOptions` is the object `Hook.ModifyCardRewardCreationOptions`
+        // already mutated (Dingy Rug's `WithCardPools`), so with Dingy Rug the candidates include colorless
+        // Powers; the engine hands this hook the unmodified options.
         let possible = options.possible_cards();
         let mut enumerable: Vec<CardId> = possible.iter().copied().filter(|c| c.def().ty == CardType::Power && !offered.contains(c)).collect();
         if enumerable.is_empty() {
@@ -170,6 +175,8 @@ hooks! { impl Hooks<RelicRef> for LastingCandy {
         if enumerable.is_empty() {
             return Ok(());
         }
+        // The C# constructor throws (`AssertUniformOddsIfSingleRarityPool`) if every candidate has the
+        // same rarity; no character pool has single-rarity Powers, so that cannot happen here.
         let options2 = CardCreationOptions::custom(enumerable, CardCreationSource::Other, options.rarity_odds)
             .with_flags(CardCreationFlags::NO_MODIFY_HOOKS | CardCreationFlags::NO_CARD_POOL_MODIFICATIONS);
         let created = rewards::create_for_reward(cx, 1, &options2)?;
