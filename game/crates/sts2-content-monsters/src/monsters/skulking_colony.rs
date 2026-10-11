@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SkulkingColony` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/SkulkingColony.cs`
 //
 // Other overrides: HasPhobiaSpineSkin, HurtSfx, MinInitialHp, MaxInitialHp, TakeDamageSfxType, AfterAddedToRoom, GenerateMoveStateMachine, GenerateAnimator
@@ -100,13 +100,48 @@ use sts2_core::prelude::*;
 
 pub struct SkulkingColony;
 
+const INERTIA_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 11, 9);
+const ZOOM_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 16, 14);
+const PIERCING_STABS_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 8, 7);
+const PIERCING_STABS_REPEAT: i32 = 2;
+const INERTIA_STRENGTH_GAIN: AscValue = AscValue::new(Ascension::DeadlyEnemies, 4, 2);
+
 impl Hooks<CreatureId> for SkulkingColony {}
 
 impl MonsterBehavior for SkulkingColony {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let zoom = b.mv("ZOOM_MOVE", zoom_move, vec![Intent::SingleAttack(ZOOM_DAMAGE.into())]);
+            let zoom2 = b.mv("ZOOM_MOVE_2", zoom_move, vec![Intent::SingleAttack(ZOOM_DAMAGE.into())]);
+            let inertia = b.mv("INERTIA_MOVE", inertia_move, vec![Intent::SingleAttack(INERTIA_DAMAGE.into()), Intent::Buff]);
+            let piercing_stabs =
+                b.mv("PIERCING_STABS_MOVE", piercing_stabs_move, vec![Intent::MultiAttack(PIERCING_STABS_DAMAGE.into(), PIERCING_STABS_REPEAT.into())]);
+            b.follow(zoom, zoom2);
+            b.follow(zoom2, inertia);
+            b.follow(inertia, piercing_stabs);
+            b.follow(piercing_stabs, zoom);
+            b.initial(zoom);
+        })
     }
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        PowerCmd::apply(cx, PowerId::HardenedShellPower, me, dec!(20), Some(me), None)?;
+        Ok(())
+    }
+}
+
+fn inertia_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(cx.asc(INERTIA_DAMAGE))).from_monster(me).execute(cx)?;
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(cx.asc(INERTIA_STRENGTH_GAIN)), Some(me), None)?;
+    Ok(())
+}
+
+fn piercing_stabs_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(cx.asc(PIERCING_STABS_DAMAGE))).with_hit_count(PIERCING_STABS_REPEAT).from_monster(me).execute(cx)?;
+    Ok(())
+}
+
+fn zoom_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(cx.asc(ZOOM_DAMAGE))).from_monster(me).execute(cx)?;
+    Ok(())
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SludgeSpinnerWeak` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/SludgeSpinnerWeak.cs`
 //
 // Other overrides: RoomType, IsWeak, AllPossibleMonsters, GenerateMonsters
@@ -21,10 +21,7 @@ use sts2_core::prelude::*;
 pub struct SludgeSpinnerWeak;
 
 impl EncounterBehavior for SludgeSpinnerWeak {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::new(MonsterId::SludgeSpinner)]
     }
 }

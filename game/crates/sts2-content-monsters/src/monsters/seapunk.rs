@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Seapunk` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/Seapunk.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, HurtSfx, AfterAddedToRoom, GenerateMoveStateMachine, GenerateAnimator
@@ -87,13 +87,41 @@ use sts2_core::prelude::*;
 
 pub struct Seapunk;
 
+const SEA_KICK_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 13, 11);
+const SPINNING_KICK_DAMAGE: i32 = 2;
+const SPINNING_KICK_REPEAT: i32 = 4;
+const BUBBLE_BLOCK: AscValue = AscValue::new(Ascension::ToughEnemies, 8, 7);
+const BUBBLE_STR: AscValue = AscValue::new(Ascension::DeadlyEnemies, 2, 1);
+
 impl Hooks<CreatureId> for Seapunk {}
 
 impl MonsterBehavior for Seapunk {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let sea_kick = b.mv("SEA_KICK_MOVE", sea_kick_move, vec![Intent::SingleAttack(SEA_KICK_DAMAGE.into())]);
+            let spinning_kick =
+                b.mv("SPINNING_KICK_MOVE", spinning_kick_move, vec![Intent::MultiAttack(SPINNING_KICK_DAMAGE.into(), SPINNING_KICK_REPEAT.into())]);
+            let bubble_burp = b.mv("BUBBLE_BURP_MOVE", bubble_burp_move, vec![Intent::Buff, Intent::Defend]);
+            b.follow(sea_kick, spinning_kick);
+            b.follow(spinning_kick, bubble_burp);
+            b.follow(bubble_burp, sea_kick);
+            b.initial(sea_kick);
+        })
     }
+}
+
+fn sea_kick_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(cx.asc(SEA_KICK_DAMAGE))).from_monster(me).execute(cx)?;
+    Ok(())
+}
+
+fn spinning_kick_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(SPINNING_KICK_DAMAGE)).with_hit_count(SPINNING_KICK_REPEAT).from_monster(me).execute(cx)?;
+    Ok(())
+}
+
+fn bubble_burp_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    CreatureCmd::gain_block(cx, me, Dec::from_i32(cx.asc(BUBBLE_BLOCK)), ValueProp::MOVE, None)?;
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(cx.asc(BUBBLE_STR)), Some(me), None)?;
+    Ok(())
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SoulFyshBoss` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/SoulFyshBoss.cs`
 //
 // Other overrides: BossNodePath, CustomBgm, HasCustomBackground, BossNodeSpineResource, RoomType, AllPossibleMonsters, GenerateMonsters
@@ -24,10 +24,7 @@ use sts2_core::prelude::*;
 pub struct SoulFyshBoss;
 
 impl EncounterBehavior for SoulFyshBoss {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::new(MonsterId::SoulFysh)]
     }
 }

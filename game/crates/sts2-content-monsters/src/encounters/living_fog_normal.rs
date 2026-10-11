@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `LivingFogNormal` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/LivingFogNormal.cs`
 //
 // Other overrides: RoomType, HasScene, Slots, AllPossibleMonsters, ExtraAssetPaths, GetCameraScaling, GenerateMonsters
@@ -33,10 +33,7 @@ use sts2_core::prelude::*;
 pub struct LivingFogNormal;
 
 impl EncounterBehavior for LivingFogNormal {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::at(MonsterId::LivingFog, "livingFog")]
     }
 }

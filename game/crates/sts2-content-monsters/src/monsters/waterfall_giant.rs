@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `WaterfallGiant` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/WaterfallGiant.cs`
 //
 // Hooks overridden in C#: AfterDeath
@@ -301,13 +301,116 @@ use sts2_core::prelude::*;
 
 pub struct WaterfallGiant;
 
+/// `_currentPressureGunDamage`
+const CURRENT_PRESSURE_GUN_DAMAGE: usize = 0;
+/// `_steamEruptionDamage`
+const STEAM_ERUPTION_DAMAGE: usize = 1;
+/// `_isAboutToBlow` (written by `SteamEruptionPower`, which runs `TriggerAboutToBlowState`).
+pub const IS_ABOUT_TO_BLOW: usize = 2;
+
+/// `AboutToBlowState.Id`: the move `TriggerAboutToBlowState` forces.
+pub const ABOUT_TO_BLOW_MOVE: &str = "ABOUT_TO_BLOW_MOVE";
+
+const SIPHON_HEAL: AscValue = AscValue::new(Ascension::ToughEnemies, 15, 10);
+const PRESSURIZE_AMOUNT: AscValue = AscValue::new(Ascension::DeadlyEnemies, 20, 15);
+const STOMP_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 16, 15);
+const RAM_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 11, 10);
+const PRESSURE_UP_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 14, 13);
+const BASE_PRESSURE_GUN_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 23, 20);
+const PRESSURE_GUN_INCREASE: i32 = 5;
+
+// DROPPED(AfterDeath): music parameter and ambient SFX loop only.
+// DROPPED: BeforeRemovedFromRoom / StopAmbientSfx: SFX loop.
+// DROPPED: ShouldDisappearFromDoom: only read by DoomPower's death animation (PlayVfx).
+// DROPPED: _pressureBuildupIdx / IncrementBuildUpAnimationTrack / ShouldFadeAfterDeath: the index is
+//   only advanced under TestMode.IsOff and only picks an animation track and the death fade.
 impl Hooks<CreatureId> for WaterfallGiant {}
 
+fn current_pressure_gun_damage(g: &Game, me: CreatureId) -> i32 {
+    g.monster(me).state[CURRENT_PRESSURE_GUN_DAMAGE]
+}
+fn steam_eruption_damage(g: &Game, me: CreatureId) -> i32 {
+    g.monster(me).state[STEAM_ERUPTION_DAMAGE]
+}
+
 impl MonsterBehavior for WaterfallGiant {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let pressurize = b.mv("PRESSURIZE_MOVE", pressurize_move, vec![Intent::Buff]);
+            let stomp = b.mv("STOMP_MOVE", stomp_move, vec![Intent::SingleAttack(STOMP_DAMAGE.into()), Intent::Debuff, Intent::Buff]);
+            let ram = b.mv("RAM_MOVE", ram_move, vec![Intent::SingleAttack(RAM_DAMAGE.into()), Intent::Buff]);
+            let siphon = b.mv("SIPHON_MOVE", siphon_move, vec![Intent::Heal, Intent::Buff]);
+            let pressure_gun =
+                b.mv("PRESSURE_GUN_MOVE", pressure_gun_move, vec![Intent::SingleAttack(Amt::Dyn(current_pressure_gun_damage)), Intent::Buff]);
+            let pressure_up = b.mv("PRESSURE_UP_MOVE", pressure_up_move, vec![Intent::SingleAttack(PRESSURE_UP_DAMAGE.into()), Intent::Buff]);
+            let about_to_blow = b.mv(ABOUT_TO_BLOW_MOVE, about_to_blow_move, vec![Intent::Stun]);
+            b.must_perform_once(about_to_blow);
+            let explode = b.mv("EXPLODE_MOVE", explode_move, vec![Intent::DeathBlow(Amt::Dyn(steam_eruption_damage))]);
+            b.follow(pressurize, stomp);
+            b.follow(stomp, ram);
+            b.follow(ram, siphon);
+            b.follow(siphon, pressure_gun);
+            b.follow(pressure_gun, pressure_up);
+            b.follow(pressure_up, stomp);
+            b.follow(about_to_blow, explode);
+            b.follow(explode, explode);
+            b.initial(pressurize);
+        })
     }
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        cx.monster_mut(me).state[CURRENT_PRESSURE_GUN_DAMAGE] = cx.asc(BASE_PRESSURE_GUN_DAMAGE);
+        Ok(())
+    }
+}
+
+fn pressurize_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    PowerCmd::apply(cx, PowerId::SteamEruptionPower, me, Dec::from_i32(cx.asc(PRESSURIZE_AMOUNT)), Some(me), None)?;
+    Ok(())
+}
+
+fn pressure_up_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(cx.asc(PRESSURE_UP_DAMAGE))).from_monster(me).execute(cx)?;
+    PowerCmd::apply(cx, PowerId::SteamEruptionPower, me, dec!(3), Some(me), None)?;
+    Ok(())
+}
+
+fn stomp_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(cx.asc(STOMP_DAMAGE))).from_monster(me).execute(cx)?;
+    PowerCmd::apply_all(cx, PowerId::WeakPower, targets, dec!(1), Some(me), None)?;
+    PowerCmd::apply(cx, PowerId::SteamEruptionPower, me, dec!(3), Some(me), None)?;
+    Ok(())
+}
+
+fn ram_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(cx.asc(RAM_DAMAGE))).from_monster(me).execute(cx)?;
+    PowerCmd::apply(cx, PowerId::SteamEruptionPower, me, dec!(3), Some(me), None)?;
+    Ok(())
+}
+
+fn siphon_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    // `SiphonHeal * Creature.CombatState.Players.Count`
+    let players = cx.player_creatures().len() as i32;
+    CreatureCmd::heal(cx, me, Dec::from_i32(cx.asc(SIPHON_HEAL) * players))?;
+    PowerCmd::apply(cx, PowerId::SteamEruptionPower, me, dec!(3), Some(me), None)?;
+    Ok(())
+}
+
+fn pressure_gun_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(current_pressure_gun_damage(cx.g, me))).from_monster(me).execute(cx)?;
+    cx.monster_mut(me).state[CURRENT_PRESSURE_GUN_DAMAGE] += PRESSURE_GUN_INCREASE;
+    PowerCmd::apply(cx, PowerId::SteamEruptionPower, me, dec!(3), Some(me), None)?;
+    Ok(())
+}
+
+fn about_to_blow_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    cx.monster_mut(me).state[STEAM_ERUPTION_DAMAGE] = cx.power_amount(me, PowerId::SteamEruptionPower);
+    PowerCmd::remove_by_id(cx, me, PowerId::SteamEruptionPower)?;
+    Ok(())
+}
+
+fn explode_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(steam_eruption_damage(cx.g, me))).from_monster(me).execute(cx)?;
+    CreatureCmd::kill(cx, me, false)?;
+    Ok(())
 }

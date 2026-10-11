@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Toadpole` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/Toadpole.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, SetupSkins, GenerateMoveStateMachine, GenerateAnimator
@@ -119,13 +119,52 @@ use sts2_core::prelude::*;
 
 pub struct Toadpole;
 
+/// `_isFront` (set by the encounter).
+pub const IS_FRONT: usize = 0;
+
+const SPIKE_SPIT_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 4, 3);
+const SPIKE_SPIT_REPEAT: i32 = 3;
+const WHIRL_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 8, 7);
+const SPIKEN_AMOUNT: i32 = 2;
+
 impl Hooks<CreatureId> for Toadpole {}
 
+fn is_front(g: &Game, me: CreatureId) -> bool {
+    g.monster(me).state[IS_FRONT] != 0
+}
+fn is_not_front(g: &Game, me: CreatureId) -> bool {
+    !is_front(g, me)
+}
+
 impl MonsterBehavior for Toadpole {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let spike_spit = b.mv("SPIKE_SPIT_MOVE", spike_spit_move, vec![Intent::MultiAttack(SPIKE_SPIT_DAMAGE.into(), SPIKE_SPIT_REPEAT.into())]);
+            let whirl = b.mv("WHIRL_MOVE", whirl_move, vec![Intent::SingleAttack(WHIRL_DAMAGE.into())]);
+            let spiken = b.mv("SPIKEN_MOVE", spiken_move, vec![Intent::Buff]);
+            let init = b.conditional("INIT_MOVE");
+            b.follow(whirl, spiken);
+            b.follow(spiken, spike_spit);
+            b.follow(spike_spit, whirl);
+            b.cond(init, whirl, is_not_front);
+            b.cond(init, spiken, is_front);
+            b.initial(init);
+        })
     }
+}
+
+fn spike_spit_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    PowerCmd::apply(cx, PowerId::ThornsPower, me, Dec::from_i32(-SPIKEN_AMOUNT), Some(me), None)?;
+    DamageCmd::attack(Dec::from_i32(cx.asc(SPIKE_SPIT_DAMAGE))).with_hit_count(SPIKE_SPIT_REPEAT).from_monster(me).execute(cx)?;
+    Ok(())
+}
+
+fn whirl_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(cx.asc(WHIRL_DAMAGE))).from_monster(me).execute(cx)?;
+    Ok(())
+}
+
+fn spiken_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    PowerCmd::apply(cx, PowerId::ThornsPower, me, Dec::from_i32(SPIKEN_AMOUNT), Some(me), None)?;
+    Ok(())
 }

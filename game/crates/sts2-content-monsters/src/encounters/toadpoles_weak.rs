@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ToadpolesWeak` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/ToadpolesWeak.cs`
 //
 // Other overrides: RoomType, IsWeak, AllPossibleMonsters, GenerateMonsters
@@ -26,13 +26,12 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::monsters::toadpole;
+
 pub struct ToadpolesWeak;
 
 impl EncounterBehavior for ToadpolesWeak {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::new(MonsterId::Toadpole).with(toadpole::IS_FRONT, 1), Spawn::new(MonsterId::Toadpole).with(toadpole::IS_FRONT, 0)]
     }
 }

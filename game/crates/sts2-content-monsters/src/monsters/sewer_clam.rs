@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SewerClam` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/SewerClam.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, AfterAddedToRoom, GenerateMoveStateMachine, GenerateAnimator
@@ -65,13 +65,35 @@ use sts2_core::prelude::*;
 
 pub struct SewerClam;
 
+const JET_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 11, 10);
+const PLATING_AMOUNT: AscValue = AscValue::new(Ascension::ToughEnemies, 9, 8);
+
 impl Hooks<CreatureId> for SewerClam {}
 
 impl MonsterBehavior for SewerClam {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let pressurize = b.mv("PRESSURIZE_MOVE", pressurize_move, vec![Intent::Buff]);
+            let jet = b.mv("JET_MOVE", jet_move, vec![Intent::SingleAttack(JET_DAMAGE.into())]);
+            b.follow(pressurize, jet);
+            b.follow(jet, pressurize);
+            b.initial(jet);
+        })
     }
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        let value_if_ascension = cx.asc(PLATING_AMOUNT);
+        PowerCmd::apply(cx, PowerId::PlatingPower, me, Dec::from_i32(value_if_ascension), Some(me), None)?;
+        Ok(())
+    }
+}
+
+fn pressurize_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, dec!(4), Some(me), None)?;
+    Ok(())
+}
+
+fn jet_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(cx.asc(JET_DAMAGE))).from_monster(me).execute(cx)?;
+    Ok(())
 }

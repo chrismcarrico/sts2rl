@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PhantasmalGardenersElite` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/PhantasmalGardenersElite.cs`
 //
 // Other overrides: Slots, RoomType, HasScene, AllPossibleMonsters, GetCameraScaling, GetCameraOffset, GenerateMonsters
@@ -40,10 +40,12 @@ use sts2_core::prelude::*;
 pub struct PhantasmalGardenersElite;
 
 impl EncounterBehavior for PhantasmalGardenersElite {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![
+            Spawn::at(MonsterId::PhantasmalGardener, "first"),
+            Spawn::at(MonsterId::PhantasmalGardener, "second"),
+            Spawn::at(MonsterId::PhantasmalGardener, "third"),
+            Spawn::at(MonsterId::PhantasmalGardener, "fourth"),
+        ]
     }
 }

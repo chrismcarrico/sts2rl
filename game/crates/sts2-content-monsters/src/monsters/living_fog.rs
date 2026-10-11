@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `LivingFog` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/LivingFog.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, ShouldFadeAfterDeath, DeathSfx, GenerateMoveStateMachine, GenerateAnimator
@@ -106,13 +106,48 @@ use sts2_core::prelude::*;
 
 pub struct LivingFog;
 
+/// `_bloatAmount`: initialised to 1 and never changed (its setter has no caller).
+const BLOAT_AMOUNT: i32 = 1;
+
+const ADVANCED_GAS_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 9, 8);
+const BLOAT_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 6, 5);
+const SUPER_GAS_BLAST_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 9, 8);
+
 impl Hooks<CreatureId> for LivingFog {}
 
 impl MonsterBehavior for LivingFog {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let advanced_gas = b.mv("ADVANCED_GAS_MOVE", advanced_gas_move, vec![Intent::SingleAttack(ADVANCED_GAS_DAMAGE.into()), Intent::CardDebuff]);
+            let bloat = b.mv("BLOAT_MOVE", bloat_move, vec![Intent::SingleAttack(BLOAT_DAMAGE.into()), Intent::Summon]);
+            let super_gas_blast = b.mv("SUPER_GAS_BLAST_MOVE", super_gas_blast_move, vec![Intent::SingleAttack(SUPER_GAS_BLAST_DAMAGE.into())]);
+            b.follow(advanced_gas, bloat);
+            b.follow(bloat, super_gas_blast);
+            b.follow(super_gas_blast, bloat);
+            b.initial(advanced_gas);
+        })
     }
+}
+
+fn advanced_gas_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(cx.asc(ADVANCED_GAS_DAMAGE))).from_monster(me).execute(cx)?;
+    PowerCmd::apply_all(cx, PowerId::SmoggyPower, targets, dec!(1), Some(me), None)?;
+    Ok(())
+}
+
+fn bloat_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    for _ in 0..BLOAT_AMOUNT {
+        // `CombatState.Encounter?.GetNextSlot(CombatState)`: empty without an encounter or a free slot.
+        let text = combat::next_free_slot(cx.g);
+        if !text.is_empty() {
+            CreatureCmd::add(cx, MonsterId::GasBomb, Some(text))?;
+        }
+    }
+    DamageCmd::attack(Dec::from_i32(cx.asc(BLOAT_DAMAGE))).from_monster(me).execute(cx)?;
+    Ok(())
+}
+
+fn super_gas_blast_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(cx.asc(SUPER_GAS_BLAST_DAMAGE))).from_monster(me).execute(cx)?;
+    Ok(())
 }

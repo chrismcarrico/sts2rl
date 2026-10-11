@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `LagavulinMatriarch` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/LagavulinMatriarch.cs`
 //
 // Hooks overridden in C#: AfterDamageReceived, AfterDeath
@@ -239,13 +239,95 @@ use sts2_core::prelude::*;
 
 pub struct LagavulinMatriarch;
 
+/// `_isAwake` (also written by `AsleepPower`).
+pub const IS_AWAKE: usize = 0;
+
+/// Name under which `WakeUpMove` is registered as a custom stun move (used by `AsleepPower`).
+pub const WAKE_UP_MOVE: &str = "LagavulinMatriarch.WakeUpMove";
+
+const SLASH_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 21, 19);
+const SLASH2_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 14, 12);
+const SLASH2_BLOCK: AscValue = AscValue::new(Ascension::ToughEnemies, 14, 12);
+const DISEMBOWEL_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 10, 9);
+const DISEMBOWEL_REPEAT: i32 = 2;
+
+// DROPPED(AfterDamageReceived): only stops the sleeping VFX and switches the eye animation track
+//   (`_isShellAwake` is read nowhere else).
+// DROPPED(AfterDeath): animation track and VFX only.
+// DROPPED: _sleepingVfx, _isShellAwake: presentation.
 impl Hooks<CreatureId> for LagavulinMatriarch {}
 
+fn is_asleep(g: &Game, me: CreatureId) -> bool {
+    g.has_power(me, PowerId::AsleepPower)
+}
+fn is_not_asleep(g: &Game, me: CreatureId) -> bool {
+    !g.has_power(me, PowerId::AsleepPower)
+}
+
 impl MonsterBehavior for LagavulinMatriarch {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let sleep = b.mv("SLEEP_MOVE", sleep_move, vec![Intent::Sleep]);
+            let slash = b.mv("SLASH_MOVE", slash_move, vec![Intent::SingleAttack(SLASH_DAMAGE.into())]);
+            let slash2 = b.mv("SLASH2_MOVE", slash2_move, vec![Intent::SingleAttack(SLASH2_DAMAGE.into()), Intent::Defend]);
+            let disembowel = b.mv("DISEMBOWEL_MOVE", disembowel_move, vec![Intent::MultiAttack(DISEMBOWEL_DAMAGE.into(), DISEMBOWEL_REPEAT.into())]);
+            let soul_siphon = b.mv("SOUL_SIPHON_MOVE", soul_siphon_move, vec![Intent::Debuff, Intent::Buff]);
+            let sleep_branch = b.conditional("SLEEP_BRANCH");
+            b.follow(sleep, sleep_branch);
+            b.follow(slash, disembowel);
+            b.follow(disembowel, slash2);
+            b.follow(slash2, soul_siphon);
+            b.follow(soul_siphon, slash);
+            b.cond(sleep_branch, sleep, is_asleep);
+            b.cond(sleep_branch, slash, is_not_asleep);
+            b.initial(sleep);
+        })
     }
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        sleep(cx, me)
+    }
+}
+
+/// `Sleep()`
+fn sleep(cx: &mut Cx, me: CreatureId) -> R {
+    cx.monster_mut(me).state[IS_AWAKE] = 0;
+    PowerCmd::apply(cx, PowerId::PlatingPower, me, dec!(12), Some(me), None)?;
+    PowerCmd::apply(cx, PowerId::AsleepPower, me, dec!(3), Some(me), None)?;
+    Ok(())
+}
+
+fn sleep_move(_cx: &mut Cx, _me: CreatureId, _targets: &[CreatureId]) -> R {
+    Ok(())
+}
+
+/// `WakeUpMove(_)`: the stun move `AsleepPower` installs when the Matriarch is hit awake.
+pub fn wake_up_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    if cx.monster(me).state[IS_AWAKE] == 0 {
+        cx.monster_mut(me).state[IS_AWAKE] = 1;
+    }
+    Ok(())
+}
+
+fn slash_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(cx.asc(SLASH_DAMAGE))).from_monster(me).execute(cx)?;
+    Ok(())
+}
+
+fn slash2_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(cx.asc(SLASH2_DAMAGE))).from_monster(me).execute(cx)?;
+    CreatureCmd::gain_block(cx, me, Dec::from_i32(cx.asc(SLASH2_BLOCK)), ValueProp::MOVE, None)?;
+    Ok(())
+}
+
+fn disembowel_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(cx.asc(DISEMBOWEL_DAMAGE))).with_hit_count(DISEMBOWEL_REPEAT).from_monster(me).execute(cx)?;
+    Ok(())
+}
+
+fn soul_siphon_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    PowerCmd::apply_all(cx, PowerId::StrengthPower, targets, dec!(-2), Some(me), None)?;
+    PowerCmd::apply_all(cx, PowerId::DexterityPower, targets, dec!(-2), Some(me), None)?;
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, dec!(2), Some(me), None)?;
+    Ok(())
 }

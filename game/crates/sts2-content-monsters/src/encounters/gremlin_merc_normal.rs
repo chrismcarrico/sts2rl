@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `GremlinMercNormal` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/GremlinMercNormal.cs`
 //
 // Other overrides: RoomType, HasScene, AllPossibleMonsters, GenerateMonsters, CalculateGoldProportion
@@ -57,11 +57,22 @@ use sts2_core::prelude::*;
 
 pub struct GremlinMercNormal;
 
+/// `_goldWasStolen` (set through `MarkGoldStolen()` by `SurprisePower`).
+pub const GOLD_WAS_STOLEN: usize = 0;
+
 impl EncounterBehavior for GremlinMercNormal {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::at(MonsterId::GremlinMerc, "merc")]
+    }
+
+    fn gold_proportion(&self, g: &Game) -> f32 {
+        let c = g.combat();
+        if !c.escaped.iter().any(|e| g.creature(*e).monster_id() == Some(MonsterId::FatGremlin)) {
+            return 1f32;
+        }
+        if c.encounter_state[GOLD_WAS_STOLEN] == 0 {
+            return 0.5f32;
+        }
+        0f32
     }
 }

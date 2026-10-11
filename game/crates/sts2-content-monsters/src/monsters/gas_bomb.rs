@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `GasBomb` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/GasBomb.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, ShouldFadeAfterDeath, DeathSfx, AfterAddedToRoom, GenerateMoveStateMachine, GenerateAnimator
@@ -74,13 +74,31 @@ use sts2_core::prelude::*;
 
 pub struct GasBomb;
 
+/// `_hasExploded` (only the animator reads it).
+const HAS_EXPLODED: usize = 0;
+
+const EXPLODE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 9, 8);
+
 impl Hooks<CreatureId> for GasBomb {}
 
 impl MonsterBehavior for GasBomb {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            // No follow-up state in the C# either: the bomb kills itself when it performs the move.
+            let explode = b.mv("EXPLODE_MOVE", explode_move, vec![Intent::DeathBlow(EXPLODE_DAMAGE.into())]);
+            b.initial(explode);
+        })
     }
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        PowerCmd::apply(cx, PowerId::MinionPower, me, dec!(1), Some(me), None)?;
+        Ok(())
+    }
+}
+
+fn explode_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    cx.monster_mut(me).state[HAS_EXPLODED] = 1;
+    DamageCmd::attack(Dec::from_i32(cx.asc(EXPLODE_DAMAGE))).from_monster(me).execute(cx)?;
+    CreatureCmd::kill(cx, me, false)?;
+    Ok(())
 }

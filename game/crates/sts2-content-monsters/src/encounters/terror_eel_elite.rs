@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TerrorEelElite` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/TerrorEelElite.cs`
 //
 // Other overrides: RoomType, AllPossibleMonsters, GetCameraScaling, GenerateMonsters
@@ -24,10 +24,7 @@ use sts2_core::prelude::*;
 pub struct TerrorEelElite;
 
 impl EncounterBehavior for TerrorEelElite {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::new(MonsterId::TerrorEel)]
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PhantasmalGardener` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/PhantasmalGardener.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, ShouldFadeAfterDeath, TakeDamageSfxType, DeathSfx, SetupSkins, AfterAddedToRoom, GenerateMoveStateMachine, GenerateAnimator
@@ -153,13 +153,84 @@ use sts2_core::prelude::*;
 
 pub struct PhantasmalGardener;
 
+/// `_enlargeTriggers` (only feeds the creature's visual scale).
+const ENLARGE_TRIGGERS: usize = 0;
+
+const BITE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 5, 5);
+const LASH_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 7, 7);
+const FLAIL_DAMAGE: i32 = 1;
+const FLAIL_REPEAT: AscValue = AscValue::new(Ascension::DeadlyEnemies, 3, 3);
+const ENLARGE_STR: AscValue = AscValue::new(Ascension::DeadlyEnemies, 3, 2);
+const SKITTISH_AMOUNT: AscValue = AscValue::new(Ascension::ToughEnemies, 7, 6);
+
+// DROPPED: CurrentScale: visual scale of the creature node.
+
 impl Hooks<CreatureId> for PhantasmalGardener {}
 
+/// `Creature.SlotName == name`
+fn slot_is(g: &Game, me: CreatureId, name: &str) -> bool {
+    let slot = g.creature(me).slot;
+    if slot < 0 {
+        return false;
+    }
+    g.combat().encounter.is_some_and(|e| e.def().slots.get(slot as usize).is_some_and(|s| *s == name))
+}
+fn is_first(g: &Game, me: CreatureId) -> bool {
+    slot_is(g, me, "first")
+}
+fn is_second(g: &Game, me: CreatureId) -> bool {
+    slot_is(g, me, "second")
+}
+fn is_third(g: &Game, me: CreatureId) -> bool {
+    slot_is(g, me, "third")
+}
+fn is_fourth(g: &Game, me: CreatureId) -> bool {
+    slot_is(g, me, "fourth")
+}
+
 impl MonsterBehavior for PhantasmalGardener {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let bite = b.mv("BITE_MOVE", bite_move, vec![Intent::SingleAttack(BITE_DAMAGE.into())]);
+            let lash = b.mv("LASH_MOVE", lash_move, vec![Intent::SingleAttack(LASH_DAMAGE.into())]);
+            let flail = b.mv("FLAIL_MOVE", flail_move, vec![Intent::MultiAttack(FLAIL_DAMAGE.into(), FLAIL_REPEAT.into())]);
+            let enlarge = b.mv("ENLARGE_MOVE", enlarge_move, vec![Intent::Buff]);
+            let init = b.conditional("INIT_MOVE");
+            b.cond(init, flail, is_first);
+            b.cond(init, bite, is_second);
+            b.cond(init, lash, is_third);
+            b.cond(init, enlarge, is_fourth);
+            b.follow(bite, lash);
+            b.follow(lash, flail);
+            b.follow(flail, enlarge);
+            b.follow(enlarge, bite);
+            b.initial(init);
+        })
     }
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        PowerCmd::apply(cx, PowerId::SkittishPower, me, Dec::from_i32(cx.asc(SKITTISH_AMOUNT)), Some(me), None)?;
+        Ok(())
+    }
+}
+
+fn bite_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(cx.asc(BITE_DAMAGE))).from_monster(me).execute(cx)?;
+    Ok(())
+}
+
+fn lash_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(cx.asc(LASH_DAMAGE))).from_monster(me).execute(cx)?;
+    Ok(())
+}
+
+fn flail_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(FLAIL_DAMAGE)).with_hit_count(cx.asc(FLAIL_REPEAT)).from_monster(me).execute(cx)?;
+    Ok(())
+}
+
+fn enlarge_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(cx.asc(ENLARGE_STR)), Some(me), None)?;
+    cx.monster_mut(me).state[ENLARGE_TRIGGERS] += 1;
+    Ok(())
 }

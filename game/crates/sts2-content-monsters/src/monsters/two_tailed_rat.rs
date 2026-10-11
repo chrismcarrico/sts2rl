@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TwoTailedRat` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/TwoTailedRat.cs`
 //
 // Other overrides: DeathSfx, HurtSfx, MinInitialHp, MaxInitialHp, TakeDamageSfxType, SetupSkins, AfterAddedToRoom, GenerateMoveStateMachine, GenerateAnimator
@@ -199,13 +199,142 @@ use sts2_core::prelude::*;
 
 pub struct TwoTailedRat;
 
+/// `_starterMoveIndex + 1` (set by the encounter). The C# default is -1 ("start on the random
+/// branch"), which is what a slot left at 0 means here; a summoned rat keeps that default.
+pub const STARTER_MOVE_INDEX_PLUS_ONE: usize = 0;
+/// How often `TurnsUntilSummonable--` has run: `_turnsUntilSummonable` is `2 - this`.
+const TURNS_ELAPSED: usize = 2;
+/// `_callForBackupCount`
+const CALL_FOR_BACKUP_COUNT: usize = 3;
+
+const CALL_FOR_BACKUP_MOVE_ID: &str = "CALL_FOR_BACKUP_MOVE";
+const CALL_FOR_BACKUP_LIMIT: i32 = 3;
+const INITIAL_TURNS_UNTIL_SUMMONABLE: i32 = 2;
+
+const SCRATCH_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 9, 8);
+const DISEASE_BITE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 7, 6);
+
 impl Hooks<CreatureId> for TwoTailedRat {}
 
+/// `StarterMoveIndex`
+fn starter_move_index(g: &Game, me: CreatureId) -> i32 {
+    g.monster(me).state[STARTER_MOVE_INDEX_PLUS_ONE] - 1
+}
+
+/// `TurnsUntilSummonable`
+fn turns_until_summonable(g: &Game, me: CreatureId) -> i32 {
+    INITIAL_TURNS_UNTIL_SUMMONABLE - g.monster(me).state[TURNS_ELAPSED]
+}
+
+/// `CanSummon()`
+fn can_summon(g: &Game, me: CreatureId) -> bool {
+    if turns_until_summonable(g, me) > 0 {
+        return false;
+    }
+    if g.monster(me).state[CALL_FOR_BACKUP_COUNT] >= CALL_FOR_BACKUP_LIMIT {
+        return false;
+    }
+    if combat::next_free_slot(g).is_empty() {
+        return false;
+    }
+    let list: Vec<CreatureId> = g.teammates_of(me).into_iter().filter(|c| *c != me).collect();
+    for item in list {
+        let Some(m) = g.creature(item).monster.as_ref() else { continue };
+        if let Some(next) = m.next_move {
+            if monster::graph_of(g, item).id(next) == CALL_FOR_BACKUP_MOVE_ID {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+fn attack_weight(g: &Game, me: CreatureId) -> f32 {
+    if !can_summon(g, me) {
+        1f32
+    } else {
+        1f32 / 12f32
+    }
+}
+
+fn summon_weight(g: &Game, me: CreatureId) -> f32 {
+    if !can_summon(g, me) {
+        0f32
+    } else {
+        0.75f32
+    }
+}
+
+fn build(b: &mut GraphBuilder, starter: i32) {
+    let scratch = b.mv("SCRATCH_MOVE", scratch_move, vec![Intent::SingleAttack(SCRATCH_DAMAGE.into())]);
+    let disease_bite = b.mv("DISEASE_BITE_MOVE", disease_bite_move, vec![Intent::SingleAttack(DISEASE_BITE_DAMAGE.into())]);
+    let screech = b.mv("SCREECH_MOVE", screech_move, vec![Intent::Debuff]);
+    let call_for_backup = b.mv(CALL_FOR_BACKUP_MOVE_ID, call_for_backup, vec![Intent::Summon]);
+    let rand = b.random("RAND");
+    b.follow(call_for_backup, rand);
+    b.follow(screech, rand);
+    b.follow(disease_bite, rand);
+    b.follow(scratch, rand);
+    b.branch_dyn(rand, scratch, MoveRepeatType::CannotRepeat, attack_weight);
+    b.branch_dyn(rand, disease_bite, MoveRepeatType::CannotRepeat, attack_weight);
+    b.branch_full(rand, screech, 3, MoveRepeatType::CannotRepeat, 0, Weight::Dyn(attack_weight));
+    b.branch_dyn(rand, call_for_backup, MoveRepeatType::UseOnlyOnce, summon_weight);
+    b.initial(match starter {
+        -1 => rand,
+        0 => scratch,
+        1 => disease_bite,
+        _ => screech,
+    });
+}
+
 impl MonsterBehavior for TwoTailedRat {
-    fn ported(&self) -> bool {
-        false
+    fn graph(&self, g: &Game, me: CreatureId) -> &'static MoveGraph {
+        let starter = starter_move_index(g, me);
+        if starter == -1 {
+            return graph!(|b| { build(b, -1) });
+        }
+        match starter % 3 {
+            0 => graph!(|b| { build(b, 0) }),
+            1 => graph!(|b| { build(b, 1) }),
+            _ => graph!(|b| { build(b, 2) }),
+        }
     }
-    fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+}
+
+fn scratch_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    cx.monster_mut(me).state[TURNS_ELAPSED] += 1;
+    DamageCmd::attack(Dec::from_i32(cx.asc(SCRATCH_DAMAGE))).from_monster(me).execute(cx)?;
+    Ok(())
+}
+
+fn disease_bite_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    cx.monster_mut(me).state[TURNS_ELAPSED] += 1;
+    DamageCmd::attack(Dec::from_i32(cx.asc(DISEASE_BITE_DAMAGE))).from_monster(me).execute(cx)?;
+    Ok(())
+}
+
+fn screech_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    cx.monster_mut(me).state[TURNS_ELAPSED] += 1;
+    PowerCmd::apply_all(cx, PowerId::FrailPower, targets, dec!(1), Some(me), None)?;
+    Ok(())
+}
+
+fn call_for_backup(cx: &mut Cx, _me: CreatureId, _targets: &[CreatureId]) -> R {
+    // `CombatState.Encounter.Slots.LastOrDefault(s => Enemies.All(c => c.SlotName != s), "")`
+    let slots = cx.combat().encounter.expect("CombatState.Encounter").def().slots;
+    let mut next_slot = "";
+    for (i, s) in slots.iter().enumerate() {
+        if cx.combat().enemies.iter().all(|c| cx.creature(*c).slot != i as i8) {
+            next_slot = s;
+        }
     }
+    if !next_slot.is_empty() {
+        CreatureCmd::add(cx, MonsterId::TwoTailedRat, Some(next_slot))?;
+    }
+    let list: Vec<CreatureId> = cx.enemies().into_iter().filter(|c| cx.creature(*c).monster_id() == Some(MonsterId::TwoTailedRat)).collect();
+    let max_call_for_backup_count = list.iter().map(|c| cx.monster(*c).state[CALL_FOR_BACKUP_COUNT] + 1).max().expect("Sequence contains no elements");
+    for r in list {
+        cx.monster_mut(r).state[CALL_FOR_BACKUP_COUNT] = max_call_for_backup_count;
+    }
+    Ok(())
 }

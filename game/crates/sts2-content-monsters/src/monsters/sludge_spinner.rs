@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SludgeSpinner` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/SludgeSpinner.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, GenerateMoveStateMachine, GenerateAnimator, ShouldShowMoveInBestiary
@@ -82,13 +82,43 @@ use sts2_core::prelude::*;
 
 pub struct SludgeSpinner;
 
+const OIL_SPRAY_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 9, 8);
+const SLAM_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 12, 11);
+const RAGE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 7, 6);
+
 impl Hooks<CreatureId> for SludgeSpinner {}
 
 impl MonsterBehavior for SludgeSpinner {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let oil_spray = b.mv("OIL_SPRAY_MOVE", oil_spray_move, vec![Intent::SingleAttack(OIL_SPRAY_DAMAGE.into()), Intent::Debuff]);
+            let slam = b.mv("SLAM_MOVE", slam_move, vec![Intent::SingleAttack(SLAM_DAMAGE.into())]);
+            let rage = b.mv("RAGE_MOVE", rage_move, vec![Intent::SingleAttack(RAGE_DAMAGE.into()), Intent::Buff]);
+            let rand = b.random("RAND");
+            b.follow(rage, rand);
+            b.follow(slam, rand);
+            b.follow(oil_spray, rand);
+            b.branch(rand, oil_spray, MoveRepeatType::CannotRepeat, 1.0);
+            b.branch(rand, slam, MoveRepeatType::CannotRepeat, 1.0);
+            b.branch(rand, rage, MoveRepeatType::CannotRepeat, 1.0);
+            b.initial(oil_spray);
+        })
     }
+}
+
+fn oil_spray_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(cx.asc(OIL_SPRAY_DAMAGE))).from_monster(me).execute(cx)?;
+    PowerCmd::apply_all(cx, PowerId::WeakPower, targets, dec!(1), Some(me), None)?;
+    Ok(())
+}
+
+fn slam_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(cx.asc(SLAM_DAMAGE))).from_monster(me).execute(cx)?;
+    Ok(())
+}
+
+fn rage_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::from_i32(cx.asc(RAGE_DAMAGE))).from_monster(me).execute(cx)?;
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, dec!(3), Some(me), None)?;
+    Ok(())
 }
