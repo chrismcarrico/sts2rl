@@ -52,6 +52,19 @@ namespace MegaCrit.Sts2.Core.Models
 namespace MegaCrit.Sts2.Core.Runs
 {
     public class StubRngSet { public uint Seed; }
+    // What SpoilsActMap reads from the run.
+    public interface IRunState
+    {
+        MegaCrit.Sts2.Core.Models.ActModel Act { get; }
+        System.Collections.Generic.List<MegaCrit.Sts2.Core.Entities.Players.Player> Players { get; }
+        StubRngSet Rng { get; }
+    }
+    public class SpoilsRunState : IRunState
+    {
+        public MegaCrit.Sts2.Core.Models.ActModel Act { get; set; }
+        public System.Collections.Generic.List<MegaCrit.Sts2.Core.Entities.Players.Player> Players { get; } = new System.Collections.Generic.List<MegaCrit.Sts2.Core.Entities.Players.Player> { null };
+        public StubRngSet Rng { get; } = new StubRngSet();
+    }
     public class RunState
     {
         public StubRngSet Rng = new StubRngSet();

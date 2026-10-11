@@ -57,3 +57,34 @@ fn maps_match_oracle() {
         }
     }
 }
+
+#[test]
+fn spoils_maps_match_oracle() {
+    let p = format!("{}/tests/golden/spoils_maps.json", env!("CARGO_MANIFEST_DIR"));
+    let g: Value = serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+    let cases = g.as_array().unwrap();
+    assert!(cases.len() > 200);
+    for case in cases {
+        let seed_s = case["seed"].as_str().unwrap();
+        let act = ActId::from_name(case["act"].as_str().unwrap()).unwrap();
+        let asc = case["ascension"].as_u64().unwrap() as u8;
+        let ctx = format!("spoils seed={seed_s} act={act:?} asc={asc}");
+        let m = sts2_core::map::generate_spoils(seed_from_string(seed_s), act, asc);
+        assert_eq!(case["rows"].as_u64().unwrap() as usize, m.rows, "{ctx}");
+        assert_eq!(jc(&case["start_points"]), coords(&m, m.start_points.iter().copied()), "start points {ctx}");
+        let mut all = m.all_map_points();
+        all.push(m.start);
+        all.push(m.boss);
+        let exp = case["points"].as_array().unwrap();
+        assert_eq!(exp.len(), all.len(), "point count {ctx}");
+        for (e, &id) in exp.iter().zip(all.iter()) {
+            let pt = m.p(id);
+            let here = format!("{ctx} point=({},{})", e[0], e[1]);
+            assert_eq!((e[0].as_i64().unwrap(), e[1].as_i64().unwrap()), (pt.coord.col as i64, pt.coord.row as i64), "{here}");
+            assert_eq!(e[2].as_i64().unwrap(), pt.ty as i64, "type {here}");
+            assert_eq!(e[3].as_i64().unwrap() == 1, pt.can_be_modified, "can_be_modified {here}");
+            assert_eq!(jc(&e[4]), coords(&m, pt.parents.iter().copied()), "parents {here}");
+            assert_eq!(jc(&e[5]), coords(&m, pt.children.iter().copied()), "children {here}");
+        }
+    }
+}

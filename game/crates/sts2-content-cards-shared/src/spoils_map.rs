@@ -1,4 +1,4 @@
-// PORT-STATUS: blocked
+// PORT-STATUS: done
 //! `SpoilsMap` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/SpoilsMap.cs`
 //
 // Hooks overridden in C#: ModifyGeneratedMap, ModifyGeneratedMapLate, AfterMapGenerated, BeforeCardRemoved
@@ -135,8 +135,9 @@ hooks! { impl Hooks<CardUid> for SpoilsMap {
         if cx.card(me).pile != PileType::Deck {
             return Ok(());
         }
-        // BLOCKED(core): spoils-act-map. `return new SpoilsActMap(runState);` — the hourglass map
-        // generator is not in the engine, so the standard map is kept.
+        // `return new SpoilsActMap(runState);`
+        let map = run::spoils_act_map(cx.g);
+        cx.run_mut().map = Some(map);
         Ok(())
     }
     fn modify_generated_map_late(&self, cx: &mut Cx, me: CardUid, act_index: i32) -> R {
@@ -200,8 +201,8 @@ hooks! { impl Hooks<CardUid> for SpoilsMap {
 }}
 
 impl CardBehavior for SpoilsMap {
-    fn ported(&self) -> bool {
-        false
+    fn on_quest_complete(&self, cx: &mut Cx, me: CardUid) -> R<i32> {
+        on_quest_complete(cx, me)
     }
     fn after_created(&self, g: &mut Game, me: CardUid) {
         g.card_mut(me).state[SPOILS_ACT_INDEX] = 1;
@@ -210,8 +211,6 @@ impl CardBehavior for SpoilsMap {
 
 /// `OnQuestComplete()`: called by `OneOffSynchronizer.TryHandleSpoilsMap` when the marked treasure
 /// room's chest is opened; returns the gold given.
-// BLOCKED(core): spoils-quest-complete. The engine's `run::treasure_extra_gold` is an empty stub
-// and cannot reach this function.
 pub fn on_quest_complete(cx: &mut Cx, me: CardUid) -> R<i32> {
     let (gold, gold_int) = (cx.card(me).var(Var::Gold), cx.card(me).var_int(Var::Gold));
     PlayerCmd::gain_gold(cx, gold)?;

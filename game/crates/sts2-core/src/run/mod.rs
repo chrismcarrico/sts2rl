@@ -671,8 +671,22 @@ pub fn event_seed(g: &Game, id: EventId) -> u32 {
 }
 
 /// `OneOffSynchronizer.TryHandleSpoilsMap`: extra treasure gold from the Spoils Map quest card.
-pub fn treasure_extra_gold(_cx: &mut Cx) -> R {
+pub fn treasure_extra_gold(cx: &mut Cx) -> R {
+    let Some(point) = current_map_point(cx.g) else { return Ok(()) };
+    let has_quest = cx.run().map.as_ref().is_some_and(|m| m.p(point).quests.contains(&CardId::SpoilsMap));
+    if !has_quest {
+        return Ok(());
+    }
+    let list: Vec<CardUid> = cx.player.deck.iter().copied().filter(|c| cx.card(*c).id == CardId::SpoilsMap).collect();
+    for c in list {
+        card_b(CardId::SpoilsMap).on_quest_complete(cx, c)?;
+    }
     Ok(())
+}
+
+/// `new SpoilsActMap(runState)` for the current act.
+pub fn spoils_act_map(g: &Game) -> crate::map::ActMap {
+    crate::map::generate_spoils(g.seed, cur_act(g).id, g.ascension)
 }
 
 /// Enters `id` as an event room without travelling (tests and tools).

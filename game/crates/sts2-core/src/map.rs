@@ -382,15 +382,22 @@ fn next_valid_point_type(m: &ActMap, queue: &mut std::collections::VecDeque<MapP
 }
 
 fn assign_point_types(m: &mut ActMap, rng: &mut Rng, counts: &MapPointTypeCounts, map_length: usize, replace_treasure_with_elites: bool) {
+    assign_point_types_with(m, rng, counts, map_length, Some(if replace_treasure_with_elites { MapPointType::Elite } else { MapPointType::Treasure }));
+}
+
+/// `AssignPointTypes`; `mid_row_type` is what the row seven below the top becomes (`None` for
+/// `SpoilsActMap`, whose single treasure point is placed by the hourglass generator).
+fn assign_point_types_with(m: &mut ActMap, rng: &mut Rng, counts: &MapPointTypeCounts, map_length: usize, mid_row_type: Option<MapPointType>) {
     let rows = m.rows as i32;
     for p in m.points_in_row(rows - 1) {
         m.pm(p).ty = MapPointType::RestSite;
         m.pm(p).can_be_modified = false;
     }
-    let mid_ty = if replace_treasure_with_elites { MapPointType::Elite } else { MapPointType::Treasure };
-    for p in m.points_in_row(rows - 7) {
-        m.pm(p).ty = mid_ty;
-        m.pm(p).can_be_modified = false;
+    if let Some(mid_ty) = mid_row_type {
+        for p in m.points_in_row(rows - 7) {
+            m.pm(p).ty = mid_ty;
+            m.pm(p).can_be_modified = false;
+        }
     }
     for p in m.points_in_row(1) {
         m.pm(p).ty = MapPointType::Monster;
@@ -435,6 +442,156 @@ fn assign_point_types(m: &mut ActMap, rng: &mut Rng, counts: &MapPointTypeCounts
     if let Some(sb) = m.second_boss {
         m.pm(sb).ty = MapPointType::Boss;
     }
+}
+
+// ------------------------------------------------------------------ SpoilsActMap
+
+/// `new SpoilsActMap(runState)`: the hourglass map that funnels every path through one treasure
+/// room. Uses its own `"spoils_map"` RNG and no post-processing.
+pub fn generate_spoils(seed: u32, act: ActId, ascension: u8) -> ActMap {
+    let map_length = (act_base_number_of_rooms(act) + 1) as usize;
+    let mut rng = Rng::named(seed, "spoils_map");
+    let counts = act_map_point_types(act, &mut rng, ascension);
+    let mut m = ActMap {
+        points: Vec::new(),
+        grid: vec![None; MAP_WIDTH * map_length],
+        cols: MAP_WIDTH,
+        rows: map_length,
+        boss: 0,
+        start: 0,
+        second_boss: None,
+        start_points: SlotSet::new(),
+    };
+    let mid = (MAP_WIDTH / 2) as i32;
+    let treasure_row = map_length as i32 - 7;
+    m.boss = m.new_point(mid, map_length as i32);
+    m.start = m.new_point(mid, 0);
+    // GenerateHourglassMap
+    assert!(treasure_row > 0 && treasure_row < map_length as i32, "Treasure row is out of bounds for SpoilsActMap");
+    for i in 0..7 {
+        let mut p = m.get_or_create_point(rng.next_int_range(0, 7), 1);
+        if i == 1 {
+            while m.start_points.contains(&p) {
+                p = m.get_or_create_point(rng.next_int_range(0, 7), 1);
+            }
+        }
+        m.start_points.insert(p);
+        // PathGenerate
+        let mut point = p;
+        while (m.p(point).coord.row as usize) < map_length - 1 {
+            let coord = spoils_next_coord(&m, &mut rng, point, treasure_row, map_length as i32);
+            let next = m.get_or_create_point(coord.col, coord.row);
+            m.add_child(point, next);
+            point = next;
+        }
+    }
+    let treasure = m.get_or_create_point(mid, treasure_row);
+    m.pm(treasure).ty = MapPointType::Treasure;
+    m.pm(treasure).can_be_modified = false;
+    for stray in m.points_in_row(treasure_row) {
+        if stray == treasure {
+            continue;
+        }
+        // RedirectToTreasure
+        for parent in m.p(stray).parents.iter().copied().collect::<Vec<_>>() {
+            m.remove_child(parent, stray);
+            m.add_child(parent, treasure);
+        }
+        for child in m.p(stray).children.iter().copied().collect::<Vec<_>>() {
+            m.remove_child(stray, child);
+            m.add_child(treasure, child);
+        }
+        let c = m.p(stray).coord;
+        m.set(c.col as usize, c.row as usize, None);
+    }
+    // ConnectRowToBoss / ConnectRowToStart
+    let (boss, start) = (m.boss, m.start);
+    for col in 0..m.cols {
+        if let Some(p) = m.at(col, map_length - 1) {
+            if !m.p(p).children.contains(&boss) {
+                m.add_child(p, boss);
+            }
+        }
+    }
+    for col in 0..m.cols {
+        if let Some(p) = m.at(col, 1) {
+            if !m.p(start).children.contains(&p) {
+                m.add_child(start, p);
+            }
+        }
+    }
+    assign_point_types_with(&mut m, &mut rng, &counts, map_length, None);
+    prune_and_repair(&mut m, &counts, &mut rng, map_length);
+    m
+}
+
+/// `SpoilsActMap.GenerateNextCoord`
+fn spoils_next_coord(m: &ActMap, rng: &mut Rng, current: PointId, treasure_row: i32, map_length: i32) -> MapCoord {
+    let cur = m.p(current).coord;
+    let row = cur.row + 1;
+    let center = (m.cols / 2) as i32;
+    // GetAllowedColumnsForRow
+    let (min_col, max_col) = {
+        let val = (row - treasure_row).abs();
+        let val2 = map_length - 1 - row;
+        let val3 = center.min(val2.max(0) + 1);
+        let num2 = center.min(val.min(val3));
+        ((center - num2).max(0), (center + num2).min(6))
+    };
+    let mut list: Vec<i32> = vec![-1, 0, 1];
+    let num2 = treasure_row - cur.row;
+    if num2 > 3 || num2 <= 0 {
+        introsort::sort(&mut list);
+        rng.shuffle(&mut list);
+    } else {
+        // BuildCenteredPriorityList
+        let sign = (center - cur.col).signum();
+        list.clear();
+        if sign != 0 {
+            list.push(sign);
+        }
+        list.push(0);
+        if sign != 0 {
+            list.push(-sign);
+        }
+        if !list.contains(&-1) {
+            list.push(-1);
+        }
+        if !list.contains(&1) {
+            list.push(1);
+        }
+    }
+    for dir in list {
+        // GetNextColumn
+        let next_col = match dir {
+            -1 => (cur.col - 1).max(0),
+            0 => cur.col,
+            1 => (cur.col + 1).min(6),
+            _ => cur.col,
+        };
+        if next_col < min_col || next_col > max_col || has_invalid_crossover(m, current, next_col) {
+            continue;
+        }
+        let point = m.get_point(next_col, row);
+        let parents_ok = match point {
+            None => true,
+            Some(p) => m.p(p).parents.contains(&current) || m.p(p).parents.len() < 3,
+        };
+        let children_ok = current == m.start || m.p(current).children.len() < 3 || point.is_some_and(|p| m.p(current).children.contains(&p));
+        if parents_ok && children_ok {
+            assert!((next_col - cur.col).abs() <= 1, "Invalid step from ({}, {}) to column {next_col}", cur.col, cur.row);
+            return MapCoord { col: next_col, row };
+        }
+    }
+    let mut num3 = center.clamp(min_col, max_col);
+    if (num3 - cur.col).abs() > 1 {
+        num3 = (cur.col + (num3 - cur.col).signum()).clamp(min_col, max_col);
+    }
+    if has_invalid_crossover(m, current, num3) {
+        num3 = cur.col.clamp(min_col, max_col);
+    }
+    assert!((num3 - cur.col).abs() <= 1, "Fallback step from ({}, {}) to column {num3} exceeds adjacency", cur.col, cur.row);
+    MapCoord { col: num3, row }
 }
 
 // ------------------------------------------------------------------ MapPathPruning

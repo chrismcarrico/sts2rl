@@ -44,6 +44,10 @@ pub trait CardBehavior: Hooks<CardUid> {
     fn after_created(&self, g: &mut Game, me: CardUid) {}
     /// `AfterDowngraded`
     fn after_downgraded(&self, g: &mut Game, me: CardUid) {}
+    /// A quest card's `OnQuestComplete()` (Spoils Map at its marked treasure room); returns the gold given.
+    fn on_quest_complete(&self, cx: &mut Cx, me: CardUid) -> R<i32> {
+        Ok(0)
+    }
     /// Override of `CardModel.Type` for a card whose type depends on its own state.
     fn card_type(&self, card: &CardInst) -> CardType {
         card.def().ty

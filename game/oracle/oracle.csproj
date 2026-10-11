@@ -21,6 +21,7 @@
     <Compile Include="../../.reference/src/MegaCrit.Sts2.Core.Helpers/GrabBag.cs" />
     <Compile Include="../../.reference/src/MegaCrit.Sts2.Core.Map/StandardActMap.cs" />
     <Compile Include="../../.reference/src/MegaCrit.Sts2.Core.Map/MapPathPruning.cs" />
+    <Compile Include="../../.reference/src/MegaCrit.Sts2.Core.Map/SpoilsActMap.cs" />
     <Compile Include="../../.reference/src/MegaCrit.Sts2.Core.Map/MapPostProcessing.cs" />
     <Compile Include="../../.reference/src/MegaCrit.Sts2.Core.Map/MapPoint.cs" />
     <Compile Include="../../.reference/src/MegaCrit.Sts2.Core.Map/MapCoord.cs" />

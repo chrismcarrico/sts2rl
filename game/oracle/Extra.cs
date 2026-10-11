@@ -14,6 +14,7 @@ public static partial class Extra
     public static void Run(string outDir, JsonSerializerOptions opts)
     {
         File.WriteAllText(Path.Combine(outDir, "maps.json"), JsonSerializer.Serialize(Maps(), opts));
+        File.WriteAllText(Path.Combine(outDir, "spoils_maps.json"), JsonSerializer.Serialize(SpoilsMaps(), opts));
     }
 
     // Full act maps: for each seed/act/ascension, every point with type, parents and children
@@ -41,6 +42,31 @@ public static partial class Extra
                         var map = new StandardActMap(rng, act, false, replace, secondBoss);
                         list.Add(Dump(map, seedString, name, actIndex, asc, replace, secondBoss, rng.Counter));
                     }
+                }
+            }
+        }
+        return list;
+    }
+
+    // SpoilsActMap (the quest card's hourglass map) for the acts it can replace.
+    static object SpoilsMaps()
+    {
+        var acts = new[] { ("Overgrowth", 15, 0), ("Underdocks", 15, 0), ("Hive", 14, 1), ("Glory", 13, 2) };
+        var list = new List<object>();
+        var seedStrings = new List<string> { "ABCDEFGHJK", "0000000000", "7K2MPQ9XA4" };
+        for (int i = 0; i < 40; i++) seedStrings.Add("SPOIL" + i.ToString("D5"));
+        foreach (string seedString in seedStrings)
+        {
+            uint seed = (uint)StringHelper.GetDeterministicHashCode(seedString);
+            foreach (var (name, rooms, actIndex) in acts)
+            {
+                foreach (int asc in new[] { 0, 10 })
+                {
+                    AscensionHelper.Level = asc;
+                    var rs = new MegaCrit.Sts2.Core.Runs.SpoilsRunState { Act = new ActModel { Name = name, BaseRooms = rooms } };
+                    rs.Rng.Seed = seed;
+                    var map = new SpoilsActMap(rs);
+                    list.Add(Dump(map, seedString, name, actIndex, asc, false, false, 0));
                 }
             }
         }
