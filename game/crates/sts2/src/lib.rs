@@ -36,3 +36,31 @@ pub fn init() {
         sts2_core::registry::install(r);
     });
 }
+
+/// Content classes whose behaviour has not been ported yet, as `(kind, class name)`.
+/// Unported content is inert in play (a card does nothing, a monster has no moves).
+pub fn unported() -> Vec<(&'static str, String)> {
+    init();
+    let r = sts2_core::registry::reg();
+    let mut out = Vec::new();
+    macro_rules! scan {
+        ($kind:literal, $field:ident, $id:ident) => {
+            for (i, b) in r.$field.iter().enumerate() {
+                if !b.ported() {
+                    out.push(($kind, format!("{:?}", $id::ALL[i])));
+                }
+            }
+        };
+    }
+    scan!("card", cards, CardId);
+    scan!("power", powers, PowerId);
+    scan!("relic", relics, RelicId);
+    scan!("potion", potions, PotionId);
+    scan!("orb", orbs, OrbId);
+    scan!("enchantment", enchantments, EnchantmentId);
+    scan!("affliction", afflictions, AfflictionId);
+    scan!("monster", monsters, MonsterId);
+    scan!("encounter", encounters, EncounterId);
+    scan!("event", events, EventId);
+    out
+}
