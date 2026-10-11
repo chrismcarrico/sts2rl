@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `WarHammer` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/WarHammer.cs`
 //
 // Hooks overridden in C#: AfterCombatVictory
@@ -31,10 +31,19 @@ use sts2_core::prelude::*;
 
 pub struct WarHammer;
 
-impl Hooks<RelicRef> for WarHammer {}
-
-impl RelicBehavior for WarHammer {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for WarHammer {
+    fn after_combat_victory(&self, cx: &mut Cx, _me: RelicRef, room: &RoomInfo) -> R {
+        if room.room_type != RoomType::Elite {
+            return Ok(());
+        }
+        let mut list: Vec<CardUid> = cx.player.deck.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
+        CardPileCmd::stable_shuffle_cards(cx.g, &mut list, Stream::Niche);
+        let n = cx.relic_var(RelicId::WarHammer, Var::Cards).trunc_i32().max(0) as usize;
+        for item in list.into_iter().take(n) {
+            CardCmd::upgrade(cx.g, item);
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for WarHammer {}

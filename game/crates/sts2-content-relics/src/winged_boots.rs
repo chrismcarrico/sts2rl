@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `WingedBoots` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/WingedBoots.cs`
 //
 // Hooks overridden in C#: ShouldAllowFreeTravel, AfterRoomEntered
@@ -90,10 +90,59 @@ use sts2_core::prelude::*;
 
 pub struct WingedBoots;
 
-impl Hooks<RelicRef> for WingedBoots {}
+/// `TimesUsed` (`[SavedProperty]`)
+const TIMES_USED: usize = 0;
+/// `_roomCount`
+const ROOM_COUNT: i32 = 3;
+
+fn used_up(g: &Game, me: RelicRef) -> bool {
+    g.relic(me).unwrap().state[TIMES_USED] >= ROOM_COUNT
+}
+
+hooks! { impl Hooks<RelicRef> for WingedBoots {
+    fn should_allow_free_travel(&self, g: &Game, me: RelicRef) -> bool {
+        !used_up(g, me)
+    }
+    fn after_room_entered(&self, cx: &mut Cx, me: RelicRef, _room: &RoomInfo) -> R {
+        if used_up(cx.g, me) {
+            return Ok(());
+        }
+        // `Owner.RunState is RunState` (a sandbox has no run).
+        if !cx.in_run() {
+            return Ok(());
+        }
+        // `Owner.RunState.CurrentRoomCount > 1`: a combat started by an event sits on top of the event room.
+        if matches!(cx.run().after_combat, Some(run::types::AfterCombat::Event { .. })) {
+            return Ok(());
+        }
+        let visited_map_coords = &cx.run().visited;
+        if visited_map_coords.len() <= 1 {
+            return Ok(());
+        }
+        let coord = visited_map_coords[visited_map_coords.len() - 2];
+        let Some(map) = cx.run().map.as_ref() else { return Ok(()) };
+        let Some(point) = map.get_point(coord.col, coord.row) else { return Ok(()) };
+        let Some(current_map_point) = run::current_map_point(cx.g) else { return Ok(()) };
+        if map.p(point).children.contains(&current_map_point) {
+            return Ok(());
+        }
+        cx.relic_mut(me).unwrap().state[TIMES_USED] += 1;
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for WingedBoots {
-    fn ported(&self) -> bool {
-        false
+    /// `runState.Players.Count == 1`: always true in single player.
+    fn is_allowed(&self, _g: &Game) -> bool {
+        true
+    }
+    fn is_used_up(&self, g: &Game, me: RelicRef) -> bool {
+        used_up(g, me)
+    }
+    fn display_amount(&self, g: &Game, me: RelicRef) -> Option<i32> {
+        if used_up(g, me) {
+            return None;
+        }
+        Some(ROOM_COUNT - g.relic(me).unwrap().state[TIMES_USED])
     }
 }

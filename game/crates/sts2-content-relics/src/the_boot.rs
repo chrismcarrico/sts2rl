@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TheBoot` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/TheBoot.cs`
 //
 // Hooks overridden in C#: ModifyHpLostAfterOstyLate, AfterModifyingHpLostAfterOsty
@@ -52,10 +52,30 @@ use sts2_core::prelude::*;
 
 pub struct TheBoot;
 
-impl Hooks<RelicRef> for TheBoot {}
+// DROPPED(AfterModifyingHpLostAfterOsty): Flash only.
 
-impl RelicBehavior for TheBoot {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for TheBoot {
+    fn modify_hp_lost_after_osty_late(&self, g: &Game, _me: RelicRef, target: CreatureId, amount: Dec, props: ValueProp, dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> Dec {
+        // `dealer != Owner.Creature && dealer != Owner.Osty` (a null dealer equals a missing Osty, as in C#).
+        let osty = if g.combat.is_some() { g.osty() } else { None };
+        if dealer != Some(g.player_creature()) && dealer != osty {
+            return amount;
+        }
+        if target == g.player_creature() {
+            return amount;
+        }
+        if !props.is_powered_attack() {
+            return amount;
+        }
+        if amount < Dec::ONE {
+            return amount;
+        }
+        let minimum = g.relic_var(RelicId::TheBoot, Var::DamageMinimum);
+        if amount >= minimum {
+            return amount;
+        }
+        minimum
     }
-}
+}}
+
+impl RelicBehavior for TheBoot {}

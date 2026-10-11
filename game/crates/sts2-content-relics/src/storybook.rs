@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Storybook` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Storybook.cs`
 //
 // Other overrides: Rarity, AfterObtained
@@ -23,7 +23,9 @@ pub struct Storybook;
 impl Hooks<RelicRef> for Storybook {}
 
 impl RelicBehavior for Storybook {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let card = run::create_card(cx.g, CardId::BrightestFlame);
+        CardPileCmd::add_to(cx, card, PileType::Deck)?;
+        Ok(())
     }
 }

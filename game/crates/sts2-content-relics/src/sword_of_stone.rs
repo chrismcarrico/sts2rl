@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SwordOfStone` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/SwordOfStone.cs`
 //
 // Hooks overridden in C#: AfterCombatVictory
@@ -46,10 +46,23 @@ use sts2_core::prelude::*;
 
 pub struct SwordOfStone;
 
-impl Hooks<RelicRef> for SwordOfStone {}
+/// `ElitesDefeated` (`[SavedProperty]`)
+const ELITES_DEFEATED: usize = 0;
+
+hooks! { impl Hooks<RelicRef> for SwordOfStone {
+    fn after_combat_victory(&self, cx: &mut Cx, me: RelicRef, room: &RoomInfo) -> R {
+        if room.room_type == RoomType::Elite {
+            cx.relic_mut(me).unwrap().state[ELITES_DEFEATED] += 1;
+            if Dec::from_i32(cx.relic(me).unwrap().state[ELITES_DEFEATED]) >= cx.relic_var(RelicId::SwordOfStone, Var::Elites) {
+                RelicCmd::replace(cx, me, RelicId::SwordOfJade)?;
+            }
+        }
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for SwordOfStone {
-    fn ported(&self) -> bool {
-        false
+    fn display_amount(&self, g: &Game, me: RelicRef) -> Option<i32> {
+        Some(g.relic(me).unwrap().state[ELITES_DEFEATED])
     }
 }

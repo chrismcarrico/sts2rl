@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `YummyCookie` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/YummyCookie.cs`
 //
 // Other overrides: Rarity, HasUponPickupEffect, IconBaseName, AfterCloned, AfterObtained
@@ -73,7 +73,12 @@ pub struct YummyCookie;
 impl Hooks<RelicRef> for YummyCookie {}
 
 impl RelicBehavior for YummyCookie {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let n = cx.relic_var(RelicId::YummyCookie, Var::Cards).trunc_i32();
+        let list = CardSelectCmd::from_deck_for_upgrade(cx, Prefs::upgrade(n))?;
+        for item in list {
+            CardCmd::upgrade(cx.g, item);
+        }
+        Ok(())
     }
 }

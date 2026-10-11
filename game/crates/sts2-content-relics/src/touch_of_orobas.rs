@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TouchOfOrobas` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/TouchOfOrobas.cs`
 //
 // Other overrides: Rarity, AfterCloned, AfterObtained
@@ -137,10 +137,40 @@ use sts2_core::prelude::*;
 
 pub struct TouchOfOrobas;
 
+/// `StarterRelic` (`[SavedProperty]`): `RelicId as i32 + 1`, 0 = null (set by `SetupForPlayer`).
+pub const STARTER_RELIC: usize = 0;
+/// `UpgradedRelic` (`[SavedProperty]`): `RelicId as i32 + 1`, 0 = null.
+pub const UPGRADED_RELIC: usize = 1;
+
+/// `GetUpgradedStarterRelic(starterRelic)` (`RefinementUpgrades`, Circlet otherwise).
+pub fn get_upgraded_starter_relic(starter_relic: RelicId) -> RelicId {
+    match starter_relic {
+        RelicId::BurningBlood => RelicId::BlackBlood,
+        RelicId::RingOfTheSnake => RelicId::RingOfTheDrake,
+        RelicId::DivineRight => RelicId::DivineDestiny,
+        RelicId::BoundPhylactery => RelicId::PhylacteryUnbound,
+        RelicId::CrackedCore => RelicId::InfusedCore,
+        _ => RelicId::Circlet,
+    }
+}
+
+fn slot(g: &Game, me: RelicRef, i: usize) -> Option<RelicId> {
+    match g.relic(me).unwrap().state[i] {
+        0 => None,
+        v => Some(RelicId::ALL[(v - 1) as usize]),
+    }
+}
+
 impl Hooks<RelicRef> for TouchOfOrobas {}
 
 impl RelicBehavior for TouchOfOrobas {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, me: RelicRef) -> R {
+        let id = slot(cx.g, me, STARTER_RELIC)
+            .unwrap_or_else(|| cx.player.relics.iter().find(|r| r.id.def().rarity == RelicRarity::Starter).expect("Sequence contains no matching element").id);
+        // `Owner.GetRelicById(id)`
+        let relic_by_id = cx.get_relic(id).expect("starter relic");
+        let id2 = slot(cx.g, me, UPGRADED_RELIC).unwrap_or_else(|| get_upgraded_starter_relic(id));
+        RelicCmd::replace(cx, relic_by_id, id2)?;
+        Ok(())
     }
 }

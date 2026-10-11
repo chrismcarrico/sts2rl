@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ToastyMittens` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/ToastyMittens.cs`
 //
 // Hooks overridden in C#: BeforeHandDraw
@@ -45,10 +45,24 @@ use sts2_core::prelude::*;
 
 pub struct ToastyMittens;
 
-impl Hooks<RelicRef> for ToastyMittens {}
-
-impl RelicBehavior for ToastyMittens {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for ToastyMittens {
+    fn before_hand_draw(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        CardPileCmd::shuffle_if_necessary(cx)?;
+        let cards: Vec<CardUid> = cx.combat().draw.clone();
+        let mut card_model: Option<CardUid> = None;
+        if cx.combat().turn_number == 1 {
+            card_model = cards.iter().copied().find(|c| !card::has_keyword(cx.g, *c, Keywords::INNATE));
+        }
+        if card_model.is_none() {
+            card_model = cards.first().copied();
+        }
+        if let Some(c) = card_model {
+            CardCmd::exhaust(cx, c, false)?;
+        }
+        let owner = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::StrengthPower, owner, cx.relic_var(RelicId::ToastyMittens, Var::StrengthPower), Some(owner), None)?;
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for ToastyMittens {}

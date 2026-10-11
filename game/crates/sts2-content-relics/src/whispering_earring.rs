@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `WhisperingEarring` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/WhisperingEarring.cs`
 //
 // Hooks overridden in C#: ModifyMaxEnergy, AfterAutoPrePlayPhaseEnteredLate
@@ -86,10 +86,54 @@ use sts2_core::prelude::*;
 
 pub struct WhisperingEarring;
 
-impl Hooks<RelicRef> for WhisperingEarring {}
+/// `maxCardsToPlay`
+const MAX_CARDS_TO_PLAY: i32 = 13;
 
-impl RelicBehavior for WhisperingEarring {
-    fn ported(&self) -> bool {
-        false
+/// `GetTarget(card, combatState)`
+fn get_target(cx: &mut Cx, card: CardUid) -> Option<CreatureId> {
+    match card::target_type(cx.g, card) {
+        TargetType::AnyEnemy => cx.hittable_enemies().first().copied(),
+        TargetType::AnyAlly => {
+            // Other living players: none in single player, and `NextItem` of an empty list draws nothing.
+            let allies: Vec<CreatureId> = Vec::new();
+            cx.rng(Stream::CombatTargets).next_item(&allies)
+        }
+        TargetType::AnyPlayer => Some(cx.player_creature()),
+        _ => None,
     }
 }
+
+hooks! { impl Hooks<RelicRef> for WhisperingEarring {
+    fn modify_max_energy(&self, g: &Game, _me: RelicRef, amount: Dec) -> Dec {
+        amount + g.relic_var(RelicId::WhisperingEarring, Var::Energy)
+    }
+    fn after_auto_pre_play_phase_entered_late(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        if cx.combat().turn_number > 1 {
+            return Ok(());
+        }
+        let mut cards_played = 0;
+        let start_turn = cx.combat().turn_number;
+        while cards_played < MAX_CARDS_TO_PLAY {
+            if hook::is_over_or_ending(cx.g) {
+                break;
+            }
+            // `CombatManager.Instance.IsPlayerReadyToEndTurn(player)`
+            if cx.combat().ready_to_end_turn {
+                break;
+            }
+            if cx.combat().turn_number != start_turn {
+                break;
+            }
+            let hand: Vec<CardUid> = cx.combat().hand.clone();
+            let Some(card) = hand.into_iter().find(|c| card::can_play(cx.g, *c)) else { break };
+            let target = get_target(cx, card);
+            card::spend_resources(cx, card)?;
+            CardCmd::auto_play(cx, card, target, AutoPlayType::Default, true)?;
+            cards_played += 1;
+        }
+        // DROPPED: the approval / warning speech bubble.
+        Ok(())
+    }
+}}
+
+impl RelicBehavior for WhisperingEarring {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TriBoomerang` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/TriBoomerang.cs`
 //
 // Other overrides: Rarity, AfterObtained
@@ -31,7 +31,12 @@ pub struct TriBoomerang;
 impl Hooks<RelicRef> for TriBoomerang {}
 
 impl RelicBehavior for TriBoomerang {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let n = cx.relic_var(RelicId::TriBoomerang, Var::Cards).trunc_i32();
+        let list = CardSelectCmd::from_deck_for_enchantment(cx, EnchantmentId::Instinct, None, Prefs::enchant(n))?;
+        for item in list {
+            CardCmd::enchant(cx.g, EnchantmentId::Instinct, item, Dec::ONE);
+        }
+        Ok(())
     }
 }

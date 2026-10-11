@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SwordOfJade` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/SwordOfJade.cs`
 //
 // Hooks overridden in C#: AfterRoomEntered
@@ -24,10 +24,13 @@ use sts2_core::prelude::*;
 
 pub struct SwordOfJade;
 
-impl Hooks<RelicRef> for SwordOfJade {}
-
-impl RelicBehavior for SwordOfJade {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for SwordOfJade {
+    fn after_room_entered(&self, cx: &mut Cx, _me: RelicRef, room: &RoomInfo) -> R {
+        if room.is_combat {
+            PowerCmd::apply(cx, PowerId::StrengthPower, cx.player_creature(), cx.relic_var(RelicId::SwordOfJade, Var::StrengthPower), None, None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for SwordOfJade {}

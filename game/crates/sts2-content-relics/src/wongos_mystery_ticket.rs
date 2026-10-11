@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `WongosMysteryTicket` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/WongosMysteryTicket.cs`
 //
 // Hooks overridden in C#: AfterCombatEnd, TryModifyRewards, AfterModifyingRewards
@@ -98,10 +98,48 @@ use sts2_core::prelude::*;
 
 pub struct WongosMysteryTicket;
 
-impl Hooks<RelicRef> for WongosMysteryTicket {}
+/// `CombatsFinished` (`[SavedProperty]`)
+const COMBATS_FINISHED: usize = 0;
+/// `GaveRelic` (`[SavedProperty]`)
+const GAVE_RELIC: usize = 1;
+/// `combatsToActivate`
+const COMBATS_TO_ACTIVATE: i32 = 5;
+
+hooks! { impl Hooks<RelicRef> for WongosMysteryTicket {
+    fn after_combat_end(&self, cx: &mut Cx, me: RelicRef, _room: &RoomInfo) -> R {
+        cx.relic_mut(me).unwrap().state[COMBATS_FINISHED] += 1;
+        Ok(())
+    }
+    fn try_modify_rewards(&self, cx: &mut Cx, me: RelicRef, rewards: &mut Vec<Reward>, room: Option<&RoomInfo>, modified: &mut bool) -> R {
+        if !room.is_some_and(|r| r.is_combat) {
+            return Ok(());
+        }
+        let st = cx.relic(me).unwrap().state;
+        if st[GAVE_RELIC] != 0 {
+            return Ok(());
+        }
+        let num = COMBATS_TO_ACTIVATE - st[COMBATS_FINISHED];
+        if num > 0 {
+            return Ok(());
+        }
+        for _ in 0..cx.relic_var(RelicId::WongosMysteryTicket, Var::Repeat).trunc_i32() {
+            rewards.push(Reward::random_relic());
+        }
+        *modified = true;
+        Ok(())
+    }
+    fn after_modifying_rewards(&self, cx: &mut Cx, me: RelicRef) -> R {
+        cx.relic_mut(me).unwrap().state[GAVE_RELIC] = 1;
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for WongosMysteryTicket {
-    fn ported(&self) -> bool {
-        false
+    fn is_used_up(&self, g: &Game, me: RelicRef) -> bool {
+        g.relic(me).unwrap().state[GAVE_RELIC] != 0
+    }
+    fn display_amount(&self, g: &Game, me: RelicRef) -> Option<i32> {
+        let n = COMBATS_TO_ACTIVATE - g.relic(me).unwrap().state[COMBATS_FINISHED];
+        if n > 0 { Some(n) } else { None }
     }
 }

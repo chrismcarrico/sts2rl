@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `VelvetChoker` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/VelvetChoker.cs`
 //
 // Hooks overridden in C#: ModifyMaxEnergy, ShouldPlay, AfterCardPlayed, AfterRoomEntered, AfterCombatEnd, BeforeSideTurnStart
@@ -86,10 +86,46 @@ use sts2_core::prelude::*;
 
 pub struct VelvetChoker;
 
-impl Hooks<RelicRef> for VelvetChoker {}
+/// `_cardsPlayedThisTurn`
+const CARDS_PLAYED_THIS_TURN: usize = 0;
+
+hooks! { impl Hooks<RelicRef> for VelvetChoker {
+    fn modify_max_energy(&self, g: &Game, _me: RelicRef, amount: Dec) -> Dec {
+        amount + g.relic_var(RelicId::VelvetChoker, Var::Energy)
+    }
+    fn should_play(&self, g: &Game, me: RelicRef, _card: CardUid, _auto_play_type: AutoPlayType) -> bool {
+        // `!ShouldPreventCardPlay`
+        !(g.relic(me).unwrap().state[CARDS_PLAYED_THIS_TURN] >= g.relic_var(RelicId::VelvetChoker, Var::Cards).trunc_i32())
+    }
+    fn after_card_played(&self, cx: &mut Cx, me: RelicRef, _play: &CardPlay) -> R {
+        cx.relic_mut(me).unwrap().state[CARDS_PLAYED_THIS_TURN] += 1;
+        Ok(())
+    }
+    fn after_room_entered(&self, cx: &mut Cx, me: RelicRef, room: &RoomInfo) -> R {
+        if !room.is_combat {
+            return Ok(());
+        }
+        cx.relic_mut(me).unwrap().state[CARDS_PLAYED_THIS_TURN] = 0;
+        Ok(())
+    }
+    fn after_combat_end(&self, cx: &mut Cx, me: RelicRef, _room: &RoomInfo) -> R {
+        cx.relic_mut(me).unwrap().state[CARDS_PLAYED_THIS_TURN] = 0;
+        Ok(())
+    }
+    fn before_side_turn_start(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if !participants.contains(&cx.player_creature()) {
+            return Ok(());
+        }
+        cx.relic_mut(me).unwrap().state[CARDS_PLAYED_THIS_TURN] = 0;
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for VelvetChoker {
-    fn ported(&self) -> bool {
-        false
+    fn display_amount(&self, g: &Game, me: RelicRef) -> Option<i32> {
+        if !hook::in_progress(g) {
+            return None;
+        }
+        Some(g.relic(me).unwrap().state[CARDS_PLAYED_THIS_TURN])
     }
 }
