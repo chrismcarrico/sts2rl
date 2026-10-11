@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Orrery` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Orrery.cs`
 //
 // Other overrides: Rarity, HasUponPickupEffect, AfterObtained
@@ -29,7 +29,13 @@ pub struct Orrery;
 impl Hooks<RelicRef> for Orrery {}
 
 impl RelicBehavior for Orrery {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let mut list = Vec::new();
+        let pool = cx.player.character.def().card_pool.expect("card pool");
+        let options = CardCreationOptions::pools(vec![pool], CardCreationSource::Other, CardRarityOddsType::RegularEncounter, CardFilter::None);
+        for _ in 0..cx.relic_var(RelicId::Orrery, Var::Cards).trunc_i32() {
+            list.push(Reward::cards(options.clone(), 3));
+        }
+        rewards::offer_custom(cx, list)
     }
 }

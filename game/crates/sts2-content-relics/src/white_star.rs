@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `WhiteStar` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/WhiteStar.cs`
 //
 // Hooks overridden in C#: TryModifyRewards
@@ -30,12 +30,23 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_relics_run as helpers;
+
 pub struct WhiteStar;
 
-impl Hooks<RelicRef> for WhiteStar {}
+hooks! { impl Hooks<RelicRef> for WhiteStar {
+    fn try_modify_rewards(&self, cx: &mut Cx, _me: RelicRef, rewards: &mut Vec<Reward>, room: Option<&RoomInfo>, modified: &mut bool) -> R {
+        if room.is_none_or(|r| r.room_type != RoomType::Elite) {
+            return Ok(());
+        }
+        rewards.push(Reward::cards(CardCreationOptions::for_room(cx.g, RoomType::Boss), 3));
+        *modified = true;
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for WhiteStar {
-    fn ported(&self) -> bool {
-        false
+    fn is_allowed(&self, g: &Game) -> bool {
+        helpers::is_before_act3_treasure_chest(g)
     }
 }

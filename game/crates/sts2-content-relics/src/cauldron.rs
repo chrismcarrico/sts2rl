@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Cauldron` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Cauldron.cs`
 //
 // Other overrides: Rarity, HasUponPickupEffect, AfterObtained
@@ -52,7 +52,13 @@ pub struct Cauldron;
 impl Hooks<RelicRef> for Cauldron {}
 
 impl RelicBehavior for Cauldron {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        // GenerateRewards(): the `TestMode.IsOff` branch.
+        let n = cx.relic_var(RelicId::Cauldron, Var::Potions).trunc_i32();
+        let mut list = Vec::new();
+        for _ in 0..n {
+            list.push(Reward::random_potion());
+        }
+        rewards::offer_custom(cx, list)
     }
 }

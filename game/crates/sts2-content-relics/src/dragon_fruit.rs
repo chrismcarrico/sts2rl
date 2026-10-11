@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DragonFruit` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/DragonFruit.cs`
 //
 // Hooks overridden in C#: AfterGoldGained
@@ -26,12 +26,19 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_relics_run as helpers;
+
 pub struct DragonFruit;
 
-impl Hooks<RelicRef> for DragonFruit {}
+hooks! { impl Hooks<RelicRef> for DragonFruit {
+    fn after_gold_gained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let amount = cx.relic_var(RelicId::DragonFruit, Var::MaxHp);
+        CreatureCmd::gain_max_hp(cx, cx.player_creature(), amount)
+    }
+}}
 
 impl RelicBehavior for DragonFruit {
-    fn ported(&self) -> bool {
-        false
+    fn is_allowed(&self, g: &Game) -> bool {
+        helpers::is_before_act3_treasure_chest(g)
     }
 }

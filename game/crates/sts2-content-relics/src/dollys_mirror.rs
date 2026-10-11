@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DollysMirror` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/DollysMirror.cs`
 //
 // Other overrides: Rarity, HasUponPickupEffect, AfterObtained
@@ -30,8 +30,18 @@ pub struct DollysMirror;
 
 impl Hooks<RelicRef> for DollysMirror {}
 
+/// `Filter(c)`
+fn filter(g: &Game, c: CardUid) -> bool {
+    g.card(c).ty() != CardType::Quest
+}
+
 impl RelicBehavior for DollysMirror {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let sel = CardSelectCmd::from_deck_generic(cx, Prefs::source(1), Some(&filter), None)?;
+        if let Some(&card_model) = sel.first() {
+            let card = run::clone_card(cx.g, card_model);
+            CardPileCmd::add_to(cx, card, PileType::Deck)?;
+        }
+        Ok(())
     }
 }

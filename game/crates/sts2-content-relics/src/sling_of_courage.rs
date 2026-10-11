@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SlingOfCourage` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/SlingOfCourage.cs`
 //
 // Hooks overridden in C#: AfterRoomEntered
@@ -25,10 +25,14 @@ use sts2_core::prelude::*;
 
 pub struct SlingOfCourage;
 
-impl Hooks<RelicRef> for SlingOfCourage {}
-
-impl RelicBehavior for SlingOfCourage {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for SlingOfCourage {
+    fn after_room_entered(&self, cx: &mut Cx, _me: RelicRef, room: &RoomInfo) -> R {
+        if room.room_type == RoomType::Elite {
+            let amount = cx.relic_var(RelicId::SlingOfCourage, Var::StrengthPower);
+            PowerCmd::apply(cx, PowerId::StrengthPower, cx.player_creature(), amount, Some(cx.player_creature()), None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for SlingOfCourage {}

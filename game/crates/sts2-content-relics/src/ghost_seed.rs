@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `GhostSeed` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/GhostSeed.cs`
 //
 // Hooks overridden in C#: AfterCardEnteredCombat, AfterRoomEntered
@@ -49,10 +49,40 @@ use sts2_core::prelude::*;
 
 pub struct GhostSeed;
 
-impl Hooks<RelicRef> for GhostSeed {}
-
-impl RelicBehavior for GhostSeed {
-    fn ported(&self) -> bool {
-        false
+/// `CanAffect(card)`
+fn can_affect(g: &Game, card: CardUid) -> bool {
+    let c = g.card(card);
+    if c.rarity() == CardRarity::Basic && (c.tags().contains(Tags::STRIKE) || c.tags().contains(Tags::DEFEND)) {
+        // `GetKeywordsWithSources(KeywordSources.Local)`
+        return !c.keywords.contains(Keywords::ETHEREAL);
     }
+    false
 }
+
+hooks! { impl Hooks<RelicRef> for GhostSeed {
+    fn after_card_entered_combat(&self, cx: &mut Cx, _me: RelicRef, card: CardUid) -> R {
+        if !can_affect(cx.g, card) {
+            return Ok(());
+        }
+        CardCmd::apply_keyword(cx.g, card, Keywords::ETHEREAL);
+        Ok(())
+    }
+    fn after_room_entered(&self, cx: &mut Cx, _me: RelicRef, room: &RoomInfo) -> R {
+        if !room.is_combat {
+            return Ok(());
+        }
+        // `PlayerCombatState.AllCards`
+        let mut all_cards: Vec<CardUid> = Vec::new();
+        for pile in ALL_PILES {
+            all_cards.extend(cx.combat().pile(pile).iter().copied());
+        }
+        for item in all_cards {
+            if can_affect(cx.g, item) {
+                CardCmd::apply_keyword(cx.g, item, Keywords::ETHEREAL);
+            }
+        }
+        Ok(())
+    }
+}}
+
+impl RelicBehavior for GhostSeed {}

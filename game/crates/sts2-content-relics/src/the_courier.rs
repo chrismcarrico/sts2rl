@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TheCourier` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/TheCourier.cs`
 //
 // Hooks overridden in C#: ModifyMerchantPrice, ShouldRefillMerchantEntry
@@ -30,10 +30,13 @@ use sts2_core::prelude::*;
 
 pub struct TheCourier;
 
-impl Hooks<RelicRef> for TheCourier {}
-
-impl RelicBehavior for TheCourier {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for TheCourier {
+    fn modify_merchant_price(&self, g: &Game, _me: RelicRef, _entry: &ShopEntryInfo, cost: Dec) -> Dec {
+        cost * (Dec::ONE - g.relic_var(RelicId::TheCourier, Var::Discount) / dec!(100))
     }
-}
+    fn should_refill_merchant_entry(&self, _g: &Game, _me: RelicRef, _entry: &ShopEntryInfo) -> bool {
+        true
+    }
+}}
+
+impl RelicBehavior for TheCourier {}

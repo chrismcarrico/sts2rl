@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PrayerWheel` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/PrayerWheel.cs`
 //
 // Hooks overridden in C#: TryModifyRewards
@@ -28,10 +28,15 @@ use sts2_core::prelude::*;
 
 pub struct PrayerWheel;
 
-impl Hooks<RelicRef> for PrayerWheel {}
-
-impl RelicBehavior for PrayerWheel {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for PrayerWheel {
+    fn try_modify_rewards(&self, cx: &mut Cx, _me: RelicRef, rewards: &mut Vec<Reward>, room: Option<&RoomInfo>, modified: &mut bool) -> R {
+        if room.is_none_or(|r| r.room_type != RoomType::Monster) {
+            return Ok(());
+        }
+        rewards.push(Reward::cards(CardCreationOptions::for_room(cx.g, RoomType::Monster), 3));
+        *modified = true;
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for PrayerWheel {}

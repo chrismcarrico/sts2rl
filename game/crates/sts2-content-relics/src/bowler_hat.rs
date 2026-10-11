@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BowlerHat` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/BowlerHat.cs`
 //
 // Hooks overridden in C#: ModifyGoldGained, AfterModifyingGoldGained
@@ -33,12 +33,19 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_relics_run as helpers;
+
 pub struct BowlerHat;
 
-impl Hooks<RelicRef> for BowlerHat {}
+hooks! { impl Hooks<RelicRef> for BowlerHat {
+    fn modify_gold_gained(&self, g: &Game, _me: RelicRef, amount: Dec) -> Dec {
+        amount * g.relic_var(RelicId::BowlerHat, Var::GoldIncrease)
+    }
+    // DROPPED(AfterModifyingGoldGained): Flash only.
+}}
 
 impl RelicBehavior for BowlerHat {
-    fn ported(&self) -> bool {
-        false
+    fn is_allowed(&self, g: &Game) -> bool {
+        helpers::is_before_act3_treasure_chest(g)
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Kifuda` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Kifuda.cs`
 //
 // Other overrides: Rarity, HasUponPickupEffect, AfterObtained
@@ -35,7 +35,14 @@ pub struct Kifuda;
 impl Hooks<RelicRef> for Kifuda {}
 
 impl RelicBehavior for Kifuda {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        // `Cancelable = false, RequireManualConfirmation = true`
+        let prefs = Prefs::range(Prompt::Enchant, 0, cx.relic_var(RelicId::Kifuda, Var::Cards).trunc_i32()).with_manual_confirmation();
+        let amount = dec!(3) /* _adroitAmount */;
+        let sel = CardSelectCmd::from_deck_for_enchantment(cx, EnchantmentId::Adroit, None, prefs)?;
+        for item in sel {
+            CardCmd::enchant(cx.g, EnchantmentId::Adroit, item, amount);
+        }
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Girya` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Girya.cs`
 //
 // Hooks overridden in C#: AfterRoomEntered, TryModifyRestSiteOptions
@@ -57,12 +57,45 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_relics_run as helpers;
+
 pub struct Girya;
 
-impl Hooks<RelicRef> for Girya {}
+/// `TimesLifted` (`[SavedProperty]`); incremented by `LiftRestSiteOption.OnSelect`.
+pub const TIMES_LIFTED: usize = 0;
+/// `maxLifts`
+pub const MAX_LIFTS: i32 = 3;
+
+hooks! { impl Hooks<RelicRef> for Girya {
+    fn after_room_entered(&self, cx: &mut Cx, me: RelicRef, room: &RoomInfo) -> R {
+        let times_lifted = cx.relic(me).unwrap().state[TIMES_LIFTED];
+        if times_lifted > 0 && room.is_combat {
+            PowerCmd::apply(cx, PowerId::StrengthPower, cx.player_creature(), Dec::from_i32(times_lifted), Some(cx.player_creature()), None)?;
+        }
+        Ok(())
+    }
+    fn try_modify_rest_site_options(&self, cx: &mut Cx, me: RelicRef, options: &mut Vec<RestOption>, modified: &mut bool) -> R {
+        if cx.relic(me).unwrap().state[TIMES_LIFTED] >= MAX_LIFTS {
+            return Ok(());
+        }
+        options.push(RestOption::Lift);
+        *modified = true;
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for Girya {
-    fn ported(&self) -> bool {
-        false
+    fn is_allowed(&self, g: &Game) -> bool {
+        helpers::is_before_act3_treasure_chest(g)
+    }
+    fn display_amount(&self, g: &Game, me: RelicRef) -> Option<i32> {
+        g.relic(me).map(|r| r.state[TIMES_LIFTED])
+    }
+    /// `LiftRestSiteOption.OnSelect()`: `Owner.GetRelic<Girya>().TimesLifted++`
+    fn on_rest_site_option(&self, cx: &mut Cx, me: RelicRef, option: RestOption) -> R {
+        if option == RestOption::Lift {
+            cx.relic_mut(me).unwrap().state[TIMES_LIFTED] += 1;
+        }
+        Ok(())
     }
 }

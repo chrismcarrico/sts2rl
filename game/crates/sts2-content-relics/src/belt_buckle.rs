@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BeltBuckle` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/BeltBuckle.cs`
 //
 // Hooks overridden in C#: BeforeCombatStart, AfterCombatEnd, AfterPotionProcured, AfterPotionDiscarded, AfterPotionUsed, AfterCombatVictory
@@ -110,10 +110,75 @@ use sts2_core::prelude::*;
 
 pub struct BeltBuckle;
 
-impl Hooks<RelicRef> for BeltBuckle {}
+/// `_dexterityApplied`
+const DEXTERITY_APPLIED: usize = 0;
+
+fn any_potions(g: &Game) -> bool {
+    g.player.potions.iter().flatten().next().is_some()
+}
+
+/// `ApplyDexterity()`
+fn apply_dexterity(cx: &mut Cx, me: RelicRef) -> R {
+    if cx.relic(me).is_some_and(|r| r.state[DEXTERITY_APPLIED] == 0) {
+        cx.relic_mut(me).unwrap().state[DEXTERITY_APPLIED] = 1;
+        let amount = cx.relic_var(RelicId::BeltBuckle, Var::DexterityPower);
+        PowerCmd::apply(cx, PowerId::DexterityPower, cx.player_creature(), amount, None, None)?;
+    }
+    Ok(())
+}
+
+/// `RemoveDexterity()`
+fn remove_dexterity(cx: &mut Cx, me: RelicRef) -> R {
+    if cx.relic(me).is_some_and(|r| r.state[DEXTERITY_APPLIED] != 0) {
+        cx.relic_mut(me).unwrap().state[DEXTERITY_APPLIED] = 0;
+        let amount = cx.relic_var(RelicId::BeltBuckle, Var::DexterityPower);
+        PowerCmd::apply(cx, PowerId::DexterityPower, cx.player_creature(), -amount, None, None)?;
+    }
+    Ok(())
+}
+
+hooks! { impl Hooks<RelicRef> for BeltBuckle {
+    fn before_combat_start(&self, cx: &mut Cx, me: RelicRef) -> R {
+        if let Some(r) = cx.relic_mut(me) {
+            r.state[DEXTERITY_APPLIED] = 0;
+        }
+        if !any_potions(cx.g) {
+            apply_dexterity(cx, me)?;
+        }
+        Ok(())
+    }
+    // DROPPED(AfterCombatEnd): RefreshStatus only.
+    fn after_potion_procured(&self, cx: &mut Cx, me: RelicRef, _potion: PotionRef) -> R {
+        if hook::in_progress(cx.g) && any_potions(cx.g) {
+            remove_dexterity(cx, me)?;
+        }
+        Ok(())
+    }
+    fn after_potion_discarded(&self, cx: &mut Cx, me: RelicRef, _potion: PotionRef, _potion_id: PotionId) -> R {
+        if hook::in_progress(cx.g) && !any_potions(cx.g) {
+            apply_dexterity(cx, me)?;
+        }
+        Ok(())
+    }
+    fn after_potion_used(&self, cx: &mut Cx, me: RelicRef, _potion: PotionRef, _potion_id: PotionId, _target: Option<CreatureId>) -> R {
+        if hook::in_progress(cx.g) && !any_potions(cx.g) {
+            apply_dexterity(cx, me)?;
+        }
+        Ok(())
+    }
+    fn after_combat_victory(&self, cx: &mut Cx, me: RelicRef, _room: &RoomInfo) -> R {
+        if let Some(r) = cx.relic_mut(me) {
+            r.state[DEXTERITY_APPLIED] = 0;
+        }
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for BeltBuckle {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, me: RelicRef) -> R {
+        if hook::in_progress(cx.g) && !any_potions(cx.g) {
+            apply_dexterity(cx, me)?;
+        }
+        Ok(())
     }
 }

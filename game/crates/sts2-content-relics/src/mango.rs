@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Mango` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Mango.cs`
 //
 // Other overrides: Rarity, HasUponPickupEffect, AfterObtained
@@ -23,7 +23,10 @@ pub struct Mango;
 impl Hooks<RelicRef> for Mango {}
 
 impl RelicBehavior for Mango {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let creature = cx.player_creature();
+        let amount = cx.relic_var(RelicId::Mango, Var::MaxHp);
+        CreatureCmd::gain_max_hp(cx, creature, amount)?;
+        Ok(())
     }
 }

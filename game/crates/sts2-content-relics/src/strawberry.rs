@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Strawberry` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Strawberry.cs`
 //
 // Other overrides: Rarity, HasUponPickupEffect, AfterObtained
@@ -23,7 +23,10 @@ pub struct Strawberry;
 impl Hooks<RelicRef> for Strawberry {}
 
 impl RelicBehavior for Strawberry {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let creature = cx.player_creature();
+        let amount = cx.relic_var(RelicId::Strawberry, Var::MaxHp);
+        CreatureCmd::gain_max_hp(cx, creature, amount)?;
+        Ok(())
     }
 }

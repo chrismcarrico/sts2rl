@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Pear` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Pear.cs`
 //
 // Other overrides: Rarity, HasUponPickupEffect, AfterObtained
@@ -23,7 +23,10 @@ pub struct Pear;
 impl Hooks<RelicRef> for Pear {}
 
 impl RelicBehavior for Pear {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let creature = cx.player_creature();
+        let amount = cx.relic_var(RelicId::Pear, Var::MaxHp);
+        CreatureCmd::gain_max_hp(cx, creature, amount)?;
+        Ok(())
     }
 }

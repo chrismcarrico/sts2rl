@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Vajra` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Vajra.cs`
 //
 // Hooks overridden in C#: AfterRoomEntered
@@ -23,12 +23,14 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_relics_run as helpers;
+
 pub struct Vajra;
 
-impl Hooks<RelicRef> for Vajra {}
-
-impl RelicBehavior for Vajra {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for Vajra {
+    fn after_room_entered(&self, cx: &mut Cx, _me: RelicRef, room: &RoomInfo) -> R {
+        helpers::apply_power_on_combat_room(cx, room, RelicId::Vajra, PowerId::StrengthPower, Var::StrengthPower)
     }
-}
+}}
+
+impl RelicBehavior for Vajra {}

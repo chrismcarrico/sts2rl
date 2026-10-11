@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ToxicEgg` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/ToxicEgg.cs`
 //
 // Hooks overridden in C#: TryModifyCardRewardOptionsLate, ModifyMerchantCardCreationResults, TryModifyCardBeingAddedToDeck
@@ -56,12 +56,31 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_relics_run as helpers;
+
 pub struct ToxicEgg;
 
-impl Hooks<RelicRef> for ToxicEgg {}
+hooks! { impl Hooks<RelicRef> for ToxicEgg {
+    fn try_modify_card_reward_options_late(&self, cx: &mut Cx, _me: RelicRef, cards: &mut Vec<CardUid>, options: &CardCreationOptions, modified: &mut bool) -> R {
+        if options.flags.contains(CardCreationFlags::NO_HOOK_UPGRADES) {
+            return Ok(());
+        }
+        helpers::upgrade_valid_cards(cx.g, cards, CardType::Skill);
+        *modified = true;
+        Ok(())
+    }
+    fn modify_merchant_card_creation_results(&self, cx: &mut Cx, _me: RelicRef, cards: &mut Vec<CardUid>) -> R {
+        helpers::upgrade_valid_cards(cx.g, cards, CardType::Skill);
+        Ok(())
+    }
+    fn try_modify_card_being_added_to_deck(&self, cx: &mut Cx, _me: RelicRef, card: CardUid, replacement: &mut Option<CardUid>) -> R {
+        helpers::egg_modify_card_being_added(cx.g, card, CardType::Skill, false, replacement);
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for ToxicEgg {
-    fn ported(&self) -> bool {
-        false
+    fn is_allowed(&self, g: &Game) -> bool {
+        helpers::is_before_act3_treasure_chest(g)
     }
 }

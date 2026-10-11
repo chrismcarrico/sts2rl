@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `StoneCalendar` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/StoneCalendar.cs`
 //
 // Hooks overridden in C#: AfterSideTurnStart, BeforeSideTurnEnd, AfterCombatEnd, AfterRoomEntered
@@ -112,10 +112,34 @@ use sts2_core::prelude::*;
 
 pub struct StoneCalendar;
 
-impl Hooks<RelicRef> for StoneCalendar {}
+// DROPPED: _isActivating / DoActivateVisuals, Status: counter animation only.
+
+hooks! { impl Hooks<RelicRef> for StoneCalendar {
+    // DROPPED(AfterSideTurnStart), DROPPED(AfterCombatEnd), DROPPED(AfterRoomEntered): Status / counter refresh only.
+    fn before_side_turn_end(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&cx.player_creature()) {
+            let int_value = cx.relic_var(RelicId::StoneCalendar, Var::DamageTurn).trunc_i32();
+            let turn_number = cx.combat().turn_number;
+            if turn_number == int_value {
+                let def = RelicId::StoneCalendar.def().vars.iter().find(|v| v.key == Var::Damage).expect("Damage var");
+                let targets = cx.hittable_enemies();
+                CreatureCmd::damage(cx, &targets, def.base, def.props, Some(cx.player_creature()), None)?;
+            }
+        }
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for StoneCalendar {
-    fn ported(&self) -> bool {
-        false
+    fn display_amount(&self, g: &Game, _me: RelicRef) -> Option<i32> {
+        if !hook::in_progress(g) {
+            return None;
+        }
+        let int_value = g.relic_var(RelicId::StoneCalendar, Var::DamageTurn).trunc_i32();
+        let turn_number = g.combat().turn_number;
+        if turn_number >= int_value {
+            return None;
+        }
+        Some(turn_number)
     }
 }

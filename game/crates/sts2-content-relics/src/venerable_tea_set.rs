@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `VenerableTeaSet` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/VenerableTeaSet.cs`
 //
 // Hooks overridden in C#: AfterRoomEntered, AfterEnergyReset
@@ -53,10 +53,25 @@ use sts2_core::prelude::*;
 
 pub struct VenerableTeaSet;
 
-impl Hooks<RelicRef> for VenerableTeaSet {}
+/// `GainEnergyInNextCombat` (`[SavedProperty]`)
+pub const GAIN_ENERGY_IN_NEXT_COMBAT: usize = 0;
 
-impl RelicBehavior for VenerableTeaSet {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for VenerableTeaSet {
+    fn after_room_entered(&self, cx: &mut Cx, me: RelicRef, room: &RoomInfo) -> R {
+        if room.room_type != RoomType::RestSite {
+            return Ok(());
+        }
+        cx.relic_mut(me).unwrap().state[GAIN_ENERGY_IN_NEXT_COMBAT] = 1;
+        Ok(())
     }
-}
+    fn after_energy_reset(&self, cx: &mut Cx, me: RelicRef) -> R {
+        if cx.relic(me).unwrap().state[GAIN_ENERGY_IN_NEXT_COMBAT] != 0 {
+            let energy = cx.relic_var(RelicId::VenerableTeaSet, Var::Energy);
+            PlayerCmd::gain_energy(cx, energy)?;
+            cx.relic_mut(me).unwrap().state[GAIN_ENERGY_IN_NEXT_COMBAT] = 0;
+        }
+        Ok(())
+    }
+}}
+
+impl RelicBehavior for VenerableTeaSet {}

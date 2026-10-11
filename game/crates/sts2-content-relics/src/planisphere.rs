@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Planisphere` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Planisphere.cs`
 //
 // Hooks overridden in C#: AfterRoomEntered
@@ -30,12 +30,29 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_relics_run as helpers;
+
 pub struct Planisphere;
 
-impl Hooks<RelicRef> for Planisphere {}
+hooks! { impl Hooks<RelicRef> for Planisphere {
+    fn after_room_entered(&self, cx: &mut Cx, _me: RelicRef, _room: &RoomInfo) -> R {
+        if !cx.is_dead(cx.player_creature()) && cx.in_run() {
+            // `Owner.RunState.CurrentMapPoint`
+            let unknown = match (run::current_map_point(cx.g), cx.run().map.as_ref()) {
+                (Some(p), Some(m)) => m.p(p).ty == sts2_core::map::MapPointType::Unknown,
+                _ => false,
+            };
+            if unknown {
+                let heal = cx.relic_var(RelicId::Planisphere, Var::Heal);
+                CreatureCmd::heal(cx, cx.player_creature(), heal)?;
+            }
+        }
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for Planisphere {
-    fn ported(&self) -> bool {
-        false
+    fn is_allowed(&self, g: &Game) -> bool {
+        helpers::is_before_act3_treasure_chest(g)
     }
 }

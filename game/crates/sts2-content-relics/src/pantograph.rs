@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Pantograph` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Pantograph.cs`
 //
 // Hooks overridden in C#: AfterRoomEntered, BeforeCombatStart
@@ -34,10 +34,16 @@ use sts2_core::prelude::*;
 
 pub struct Pantograph;
 
-impl Hooks<RelicRef> for Pantograph {}
-
-impl RelicBehavior for Pantograph {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for Pantograph {
+    // DROPPED(AfterRoomEntered): only sets `Status` (pulse when the boss is next).
+    fn before_combat_start(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        // `Owner.RunState.CurrentRoom.RoomType`
+        if !cx.is_dead(cx.player_creature()) && cx.combat().room_type == RoomType::Boss {
+            let heal = cx.relic_var(RelicId::Pantograph, Var::Heal);
+            CreatureCmd::heal(cx, cx.player_creature(), heal)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for Pantograph {}

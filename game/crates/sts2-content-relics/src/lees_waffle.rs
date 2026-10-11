@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `LeesWaffle` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/LeesWaffle.cs`
 //
 // Other overrides: Rarity, HasUponPickupEffect, AfterObtained
@@ -25,7 +25,12 @@ pub struct LeesWaffle;
 impl Hooks<RelicRef> for LeesWaffle {}
 
 impl RelicBehavior for LeesWaffle {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let creature = cx.player_creature();
+        let amount = cx.relic_var(RelicId::LeesWaffle, Var::MaxHp);
+        CreatureCmd::gain_max_hp(cx, creature, amount)?;
+        let missing = Dec::from_i32(cx.creature(creature).max_hp - cx.creature(creature).hp);
+        CreatureCmd::heal(cx, creature, missing)?;
+        Ok(())
     }
 }

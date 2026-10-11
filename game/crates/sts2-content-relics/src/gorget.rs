@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Gorget` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Gorget.cs`
 //
 // Hooks overridden in C#: AfterRoomEntered
@@ -23,12 +23,14 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_relics_run as helpers;
+
 pub struct Gorget;
 
-impl Hooks<RelicRef> for Gorget {}
-
-impl RelicBehavior for Gorget {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for Gorget {
+    fn after_room_entered(&self, cx: &mut Cx, _me: RelicRef, room: &RoomInfo) -> R {
+        helpers::apply_power_on_combat_room(cx, room, RelicId::Gorget, PowerId::PlatingPower, Var::PlatingPower)
     }
-}
+}}
+
+impl RelicBehavior for Gorget {}

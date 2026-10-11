@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `WingCharm` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/WingCharm.cs`
 //
 // Hooks overridden in C#: TryModifyCardRewardOptionsLate
@@ -40,10 +40,21 @@ use sts2_core::prelude::*;
 
 pub struct WingCharm;
 
-impl Hooks<RelicRef> for WingCharm {}
-
-impl RelicBehavior for WingCharm {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for WingCharm {
+    fn try_modify_card_reward_options_late(&self, cx: &mut Cx, _me: RelicRef, cards: &mut Vec<CardUid>, _options: &CardCreationOptions, modified: &mut bool) -> R {
+        let canonical_swift = EnchantmentId::Swift;
+        let list: Vec<usize> = (0..cards.len()).filter(|i| CardCmd::can_enchant(cx.g, canonical_swift, cards[*i])).collect();
+        if list.is_empty() {
+            return Ok(());
+        }
+        let Some(i) = cx.rng(Stream::Niche).next_item(&list) else { return Ok(()) };
+        let card = run::clone_card(cx.g, cards[i]);
+        let amount = cx.relic_var(RelicId::WingCharm, Var::SwiftAmount);
+        CardCmd::enchant(cx.g, canonical_swift, card, amount);
+        cards[i] = card;
+        *modified = true;
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for WingCharm {}
