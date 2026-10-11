@@ -1149,11 +1149,17 @@ fn hatch_power_counts_down_on_its_side_only() {
 #[test]
 fn parafright_slams() {
     for asc in ASCS {
-        let mut s = vs("PARA", asc, &[MonsterId::Parafright]);
+        // An illusion is a secondary enemy: alone it would end the combat at once, so a dummy stands in
+        // for the Obscura.
+        let mut s = vs("PARA", asc, &[MonsterId::Parafright, MonsterId::BigDummy]);
         let e = enemy(&s, 0);
         hp_in(&s, e, 21, 21);
         assert_eq!(power(&s, e, PowerId::IllusionPower), 1);
-        assert_eq!(solo_turns(&mut s, 6), vec![("SLAM_MOVE", av(asc, 17, 16)); 6]);
+        for _ in 0..6 {
+            let (m, d) = turn(&mut s);
+            assert_eq!(m[0], "SLAM_MOVE");
+            assert_eq!(d, av(asc, 17, 16));
+        }
     }
 }
 

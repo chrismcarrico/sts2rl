@@ -1656,12 +1656,13 @@ fn rend_scales_with_debuffs_on_the_target() {
         apply_power(&mut s, e, PowerId::WeakPower, 2);
         apply_power(&mut s, e, PowerId::PoisonPower, 1);
         // Buffs do not count; negative Strength is a debuff.
-        apply_power(&mut s, e, PowerId::ArtifactPower, 1);
         assert_eq!(vars::calculate(&s.g, u, Var::CalculatedDamage, Some(e)), Dec::from_i32(base + 2 * extra));
         s.with_cx(|cx| PowerCmd::apply(cx, PowerId::StrengthPower, e, Dec::from_i32(3), None, None).map(|_| ()));
         assert_eq!(vars::calculate(&s.g, u, Var::CalculatedDamage, Some(e)), Dec::from_i32(base + 2 * extra));
         s.with_cx(|cx| PowerCmd::apply(cx, PowerId::StrengthPower, e, Dec::from_i32(-5), None, None).map(|_| ()));
         assert_eq!(power(&s, e, PowerId::StrengthPower), -2);
+        // Artifact is applied last so that it does not negate the Strength loss above.
+        apply_power(&mut s, e, PowerId::ArtifactPower, 1);
         assert_eq!(vars::calculate(&s.g, u, Var::CalculatedDamage, Some(e)), Dec::from_i32(base + 3 * extra));
         assert_eq!(vars::calculate(&s.g, u, Var::CalculatedDamage, None), Dec::from_i32(base));
         let h = hp(&s, e);
