@@ -24,6 +24,7 @@ pub mod shared;
 pub mod state;
 pub mod types;
 pub mod vars;
+pub mod view;
 
 /// Everything content code normally needs.
 pub mod prelude {

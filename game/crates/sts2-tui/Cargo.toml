@@ -1,0 +1,18 @@
+[package]
+name = "sts2-tui"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "sts2-tui"
+path = "src/main.rs"
+
+[lib]
+name = "sts2_tui"
+path = "src/lib.rs"
+
+[dependencies]
+sts2 = { path = "../sts2" }
+ratatui = { workspace = true }
+crossterm = { workspace = true }
+serde_json = { workspace = true }

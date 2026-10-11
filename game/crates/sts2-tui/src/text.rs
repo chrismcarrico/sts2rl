@@ -1,0 +1,725 @@
+//! Names and descriptions of game entities, localized and formatted for the terminal.
+
+use ratatui::style::{Color, Modifier, Style};
+use sts2::core::dotnet::Dec;
+use sts2::core::exec::{ChoiceItem, ChoiceRequest, LogEvent, Prompt, SelectKind};
+use sts2::core::map::MapPointType;
+use sts2::core::monster::Intent;
+use sts2::core::run::rest::RestOption;
+use sts2::core::run::shop::ShopEntryInfo;
+use sts2::core::run::types::CardRewardAlt;
+use sts2::core::view::{self, IntentView};
+use sts2::*;
+
+use crate::fmt::{self, Seg, Val, Vars};
+use crate::loc;
+
+pub fn dec(d: Dec) -> f64 {
+    d.to_f64()
+}
+
+fn title_or(table: &str, key: &str, generated: &str, slug: &str) -> String {
+    match loc::get(table, key) {
+        Some(s) if !s.is_empty() => fmt::format_plain(s, &Vars::new()),
+        _ if !generated.is_empty() => generated.to_string(),
+        _ => loc::humanize(slug),
+    }
+}
+
+fn base_vars(character: CharacterId) -> Vars {
+    Vars::new()
+        .text("energyPrefix", character.name().to_lowercase())
+        .text("singleStarIcon", "[img]star_icon.png[/img]")
+        .flag("IsMultiplayer", false)
+        .int("PlayerCount", 1)
+}
+
+fn def_vars(vars: &mut Vars, defs: &[VarDef]) {
+    for v in defs {
+        vars.set(v.key.name(), Val::num(dec(v.base)));
+    }
+}
+
+// ------------------------------------------------------------------ cards
+
+pub fn card_title(id: CardId) -> String {
+    title_or("cards", &format!("{}.title", id.slug()), id.title(), id.slug())
+}
+
+pub fn card_name(g: &Game, card: CardUid) -> String {
+    let c = g.card(card);
+    let mut s = card_title(c.id);
+    match c.upgrade {
+        0 => {}
+        1 => s.push('+'),
+        n => s.push_str(&format!("+{n}")),
+    }
+    s
+}
+
+pub fn card_type_name(t: CardType) -> &'static str {
+    match t {
+        CardType::None => "None",
+        CardType::Attack => "Attack",
+        CardType::Skill => "Skill",
+        CardType::Power => "Power",
+        CardType::Status => "Status",
+        CardType::Curse => "Curse",
+        CardType::Quest => "Quest",
+    }
+}
+
+pub fn rarity_name(r: CardRarity) -> &'static str {
+    match r {
+        CardRarity::None => "",
+        CardRarity::Basic => "Basic",
+        CardRarity::Common => "Common",
+        CardRarity::Uncommon => "Uncommon",
+        CardRarity::Rare => "Rare",
+        CardRarity::Ancient => "Ancient",
+        CardRarity::Event => "Event",
+        CardRarity::Token => "Token",
+        CardRarity::Status => "Status",
+        CardRarity::Curse => "Curse",
+        CardRarity::Quest => "Quest",
+    }
+}
+
+pub fn card_type_color(t: CardType) -> Color {
+    match t {
+        CardType::Attack => Color::LightRed,
+        CardType::Skill => Color::LightGreen,
+        CardType::Power => Color::LightBlue,
+        CardType::Status => Color::Gray,
+        CardType::Curse => Color::Magenta,
+        CardType::Quest => Color::Yellow,
+        CardType::None => Color::White,
+    }
+}
+
+pub fn rarity_color(r: CardRarity) -> Color {
+    match r {
+        CardRarity::Uncommon => Color::LightCyan,
+        CardRarity::Rare | CardRarity::Ancient => Color::Yellow,
+        CardRarity::Curse => Color::Magenta,
+        CardRarity::Event | CardRarity::Quest => Color::LightGreen,
+        _ => Color::White,
+    }
+}
+
+fn target_type_name(t: TargetType) -> &'static str {
+    match t {
+        TargetType::None => "None",
+        TargetType::Self_ => "Self",
+        TargetType::AnyEnemy => "AnyEnemy",
+        TargetType::AllEnemies => "AllEnemies",
+        TargetType::RandomEnemy => "RandomEnemy",
+        TargetType::AnyPlayer => "AnyPlayer",
+        TargetType::AnyAlly => "AnyAlly",
+        TargetType::AllAllies => "AllAllies",
+        TargetType::TargetedNoCreature => "TargetedNoCreature",
+        TargetType::Osty => "Osty",
+    }
+}
+
+/// The cost shown in a card's corner: energy (`X`, a number, or nothing for unplayable
+/// cards) followed by a star cost if the card has one.
+pub fn card_cost(g: &Game, card: CardUid) -> String {
+    let c = g.card(card);
+    let mut s = if c.cost.costs_x {
+        "X".to_string()
+    } else if c.cost.base < 0 {
+        String::new()
+    } else {
+        sts2::core::card::cost(g, card).to_string()
+    };
+    let stars = sts2::core::card::star_cost_with_modifiers(g, card);
+    if c.def().star_x {
+        s.push_str(&format!(" X{}", fmt::STAR_ICON));
+    } else if stars > 0 {
+        s.push_str(&format!(" {stars}{}", fmt::STAR_ICON));
+    }
+    s.trim().to_string()
+}
+
+const KEYWORDS_BEFORE: [(Keywords, &str); 5] = [
+    (Keywords::ETHEREAL, "ETHEREAL"),
+    (Keywords::SLY, "SLY"),
+    (Keywords::RETAIN, "RETAIN"),
+    (Keywords::INNATE, "INNATE"),
+    (Keywords::UNPLAYABLE, "UNPLAYABLE"),
+];
+const KEYWORDS_AFTER: [(Keywords, &str); 2] = [(Keywords::EXHAUST, "EXHAUST"), (Keywords::ETERNAL, "ETERNAL")];
+
+fn keyword_text(slug: &str) -> String {
+    format!("[gold]{}[/gold]{}", title_or("card_keywords", &format!("{slug}.title"), "", slug), loc::raw("card_keywords", "PERIOD"))
+}
+
+fn card_template_vars(g: &Game, card: CardUid, target: Option<CreatureId>) -> Vars {
+    let c = g.card(card);
+    let mut vars = base_vars(g.player.character);
+    for v in view::card_vars(g, card, target) {
+        vars.set(v.key.name(), Val::Num { value: dec(v.value), base: dec(v.base) });
+    }
+    let in_combat = sts2::core::dispatch::in_progress(g) && c.pile.is_combat_pile();
+    let on_table = matches!(c.pile, PileType::Hand | PileType::Play);
+    vars.upgraded = Some(c.is_upgraded());
+    vars.flag("OnTable", on_table)
+        .flag("InCombat", in_combat)
+        .flag("IsTargeting", target.is_some())
+        .text("TargetType", target_type_name(sts2::core::card::target_type(g, card)))
+        .text("CardType", card_type_name(c.ty()))
+        .flag("GainsBlock", c.def().gains_block)
+        .flag("IsOstyAlive", g.is_osty_alive())
+}
+
+/// `CardModel.GetDescriptionForPile`: the card text with previewed numbers, keyword lines,
+/// enchantment and affliction riders. May contain newlines.
+pub fn card_desc_markup(g: &Game, card: CardUid, target: Option<CreatureId>) -> String {
+    let c = g.card(card);
+    let vars = card_template_vars(g, card, target);
+    let mut parts: Vec<String> = Vec::new();
+    match loc::get("cards", &format!("{}.description", c.id.slug())) {
+        Some(tpl) => parts.push(fmt::expand(tpl, &vars)),
+        None => parts.push(String::new()),
+    }
+    if let Some(e) = &c.enchant {
+        if let Some(tpl) = loc::get("enchantments", &format!("{}.extraCardText", e.id.slug())) {
+            let mut ev = vars.clone().int("Amount", e.amount as i64);
+            def_vars_keep(&mut ev, e.id.def().vars);
+            parts.push(format!("[purple]{}[/purple]", fmt::expand(tpl, &ev)));
+        }
+    }
+    if let Some(a) = &c.afflict {
+        if let Some(tpl) = loc::get("afflictions", &format!("{}.extraCardText", a.id.slug())) {
+            parts.push(format!("[purple]{}[/purple]", fmt::expand(tpl, &vars.clone().int("Amount", a.amount as i64))));
+        }
+    }
+    let kw = sts2::core::card::keywords(g, card);
+    for (k, slug) in KEYWORDS_BEFORE {
+        let has = match k {
+            Keywords::SLY => sts2::core::card::is_sly_this_turn(g, card),
+            Keywords::RETAIN => sts2::core::card::should_retain_this_turn(g, card),
+            _ => kw.contains(k),
+        };
+        if has {
+            parts.insert(0, keyword_text(slug));
+        }
+    }
+    let replays = sts2::core::card::enchanted_replay_count(g, card);
+    if replays > 0 {
+        parts.push(fmt::expand(loc::raw("static_hover_tips", "REPLAY.extraText"), &Vars::new().int("Times", replays as i64)));
+    }
+    for (k, slug) in KEYWORDS_AFTER {
+        if kw.contains(k) {
+            parts.push(keyword_text(slug));
+        }
+    }
+    parts.retain(|p| !p.is_empty());
+    parts.join("\n")
+}
+
+fn def_vars_keep(vars: &mut Vars, defs: &[VarDef]) {
+    for v in defs {
+        if vars.get(v.key.name()).is_none() {
+            vars.set(v.key.name(), Val::num(dec(v.base)));
+        }
+    }
+}
+
+pub fn card_desc(g: &Game, card: CardUid, target: Option<CreatureId>) -> Vec<Seg> {
+    fmt::rich(&card_desc_markup(g, card, target), Style::default())
+}
+
+/// Enchantment / affliction badges of a card, e.g. `Sharp 2`.
+pub fn card_mods(g: &Game, card: CardUid) -> Vec<String> {
+    let c = g.card(card);
+    let mut out = Vec::new();
+    if let Some(e) = &c.enchant {
+        let d = e.id.def();
+        let name = enchantment_name(e.id);
+        out.push(if d.show_amount { format!("{name} {}", e.amount) } else { name });
+    }
+    if let Some(a) = &c.afflict {
+        let name = affliction_name(a.id);
+        out.push(if a.id.def().stackable { format!("{name} {}", a.amount) } else { name });
+    }
+    out
+}
+
+pub fn enchantment_name(id: EnchantmentId) -> String {
+    title_or("enchantments", &format!("{}.title", id.slug()), id.title(), id.slug())
+}
+pub fn enchantment_desc(g: &Game, id: EnchantmentId, amount: i32) -> Vec<Seg> {
+    let mut vars = base_vars(g.player.character).int("Amount", amount as i64);
+    def_vars_keep(&mut vars, id.def().vars);
+    fmt::format(loc::raw("enchantments", &format!("{}.description", id.slug())), &vars, Style::default())
+}
+pub fn affliction_name(id: AfflictionId) -> String {
+    title_or("afflictions", &format!("{}.title", id.slug()), id.title(), id.slug())
+}
+pub fn affliction_desc(g: &Game, id: AfflictionId, amount: i32) -> Vec<Seg> {
+    let vars = base_vars(g.player.character).int("Amount", amount as i64);
+    fmt::format(loc::raw("afflictions", &format!("{}.description", id.slug())), &vars, Style::default())
+}
+
+// ------------------------------------------------------------------ relics, potions, powers, orbs
+
+pub fn relic_name(id: RelicId) -> String {
+    title_or("relics", &format!("{}.title", id.slug()), id.title(), id.slug())
+}
+
+pub fn relic_desc(g: &Game, id: RelicId) -> Vec<Seg> {
+    let mut vars = base_vars(g.player.character);
+    def_vars(&mut vars, id.def().vars);
+    fmt::format(loc::raw("relics", &format!("{}.description", id.slug())), &vars, Style::default())
+}
+
+pub fn relic_rarity_name(r: RelicRarity) -> &'static str {
+    match r {
+        RelicRarity::None => "Relic",
+        RelicRarity::Starter => "Starter Relic",
+        RelicRarity::Common => "Common Relic",
+        RelicRarity::Uncommon => "Uncommon Relic",
+        RelicRarity::Rare => "Rare Relic",
+        RelicRarity::Shop => "Shop Relic",
+        RelicRarity::Event => "Event Relic",
+        RelicRarity::Ancient => "Ancient Relic",
+    }
+}
+
+pub fn potion_name(id: PotionId) -> String {
+    title_or("potions", &format!("{}.title", id.slug()), id.title(), id.slug())
+}
+
+pub fn potion_desc(g: &Game, id: PotionId) -> Vec<Seg> {
+    let mut vars = base_vars(g.player.character);
+    def_vars(&mut vars, id.def().vars);
+    fmt::format(loc::raw("potions", &format!("{}.description", id.slug())), &vars, Style::default())
+}
+
+pub fn power_name(id: PowerId) -> String {
+    title_or("powers", &format!("{}.title", id.slug()), id.title(), id.slug().trim_end_matches("_POWER"))
+}
+
+pub fn creature_name(g: &Game, c: CreatureId) -> String {
+    let cr = g.creature(c);
+    match cr.monster_id() {
+        Some(m) => monster_name(m),
+        None => character_name(g.player.character),
+    }
+}
+
+pub fn power_desc(g: &Game, p: PowerRef) -> Vec<Seg> {
+    let inst = g.power(p);
+    let id = inst.id;
+    let (amount, _) = view::power_display(g, p);
+    let mut vars = base_vars(g.player.character)
+        .int("Amount", amount as i64)
+        .flag("OnPlayer", g.creature(inst.owner).is_player)
+        .text("OwnerName", creature_name(g, inst.owner));
+    if let Some(a) = inst.applier {
+        let n = creature_name(g, a);
+        vars = vars.text("ApplierName", n.clone()).text("Applier", n);
+    }
+    if let Some(t) = inst.target {
+        vars = vars.text("TargetName", creature_name(g, t));
+    }
+    def_vars_keep(&mut vars, id.def().vars);
+    let tpl = loc::get("powers", &format!("{}.smartDescription", id.slug())).or_else(|| loc::get("powers", &format!("{}.description", id.slug()))).unwrap_or("");
+    fmt::format(tpl, &vars, Style::default())
+}
+
+/// A power's description outside of combat (canonical amount).
+pub fn power_desc_static(id: PowerId) -> Vec<Seg> {
+    let mut vars = base_vars(CharacterId::Ironclad).int("Amount", 1);
+    def_vars(&mut vars, id.def().vars);
+    let tpl = loc::get("powers", &format!("{}.description", id.slug())).or_else(|| loc::get("powers", &format!("{}.smartDescription", id.slug()))).unwrap_or("");
+    fmt::format(tpl, &vars, Style::default())
+}
+
+pub fn orb_name(id: OrbId) -> String {
+    title_or("orbs", &format!("{}.title", id.slug()), id.title(), id.slug())
+}
+
+pub fn orb_short(id: OrbId) -> (&'static str, Color) {
+    match id {
+        OrbId::LightningOrb => ("Ltn", Color::Yellow),
+        OrbId::FrostOrb => ("Fro", Color::LightCyan),
+        OrbId::DarkOrb => ("Drk", Color::Magenta),
+        OrbId::PlasmaOrb => ("Pla", Color::Indexed(208)),
+        OrbId::GlassOrb => ("Gls", Color::White),
+    }
+}
+
+pub fn orb_desc(g: &Game, orb: &OrbInst) -> Vec<Seg> {
+    let vars = base_vars(g.player.character)
+        .with("Passive", Val::num(dec(sts2::core::orbs::passive_val(g, orb))))
+        .with("Evoke", Val::num(dec(sts2::core::orbs::evoke_val(g, orb))));
+    let tpl = loc::get("orbs", &format!("{}.smartDescription", orb.id.slug())).or_else(|| loc::get("orbs", &format!("{}.description", orb.id.slug()))).unwrap_or("");
+    fmt::format(tpl, &vars, Style::default())
+}
+
+// ------------------------------------------------------------------ creatures
+
+pub fn character_name(id: CharacterId) -> String {
+    title_or("characters", &format!("{}.title", id.slug()), id.title(), id.slug())
+}
+
+pub fn monster_name(id: MonsterId) -> String {
+    title_or("monsters", &format!("{}.name", id.slug()), id.title(), id.slug())
+}
+
+pub fn move_name(monster: MonsterId, move_id: &str) -> String {
+    let short = move_id.trim_end_matches("_MOVE");
+    for cand in [move_id, short] {
+        if let Some(s) = loc::get("monsters", &format!("{}.moves.{}.title", monster.slug(), cand)) {
+            return fmt::format_plain(s, &Vars::new());
+        }
+    }
+    if move_id == "STUNNED" {
+        return "Stunned".to_string();
+    }
+    loc::humanize(short)
+}
+
+pub fn encounter_name(id: EncounterId) -> String {
+    title_or("encounters", &format!("{}.title", id.slug()), id.title(), id.slug())
+}
+
+pub fn act_name(id: ActId) -> String {
+    title_or("acts", &format!("{}.title", id.slug()), id.title(), id.slug())
+}
+
+fn intent_slug(i: &Intent) -> &'static str {
+    match i {
+        Intent::SingleAttack(_) | Intent::MultiAttack(..) => "ATTACK",
+        Intent::DeathBlow(_) => "DEATH_BLOW",
+        Intent::Buff => "BUFF",
+        Intent::Debuff => "DEBUFF",
+        Intent::Defend => "DEFEND",
+        Intent::Status(_) => "STATUS",
+        Intent::Summon => "SUMMON",
+        Intent::Stun => "STUN",
+        Intent::Sleep => "SLEEP",
+        Intent::Hidden => "UNKNOWN",
+        Intent::Heal => "HEAL",
+        Intent::CardDebuff => "CARD_DEBUFF",
+        Intent::Escape => "ESCAPE",
+        Intent::Unknown => "UNKNOWN",
+    }
+}
+
+/// Compact intent label, e.g. `Attack 7x2`, `Buff`, `Status 3`.
+pub fn intent_short(v: &IntentView) -> (String, Color) {
+    match v.intent {
+        Intent::SingleAttack(_) | Intent::DeathBlow(_) => (format!("Attack {}", v.damage.unwrap_or(0)), Color::LightRed),
+        Intent::MultiAttack(..) => (format!("Attack {}x{}", v.damage.unwrap_or(0), v.hits.unwrap_or(1)), Color::LightRed),
+        Intent::Buff => ("Buff".into(), Color::LightGreen),
+        Intent::Debuff => ("Debuff".into(), Color::Magenta),
+        Intent::Defend => ("Defend".into(), Color::LightBlue),
+        Intent::Status(n) => (format!("Status {n}"), Color::Magenta),
+        Intent::Summon => ("Summon".into(), Color::Yellow),
+        Intent::Stun => ("Stunned".into(), Color::Gray),
+        Intent::Sleep => ("Sleep".into(), Color::Gray),
+        Intent::Hidden | Intent::Unknown => ("Unknown".into(), Color::Gray),
+        Intent::Heal => ("Heal".into(), Color::LightGreen),
+        Intent::CardDebuff => ("Afflict".into(), Color::Magenta),
+        Intent::Escape => ("Escape".into(), Color::Yellow),
+    }
+}
+
+pub fn intent_desc(v: &IntentView) -> Vec<Seg> {
+    let mut vars = Vars::new().flag("IsMultiplayer", false);
+    if let Some(d) = v.damage {
+        vars = vars.int("Damage", d as i64).int("Repeat", v.hits.unwrap_or(1) as i64);
+    }
+    if let Intent::Status(n) = v.intent {
+        vars = vars.int("CardCount", n as i64);
+    }
+    fmt::format(loc::raw("intents", &format!("{}.description", intent_slug(&v.intent))), &vars, Style::default())
+}
+
+// ------------------------------------------------------------------ rooms and choices
+
+pub fn point_type_name(t: MapPointType) -> &'static str {
+    match t {
+        MapPointType::Unassigned => "Empty",
+        MapPointType::Unknown => "Unknown",
+        MapPointType::Shop => "Merchant",
+        MapPointType::Treasure => "Treasure",
+        MapPointType::RestSite => "Rest",
+        MapPointType::Monster => "Enemy",
+        MapPointType::Elite => "Elite",
+        MapPointType::Boss => "Boss",
+        MapPointType::Ancient => "Ancient",
+    }
+}
+
+pub fn point_glyph(t: MapPointType) -> (char, Color) {
+    match t {
+        MapPointType::Unassigned => ('.', Color::DarkGray),
+        MapPointType::Unknown => ('?', Color::LightCyan),
+        MapPointType::Shop => ('$', Color::Yellow),
+        MapPointType::Treasure => ('T', Color::LightYellow),
+        MapPointType::RestSite => ('R', Color::LightGreen),
+        MapPointType::Monster => ('M', Color::White),
+        MapPointType::Elite => ('E', Color::LightRed),
+        MapPointType::Boss => ('B', Color::Red),
+        MapPointType::Ancient => ('A', Color::LightMagenta),
+    }
+}
+
+pub fn room_name(t: RoomType) -> &'static str {
+    match t {
+        RoomType::Unassigned => "",
+        RoomType::Monster => "Enemy",
+        RoomType::Elite => "Elite",
+        RoomType::Boss => "Boss",
+        RoomType::Treasure => "Treasure Room",
+        RoomType::Shop => "Shop",
+        RoomType::Event => "Event",
+        RoomType::RestSite => "Rest Site",
+        RoomType::Map => "Map",
+    }
+}
+
+pub fn event_title(id: EventId) -> String {
+    let key = format!("{}.title", id.slug());
+    match loc::get("events", &key).or_else(|| loc::get("ancients", &key)) {
+        Some(s) if !s.is_empty() => fmt::format_plain(s, &Vars::new()),
+        _ if !id.title().is_empty() => id.title().to_string(),
+        _ => loc::humanize(id.slug()),
+    }
+}
+
+fn event_vars(g: &Game) -> Vars {
+    let mut vars = base_vars(g.player.character).text("character", character_name(g.player.character));
+    if let Some(ev) = g.run.as_deref().and_then(|r| r.event.as_ref()) {
+        for (k, v) in &ev.vars {
+            vars.set(k, Val::num(dec(*v)));
+        }
+        vars = vars.text("event", event_title(ev.id));
+    }
+    vars
+}
+
+fn event_lookup(key: &str) -> Option<&'static str> {
+    loc::get("events", key).or_else(|| loc::get("ancients", key))
+}
+
+/// The body text of an event page (`ChoiceRequest.page`).
+pub fn event_page(g: &Game, key: &str) -> Vec<Seg> {
+    if let Some(tpl) = event_lookup(key) {
+        return fmt::format(tpl, &event_vars(g), Style::default());
+    }
+    // Ancients have no page text of their own: show the epithet instead.
+    if let Some(ev) = g.run.as_deref().and_then(|r| r.event.as_ref()) {
+        if let Some(e) = loc::get("ancients", &format!("{}.epithet", ev.id.slug())) {
+            return fmt::format(&format!("[gold]{}[/gold], [i]{}[/i]", event_title(ev.id), e), &Vars::new(), Style::default());
+        }
+    }
+    Vec::new()
+}
+
+/// Title and description of an event option.
+pub fn event_option(g: &Game, key: &str, relic: Option<RelicId>) -> (String, Vec<Seg>) {
+    let vars = event_vars(g);
+    let title = event_lookup(&format!("{key}.title")).filter(|s| !s.is_empty()).map(|s| fmt::format_plain(s, &vars));
+    let desc = event_lookup(&format!("{key}.description")).filter(|s| !s.is_empty()).map(|s| fmt::format(s, &vars, Style::default()));
+    match relic {
+        Some(r) => {
+            let d = desc.unwrap_or_else(|| {
+                let mut rv = base_vars(g.player.character);
+                def_vars(&mut rv, r.def().vars);
+                let tpl = loc::get("relics", &format!("{}.eventDescription", r.slug())).or_else(|| loc::get("relics", &format!("{}.description", r.slug()))).unwrap_or("");
+                fmt::format(tpl, &rv, Style::default())
+            });
+            (title.unwrap_or_else(|| relic_name(r)), d)
+        }
+        None => (title.unwrap_or_else(|| loc::humanize(key.rsplit('.').next().unwrap_or(key))), desc.unwrap_or_default()),
+    }
+}
+
+pub fn rest_option(g: &Game, o: RestOption) -> (String, Vec<Seg>) {
+    let (slug, vars) = match o {
+        RestOption::Heal => ("HEAL", Vars::new().int("Heal", sts2::core::run::rest::heal_amount(g).trunc_i32() as i64).text("ExtraText", "")),
+        RestOption::Smith { count } => ("SMITH", Vars::new().int("Count", count as i64)),
+        RestOption::Lift => ("LIFT", Vars::new()),
+        RestOption::Dig => ("DIG", Vars::new()),
+        RestOption::Cook => ("COOK", Vars::new().int("Cards", 2).int("MaxHp", 9)),
+        RestOption::Kindle => ("KINDLE", Vars::new().text("RelicName", relic_name(RelicId::PumpkinCandle))),
+        RestOption::Clone => ("CLONE", Vars::new().text("EnchantmentName", enchantment_name(EnchantmentId::Clone))),
+        RestOption::Hatch => ("HATCH", Vars::new()),
+    };
+    let name = loc::get("rest_site_ui", &format!("OPTION_{slug}.name")).map(|s| s.to_string()).unwrap_or_else(|| loc::humanize(slug));
+    let desc = fmt::format(loc::raw("rest_site_ui", &format!("OPTION_{slug}.description")), &vars, Style::default());
+    (name, desc)
+}
+
+pub fn card_reward_alt(a: &CardRewardAlt) -> String {
+    match a {
+        CardRewardAlt::Skip => loc::raw("card_reward_ui", "OPTION_SKIP.name").to_string(),
+        CardRewardAlt::Reroll => loc::raw("card_reward_ui", "OPTION_REROLL.name").to_string(),
+        CardRewardAlt::Custom { owner, .. } => relic_name(*owner),
+    }
+}
+
+/// A one-line label for a non-card choice item.
+pub fn item_label(g: &Game, item: &ChoiceItem) -> String {
+    match item {
+        ChoiceItem::Card(c) => card_name(g, *c),
+        ChoiceItem::CardPack(_) => loc::raw("gameplay_ui", "COMBAT_REWARD_ADD_CARD").to_string(),
+        ChoiceItem::Relic(r) => relic_name(*r),
+        ChoiceItem::Potion(p) => potion_name(*p),
+        ChoiceItem::Gold(n) => fmt::format_plain(loc::raw("gameplay_ui", "COMBAT_REWARD_GOLD"), &Vars::new().int("gold", *n as i64)),
+        ChoiceItem::RemoveCard => loc::raw("gameplay_ui", "COMBAT_REWARD_CARD_REMOVAL").to_string(),
+        ChoiceItem::Linked => loc::raw("gameplay_ui", "COMBAT_REWARD_LINKED").to_string(),
+        ChoiceItem::CardRewardAlt(a) => card_reward_alt(a),
+        ChoiceItem::ShopEntry { entry, .. } => match entry {
+            ShopEntryInfo::Card { card, .. } => card_name(g, *card),
+            ShopEntryInfo::Relic(r) => relic_name(*r),
+            ShopEntryInfo::Potion(p) => potion_name(*p),
+            ShopEntryInfo::CardRemoval => loc::raw("merchant_room", "MERCHANT.cardRemovalService.title").to_string(),
+        },
+        ChoiceItem::RestOption(o) => rest_option(g, *o).0,
+        ChoiceItem::EventOption { key, relic, .. } => event_option(g, key, *relic).0,
+        ChoiceItem::Text(s) => fmt::format_plain(s, &Vars::new()),
+    }
+}
+
+/// The header of a choice screen.
+pub fn choice_title(g: &Game, req: &ChoiceRequest) -> String {
+    let ui = |k: &str| loc::raw("gameplay_ui", k).to_string();
+    match req.kind {
+        SelectKind::Rewards => ui("COMBAT_REWARD_HEADER_LOOT"),
+        SelectKind::CardReward | SelectKind::ChooseACard => ui("CHOOSE_CARD_HEADER"),
+        SelectKind::ChooseABundle => ui("CHOOSE_A_PACK"),
+        SelectKind::ChooseARelic => ui("CHOOSE_RELIC_HEADER"),
+        SelectKind::Shop => loc::raw("map", "LEGEND_MERCHANT.title").to_string(),
+        SelectKind::RestSite => loc::raw("rest_site_ui", "PROMPT").to_string(),
+        SelectKind::Treasure => ui("TREASURE_BANNER"),
+        SelectKind::Event => g.run.as_deref().and_then(|r| r.event.as_ref()).map(|e| event_title(e.id)).unwrap_or_else(|| "Event".into()),
+        SelectKind::DiscardPotion => "Potion slots are full: discard a potion".to_string(),
+        SelectKind::Options => "Choose".to_string(),
+        _ => fmt::plain_text(&choice_prompt(g, req)),
+    }
+}
+
+fn source_prompt(g: &Game, src: ModelRef) -> Option<&'static str> {
+    match src {
+        ModelRef::Card(c) | ModelRef::Affliction(c) | ModelRef::Enchantment(c) => loc::get("cards", &format!("{}.selectionScreenPrompt", g.card(c).id.slug())),
+        ModelRef::Relic(r) => g.relic(r).and_then(|r| loc::get("relics", &format!("{}.selectionScreenPrompt", r.id.slug()))),
+        ModelRef::Potion(p) => {
+            let id = g.player.potions.iter().flatten().find(|x| x.uid == p).map(|x| x.id)?;
+            loc::get("potions", &format!("{}.selectionScreenPrompt", id.slug()))
+        }
+        ModelRef::Power(p) => g.combat.as_deref().and_then(|c| c.powers.get(p.uid.idx())).and_then(|p| loc::get("powers", &format!("{}.selectionScreenPrompt", p.id.slug()))),
+        _ => None,
+    }
+}
+
+/// The instruction line of a card selection ("Choose 2 cards to Discard.").
+pub fn choice_prompt(g: &Game, req: &ChoiceRequest) -> Vec<Seg> {
+    let vars = Vars::new().int("Amount", req.max as i64);
+    let key = match req.prompt {
+        Prompt::Exhaust => Some("TO_EXHAUST"),
+        Prompt::Discard => Some("TO_DISCARD"),
+        Prompt::Upgrade => Some("TO_UPGRADE"),
+        Prompt::Transform => Some("TO_TRANSFORM"),
+        Prompt::Remove => Some("TO_REMOVE"),
+        Prompt::Enchant => Some("TO_ENCHANT"),
+        Prompt::None | Prompt::Source => None,
+    };
+    let tpl: Option<&str> = match key {
+        Some(k) => loc::get("card_selection", k),
+        None => req.source.and_then(|s| source_prompt(g, s)),
+    };
+    let mut segs = match tpl {
+        Some(t) => fmt::format(t, &vars, Style::default()),
+        None => {
+            let what = if req.kind == SelectKind::ChooseABundle { "pack" } else { "card" };
+            let text = if req.max <= 1 { format!("Choose a {what}.") } else { format!("Choose up to {} {what}s.", req.max) };
+            vec![(text, Style::default())]
+        }
+    };
+    if req.min != req.max {
+        let range = if req.max as usize >= req.cards.len().max(1) && req.min == 0 { " (any number)".to_string() } else { format!(" ({}-{})", req.min, req.max) };
+        segs.push((range, Style::default().add_modifier(Modifier::DIM)));
+    }
+    segs
+}
+
+pub fn pile_name(p: PileType) -> &'static str {
+    match p {
+        PileType::Draw => "Draw Pile",
+        PileType::Hand => "Hand",
+        PileType::Discard => "Discard Pile",
+        PileType::Exhaust => "Exhausted Cards",
+        PileType::Play => "Play",
+        PileType::Deck => "Deck",
+        PileType::None => "",
+    }
+}
+
+// ------------------------------------------------------------------ combat log
+
+/// One line of the combat log for `ev`, or `None` for events not worth a line.
+pub fn log_line(g: &Game, ev: &LogEvent) -> Option<Vec<Seg>> {
+    let st = Style::default();
+    let name = |c: CreatureId| -> String {
+        if c.idx() < g.creatures.len() {
+            creature_name(g, c)
+        } else {
+            "?".to_string()
+        }
+    };
+    let s = |text: String, color: Color| -> Option<Vec<Seg>> { Some(vec![(text, st.fg(color))]) };
+    match ev {
+        LogEvent::CardPlayed { id, target, .. } => {
+            let t = target.map(|t| format!(" on {}", name(t))).unwrap_or_default();
+            s(format!("You play {}{t}", card_title(*id)), Color::White)
+        }
+        LogEvent::Damage { target, blocked, unblocked, killed, .. } => {
+            let mut text = format!("{} takes {unblocked}", name(*target));
+            if *blocked > 0 {
+                text.push_str(&format!(" ({blocked} blocked)"));
+            }
+            if *killed {
+                text.push_str(" and dies");
+            }
+            s(text, if *target == CreatureId::PLAYER { Color::LightRed } else { Color::Yellow })
+        }
+        LogEvent::BlockGained { target, amount } => s(format!("{} gains {amount} Block", name(*target)), Color::LightBlue),
+        LogEvent::Healed { target, amount } if *amount > 0 => s(format!("{} heals {amount}", name(*target)), Color::LightGreen),
+        LogEvent::PowerChanged { target, power, amount, total } => {
+            let sign = if *amount >= 0 { "+" } else { "" };
+            s(format!("{}: {} {sign}{amount} ({total})", name(*target), power_name(*power)), Color::Magenta)
+        }
+        LogEvent::PowerRemoved { target, power } => s(format!("{}: {} ends", name(*target), power_name(*power)), Color::DarkGray),
+        LogEvent::CreatureAdded { creature } => s(format!("{} appears", name(*creature)), Color::Gray),
+        LogEvent::MonsterMove { creature, move_idx } => {
+            let cr = g.creatures.get(creature.idx())?;
+            let id = cr.monster_id()?;
+            let mv = if *move_idx == sts2::core::monster::STUNNED {
+                "Stunned".to_string()
+            } else {
+                let graph = sts2::core::monster::graph_of(g, *creature);
+                graph.states.get(*move_idx as usize).map(|st| move_name(id, st.id)).unwrap_or_default()
+            };
+            s(format!("{} uses {mv}", monster_name(id)), Color::LightRed)
+        }
+        LogEvent::Shuffled => s("Deck shuffled".to_string(), Color::DarkGray),
+        LogEvent::GoldChanged { delta } if *delta != 0 => s(format!("Gold {}{delta}", if *delta > 0 { "+" } else { "" }), Color::Yellow),
+        LogEvent::TurnStarted { side, round } => match side {
+            CombatSide::Player => s(format!("-- Turn {round} --"), Color::Cyan),
+            _ => s("-- Enemy turn --".to_string(), Color::Cyan),
+        },
+        LogEvent::CombatStarted => s("== Battle Start ==".to_string(), Color::Cyan),
+        LogEvent::CombatEnded { victory } => s(if *victory { "== Victory ==".to_string() } else { "== Defeat ==".to_string() }, Color::Cyan),
+        LogEvent::PotionUsed { potion } => s(format!("You use {}", potion_name(*potion)), Color::White),
+        LogEvent::RelicObtained { relic } => s(format!("Obtained {}", relic_name(*relic)), Color::Yellow),
+        LogEvent::Text(t) => Some(fmt::format(t, &Vars::new(), st)),
+        _ => None,
+    }
+}

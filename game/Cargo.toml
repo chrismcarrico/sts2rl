@@ -15,6 +15,8 @@ libm = "0.2"
 smallvec = { version = "1", features = ["serde", "union"] }
 arrayvec = { version = "0.7", features = ["serde"] }
 bitflags = { version = "2", features = ["serde"] }
+ratatui = "0.29"
+crossterm = "0.28"
 
 [profile.dev]
 opt-level = 1
