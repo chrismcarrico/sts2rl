@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CloakClasp` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/CloakClasp.cs`
 //
 // Hooks overridden in C#: BeforeSideTurnEnd
@@ -30,10 +30,17 @@ use sts2_core::prelude::*;
 
 pub struct CloakClasp;
 
-impl Hooks<RelicRef> for CloakClasp {}
-
-impl RelicBehavior for CloakClasp {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for CloakClasp {
+    fn before_side_turn_end(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&cx.player_creature()) {
+            let count = cx.combat().hand.len() as i32;
+            if count != 0 {
+                let num = (Dec::from_i32(count) * cx.relic_var(RelicId::CloakClasp, Var::Block)).trunc_i32();
+                CreatureCmd::gain_block(cx, cx.player_creature(), Dec::from_i32(num), ValueProp::UNPOWERED, None)?;
+            }
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for CloakClasp {}

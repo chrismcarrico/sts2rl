@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BagOfMarbles` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/BagOfMarbles.cs`
 //
 // Hooks overridden in C#: BeforeSideTurnStart
@@ -25,10 +25,16 @@ use sts2_core::prelude::*;
 
 pub struct BagOfMarbles;
 
-impl Hooks<RelicRef> for BagOfMarbles {}
-
-impl RelicBehavior for BagOfMarbles {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for BagOfMarbles {
+    fn before_side_turn_start(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        let owner = cx.player_creature();
+        if participants.contains(&owner) && cx.combat().turn_number <= 1 {
+            let targets = cx.hittable_enemies();
+            let amount = cx.relic_var(RelicId::BagOfMarbles, Var::VulnerablePower);
+            PowerCmd::apply_all(cx, PowerId::VulnerablePower, &targets, amount, Some(owner), None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for BagOfMarbles {}

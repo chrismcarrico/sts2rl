@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BlackBlood` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/BlackBlood.cs`
 //
 // Hooks overridden in C#: AfterCombatVictory
@@ -24,10 +24,14 @@ use sts2_core::prelude::*;
 
 pub struct BlackBlood;
 
-impl Hooks<RelicRef> for BlackBlood {}
-
-impl RelicBehavior for BlackBlood {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for BlackBlood {
+    fn after_combat_victory(&self, cx: &mut Cx, _me: RelicRef, _room: &RoomInfo) -> R {
+        if !cx.is_dead(cx.player_creature()) {
+            let heal = cx.relic_var(RelicId::BlackBlood, Var::Heal);
+            CreatureCmd::heal(cx, cx.player_creature(), heal)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for BlackBlood {}

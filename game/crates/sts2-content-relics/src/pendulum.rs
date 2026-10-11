@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Pendulum` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Pendulum.cs`
 //
 // Hooks overridden in C#: AfterPlayerTurnStart, AfterCombatEnd
@@ -88,10 +88,26 @@ use sts2_core::prelude::*;
 
 pub struct Pendulum;
 
-impl Hooks<RelicRef> for Pendulum {}
+/// `TurnsSeen` (`[SavedProperty]`)
+const TURNS_SEEN: usize = 0;
+// DROPPED: `_isActivating` / `DoActivateVisuals`: flash and counter animation only.
+// DROPPED(AfterCombatEnd): Status only.
+
+hooks! { impl Hooks<RelicRef> for Pendulum {
+    fn after_player_turn_start(&self, cx: &mut Cx, me: RelicRef) -> R {
+        let turns = cx.relic_var(RelicId::Pendulum, Var::Turns).trunc_i32();
+        let r = cx.relic_mut(me).unwrap();
+        r.state[TURNS_SEEN] = (r.state[TURNS_SEEN] + 1) % turns;
+        if r.state[TURNS_SEEN] == 0 {
+            let cards = cx.relic_var(RelicId::Pendulum, Var::Cards);
+            CardPileCmd::draw(cx, cards, false)?;
+        }
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for Pendulum {
-    fn ported(&self) -> bool {
-        false
+    fn display_amount(&self, g: &Game, me: RelicRef) -> Option<i32> {
+        Some(g.relic(me).unwrap().state[TURNS_SEEN])
     }
 }

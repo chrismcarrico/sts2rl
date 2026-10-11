@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Vambrace` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Vambrace.cs`
 //
 // Hooks overridden in C#: BeforeCombatStart, ModifyBlockMultiplicative, AfterModifyingBlockAmount, AfterCardPlayed, AfterCombatEnd
@@ -112,10 +112,68 @@ use sts2_core::prelude::*;
 
 pub struct Vambrace;
 
-impl Hooks<RelicRef> for Vambrace {}
+/// `_triggeringCard`: the card's uid + 1, 0 for null.
+const TRIGGERING_CARD: usize = 0;
+/// `_blockGainedThisCombat`
+const BLOCK_GAINED_THIS_COMBAT: usize = 1;
 
-impl RelicBehavior for Vambrace {
-    fn ported(&self) -> bool {
-        false
+fn triggering_card(g: &Game, me: RelicRef) -> Option<CardUid> {
+    match g.relic(me).unwrap().state[TRIGGERING_CARD] {
+        0 => None,
+        n => Some(CardUid((n - 1) as u32)),
     }
 }
+
+fn reset(cx: &mut Cx, me: RelicRef) {
+    let r = cx.relic_mut(me).unwrap();
+    r.state[TRIGGERING_CARD] = 0;
+    r.state[BLOCK_GAINED_THIS_COMBAT] = 0;
+}
+
+hooks! { impl Hooks<RelicRef> for Vambrace {
+    fn before_combat_start(&self, cx: &mut Cx, me: RelicRef) -> R {
+        reset(cx, me);
+        Ok(())
+    }
+
+    fn modify_block_multiplicative(&self, g: &Game, me: RelicRef, _target: CreatureId, _block: Dec, props: ValueProp, card_source: Option<CardUid>, _play: Option<&CardPlay>) -> Dec {
+        if !props.is_card_or_monster_move() {
+            return Dec::ONE;
+        }
+        let Some(card_source) = card_source else { return Dec::ONE };
+        if triggering_card(g, me).is_some_and(|c| c != card_source) {
+            return Dec::ONE;
+        }
+        if g.relic(me).unwrap().state[BLOCK_GAINED_THIS_COMBAT] != 0 {
+            return Dec::ONE;
+        }
+        dec!(2)
+    }
+
+    fn after_modifying_block_amount(&self, cx: &mut Cx, me: RelicRef, modified_amount: Dec, card_source: Option<CardUid>, _play: Option<&CardPlay>) -> R {
+        if modified_amount <= Dec::ZERO {
+            return Ok(());
+        }
+        let Some(card_source) = card_source else { return Ok(()) };
+        cx.relic_mut(me).unwrap().state[TRIGGERING_CARD] = card_source.0 as i32 + 1;
+        Ok(())
+    }
+
+    fn after_card_played(&self, cx: &mut Cx, me: RelicRef, play: &CardPlay) -> R {
+        if Some(play.card) != triggering_card(cx.g, me) {
+            return Ok(());
+        }
+        if cx.relic(me).unwrap().state[BLOCK_GAINED_THIS_COMBAT] != 0 {
+            return Ok(());
+        }
+        cx.relic_mut(me).unwrap().state[BLOCK_GAINED_THIS_COMBAT] = 1;
+        Ok(())
+    }
+
+    fn after_combat_end(&self, cx: &mut Cx, me: RelicRef, _room: &RoomInfo) -> R {
+        reset(cx, me);
+        Ok(())
+    }
+}}
+
+impl RelicBehavior for Vambrace {}

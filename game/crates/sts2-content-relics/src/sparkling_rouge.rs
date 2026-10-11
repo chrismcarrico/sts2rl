@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SparklingRouge` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/SparklingRouge.cs`
 //
 // Hooks overridden in C#: AfterBlockCleared
@@ -34,10 +34,17 @@ use sts2_core::prelude::*;
 
 pub struct SparklingRouge;
 
-impl Hooks<RelicRef> for SparklingRouge {}
-
-impl RelicBehavior for SparklingRouge {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for SparklingRouge {
+    fn after_block_cleared(&self, cx: &mut Cx, _me: RelicRef, creature: CreatureId) -> R {
+        let owner = cx.player_creature();
+        if creature == owner && cx.combat().turn_number == 3 {
+            let strength = cx.relic_var(RelicId::SparklingRouge, Var::StrengthPower);
+            PowerCmd::apply(cx, PowerId::StrengthPower, owner, strength, Some(owner), None)?;
+            let dexterity = cx.relic_var(RelicId::SparklingRouge, Var::DexterityPower);
+            PowerCmd::apply(cx, PowerId::DexterityPower, owner, dexterity, Some(owner), None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for SparklingRouge {}

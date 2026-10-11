@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ArtOfWar` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/ArtOfWar.cs`
 //
 // Hooks overridden in C#: AfterCardPlayed, AfterSideTurnEnd, AfterEnergyReset, AfterCombatEnd
@@ -100,10 +100,55 @@ use sts2_core::prelude::*;
 
 pub struct ArtOfWar;
 
-impl Hooks<RelicRef> for ArtOfWar {}
+/// `_anyAttacksPlayedLastTurn`
+const LAST_TURN: usize = 0;
+/// `_anyAttacksPlayedThisTurn`
+const THIS_TURN: usize = 1;
 
-impl RelicBehavior for ArtOfWar {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for ArtOfWar {
+    fn after_card_played(&self, cx: &mut Cx, me: RelicRef, play: &CardPlay) -> R {
+        if !hook::in_progress(cx.g) {
+            return Ok(());
+        }
+        if cx.card(play.card).ty() != CardType::Attack {
+            return Ok(());
+        }
+        if cx.relic(me).unwrap().state[LAST_TURN] != 0 {
+            return Ok(());
+        }
+        cx.relic_mut(me).unwrap().state[THIS_TURN] = 1;
+        Ok(())
     }
-}
+
+    fn after_side_turn_end(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if !participants.contains(&cx.player_creature()) {
+            return Ok(());
+        }
+        let r = cx.relic_mut(me).unwrap();
+        r.state[LAST_TURN] = r.state[THIS_TURN];
+        r.state[THIS_TURN] = 0;
+        Ok(())
+    }
+
+    fn after_energy_reset(&self, cx: &mut Cx, me: RelicRef) -> R {
+        if cx.combat().turn_number > 1 {
+            if cx.relic(me).unwrap().state[LAST_TURN] == 0 {
+                let energy = cx.relic_var(RelicId::ArtOfWar, Var::Energy);
+                PlayerCmd::gain_energy(cx, energy)?;
+            }
+            let r = cx.relic_mut(me).unwrap();
+            r.state[LAST_TURN] = 0;
+            r.state[THIS_TURN] = 0;
+        }
+        Ok(())
+    }
+
+    fn after_combat_end(&self, cx: &mut Cx, me: RelicRef, _room: &RoomInfo) -> R {
+        let r = cx.relic_mut(me).unwrap();
+        r.state[LAST_TURN] = 0;
+        r.state[THIS_TURN] = 0;
+        Ok(())
+    }
+}}
+
+impl RelicBehavior for ArtOfWar {}

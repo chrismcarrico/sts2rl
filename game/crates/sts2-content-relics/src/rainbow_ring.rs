@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `RainbowRing` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/RainbowRing.cs`
 //
 // Hooks overridden in C#: BeforeSideTurnStart, AfterCardPlayed, AfterCombatEnd
@@ -114,10 +114,55 @@ use sts2_core::prelude::*;
 
 pub struct RainbowRing;
 
-impl Hooks<RelicRef> for RainbowRing {}
+/// `_attacksPlayedThisTurn`
+const ATTACKS: usize = 0;
+/// `_skillsPlayedThisTurn`
+const SKILLS: usize = 1;
+/// `_powersPlayedThisTurn`
+const POWERS: usize = 2;
+/// `_activationCountThisTurn`
+const ACTIVATIONS: usize = 3;
 
-impl RelicBehavior for RainbowRing {
-    fn ported(&self) -> bool {
-        false
-    }
+fn reset(cx: &mut Cx, me: RelicRef) {
+    let r = cx.relic_mut(me).unwrap();
+    r.state[ATTACKS] = 0;
+    r.state[SKILLS] = 0;
+    r.state[POWERS] = 0;
+    r.state[ACTIVATIONS] = 0;
 }
+
+hooks! { impl Hooks<RelicRef> for RainbowRing {
+    fn before_side_turn_start(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if !participants.contains(&cx.player_creature()) {
+            return Ok(());
+        }
+        reset(cx, me);
+        Ok(())
+    }
+
+    fn after_card_played(&self, cx: &mut Cx, me: RelicRef, play: &CardPlay) -> R {
+        if hook::in_progress(cx.g) && cx.relic(me).unwrap().state[ACTIVATIONS] < 1 {
+            let ty = cx.card(play.card).ty();
+            let r = cx.relic_mut(me).unwrap();
+            r.state[ATTACKS] += if ty == CardType::Attack { 1 } else { 0 };
+            r.state[SKILLS] += if ty == CardType::Skill { 1 } else { 0 };
+            r.state[POWERS] += if ty == CardType::Power { 1 } else { 0 };
+            if r.state[ATTACKS] > 0 && r.state[SKILLS] > 0 && r.state[POWERS] > 0 {
+                let owner = cx.player_creature();
+                let strength = cx.relic_var(RelicId::RainbowRing, Var::StrengthPower);
+                PowerCmd::apply(cx, PowerId::StrengthPower, owner, strength, Some(owner), None)?;
+                let dexterity = cx.relic_var(RelicId::RainbowRing, Var::DexterityPower);
+                PowerCmd::apply(cx, PowerId::DexterityPower, owner, dexterity, Some(owner), None)?;
+                cx.relic_mut(me).unwrap().state[ACTIVATIONS] += 1;
+            }
+        }
+        Ok(())
+    }
+
+    fn after_combat_end(&self, cx: &mut Cx, me: RelicRef, _room: &RoomInfo) -> R {
+        reset(cx, me);
+        Ok(())
+    }
+}}
+
+impl RelicBehavior for RainbowRing {}

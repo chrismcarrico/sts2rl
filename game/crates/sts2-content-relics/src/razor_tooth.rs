@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `RazorTooth` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/RazorTooth.cs`
 //
 // Hooks overridden in C#: AfterCardPlayed
@@ -33,10 +33,18 @@ use sts2_core::prelude::*;
 
 pub struct RazorTooth;
 
-impl Hooks<RelicRef> for RazorTooth {}
-
-impl RelicBehavior for RazorTooth {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for RazorTooth {
+    fn after_card_played(&self, cx: &mut Cx, _me: RelicRef, play: &CardPlay) -> R {
+        // `(uint)(type - 1) > 1u`: neither Attack nor Skill.
+        if !matches!(cx.card(play.card).ty(), CardType::Attack | CardType::Skill) {
+            return Ok(());
+        }
+        if !cx.card(play.card).is_upgradable() {
+            return Ok(());
+        }
+        CardCmd::upgrade(cx.g, play.card);
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for RazorTooth {}

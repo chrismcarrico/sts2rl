@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `RingingTriangle` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/RingingTriangle.cs`
 //
 // Hooks overridden in C#: ShouldFlush
@@ -24,10 +24,10 @@ use sts2_core::prelude::*;
 
 pub struct RingingTriangle;
 
-impl Hooks<RelicRef> for RingingTriangle {}
-
-impl RelicBehavior for RingingTriangle {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for RingingTriangle {
+    fn should_flush(&self, g: &Game, _me: RelicRef) -> bool {
+        g.combat().turn_number > 1
     }
-}
+}}
+
+impl RelicBehavior for RingingTriangle {}

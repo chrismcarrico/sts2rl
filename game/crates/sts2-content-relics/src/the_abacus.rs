@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TheAbacus` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/TheAbacus.cs`
 //
 // Hooks overridden in C#: AfterShuffle
@@ -25,10 +25,12 @@ use sts2_core::prelude::*;
 
 pub struct TheAbacus;
 
-impl Hooks<RelicRef> for TheAbacus {}
-
-impl RelicBehavior for TheAbacus {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for TheAbacus {
+    fn after_shuffle(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let block = cx.relic_var(RelicId::TheAbacus, Var::Block);
+        CreatureCmd::gain_block(cx, cx.player_creature(), block, ValueProp::UNPOWERED, None)?;
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for TheAbacus {}

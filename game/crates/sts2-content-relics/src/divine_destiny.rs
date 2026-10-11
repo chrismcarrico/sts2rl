@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DivineDestiny` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/DivineDestiny.cs`
 //
 // Hooks overridden in C#: AfterSideTurnStart
@@ -23,10 +23,14 @@ use sts2_core::prelude::*;
 
 pub struct DivineDestiny;
 
-impl Hooks<RelicRef> for DivineDestiny {}
-
-impl RelicBehavior for DivineDestiny {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for DivineDestiny {
+    fn after_side_turn_start(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&cx.player_creature()) && cx.combat().turn_number <= 1 {
+            let stars = cx.relic_var(RelicId::DivineDestiny, Var::Stars);
+            PlayerCmd::gain_stars(cx, stars)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for DivineDestiny {}

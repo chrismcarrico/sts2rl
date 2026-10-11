@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `LetterOpener` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/LetterOpener.cs`
 //
 // Hooks overridden in C#: BeforeCombatStart, AfterSideTurnStart, AfterCardPlayed, AfterCombatEnd
@@ -123,10 +123,48 @@ use sts2_core::prelude::*;
 
 pub struct LetterOpener;
 
-impl Hooks<RelicRef> for LetterOpener {}
+/// `_skillsPlayedThisTurn`
+const SKILLS_PLAYED_THIS_TURN: usize = 0;
+// DROPPED: `_isActivating` / `DoActivateVisuals` / `UpdateDisplay`: flash and status only.
+// DROPPED(AfterCombatEnd): only clears `IsActivating` and the status.
+// DROPPED: `GetSkillsPlayedForTest`: test accessor.
+
+hooks! { impl Hooks<RelicRef> for LetterOpener {
+    fn before_combat_start(&self, cx: &mut Cx, me: RelicRef) -> R {
+        cx.relic_mut(me).unwrap().state[SKILLS_PLAYED_THIS_TURN] = 0;
+        Ok(())
+    }
+
+    fn after_side_turn_start(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if !participants.contains(&cx.player_creature()) {
+            return Ok(());
+        }
+        if cx.combat().turn_number == 1 {
+            return Ok(());
+        }
+        cx.relic_mut(me).unwrap().state[SKILLS_PLAYED_THIS_TURN] = 0;
+        Ok(())
+    }
+
+    fn after_card_played(&self, cx: &mut Cx, me: RelicRef, play: &CardPlay) -> R {
+        if hook::in_progress(cx.g) && cx.card(play.card).ty() == CardType::Skill {
+            cx.relic_mut(me).unwrap().state[SKILLS_PLAYED_THIS_TURN] += 1;
+            let int_value = cx.relic_var(RelicId::LetterOpener, Var::Cards).trunc_i32();
+            if cx.relic(me).unwrap().state[SKILLS_PLAYED_THIS_TURN] % int_value == 0 {
+                let targets = cx.hittable_enemies();
+                let damage = cx.relic_var(RelicId::LetterOpener, Var::Damage);
+                CreatureCmd::damage(cx, &targets, damage, ValueProp::UNPOWERED, Some(cx.player_creature()), None)?;
+            }
+        }
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for LetterOpener {
-    fn ported(&self) -> bool {
-        false
+    fn display_amount(&self, g: &Game, me: RelicRef) -> Option<i32> {
+        if !hook::in_progress(g) {
+            return None;
+        }
+        Some(g.relic(me).unwrap().state[SKILLS_PLAYED_THIS_TURN] % g.relic_var(RelicId::LetterOpener, Var::Cards).trunc_i32())
     }
 }

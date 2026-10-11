@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PenNib` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/PenNib.cs`
 //
 // Hooks overridden in C#: ModifyDamageMultiplicative, BeforeCardPlayed, AfterCardPlayed
@@ -156,10 +156,87 @@ use sts2_core::prelude::*;
 
 pub struct PenNib;
 
-impl Hooks<RelicRef> for PenNib {}
+/// `_attacksThreshold`
+const ATTACKS_THRESHOLD: i32 = 10;
+/// `AttacksPlayed` (`[SavedProperty]`; the setter stores `value % 10`)
+pub const ATTACKS_PLAYED: usize = 0;
+/// `_attackToDouble`: the card's uid + 1, 0 for null, `STALE` for a card of a finished combat.
+const ATTACK_TO_DOUBLE: usize = 1;
+/// C# keeps a reference to the combat card. If the doubled attack ends the combat, `AfterCardPlayed`
+/// is not dispatched and the reference stays non-null but can never equal a later card. Card uids
+/// are reused here, so `after_combat_end` turns a leftover reference into this sentinel.
+const STALE: i32 = -1;
+// DROPPED: `_isActivating` / `DoActivateVisuals` / `UpdateDisplay`: flash and status only.
+
+/// `AttackToDouble`: `None` for null, `Some(None)` for a stale reference, `Some(Some(card))` otherwise.
+fn attack_to_double(g: &Game, me: RelicRef) -> Option<Option<CardUid>> {
+    match g.relic(me).unwrap().state[ATTACK_TO_DOUBLE] {
+        0 => None,
+        STALE => Some(None),
+        n => Some(Some(CardUid((n - 1) as u32))),
+    }
+}
+
+hooks! { impl Hooks<RelicRef> for PenNib {
+    fn modify_damage_multiplicative(&self, g: &Game, me: RelicRef, _target: Option<CreatureId>, _amount: Dec, props: ValueProp, dealer: Option<CreatureId>, card_source: Option<CardUid>) -> Dec {
+        if !props.is_powered_attack() {
+            return Dec::ONE;
+        }
+        let Some(card_source) = card_source else { return Dec::ONE };
+        // Literal: with no dealer and no Osty, `null != Owner.Osty` is false and the check passes.
+        if dealer != Some(g.player_creature()) && dealer != g.osty() {
+            return Dec::ONE;
+        }
+        match attack_to_double(g, me) {
+            None => {
+                if g.card(card_source).pile != PileType::Play && g.relic(me).unwrap().state[ATTACKS_PLAYED] == ATTACKS_THRESHOLD - 1 {
+                    return dec!(2);
+                }
+                Dec::ONE
+            }
+            Some(c) => {
+                if Some(card_source) == c {
+                    return dec!(2);
+                }
+                Dec::ONE
+            }
+        }
+    }
+
+    fn before_card_played(&self, cx: &mut Cx, me: RelicRef, play: &CardPlay) -> R {
+        if cx.card(play.card).ty() != CardType::Attack {
+            return Ok(());
+        }
+        // `NotifyAttackPlayed()`
+        let r = cx.relic_mut(me).unwrap();
+        r.state[ATTACKS_PLAYED] = (r.state[ATTACKS_PLAYED] + 1) % ATTACKS_THRESHOLD;
+        if r.state[ATTACKS_PLAYED] == 0 {
+            r.state[ATTACK_TO_DOUBLE] = play.card.0 as i32 + 1;
+        }
+        Ok(())
+    }
+
+    fn after_card_played(&self, cx: &mut Cx, me: RelicRef, play: &CardPlay) -> R {
+        let Some(c) = attack_to_double(cx.g, me) else { return Ok(()) };
+        if Some(play.card) != c {
+            return Ok(());
+        }
+        cx.relic_mut(me).unwrap().state[ATTACK_TO_DOUBLE] = 0;
+        Ok(())
+    }
+
+    // Not a C# override: see `STALE`.
+    fn after_combat_end(&self, cx: &mut Cx, me: RelicRef, _room: &RoomInfo) -> R {
+        let r = cx.relic_mut(me).unwrap();
+        if r.state[ATTACK_TO_DOUBLE] != 0 {
+            r.state[ATTACK_TO_DOUBLE] = STALE;
+        }
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for PenNib {
-    fn ported(&self) -> bool {
-        false
+    fn display_amount(&self, g: &Game, me: RelicRef) -> Option<i32> {
+        Some(g.relic(me).unwrap().state[ATTACKS_PLAYED] % ATTACKS_THRESHOLD)
     }
 }

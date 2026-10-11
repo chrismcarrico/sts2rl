@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `OrnamentalFan` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/OrnamentalFan.cs`
 //
 // Hooks overridden in C#: BeforeSideTurnStart, AfterCardPlayed, AfterCombatEnd
@@ -109,10 +109,38 @@ use sts2_core::prelude::*;
 
 pub struct OrnamentalFan;
 
-impl Hooks<RelicRef> for OrnamentalFan {}
+/// `_attacksPlayedThisTurn` (not reset by `AfterCombatEnd` in C#; the next combat's first `BeforeSideTurnStart` clears it)
+const ATTACKS_PLAYED_THIS_TURN: usize = 0;
+// DROPPED: `_isActivating` / `DoActivateVisuals` / `UpdateDisplay`: flash and status only.
+// DROPPED(AfterCombatEnd): only clears `IsActivating`.
+
+hooks! { impl Hooks<RelicRef> for OrnamentalFan {
+    fn before_side_turn_start(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if !participants.contains(&cx.player_creature()) {
+            return Ok(());
+        }
+        cx.relic_mut(me).unwrap().state[ATTACKS_PLAYED_THIS_TURN] = 0;
+        Ok(())
+    }
+
+    fn after_card_played(&self, cx: &mut Cx, me: RelicRef, play: &CardPlay) -> R {
+        if hook::in_progress(cx.g) && cx.card(play.card).ty() == CardType::Attack {
+            cx.relic_mut(me).unwrap().state[ATTACKS_PLAYED_THIS_TURN] += 1;
+            let int_value = cx.relic_var(RelicId::OrnamentalFan, Var::Cards).trunc_i32();
+            if cx.relic(me).unwrap().state[ATTACKS_PLAYED_THIS_TURN] % int_value == 0 {
+                let block = cx.relic_var(RelicId::OrnamentalFan, Var::Block);
+                CreatureCmd::gain_block(cx, cx.player_creature(), block, ValueProp::UNPOWERED, None)?;
+            }
+        }
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for OrnamentalFan {
-    fn ported(&self) -> bool {
-        false
+    fn display_amount(&self, g: &Game, me: RelicRef) -> Option<i32> {
+        if !hook::in_progress(g) {
+            return None;
+        }
+        Some(g.relic(me).unwrap().state[ATTACKS_PLAYED_THIS_TURN] % g.relic_var(RelicId::OrnamentalFan, Var::Cards).trunc_i32())
     }
 }

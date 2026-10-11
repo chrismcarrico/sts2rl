@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TuningFork` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/TuningFork.cs`
 //
 // Hooks overridden in C#: AfterCardPlayed
@@ -102,10 +102,28 @@ use sts2_core::prelude::*;
 
 pub struct TuningFork;
 
-impl Hooks<RelicRef> for TuningFork {}
+/// `SkillsPlayed` (`[SavedProperty]`)
+pub const SKILLS_PLAYED: usize = 0;
+// DROPPED: `_isActivating` / `DoActivateVisuals` / `UpdateDisplay`: flash and status only.
+// `NotifySkillPlayed()` is `state[SKILLS_PLAYED] += 1` for callers in other classes.
+
+hooks! { impl Hooks<RelicRef> for TuningFork {
+    fn after_card_played(&self, cx: &mut Cx, me: RelicRef, play: &CardPlay) -> R {
+        if cx.card(play.card).ty() == CardType::Skill {
+            cx.relic_mut(me).unwrap().state[SKILLS_PLAYED] += 1;
+            let skills_threshold = cx.relic_var(RelicId::TuningFork, Var::Cards).trunc_i32();
+            if cx.relic(me).unwrap().state[SKILLS_PLAYED] >= skills_threshold {
+                let block = cx.relic_var(RelicId::TuningFork, Var::Block);
+                CreatureCmd::gain_block(cx, cx.player_creature(), block, ValueProp::UNPOWERED, None)?;
+                cx.relic_mut(me).unwrap().state[SKILLS_PLAYED] -= skills_threshold;
+            }
+        }
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for TuningFork {
-    fn ported(&self) -> bool {
-        false
+    fn display_amount(&self, g: &Game, me: RelicRef) -> Option<i32> {
+        Some(g.relic(me).unwrap().state[SKILLS_PLAYED])
     }
 }

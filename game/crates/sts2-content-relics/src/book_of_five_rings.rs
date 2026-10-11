@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BookOfFiveRings` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/BookOfFiveRings.cs`
 //
 // Hooks overridden in C#: AfterCardChangedPiles
@@ -90,10 +90,36 @@ use sts2_core::prelude::*;
 
 pub struct BookOfFiveRings;
 
-impl Hooks<RelicRef> for BookOfFiveRings {}
+/// `CardsAdded` (`[SavedProperty]`)
+const CARDS_ADDED: usize = 0;
+// DROPPED: `_isActivating` / `DoActivateVisuals`: flash and counter animation only.
+
+hooks! { impl Hooks<RelicRef> for BookOfFiveRings {
+    fn after_card_changed_piles(&self, cx: &mut Cx, me: RelicRef, card: CardUid, _old_pile: PileType, _cloned_by: Option<ModelRef>) -> R {
+        if cx.is_dead(cx.player_creature()) {
+            return Ok(());
+        }
+        if cx.card(card).pile == PileType::Deck {
+            cx.relic_mut(me).unwrap().state[CARDS_ADDED] += 1;
+            let cards = cx.relic_var(RelicId::BookOfFiveRings, Var::Cards).trunc_i32();
+            if cx.relic(me).unwrap().state[CARDS_ADDED] % cards == 0 {
+                let heal = cx.relic_var(RelicId::BookOfFiveRings, Var::Heal);
+                CreatureCmd::heal(cx, cx.player_creature(), heal)?;
+            }
+        }
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for BookOfFiveRings {
-    fn ported(&self) -> bool {
-        false
+    fn is_allowed(&self, g: &Game) -> bool {
+        // `RelicModel.IsBeforeAct3TreasureChest(runState)`: `TotalFloor < 41` in single player.
+        let total_floor = if g.in_run() { run::total_floor_of(g) } else { g.total_floor };
+        total_floor < 41
+    }
+
+    fn display_amount(&self, g: &Game, me: RelicRef) -> Option<i32> {
+        // `CardsAddedSinceLastTrigger` (the `IsActivating` branch is an animation window).
+        Some(g.relic(me).unwrap().state[CARDS_ADDED] % g.relic_var(RelicId::BookOfFiveRings, Var::Cards).trunc_i32())
     }
 }

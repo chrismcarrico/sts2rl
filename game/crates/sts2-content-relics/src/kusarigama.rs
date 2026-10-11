@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Kusarigama` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Kusarigama.cs`
 //
 // Hooks overridden in C#: BeforeCombatStart, AfterSideTurnEnd, AfterCardPlayed, AfterCombatEnd
@@ -120,10 +120,48 @@ use sts2_core::prelude::*;
 
 pub struct Kusarigama;
 
-impl Hooks<RelicRef> for Kusarigama {}
+/// `_attacksPlayedThisTurn`
+const ATTACKS_PLAYED_THIS_TURN: usize = 0;
+// DROPPED: `_isActivating` / `DoActivateVisuals` / `UpdateDisplay`: flash and status only.
+// DROPPED(AfterCombatEnd): only clears `IsActivating` and the status.
+
+hooks! { impl Hooks<RelicRef> for Kusarigama {
+    fn before_combat_start(&self, cx: &mut Cx, me: RelicRef) -> R {
+        cx.relic_mut(me).unwrap().state[ATTACKS_PLAYED_THIS_TURN] = 0;
+        Ok(())
+    }
+
+    fn after_side_turn_end(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if !participants.contains(&cx.player_creature()) {
+            return Ok(());
+        }
+        cx.relic_mut(me).unwrap().state[ATTACKS_PLAYED_THIS_TURN] = 0;
+        Ok(())
+    }
+
+    fn after_card_played(&self, cx: &mut Cx, me: RelicRef, play: &CardPlay) -> R {
+        if !hook::in_progress(cx.g) || cx.card(play.card).ty() != CardType::Attack {
+            return Ok(());
+        }
+        cx.relic_mut(me).unwrap().state[ATTACKS_PLAYED_THIS_TURN] += 1;
+        let int_value = cx.relic_var(RelicId::Kusarigama, Var::Cards).trunc_i32();
+        if cx.relic(me).unwrap().state[ATTACKS_PLAYED_THIS_TURN] % int_value == 0 {
+            let enemies = cx.hittable_enemies();
+            let creature = cx.rng(Stream::CombatTargets).next_item(&enemies);
+            if let Some(creature) = creature {
+                let damage = cx.relic_var(RelicId::Kusarigama, Var::Damage);
+                CreatureCmd::damage_one(cx, creature, damage, ValueProp::UNPOWERED, Some(cx.player_creature()), None)?;
+            }
+        }
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for Kusarigama {
-    fn ported(&self) -> bool {
-        false
+    fn display_amount(&self, g: &Game, me: RelicRef) -> Option<i32> {
+        if !hook::in_progress(g) {
+            return None;
+        }
+        Some(g.relic(me).unwrap().state[ATTACKS_PLAYED_THIS_TURN] % g.relic_var(RelicId::Kusarigama, Var::Cards).trunc_i32())
     }
 }

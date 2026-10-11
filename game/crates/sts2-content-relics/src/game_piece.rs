@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `GamePiece` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/GamePiece.cs`
 //
 // Hooks overridden in C#: AfterCardPlayed
@@ -25,10 +25,14 @@ use sts2_core::prelude::*;
 
 pub struct GamePiece;
 
-impl Hooks<RelicRef> for GamePiece {}
-
-impl RelicBehavior for GamePiece {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for GamePiece {
+    fn after_card_played(&self, cx: &mut Cx, _me: RelicRef, play: &CardPlay) -> R {
+        if hook::in_progress(cx.g) && cx.card(play.card).ty() == CardType::Power {
+            let cards = cx.relic_var(RelicId::GamePiece, Var::Cards);
+            CardPileCmd::draw(cx, cards, false)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for GamePiece {}

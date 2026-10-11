@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MeatOnTheBone` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/MeatOnTheBone.cs`
 //
 // Hooks overridden in C#: BeforeCombatStart, AfterCurrentHpChanged, AfterCombatVictoryEarly
@@ -60,10 +60,26 @@ use sts2_core::prelude::*;
 
 pub struct MeatOnTheBone;
 
-impl Hooks<RelicRef> for MeatOnTheBone {}
+// DROPPED(BeforeCombatStart), DROPPED(AfterCurrentHpChanged): Status only.
 
-impl RelicBehavior for MeatOnTheBone {
-    fn ported(&self) -> bool {
-        false
-    }
+/// `WillHealOnCombatFinished()`
+fn will_heal_on_combat_finished(g: &Game) -> bool {
+    let creature = g.creature(g.player_creature());
+    let num = (Dec::from_i32(creature.max_hp) * (g.relic_var(RelicId::MeatOnTheBone, Var::HpThreshold) / dec!(100))).trunc_i32();
+    creature.hp <= num
 }
+
+hooks! { impl Hooks<RelicRef> for MeatOnTheBone {
+    fn after_combat_victory_early(&self, cx: &mut Cx, _me: RelicRef, _room: &RoomInfo) -> R {
+        if !cx.is_dead(cx.player_creature()) {
+            let creature = cx.player_creature();
+            if will_heal_on_combat_finished(cx.g) {
+                let heal = cx.relic_var(RelicId::MeatOnTheBone, Var::Heal);
+                CreatureCmd::heal(cx, creature, heal)?;
+            }
+        }
+        Ok(())
+    }
+}}
+
+impl RelicBehavior for MeatOnTheBone {}

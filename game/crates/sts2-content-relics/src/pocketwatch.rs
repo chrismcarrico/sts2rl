@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Pocketwatch` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Pocketwatch.cs`
 //
 // Hooks overridden in C#: AfterCardPlayed, ModifyHandDraw, AfterModifyingHandDraw, BeforeSideTurnStart, AfterSideTurnStart, AfterCombatEnd
@@ -92,10 +92,55 @@ use sts2_core::prelude::*;
 
 pub struct Pocketwatch;
 
-impl Hooks<RelicRef> for Pocketwatch {}
+/// `_cardsPlayedThisTurn`
+const CARDS_PLAYED_THIS_TURN: usize = 0;
+/// `_cardsPlayedLastTurn`
+const CARDS_PLAYED_LAST_TURN: usize = 1;
+// DROPPED(AfterModifyingHandDraw): Flash only.
+// DROPPED(AfterSideTurnStart): `RefreshCounter()` sets the status only.
+
+hooks! { impl Hooks<RelicRef> for Pocketwatch {
+    fn after_card_played(&self, cx: &mut Cx, me: RelicRef, _play: &CardPlay) -> R {
+        if !hook::in_progress(cx.g) {
+            return Ok(());
+        }
+        cx.relic_mut(me).unwrap().state[CARDS_PLAYED_THIS_TURN] += 1;
+        Ok(())
+    }
+
+    fn modify_hand_draw(&self, g: &Game, me: RelicRef, count: Dec) -> Dec {
+        if g.combat().turn_number == 1 {
+            return count;
+        }
+        if Dec::from_i32(g.relic(me).unwrap().state[CARDS_PLAYED_LAST_TURN]) > g.relic_var(RelicId::Pocketwatch, Var::CardThreshold) {
+            return count;
+        }
+        count + g.relic_var(RelicId::Pocketwatch, Var::Cards)
+    }
+
+    fn before_side_turn_start(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if !participants.contains(&cx.player_creature()) {
+            return Ok(());
+        }
+        let r = cx.relic_mut(me).unwrap();
+        r.state[CARDS_PLAYED_LAST_TURN] = r.state[CARDS_PLAYED_THIS_TURN];
+        r.state[CARDS_PLAYED_THIS_TURN] = 0;
+        Ok(())
+    }
+
+    fn after_combat_end(&self, cx: &mut Cx, me: RelicRef, _room: &RoomInfo) -> R {
+        let r = cx.relic_mut(me).unwrap();
+        r.state[CARDS_PLAYED_THIS_TURN] = 0;
+        r.state[CARDS_PLAYED_LAST_TURN] = 0;
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for Pocketwatch {
-    fn ported(&self) -> bool {
-        false
+    fn display_amount(&self, g: &Game, me: RelicRef) -> Option<i32> {
+        if !hook::in_progress(g) {
+            return None;
+        }
+        Some(g.relic(me).unwrap().state[CARDS_PLAYED_THIS_TURN])
     }
 }

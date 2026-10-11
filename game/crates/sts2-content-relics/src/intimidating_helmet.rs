@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `IntimidatingHelmet` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/IntimidatingHelmet.cs`
 //
 // Hooks overridden in C#: BeforeCardPlayed
@@ -29,10 +29,14 @@ use sts2_core::prelude::*;
 
 pub struct IntimidatingHelmet;
 
-impl Hooks<RelicRef> for IntimidatingHelmet {}
-
-impl RelicBehavior for IntimidatingHelmet {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for IntimidatingHelmet {
+    fn before_card_played(&self, cx: &mut Cx, _me: RelicRef, play: &CardPlay) -> R {
+        if play.resources.energy_value >= cx.relic_var(RelicId::IntimidatingHelmet, Var::Energy).trunc_i32() {
+            let block = cx.relic_var(RelicId::IntimidatingHelmet, Var::Block);
+            CreatureCmd::gain_block(cx, cx.player_creature(), block, ValueProp::UNPOWERED, None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for IntimidatingHelmet {}

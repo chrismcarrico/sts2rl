@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SturdyClamp` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/SturdyClamp.cs`
 //
 // Hooks overridden in C#: ShouldClearBlock, AfterPreventingBlockClear
@@ -42,10 +42,30 @@ use sts2_core::prelude::*;
 
 pub struct SturdyClamp;
 
-impl Hooks<RelicRef> for SturdyClamp {}
+/// `_maxRetainedBlock`
+const MAX_RETAINED_BLOCK: i32 = 10;
 
-impl RelicBehavior for SturdyClamp {
-    fn ported(&self) -> bool {
+hooks! { impl Hooks<RelicRef> for SturdyClamp {
+    fn should_clear_block(&self, g: &Game, _me: RelicRef, creature: CreatureId) -> bool {
+        if creature != g.player_creature() {
+            return true;
+        }
         false
     }
-}
+
+    // `this != preventer`: the engine only calls the preventer.
+    fn after_preventing_block_clear(&self, cx: &mut Cx, _me: RelicRef, creature: CreatureId) -> R {
+        if creature != cx.player_creature() {
+            return Ok(());
+        }
+        let block = cx.creature(creature).block;
+        if block != 0 {
+            if block > MAX_RETAINED_BLOCK {
+                CreatureCmd::lose_block(cx, creature, Dec::from_i32(block - MAX_RETAINED_BLOCK))?;
+            }
+        }
+        Ok(())
+    }
+}}
+
+impl RelicBehavior for SturdyClamp {}

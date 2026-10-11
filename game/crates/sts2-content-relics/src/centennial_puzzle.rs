@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CentennialPuzzle` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/CentennialPuzzle.cs`
 //
 // Hooks overridden in C#: AfterDamageReceived, AfterCombatEnd
@@ -50,10 +50,27 @@ use sts2_core::prelude::*;
 
 pub struct CentennialPuzzle;
 
-impl Hooks<RelicRef> for CentennialPuzzle {}
+/// `_usedThisCombat`
+const USED_THIS_COMBAT: usize = 0;
 
-impl RelicBehavior for CentennialPuzzle {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for CentennialPuzzle {
+    fn after_damage_received(&self, cx: &mut Cx, me: RelicRef, target: CreatureId, result: &DamageResult, _props: ValueProp, _dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
+        if hook::in_progress(cx.g) && target == cx.player_creature() && result.unblocked_damage > 0 && cx.relic(me).unwrap().state[USED_THIS_COMBAT] == 0 {
+            cx.relic_mut(me).unwrap().state[USED_THIS_COMBAT] = 1;
+            let cards = cx.relic_var(RelicId::CentennialPuzzle, Var::Cards);
+            let mut i = 0;
+            while Dec::from_i32(i) < cards {
+                CardPileCmd::draw_one(cx)?;
+                i += 1;
+            }
+        }
+        Ok(())
     }
-}
+
+    fn after_combat_end(&self, cx: &mut Cx, me: RelicRef, _room: &RoomInfo) -> R {
+        cx.relic_mut(me).unwrap().state[USED_THIS_COMBAT] = 0;
+        Ok(())
+    }
+}}
+
+impl RelicBehavior for CentennialPuzzle {}

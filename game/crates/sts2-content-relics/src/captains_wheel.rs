@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CaptainsWheel` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/CaptainsWheel.cs`
 //
 // Hooks overridden in C#: AfterBlockCleared
@@ -25,10 +25,14 @@ use sts2_core::prelude::*;
 
 pub struct CaptainsWheel;
 
-impl Hooks<RelicRef> for CaptainsWheel {}
-
-impl RelicBehavior for CaptainsWheel {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for CaptainsWheel {
+    fn after_block_cleared(&self, cx: &mut Cx, _me: RelicRef, creature: CreatureId) -> R {
+        if creature == cx.player_creature() && cx.combat().turn_number == 3 {
+            let block = cx.relic_var(RelicId::CaptainsWheel, Var::Block);
+            CreatureCmd::gain_block(cx, cx.player_creature(), block, ValueProp::UNPOWERED, None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for CaptainsWheel {}

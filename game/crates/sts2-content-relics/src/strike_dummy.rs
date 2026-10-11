@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `StrikeDummy` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/StrikeDummy.cs`
 //
 // Hooks overridden in C#: ModifyDamageAdditive
@@ -37,10 +37,18 @@ use sts2_core::prelude::*;
 
 pub struct StrikeDummy;
 
-impl Hooks<RelicRef> for StrikeDummy {}
-
-impl RelicBehavior for StrikeDummy {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for StrikeDummy {
+    fn modify_damage_additive(&self, g: &Game, _me: RelicRef, _target: Option<CreatureId>, _amount: Dec, props: ValueProp, _dealer: Option<CreatureId>, card_source: Option<CardUid>) -> Dec {
+        if !props.is_powered_attack() {
+            return Dec::ZERO;
+        }
+        let Some(card_source) = card_source else { return Dec::ZERO };
+        if !g.card(card_source).tags().contains(Tags::STRIKE) {
+            return Dec::ZERO;
+        }
+        // `dealer != Owner.Creature && cardSource.Owner != Owner`: every card belongs to the player, so this never holds.
+        g.relic_var(RelicId::StrikeDummy, Var::ExtraDamage)
     }
-}
+}}
+
+impl RelicBehavior for StrikeDummy {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Lantern` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Lantern.cs`
 //
 // Hooks overridden in C#: AfterSideTurnStart
@@ -25,10 +25,14 @@ use sts2_core::prelude::*;
 
 pub struct Lantern;
 
-impl Hooks<RelicRef> for Lantern {}
-
-impl RelicBehavior for Lantern {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for Lantern {
+    fn after_side_turn_start(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&cx.player_creature()) && cx.combat().turn_number <= 1 {
+            let energy = cx.relic_var(RelicId::Lantern, Var::Energy);
+            PlayerCmd::gain_energy(cx, energy)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for Lantern {}

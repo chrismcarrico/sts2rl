@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `IceCream` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/IceCream.cs`
 //
 // Hooks overridden in C#: ShouldPlayerResetEnergy
@@ -27,10 +27,13 @@ use sts2_core::prelude::*;
 
 pub struct IceCream;
 
-impl Hooks<RelicRef> for IceCream {}
-
-impl RelicBehavior for IceCream {
-    fn ported(&self) -> bool {
+hooks! { impl Hooks<RelicRef> for IceCream {
+    fn should_player_reset_energy(&self, g: &Game, _me: RelicRef) -> bool {
+        if g.combat().turn_number == 1 {
+            return true;
+        }
         false
     }
-}
+}}
+
+impl RelicBehavior for IceCream {}

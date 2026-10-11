@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Kunai` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Kunai.cs`
 //
 // Hooks overridden in C#: BeforeSideTurnStart, AfterCardPlayed, AfterCombatEnd
@@ -111,10 +111,43 @@ use sts2_core::prelude::*;
 
 pub struct Kunai;
 
-impl Hooks<RelicRef> for Kunai {}
+/// `_attacksPlayedThisTurn`
+const ATTACKS_PLAYED_THIS_TURN: usize = 0;
+// DROPPED: `_isActivating` / `DoActivateVisuals` / `UpdateDisplay`: flash and status only.
+
+hooks! { impl Hooks<RelicRef> for Kunai {
+    fn before_side_turn_start(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if !participants.contains(&cx.player_creature()) {
+            return Ok(());
+        }
+        cx.relic_mut(me).unwrap().state[ATTACKS_PLAYED_THIS_TURN] = 0;
+        Ok(())
+    }
+
+    fn after_card_played(&self, cx: &mut Cx, me: RelicRef, play: &CardPlay) -> R {
+        if hook::in_progress(cx.g) && cx.card(play.card).ty() == CardType::Attack {
+            cx.relic_mut(me).unwrap().state[ATTACKS_PLAYED_THIS_TURN] += 1;
+            let int_value = cx.relic_var(RelicId::Kunai, Var::Cards).trunc_i32();
+            if cx.relic(me).unwrap().state[ATTACKS_PLAYED_THIS_TURN] % int_value == 0 {
+                let owner = cx.player_creature();
+                let amount = cx.relic_var(RelicId::Kunai, Var::DexterityPower);
+                PowerCmd::apply(cx, PowerId::DexterityPower, owner, amount, Some(owner), None)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn after_combat_end(&self, cx: &mut Cx, me: RelicRef, _room: &RoomInfo) -> R {
+        cx.relic_mut(me).unwrap().state[ATTACKS_PLAYED_THIS_TURN] = 0;
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for Kunai {
-    fn ported(&self) -> bool {
-        false
+    fn display_amount(&self, g: &Game, me: RelicRef) -> Option<i32> {
+        if !hook::in_progress(g) {
+            return None;
+        }
+        Some(g.relic(me).unwrap().state[ATTACKS_PLAYED_THIS_TURN] % g.relic_var(RelicId::Kunai, Var::Cards).trunc_i32())
     }
 }

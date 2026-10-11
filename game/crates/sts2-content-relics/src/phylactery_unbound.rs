@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PhylacteryUnbound` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/PhylacteryUnbound.cs`
 //
 // Hooks overridden in C#: BeforeCombatStart, AfterSideTurnStart
@@ -35,10 +35,22 @@ use sts2_core::prelude::*;
 
 pub struct PhylacteryUnbound;
 
-impl Hooks<RelicRef> for PhylacteryUnbound {}
+// `SpawnsPets` is table-driven / presentation of the pet slot; nothing to port here.
 
-impl RelicBehavior for PhylacteryUnbound {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for PhylacteryUnbound {
+    fn before_combat_start(&self, cx: &mut Cx, me: RelicRef) -> R {
+        let amount = cx.relic_var(RelicId::PhylacteryUnbound, Var::StartOfCombat);
+        OstyCmd::summon(cx, amount, Some(ModelRef::Relic(me)))?;
+        Ok(())
     }
-}
+
+    fn after_side_turn_start(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&cx.player_creature()) {
+            let amount = cx.relic_var(RelicId::PhylacteryUnbound, Var::StartOfTurn);
+            OstyCmd::summon(cx, amount, Some(ModelRef::Relic(me)))?;
+        }
+        Ok(())
+    }
+}}
+
+impl RelicBehavior for PhylacteryUnbound {}

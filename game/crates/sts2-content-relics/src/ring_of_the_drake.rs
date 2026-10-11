@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `RingOfTheDrake` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/RingOfTheDrake.cs`
 //
 // Hooks overridden in C#: ModifyHandDraw
@@ -33,10 +33,13 @@ use sts2_core::prelude::*;
 
 pub struct RingOfTheDrake;
 
-impl Hooks<RelicRef> for RingOfTheDrake {}
-
-impl RelicBehavior for RingOfTheDrake {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for RingOfTheDrake {
+    fn modify_hand_draw(&self, g: &Game, _me: RelicRef, count: Dec) -> Dec {
+        if Dec::from_i32(g.combat().turn_number) > g.relic_var(RelicId::RingOfTheDrake, Var::Turns) {
+            return count;
+        }
+        count + g.relic_var(RelicId::RingOfTheDrake, Var::Cards)
     }
-}
+}}
+
+impl RelicBehavior for RingOfTheDrake {}
