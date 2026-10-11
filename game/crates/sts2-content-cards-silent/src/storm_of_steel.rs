@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `StormOfSteel` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/StormOfSteel.cs`
 //
 // Other overrides: OnPlay
@@ -37,7 +37,18 @@ pub struct StormOfSteel;
 impl Hooks<CardUid> for StormOfSteel {}
 
 impl CardBehavior for StormOfSteel {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let hand = cx.combat().hand.clone();
+        let hand_size = hand.len() as i32;
+        CardCmd::discard_many(cx, &hand)?;
+        let shivs = crate::helpers_silent::create_shivs_in_hand(cx, hand_size)?;
+        if !cx.card(me).is_upgraded() {
+            return Ok(());
+        }
+        for item in shivs {
+            CardCmd::upgrade(cx.g, item);
+        }
+
+        Ok(())
     }
 }

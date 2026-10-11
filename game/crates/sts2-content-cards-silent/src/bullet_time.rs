@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BulletTime` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/BulletTime.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -36,7 +36,14 @@ pub struct BulletTime;
 impl Hooks<CardUid> for BulletTime {}
 
 impl CardBehavior for BulletTime {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        for c in cx.combat().hand.clone() {
+            if !cx.card(c).cost.costs_x {
+                cx.card_mut(c).set_to_free_this_turn();
+            }
+        }
+        let p = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::NoDrawPower, p, Dec::from_i32(1), Some(p), Some(me))?;
+        Ok(())
     }
 }

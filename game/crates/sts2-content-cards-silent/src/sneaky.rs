@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Sneaky` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Sneaky.cs`
 //
 // Other overrides: CanonicalKeywords, MultiplayerConstraint, OnPlay, OnUpgrade
@@ -33,7 +33,10 @@ pub struct Sneaky;
 impl Hooks<CardUid> for Sneaky {}
 
 impl CardBehavior for Sneaky {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        // Multiplayer only (`MultiplayerConstraint`); ported literally.
+        let p = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::SneakyPower, p, cx.card(me).var(Var::SneakyPower), Some(p), Some(me))?;
+        Ok(())
     }
 }

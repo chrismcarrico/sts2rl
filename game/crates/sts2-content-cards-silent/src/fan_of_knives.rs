@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FanOfKnives` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/FanOfKnives.cs`
 //
 // Other overrides: ExtraRunAssetPaths, OnPlay, OnEnqueuePlayVfx, OnUpgrade
@@ -42,7 +42,12 @@ pub struct FanOfKnives;
 impl Hooks<CardUid> for FanOfKnives {}
 
 impl CardBehavior for FanOfKnives {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let p = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::FanOfKnivesPower, p, Dec::from_i32(1), Some(p), Some(me))?;
+        for _ in 0..cx.card(me).var_int(Var::Shivs) {
+            crate::helpers_silent::create_shiv_in_hand(cx)?;
+        }
+        Ok(())
     }
 }

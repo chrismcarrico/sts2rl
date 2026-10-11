@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Abrasive` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Abrasive.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -41,7 +41,10 @@ pub struct Abrasive;
 impl Hooks<CardUid> for Abrasive {}
 
 impl CardBehavior for Abrasive {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let p = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::DexterityPower, p, cx.card(me).var(Var::DexterityPower), Some(p), Some(me))?;
+        PowerCmd::apply(cx, PowerId::ThornsPower, p, cx.card(me).var(Var::ThornsPower), Some(p), Some(me))?;
+        Ok(())
     }
 }

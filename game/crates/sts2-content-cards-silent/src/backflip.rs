@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Backflip` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Backflip.cs`
 //
 // Other overrides: GainsBlock, OnPlay, OnUpgrade
@@ -35,7 +35,9 @@ pub struct Backflip;
 impl Hooks<CardUid> for Backflip {}
 
 impl CardBehavior for Backflip {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CalculatedGamble` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/CalculatedGamble.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -31,7 +31,12 @@ pub struct CalculatedGamble;
 impl Hooks<CardUid> for CalculatedGamble {}
 
 impl CardBehavior for CalculatedGamble {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, _me: CardUid, _play: &CardPlay) -> R {
+        // `DiscardAndDraw` snapshots the (live) hand with `ToList()` before discarding.
+        let cards = cx.combat().hand.clone();
+        let cards_to_draw = cards.len() as i32;
+        CardCmd::discard_and_draw(cx, &cards, cards_to_draw)?;
+
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CloakAndDagger` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/CloakAndDagger.cs`
 //
 // Other overrides: GainsBlock, OnPlay, OnUpgrade
@@ -40,7 +40,11 @@ pub struct CloakAndDagger;
 impl Hooks<CardUid> for CloakAndDagger {}
 
 impl CardBehavior for CloakAndDagger {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        for _ in 0..cx.card(me).var_int(Var::Cards) {
+            crate::helpers_silent::create_shiv_in_hand(cx)?;
+        }
+        Ok(())
     }
 }

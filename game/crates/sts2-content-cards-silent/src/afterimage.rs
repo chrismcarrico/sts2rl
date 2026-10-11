@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Afterimage` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Afterimage.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -31,7 +31,9 @@ pub struct Afterimage;
 impl Hooks<CardUid> for Afterimage {}
 
 impl CardBehavior for Afterimage {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let p = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::AfterimagePower, p, cx.card(me).var(Var::AfterimagePower), Some(p), Some(me))?;
+        Ok(())
     }
 }

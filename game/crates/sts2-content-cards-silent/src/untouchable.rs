@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Untouchable` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Untouchable.cs`
 //
 // Other overrides: GainsBlock, CanonicalKeywords, OnPlay, OnUpgrade
@@ -31,7 +31,8 @@ pub struct Untouchable;
 impl Hooks<CardUid> for Untouchable {}
 
 impl CardBehavior for Untouchable {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        Ok(())
     }
 }

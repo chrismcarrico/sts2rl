@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Speedster` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Speedster.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -29,7 +29,10 @@ pub struct Speedster;
 impl Hooks<CardUid> for Speedster {}
 
 impl CardBehavior for Speedster {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let p = cx.player_creature();
+        let amount = Dec::from_i32(cx.card(me).var_int(Var::SpeedsterPower));
+        PowerCmd::apply(cx, PowerId::SpeedsterPower, p, amount, Some(p), Some(me))?;
+        Ok(())
     }
 }

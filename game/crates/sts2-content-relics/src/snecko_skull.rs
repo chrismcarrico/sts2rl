@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SneckoSkull` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/SneckoSkull.cs`
 //
 // Hooks overridden in C#: ModifyPowerAmountGivenAdditive, AfterModifyingPowerAmountGiven
@@ -32,12 +32,21 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+// DROPPED(AfterModifyingPowerAmountGiven): only `Flash()`.
+
 pub struct SneckoSkull;
 
-impl Hooks<RelicRef> for SneckoSkull {}
-
-impl RelicBehavior for SneckoSkull {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for SneckoSkull {
+    fn modify_power_amount_given_additive(&self, g: &Game, _me: RelicRef, power: PowerId, giver: CreatureId, _amount: Dec, _target: Option<CreatureId>, _card_source: Option<CardUid>) -> Dec {
+        if power != PowerId::PoisonPower {
+            return Dec::ZERO;
+        }
+        if giver != g.player_creature() {
+            return Dec::ZERO;
+        }
+        g.relic_var(RelicId::SneckoSkull, Var::PoisonPower)
     }
-}
+
+}}
+
+impl RelicBehavior for SneckoSkull {}

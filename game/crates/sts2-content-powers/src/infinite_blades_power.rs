@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `InfiniteBladesPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/InfiniteBladesPower.cs`
 //
 // Hooks overridden in C#: BeforeHandDraw
@@ -25,10 +25,16 @@ use sts2_core::prelude::*;
 
 pub struct InfiniteBladesPower;
 
-impl Hooks<PowerRef> for InfiniteBladesPower {}
-
-impl PowerBehavior for InfiniteBladesPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for InfiniteBladesPower {
+    fn before_hand_draw(&self, cx: &mut Cx, me: PowerRef) -> R {
+        // player == Owner.Player
+        if cx.creature(me.owner).is_player {
+            let amount = cx.power(me).amount;
+            crate::helpers_silent::create_shivs_in_hand(cx, amount)?;
+        }
+        Ok(())
     }
-}
+
+}}
+
+impl PowerBehavior for InfiniteBladesPower {}

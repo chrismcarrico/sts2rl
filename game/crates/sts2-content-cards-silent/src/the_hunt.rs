@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TheHunt` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/TheHunt.cs`
 //
 // Other overrides: CanBeGeneratedInCombat, CanonicalKeywords, OnPlay, OnUpgrade
@@ -40,12 +40,34 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use sts2_core::run::types::{AfterCombat, CardCreationOptions, Reward};
+
 pub struct TheHunt;
 
 impl Hooks<CardUid> for TheHunt {}
 
 impl CardBehavior for TheHunt {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        // `CombatState.RunState.CurrentRoom is CombatRoom`: always true while a card is being played.
+        let target = play.target.expect("cardPlay.Target");
+        let should_trigger_fatal = cx.powers_of(target).all(|p| power_b(cx.power(p).id).should_owner_death_trigger_fatal(cx.g, p));
+        let attack_command = DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        if should_trigger_fatal && attack_command.all_results().any(|r| r.was_target_killed) {
+            // combatRoom.AddExtraReward(Owner, new CardReward(CardCreationOptions.ForRoom(Owner, combatRoom.RoomType), 3, Owner))
+            // A sandbox combat has no room to hold rewards.
+            if cx.in_run() {
+                let room_type = cx.combat().room_type;
+                let reward = Reward::cards(CardCreationOptions::for_room(cx.g, room_type), 3);
+                // An event-started combat keeps its room's extra rewards with the pending `AfterCombat::Event`.
+                match &mut cx.run_mut().after_combat {
+                    Some(AfterCombat::Event { extra_rewards, .. }) => extra_rewards.push(reward),
+                    _ => cx.run_mut().extra_rewards.push(reward),
+                }
+            }
+            let p = cx.player_creature();
+            PowerCmd::apply(cx, PowerId::TheHuntPower, p, Dec::from_i32(1), Some(p), Some(me))?;
+        }
+
+        Ok(())
     }
 }

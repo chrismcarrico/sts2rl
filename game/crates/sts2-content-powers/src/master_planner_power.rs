@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MasterPlannerPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/MasterPlannerPower.cs`
 //
 // Hooks overridden in C#: AfterCardPlayed
@@ -30,10 +30,19 @@ use sts2_core::prelude::*;
 
 pub struct MasterPlannerPower;
 
-impl Hooks<PowerRef> for MasterPlannerPower {}
-
-impl PowerBehavior for MasterPlannerPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for MasterPlannerPower {
+    fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        // cardPlay.Card.Owner != Owner.Player
+        if !cx.creature(me.owner).is_player {
+            return Ok(());
+        }
+        if cx.card(play.card).ty() != CardType::Skill {
+            return Ok(());
+        }
+        CardCmd::apply_keyword(cx.g, play.card, Keywords::SLY);
+        Ok(())
     }
-}
+
+}}
+
+impl PowerBehavior for MasterPlannerPower {}

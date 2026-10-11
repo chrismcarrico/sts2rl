@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FreeSkillPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/FreeSkillPower.cs`
 //
 // Hooks overridden in C#: TryModifyEnergyCostInCombatLate, BeforeCardPlayed
@@ -66,10 +66,29 @@ use sts2_core::prelude::*;
 
 pub struct FreeSkillPower;
 
-impl Hooks<PowerRef> for FreeSkillPower {}
-
-impl PowerBehavior for FreeSkillPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for FreeSkillPower {
+    fn try_modify_energy_cost_in_combat_late(&self, g: &Game, me: PowerRef, card: CardUid, _original_cost: Dec) -> Option<Dec> {
+        if g.player_creature() != me.owner {
+            return None;
+        }
+        if g.card(card).ty() != CardType::Skill {
+            return None;
+        }
+        if !matches!(g.card(card).pile, PileType::Hand | PileType::Play) {
+            return None;
+        }
+        Some(Dec::ZERO)
     }
-}
+
+    fn before_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        if cx.player_creature() == me.owner && cx.card(play.card).ty() == CardType::Skill {
+            if matches!(cx.card(play.card).pile, PileType::Hand | PileType::Play) {
+                PowerCmd::decrement(cx, me)?;
+            }
+        }
+        Ok(())
+    }
+
+}}
+
+impl PowerBehavior for FreeSkillPower {}

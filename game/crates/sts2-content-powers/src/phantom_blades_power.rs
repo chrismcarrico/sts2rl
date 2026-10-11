@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PhantomBladesPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/PhantomBladesPower.cs`
 //
 // Hooks overridden in C#: AfterCardEnteredCombat, ModifyDamageAdditive
@@ -63,10 +63,50 @@ use sts2_core::prelude::*;
 
 pub struct PhantomBladesPower;
 
-impl Hooks<PowerRef> for PhantomBladesPower {}
+hooks! { impl Hooks<PowerRef> for PhantomBladesPower {
+    fn after_card_entered_combat(&self, cx: &mut Cx, me: PowerRef, card: CardUid) -> R {
+        if !crate::helpers_silent::is_shiv(cx.g, card) {
+            return Ok(());
+        }
+        // card.Owner != Owner.Player
+        if !cx.creature(me.owner).is_player {
+            return Ok(());
+        }
+        CardCmd::apply_keyword(cx.g, card, Keywords::RETAIN);
+        Ok(())
+    }
+
+    fn modify_damage_additive(&self, g: &Game, me: PowerRef, _target: Option<CreatureId>, _amount: Dec, props: ValueProp, dealer: Option<CreatureId>, card_source: Option<CardUid>) -> Dec {
+        if !props.is_powered_attack() {
+            return Dec::ZERO;
+        }
+        let Some(card) = card_source else { return Dec::ZERO };
+        if !crate::helpers_silent::is_shiv(g, card) {
+            return Dec::ZERO;
+        }
+        if dealer != Some(me.owner) {
+            return Dec::ZERO;
+        }
+        let num = g.card_plays_finished().filter(|(e, p)| e.happened_this_turn(g) && crate::helpers_silent::is_shiv(g, p.card) && g.player_creature() == me.owner).count();
+        if num > 0 {
+            return Dec::ZERO;
+        }
+        Dec::from_i32(g.power(me).amount)
+    }
+
+}}
 
 impl PowerBehavior for PhantomBladesPower {
-    fn ported(&self) -> bool {
-        false
+    fn after_applied(&self, cx: &mut Cx, _me: PowerRef, _applier: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
+        // Owner.Player.PlayerCombatState.AllCards
+        for pile in ALL_PILES {
+            for c in cx.combat().pile(pile).clone() {
+                if crate::helpers_silent::is_shiv(cx.g, c) {
+                    CardCmd::apply_keyword(cx.g, c, Keywords::RETAIN);
+                }
+            }
+        }
+        Ok(())
     }
+
 }

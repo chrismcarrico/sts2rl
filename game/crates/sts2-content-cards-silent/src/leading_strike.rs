@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `LeadingStrike` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/LeadingStrike.cs`
 //
 // Other overrides: CanonicalTags, OnPlay, OnUpgrade
@@ -44,7 +44,12 @@ pub struct LeadingStrike;
 impl Hooks<CardUid> for LeadingStrike {}
 
 impl CardBehavior for LeadingStrike {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        for _ in 0..cx.card(me).var_int(Var::Shivs) {
+            crate::helpers_silent::create_shiv_in_hand(cx)?;
+        }
+        Ok(())
     }
 }

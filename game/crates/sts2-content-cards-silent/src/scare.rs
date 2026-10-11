@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Scare` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Scare.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -34,7 +34,10 @@ pub struct Scare;
 impl Hooks<CardUid> for Scare {}
 
 impl CardBehavior for Scare {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        for enemy in cx.hittable_enemies() {
+            PowerCmd::apply(cx, PowerId::WeakPower, enemy, Dec::from_i32(1), Some(cx.player_creature()), Some(me))?;
+        }
+        Ok(())
     }
 }

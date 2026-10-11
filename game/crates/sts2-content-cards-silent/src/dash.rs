@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Dash` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Dash.cs`
 //
 // Other overrides: GainsBlock, OnPlay, OnUpgrade
@@ -39,7 +39,10 @@ pub struct Dash;
 impl Hooks<CardUid> for Dash {}
 
 impl CardBehavior for Dash {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        Ok(())
     }
 }

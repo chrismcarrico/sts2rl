@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `UpMySleeve` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/UpMySleeve.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -45,12 +45,20 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+/// `_timesPlayedThisCombat` (written, never read by gameplay code).
+const TIMES_PLAYED_THIS_COMBAT: usize = 0;
+
 pub struct UpMySleeve;
 
 impl Hooks<CardUid> for UpMySleeve {}
 
 impl CardBehavior for UpMySleeve {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        for _ in 0..cx.card(me).var_int(Var::Cards) {
+            crate::helpers_silent::create_shiv_in_hand(cx)?;
+        }
+        cx.card_mut(me).state[TIMES_PLAYED_THIS_COMBAT] += 1;
+        cx.card_mut(me).cost.add_this_combat(-1);
+        Ok(())
     }
 }

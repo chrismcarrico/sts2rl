@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ShadowStep` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/ShadowStep.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -30,7 +30,12 @@ pub struct ShadowStep;
 impl Hooks<CardUid> for ShadowStep {}
 
 impl CardBehavior for ShadowStep {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        // `Discard` snapshots the (live) hand with `ToList()`.
+        let hand = cx.combat().hand.clone();
+        CardCmd::discard_many(cx, &hand)?;
+        let p = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::ShadowStepPower, p, Dec::from_i32(1), Some(p), Some(me))?;
+        Ok(())
     }
 }

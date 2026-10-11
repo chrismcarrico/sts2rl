@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CorrosiveWavePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/CorrosiveWavePower.cs`
 //
 // Hooks overridden in C#: AfterCardDrawn, AfterSideTurnEnd
@@ -42,10 +42,23 @@ use sts2_core::prelude::*;
 
 pub struct CorrosiveWavePower;
 
-impl Hooks<PowerRef> for CorrosiveWavePower {}
-
-impl PowerBehavior for CorrosiveWavePower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for CorrosiveWavePower {
+    fn after_card_drawn(&self, cx: &mut Cx, me: PowerRef, _card: CardUid, _from_hand_draw: bool) -> R {
+        if cx.player_creature() != me.owner {
+            return Ok(());
+        }
+        let enemies = cx.hittable_enemies();
+        let amount = Dec::from_i32(cx.power(me).amount);
+        PowerCmd::apply_all(cx, PowerId::PoisonPower, &enemies, amount, Some(me.owner), None)?;
+        Ok(())
     }
-}
+
+    fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) {
+            PowerCmd::remove(cx, me)?;
+        }
+        Ok(())
+    }
+}}
+
+impl PowerBehavior for CorrosiveWavePower {}

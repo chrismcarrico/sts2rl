@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `LegSweep` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/LegSweep.cs`
 //
 // Other overrides: GainsBlock, OnPlay, OnUpgrade
@@ -39,7 +39,10 @@ pub struct LegSweep;
 impl Hooks<CardUid> for LegSweep {}
 
 impl CardBehavior for LegSweep {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        PowerCmd::apply(cx, PowerId::WeakPower, target, cx.card(me).var(Var::WeakPower), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Adrenaline` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Adrenaline.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -40,7 +40,10 @@ pub struct Adrenaline;
 impl Hooks<CardUid> for Adrenaline {}
 
 impl CardBehavior for Adrenaline {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let energy = Dec::from_i32(cx.card(me).var_int(Var::Energy));
+        PlayerCmd::gain_energy(cx, energy)?;
+        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        Ok(())
     }
 }

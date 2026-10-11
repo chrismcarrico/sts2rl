@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MementoMori` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/MementoMori.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -38,7 +38,16 @@ pub struct MementoMori;
 impl Hooks<CardUid> for MementoMori {}
 
 impl CardBehavior for MementoMori {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack_calculated(me, Var::CalculatedDamage).from_card(me).targeting(cx.g, target).execute(cx)?;
+        Ok(())
     }
+
+    /// Cards discarded this turn (`CardDiscardedEntry`).
+    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        let n = g.history().iter().filter(|e| matches!(e.kind, HistoryKind::CardDiscarded { .. }) && e.happened_this_turn(g)).count();
+        Dec::from_i32(n as i32)
+    }
+
 }

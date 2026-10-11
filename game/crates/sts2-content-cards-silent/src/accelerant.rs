@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Accelerant` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Accelerant.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -32,7 +32,9 @@ pub struct Accelerant;
 impl Hooks<CardUid> for Accelerant {}
 
 impl CardBehavior for Accelerant {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let p = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::AccelerantPower, p, cx.card(me).var(Var::Accelerant), Some(p), Some(me))?;
+        Ok(())
     }
 }

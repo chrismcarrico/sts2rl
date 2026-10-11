@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BouncingFlask` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/BouncingFlask.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -66,7 +66,13 @@ pub struct BouncingFlask;
 impl Hooks<CardUid> for BouncingFlask {}
 
 impl CardBehavior for BouncingFlask {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        for _ in 0..cx.card(me).var_int(Var::Repeat) {
+            let enemies = cx.hittable_enemies();
+            let Some(enemy) = cx.rng(Stream::CombatTargets).next_item(&enemies) else { continue };
+            PowerCmd::apply(cx, PowerId::PoisonPower, enemy, cx.card(me).var(Var::PoisonPower), Some(cx.player_creature()), Some(me))?;
+        }
+
+        Ok(())
     }
 }

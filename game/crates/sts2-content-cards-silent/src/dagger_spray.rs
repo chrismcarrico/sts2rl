@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DaggerSpray` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/DaggerSpray.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -44,7 +44,8 @@ pub struct DaggerSpray;
 impl Hooks<CardUid> for DaggerSpray {}
 
 impl CardBehavior for DaggerSpray {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(2).from_card(me).targeting_all_opponents(cx.g).execute(cx)?;
+        Ok(())
     }
 }

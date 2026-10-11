@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Outbreak` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Outbreak.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -35,7 +35,9 @@ pub struct Outbreak;
 impl Hooks<CardUid> for Outbreak {}
 
 impl CardBehavior for Outbreak {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let p = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::OutbreakPower, p, cx.card(me).var(Var::OutbreakPower), Some(p), Some(me))?;
+        Ok(())
     }
 }

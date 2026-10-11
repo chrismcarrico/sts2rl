@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `NoxiousFumesPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/NoxiousFumesPower.cs`
 //
 // Hooks overridden in C#: AfterSideTurnStart
@@ -36,10 +36,17 @@ use sts2_core::prelude::*;
 
 pub struct NoxiousFumesPower;
 
-impl Hooks<PowerRef> for NoxiousFumesPower {}
-
-impl PowerBehavior for NoxiousFumesPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for NoxiousFumesPower {
+    fn after_side_turn_start(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if !participants.contains(&me.owner) {
+            return Ok(());
+        }
+        let enemies = cx.hittable_enemies();
+        let amount = Dec::from_i32(cx.power(me).amount);
+        PowerCmd::apply_all(cx, PowerId::PoisonPower, &enemies, amount, Some(me.owner), None)?;
+        Ok(())
     }
-}
+
+}}
+
+impl PowerBehavior for NoxiousFumesPower {}

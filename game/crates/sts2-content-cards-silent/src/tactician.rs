@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Tactician` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Tactician.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -31,7 +31,9 @@ pub struct Tactician;
 impl Hooks<CardUid> for Tactician {}
 
 impl CardBehavior for Tactician {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let energy = Dec::from_i32(cx.card(me).var_int(Var::Energy));
+        PlayerCmd::gain_energy(cx, energy)?;
+        Ok(())
     }
 }

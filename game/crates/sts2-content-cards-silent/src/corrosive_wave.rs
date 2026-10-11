@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CorrosiveWave` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/CorrosiveWave.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -32,7 +32,9 @@ pub struct CorrosiveWave;
 impl Hooks<CardUid> for CorrosiveWave {}
 
 impl CardBehavior for CorrosiveWave {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let p = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::CorrosiveWavePower, p, cx.card(me).var(Var::CorrosiveWave), Some(p), Some(me))?;
+        Ok(())
     }
 }

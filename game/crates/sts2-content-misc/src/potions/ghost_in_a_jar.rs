@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `GhostInAJar` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/GhostInAJar.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -26,7 +26,12 @@ pub struct GhostInAJar;
 impl Hooks<PotionRef> for GhostInAJar {}
 
 impl PotionBehavior for GhostInAJar {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
+        // PotionModel.AssertValidForTargetedPotion(target)
+        let target = target.expect("target");
+        let amount = cx.potion_var(PotionId::GhostInAJar, Var::IntangiblePower);
+        PowerCmd::apply(cx, PowerId::IntangiblePower, target, amount, Some(cx.player_creature()), None)?;
+        Ok(())
     }
+
 }

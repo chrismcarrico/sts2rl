@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `GrandFinale` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/GrandFinale.cs`
 //
 // Other overrides: ShouldGlowGoldInternal, IsPlayable, OnPlay, OnUpgrade
@@ -40,7 +40,14 @@ pub struct GrandFinale;
 impl Hooks<CardUid> for GrandFinale {}
 
 impl CardBehavior for GrandFinale {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting_all_opponents(cx.g).execute(cx)?;
+        Ok(())
     }
+
+    /// `IsPlayable => PileType.Draw.GetPile(Owner).Cards.Count == 0`
+    fn is_playable(&self, g: &Game, _me: CardUid) -> bool {
+        g.combat().draw.is_empty()
+    }
+
 }

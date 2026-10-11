@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `WraithForm` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/WraithForm.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -40,7 +40,10 @@ pub struct WraithForm;
 impl Hooks<CardUid> for WraithForm {}
 
 impl CardBehavior for WraithForm {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let p = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::IntangiblePower, p, cx.card(me).var(Var::IntangiblePower), Some(p), Some(me))?;
+        PowerCmd::apply(cx, PowerId::WraithFormPower, p, cx.card(me).var(Var::WraithFormPower), Some(p), Some(me))?;
+        Ok(())
     }
 }

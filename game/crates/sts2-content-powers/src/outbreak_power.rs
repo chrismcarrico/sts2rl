@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `OutbreakPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/OutbreakPower.cs`
 //
 // Hooks overridden in C#: AfterPowerAmountChanged
@@ -42,12 +42,32 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+/// `Data.timesPoisoned`
+pub const TIMES_POISONED: usize = 0;
+
 pub struct OutbreakPower;
 
-impl Hooks<PowerRef> for OutbreakPower {}
+hooks! { impl Hooks<PowerRef> for OutbreakPower {
+    fn after_power_amount_changed(&self, cx: &mut Cx, me: PowerRef, power: PowerRef, amount: Dec, applier: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
+        if applier == Some(me.owner) && !(amount <= Dec::ZERO) && cx.power(power).id == PowerId::PoisonPower {
+            cx.power_mut(me).data[TIMES_POISONED] += 1;
+            // The C# compares against the literal 3 (`poisonThreshold`), not the `Repeat` var.
+            if cx.power(me).data[TIMES_POISONED] >= 3 {
+                let enemies = cx.hittable_enemies();
+                let damage = Dec::from_i32(cx.power(me).amount);
+                CreatureCmd::damage(cx, &enemies, damage, ValueProp::UNPOWERED, Some(me.owner), None)?;
+                cx.power_mut(me).data[TIMES_POISONED] %= 3;
+            }
+        }
+        Ok(())
+    }
+
+}}
 
 impl PowerBehavior for OutbreakPower {
-    fn ported(&self) -> bool {
-        false
+    /// `DisplayAmount => timesPoisoned`
+    fn display_amount(&self, g: &Game, me: PowerRef) -> i32 {
+        g.power(me).data[TIMES_POISONED]
     }
+
 }

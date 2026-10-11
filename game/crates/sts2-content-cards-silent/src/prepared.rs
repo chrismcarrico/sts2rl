@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Prepared` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Prepared.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -31,7 +31,12 @@ pub struct Prepared;
 impl Hooks<CardUid> for Prepared {}
 
 impl CardBehavior for Prepared {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let card_count = cx.card(me).var_int(Var::Cards);
+        CardPileCmd::draw(cx, Dec::from_i32(card_count), false)?;
+        let sel = CardSelectCmd::from_hand_for_discard(cx, Prefs::discard(card_count), None, ModelRef::Card(me))?;
+        CardCmd::discard_many(cx, &sel)?;
+
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ToolsOfTheTradePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/ToolsOfTheTradePower.cs`
 //
 // Hooks overridden in C#: ModifyHandDraw, AfterPlayerTurnStart
@@ -35,10 +35,27 @@ use sts2_core::prelude::*;
 
 pub struct ToolsOfTheTradePower;
 
-impl Hooks<PowerRef> for ToolsOfTheTradePower {}
-
-impl PowerBehavior for ToolsOfTheTradePower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for ToolsOfTheTradePower {
+    fn modify_hand_draw(&self, g: &Game, me: PowerRef, count: Dec) -> Dec {
+        // player != Owner.Player
+        if !g.creature(me.owner).is_player {
+            return count;
+        }
+        count + Dec::from_i32(g.power(me).amount)
     }
-}
+
+    fn after_player_turn_start(&self, cx: &mut Cx, me: PowerRef) -> R {
+        // player == Owner.Player
+        if cx.creature(me.owner).is_player {
+            let amount = cx.power(me).amount;
+            let list = CardSelectCmd::from_hand_for_discard(cx, Prefs::discard(amount), None, ModelRef::Power(me))?;
+            if !list.is_empty() {
+                CardCmd::discard_many(cx, &list)?;
+            }
+        }
+        Ok(())
+    }
+
+}}
+
+impl PowerBehavior for ToolsOfTheTradePower {}

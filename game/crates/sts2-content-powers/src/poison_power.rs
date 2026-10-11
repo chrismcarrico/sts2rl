@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PoisonPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/PoisonPower.cs`
 //
 // Hooks overridden in C#: AfterSideTurnStart
@@ -57,12 +57,32 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+// DROPPED: CalculateTotalDamageNextTurn: only read by the health bar (`NHealthBar`).
+
+/// `TriggerCount`
+fn trigger_count(g: &Game, me: PowerRef) -> i32 {
+    let sum: i32 = g.opponents_of(me.owner).into_iter().filter(|c| g.is_alive(*c)).map(|a| g.power_amount(a, PowerId::AccelerantPower)).sum();
+    g.power(me).amount.min(1 + sum)
+}
+
 pub struct PoisonPower;
 
-impl Hooks<PowerRef> for PoisonPower {}
-
-impl PowerBehavior for PoisonPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for PoisonPower {
+    fn after_side_turn_start(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if !participants.contains(&me.owner) {
+            return Ok(());
+        }
+        let iterations = trigger_count(cx.g, me);
+        for _ in 0..iterations {
+            let amount = Dec::from_i32(cx.power(me).amount);
+            CreatureCmd::damage_one(cx, me.owner, amount, ValueProp::UNBLOCKABLE | ValueProp::UNPOWERED, None, None)?;
+            if cx.is_alive(me.owner) {
+                PowerCmd::decrement(cx, me)?;
+            }
+        }
+        Ok(())
     }
-}
+
+}}
+
+impl PowerBehavior for PoisonPower {}

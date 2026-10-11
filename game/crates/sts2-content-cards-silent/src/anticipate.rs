@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Anticipate` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Anticipate.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -31,7 +31,9 @@ pub struct Anticipate;
 impl Hooks<CardUid> for Anticipate {}
 
 impl CardBehavior for Anticipate {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let p = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::AnticipatePower, p, cx.card(me).var(Var::DexterityPower), Some(p), Some(me))?;
+        Ok(())
     }
 }
