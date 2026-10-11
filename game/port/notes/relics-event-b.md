@@ -90,3 +90,11 @@ Tests: `crates/sts2/tests/pkg_relics_event_b.rs` (66 tests, at least one per cla
 Pickups that raise a choice are obtained through a real reward flow: `start_room_combat` (a run combat with
 `AfterCombat::RoomRewards`), the relic pushed into `run.extra_rewards`, the enemies killed by Poison during the
 `EndTurn` root, then the relic picked on the rewards screen, so every choice is answered through `sim.step`.
+
+## Known fallout outside the package
+
+`crates/sts2/tests/events_basic.rs::neow_offers_three_relics_and_grants_the_chosen_one` (not owned by this
+package, left untouched) now fails: seed `NEOW1`, option 1 is `ScrollBoxes`, and the test asserts
+`Context::Map` right after picking it. That held only while `ScrollBoxes` was a stub; the ported relic raises
+its `ChooseABundle` choice first. Fix in the test: answer the bundle choice (`sim.step(Action::Select { idx: 0 })`)
+in both `sim` and `again` before asserting the map context, or pick option 0 (`NeowsTorment`, no choice).
