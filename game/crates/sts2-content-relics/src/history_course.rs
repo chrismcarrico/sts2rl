@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `HistoryCourse` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/HistoryCourse.cs`
 //
 // Hooks overridden in C#: AfterAutoPrePlayPhaseEntered
@@ -39,10 +39,24 @@ use sts2_core::prelude::*;
 
 pub struct HistoryCourse;
 
-impl Hooks<RelicRef> for HistoryCourse {}
-
-impl RelicBehavior for HistoryCourse {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for HistoryCourse {
+    fn after_auto_pre_play_phase_entered(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        if cx.combat().turn_number == 1 {
+            return Ok(());
+        }
+        let card = cx
+            .card_plays_finished()
+            .filter(|(e, play)| {
+                e.happened_last_player_turn(cx.g) && matches!(cx.card(play.card).ty(), CardType::Attack | CardType::Skill) && !cx.card(play.card).is_dupe
+            })
+            .last()
+            .map(|(_, play)| play.card);
+        if let Some(card) = card {
+            let dupe = card::create_dupe(cx.g, card);
+            CardCmd::auto_play(cx, dupe, None, AutoPlayType::Default, false)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for HistoryCourse {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `LeadPaperweight` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/LeadPaperweight.cs`
 //
 // Other overrides: Rarity, AfterObtained
@@ -32,10 +32,18 @@ use sts2_core::prelude::*;
 
 pub struct LeadPaperweight;
 
+// DROPPED: CardChoiceHistoryEntry bookkeeping (run history only).
+
 impl Hooks<RelicRef> for LeadPaperweight {}
 
 impl RelicBehavior for LeadPaperweight {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let options = CardCreationOptions::pools(vec![CardPoolId::ColorlessCardPool], CardCreationSource::Other, CardRarityOddsType::RegularEncounter, CardFilter::None);
+        let options2 = rewards::create_for_reward(cx, 2, &options)?;
+        let chosen = CardSelectCmd::from_choose_a_card_screen(cx, &options2, true)?;
+        if let Some(chosen) = chosen {
+            CardPileCmd::add_to(cx, chosen, PileType::Deck)?;
+        }
+        Ok(())
     }
 }

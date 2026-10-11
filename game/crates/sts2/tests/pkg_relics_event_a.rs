@@ -7,7 +7,7 @@ use sts2::core::hooks::RoomInfo;
 use sts2::core::prelude::{combat, rewards, run, CardCmd, CardPileCmd, CreatureCmd, Dec, PlayerCmd, RelicCmd};
 use sts2::core::run::rest::RestOption;
 use sts2::core::run::shop::ShopEntryInfo;
-use sts2::core::run::types::{Phase, Reward};
+use sts2::core::run::types::Reward;
 use sts2::*;
 
 const P: CreatureId = CreatureId::PLAYER;
@@ -1149,4 +1149,412 @@ fn glass_eye_offers_five_card_rewards_by_rarity() {
     assert_eq!(s.g.player.deck.len(), 11);
     assert_eq!(kind(&s), SelectKind::Rewards);
     assert_eq!(s.pending_choice().unwrap().0.items.len(), 4);
+}
+
+// ------------------------------------------------------------------ batch 3
+
+fn glam(s: &Sim, c: CardUid) -> Option<i32> {
+    s.g.card(c).enchant.as_ref().filter(|e| e.id == EnchantmentId::Glam).map(|e| e.amount)
+}
+
+#[test]
+fn glitter_enchants_card_reward_options_with_glam() {
+    let mut s = at_map(IC);
+    obtain(&mut s, RelicId::Glitter);
+    let options = CardCreationOptions::for_room(&s.g, RoomType::Monster);
+    let cards = s.with_cx(|cx| rewards::create_for_reward(cx, 3, &options));
+    assert_eq!(cards.len(), 3);
+    assert!(cards.iter().all(|c| glam(&s, *c) == Some(1) || s.g.card(*c).enchant.is_none()));
+    assert!(cards.iter().any(|c| glam(&s, *c) == Some(1)));
+    // Cards entering the deck by other means are untouched.
+    let c = add_to_deck(&mut s, CardId::Anger);
+    assert!(s.g.card(c).enchant.is_none());
+}
+
+#[test]
+fn golden_compass_records_its_act_and_turns_unknown_rooms_into_events() {
+    let mut s = at_map(IC);
+    let types = vec![RoomType::Monster, RoomType::Shop, RoomType::Event];
+    assert_eq!(hook::modify_unknown_map_point_room_types(&s.g, types.clone()), types);
+    obtain(&mut s, RelicId::GoldenCompass);
+    assert_eq!(relic_state(&s, RelicId::GoldenCompass)[0], 1);
+    assert_eq!(hook::modify_unknown_map_point_room_types(&s.g, types.clone()), vec![RoomType::Event]);
+    // Only in the act it was picked up in.
+    s.g.act_index = 1;
+    assert_eq!(hook::modify_unknown_map_point_room_types(&s.g, types.clone()), types);
+    // The golden-path map itself is blocked on the engine.
+    assert!(!relic_b(RelicId::GoldenCompass).ported());
+}
+
+#[test]
+fn golden_pearl_gives_150_gold() {
+    sts2::init();
+    let base = Sim::new_run("EVA0", IC, 0).g.player.gold;
+    let s = neow_run(IC, RelicId::GoldenPearl);
+    assert_eq!(s.g.player.gold, base + 150);
+    assert_eq!(s.context(), Context::Map);
+}
+
+#[test]
+fn hand_drill_applies_2_vulnerable_when_breaking_block() {
+    let mut s = start(&ten(), &[RelicId::HandDrill], &[DUMMY, DUMMY]);
+    let (a, b) = (enemy(&s, 0), enemy(&s, 1));
+    set_energy(&mut s, 20);
+    s.g.creature_mut(a).block = 3;
+    s.g.creature_mut(b).block = 20;
+    for _ in 0..2 {
+        give(&mut s, STRIKE);
+    }
+    play(&mut s, STRIKE, Some(b));
+    assert_eq!(power(&s, b, PowerId::VulnerablePower), 0, "block not broken");
+    play(&mut s, STRIKE, Some(a));
+    assert_eq!(power(&s, a, PowerId::VulnerablePower), 2);
+    play(&mut s, STRIKE, Some(a));
+    assert_eq!(power(&s, a, PowerId::VulnerablePower), 2, "no block to break");
+}
+
+#[test]
+fn hefty_tablet_offers_three_rares_and_adds_injury() {
+    let mut s = neow_run(IC, RelicId::HeftyTablet);
+    assert_eq!(kind(&s), SelectKind::ChooseACard);
+    let (req, _) = s.pending_choice().unwrap();
+    assert_eq!(req.cards.len(), 3);
+    assert!(req.can_skip);
+    assert!(req.cards.iter().all(|c| s.g.card(*c).rarity() == CardRarity::Rare && s.g.card(*c).upgrade == 0));
+    let picked = s.g.card(req.cards[1]).id;
+    let mut skipped = s.clone();
+    s.step(Action::Select { idx: 1 });
+    assert_eq!(s.context(), Context::Map);
+    let deck = deck_ids(&s);
+    assert_eq!(deck.len(), 12);
+    assert_eq!(&deck[10..], &[picked, CardId::Injury]);
+    skipped.step(Action::Skip);
+    let deck = deck_ids(&skipped);
+    assert_eq!(deck.len(), 11);
+    assert_eq!(deck[10], CardId::Injury);
+}
+
+#[test]
+fn history_course_replays_the_last_attack_or_skill_of_the_previous_turn() {
+    let mut s = start(&ten(), &[RelicId::HistoryCourse], &[DUMMY]);
+    let e = enemy(&s, 0);
+    set_energy(&mut s, 20);
+    give(&mut s, STRIKE);
+    give(&mut s, DEFEND);
+    give(&mut s, CardId::Inflame);
+    play(&mut s, STRIKE, Some(e));
+    play(&mut s, DEFEND, None);
+    // A Power played last is skipped over.
+    play(&mut s, CardId::Inflame, None);
+    s.drain_events();
+    end_turns(&mut s, 1);
+    let ev = s.drain_events();
+    let defends = ev.iter().filter(|x| matches!(x, LogEvent::CardPlayed { id: CardId::DefendIronclad, .. })).count();
+    assert_eq!(defends, 1, "{ev:?}");
+    assert_eq!(block(&s, P), 5);
+    assert!(hits_on(&ev, e).is_empty());
+    // Nothing but the dupe was played on turn 2: nothing to replay on turn 3.
+    end_turns(&mut s, 1);
+    let ev = s.drain_events();
+    assert!(!ev.iter().any(|x| matches!(x, LogEvent::CardPlayed { .. })));
+    assert_eq!(block(&s, P), 0);
+}
+
+#[test]
+fn iron_club_draws_a_card_every_fourth_play() {
+    let mut s = start(&ten(), &[RelicId::IronClub], &[DUMMY]);
+    let e = enemy(&s, 0);
+    set_energy(&mut s, 20);
+    let play_first = |s: &mut Sim| {
+        let c = hand_ids(s)[0];
+        let t = if c.def().target == TargetType::AnyEnemy { Some(e) } else { None };
+        play(s, c, t);
+    };
+    for i in 0..3 {
+        play_first(&mut s);
+        assert_eq!(hand_ids(&s).len(), 4 - i);
+    }
+    assert_eq!(relic_b(RelicId::IronClub).display_amount(&s.g, uid(&s, RelicId::IronClub)), Some(3));
+    play_first(&mut s);
+    assert_eq!(hand_ids(&s).len(), 2, "one card played, one drawn");
+    assert_eq!(relic_state(&s, RelicId::IronClub)[0], 4);
+    // The count carries over turns.
+    end_turns(&mut s, 1);
+    set_energy(&mut s, 20);
+    for _ in 0..3 {
+        play_first(&mut s);
+    }
+    assert_eq!(hand_ids(&s).len(), 2);
+    play_first(&mut s);
+    assert_eq!(hand_ids(&s).len(), 2);
+}
+
+#[test]
+fn jeweled_mask_puts_a_free_power_in_the_opening_hand() {
+    let mut deck = ten();
+    deck.push((CardId::Inflame, 0));
+    let mut s = game("MASK", IC, &deck, &[RelicId::JeweledMask]);
+    let sel = s.g.rngs[Stream::CombatCardSelection as usize].counter();
+    fight(&mut s, &[DUMMY]);
+    assert_eq!(hand_ids(&s).len(), 6);
+    let c = s.g.combat().hand[hand_index(&s, CardId::Inflame) as usize];
+    assert_eq!(sts2::core::card::cost_with_modifiers(&s.g, c, true, false), 0);
+    assert_eq!(s.g.rngs[Stream::CombatCardSelection as usize].counter(), sel + 1);
+    // Without a Power in the draw pile nothing happens (and nothing is drawn from the stream).
+    let mut s = game("MASK", IC, &ten(), &[RelicId::JeweledMask]);
+    fight(&mut s, &[DUMMY]);
+    assert_eq!(hand_ids(&s).len(), 5);
+    assert_eq!(s.g.rngs[Stream::CombatCardSelection as usize].counter(), sel);
+}
+
+#[test]
+fn jewelry_box_adds_apotheosis() {
+    let mut s = at_map(IC);
+    obtain(&mut s, RelicId::JewelryBox);
+    assert_eq!(deck_ids(&s).last(), Some(&CardId::Apotheosis));
+    assert_eq!(s.g.player.deck.len(), 11);
+}
+
+#[test]
+fn kaleidoscope_offers_two_packs_of_other_characters_cards() {
+    let s = neow_run(IC, RelicId::Kaleidoscope);
+    assert_eq!(kind(&s), SelectKind::Rewards);
+    let (req, _) = s.pending_choice().unwrap();
+    assert_eq!(req.items.len(), 2);
+    let character_pools = [CardPoolId::DefectCardPool, CardPoolId::NecrobinderCardPool, CardPoolId::RegentCardPool, CardPoolId::SilentCardPool];
+    for item in &req.items {
+        let ChoiceItem::CardPack(cards) = item else { panic!("unexpected {item:?}") };
+        assert_eq!(cards.len(), 3);
+        let mut pools: Vec<CardPoolId> = cards.iter().map(|c| s.g.card(*c).def().pool.unwrap()).collect();
+        assert!(pools.iter().all(|p| character_pools.contains(p)), "{pools:?}");
+        pools.sort();
+        pools.dedup();
+        assert_eq!(pools.len(), 3, "one card from each of three different characters");
+    }
+    assert!(relic_b(RelicId::Kaleidoscope).is_allowed_at_neow(&s.g));
+}
+
+#[test]
+fn large_capsule_gives_two_relics_a_strike_and_a_defend() {
+    let mut s = at_map(IC);
+    // Make the next relics known ones without pickup choices.
+    for (_, d) in s.g.run_mut().player_bag.deques.iter_mut() {
+        d.insert(0, RelicId::LoomingFruit);
+        d.insert(0, RelicId::FakeMango);
+    }
+    let (relics, max) = (s.g.player.relics.len(), max_hp(&s));
+    let rewards_rng = s.g.player_rngs[PStream::Rewards as usize].counter();
+    obtain(&mut s, RelicId::LargeCapsule);
+    assert_eq!(s.g.player.relics.len(), relics + 3);
+    assert!(has_relic(&s, RelicId::FakeMango) && has_relic(&s, RelicId::LoomingFruit));
+    assert_eq!(max_hp(&s), max + 3 + 31);
+    // One rarity roll per relic.
+    assert_eq!(s.g.player_rngs[PStream::Rewards as usize].counter(), rewards_rng + 2);
+    let deck = deck_ids(&s);
+    assert_eq!(&deck[10..], &[STRIKE, DEFEND]);
+
+    let mut s = at_map(CharacterId::Silent);
+    for (_, d) in s.g.run_mut().player_bag.deques.iter_mut() {
+        d.insert(0, RelicId::LoomingFruit);
+        d.insert(0, RelicId::FakeMango);
+    }
+    let n = s.g.player.deck.len();
+    obtain(&mut s, RelicId::LargeCapsule);
+    assert_eq!(&deck_ids(&s)[n..], &[CardId::StrikeSilent, CardId::DefendSilent]);
+}
+
+#[test]
+fn lava_rock_adds_two_relics_to_the_act_one_boss_rewards_once() {
+    let mut s = at_map(IC);
+    obtain(&mut s, RelicId::LavaRock);
+    assert!(generated_rewards(&mut s, RoomType::Elite).is_empty());
+    let boss = generated_rewards(&mut s, RoomType::Boss);
+    assert_eq!(boss.len(), 2);
+    assert!(boss.iter().all(|r| matches!(r, Reward::Relic { relic: Some(_), .. })));
+    assert_eq!(relic_state(&s, RelicId::LavaRock)[0], 1);
+    assert!(generated_rewards(&mut s, RoomType::Boss).is_empty());
+
+    let mut s = at_map(IC);
+    obtain(&mut s, RelicId::LavaRock);
+    s.g.act_index = 1;
+    assert!(generated_rewards(&mut s, RoomType::Boss).is_empty());
+    assert_eq!(relic_state(&s, RelicId::LavaRock)[0], 0);
+}
+
+#[test]
+fn lead_paperweight_offers_two_colorless_cards() {
+    let mut s = neow_run(IC, RelicId::LeadPaperweight);
+    assert_eq!(kind(&s), SelectKind::ChooseACard);
+    let (req, _) = s.pending_choice().unwrap();
+    assert_eq!(req.cards.len(), 2);
+    assert!(req.can_skip);
+    assert!(req.cards.iter().all(|c| s.g.card(*c).def().pool == Some(CardPoolId::ColorlessCardPool)));
+    let picked = s.g.card(req.cards[0]).id;
+    let mut skipped = s.clone();
+    s.step(Action::Select { idx: 0 });
+    assert_eq!(deck_ids(&s).last(), Some(&picked));
+    assert_eq!(s.g.player.deck.len(), 11);
+    skipped.step(Action::Skip);
+    assert_eq!(skipped.g.player.deck.len(), 10);
+    assert_eq!(skipped.context(), Context::Map);
+}
+
+#[test]
+fn leafy_poultice_loses_12_max_hp_and_transforms_a_strike_and_a_defend() {
+    sts2::init();
+    let base = Sim::new_run("EVA0", IC, 0);
+    let s = neow_run(IC, RelicId::LeafyPoultice);
+    assert_eq!(s.context(), Context::Map);
+    assert_eq!(max_hp(&s), 80 - 12);
+    assert_eq!(deck_count(&s, STRIKE), 4);
+    assert_eq!(deck_count(&s, DEFEND), 3);
+    assert_eq!(deck_count(&s, CardId::Bash), 1);
+    assert_eq!(s.g.player.deck.len(), 10);
+    assert_eq!(s.g.player_rngs[PStream::Transformations as usize].counter(), base.g.player_rngs[PStream::Transformations as usize].counter() + 2);
+    // The replacements are non-basic Ironclad cards.
+    for c in &deck_ids(&s)[8..] {
+        assert_eq!(c.def().pool, Some(CardPoolId::IroncladCardPool));
+        assert!(matches!(c.def().rarity, CardRarity::Common | CardRarity::Uncommon | CardRarity::Rare));
+    }
+}
+
+#[test]
+fn looming_fruit_gains_31_max_hp() {
+    let mut s = at_map(IC);
+    let max = max_hp(&s);
+    obtain(&mut s, RelicId::LoomingFruit);
+    assert_eq!(max_hp(&s), max + 31);
+}
+
+#[test]
+fn lords_parasol_is_blocked_on_the_merchant_api() {
+    let mut s = at_map(IC);
+    obtain(&mut s, RelicId::LordsParasol);
+    assert!(!relic_b(RelicId::LordsParasol).ported());
+    let gold = s.g.player.gold;
+    s.with_cx(|cx| hook::after_room_entered(cx, &RoomInfo { room_type: RoomType::RestSite, encounter: None, is_combat: false }));
+    assert_eq!(s.g.player.gold, gold);
+}
+
+#[test]
+fn lost_coffer_offers_a_card_reward_and_a_potion() {
+    let mut s = neow_run(IC, RelicId::LostCoffer);
+    assert_eq!(kind(&s), SelectKind::Rewards);
+    let (req, _) = s.pending_choice().unwrap();
+    assert_eq!(req.items.len(), 2);
+    assert!(matches!(req.items[0], ChoiceItem::Potion(_)));
+    let ChoiceItem::CardPack(cards) = &req.items[1] else { panic!("unexpected {:?}", req.items[1]) };
+    assert_eq!(cards.len(), 3);
+    assert!(cards.iter().all(|c| s.g.card(*c).def().pool == Some(CardPoolId::IroncladCardPool)));
+    s.step(Action::Select { idx: 0 });
+    assert_eq!(s.g.player.potions.iter().flatten().count(), 1);
+}
+
+#[test]
+fn lost_wisp_deals_8_to_all_enemies_when_a_power_is_played() {
+    let mut s = start(&FIVE, &[RelicId::LostWisp], &[DUMMY, DUMMY]);
+    let (a, b) = (enemy(&s, 0), enemy(&s, 1));
+    set_energy(&mut s, 20);
+    apply_power(&mut s, P, PowerId::StrengthPower, 3);
+    give(&mut s, CardId::Inflame);
+    s.drain_events();
+    play(&mut s, CardId::Inflame, None);
+    let ev = s.drain_events();
+    // Unpowered: Strength does not add to it.
+    assert_eq!(hits_on(&ev, a), vec![8]);
+    assert_eq!(hits_on(&ev, b), vec![8]);
+    play(&mut s, DEFEND, None);
+    let ev = s.drain_events();
+    assert!(hits_on(&ev, a).is_empty() && hits_on(&ev, b).is_empty());
+}
+
+#[test]
+fn massive_scroll_is_multiplayer_only() {
+    sts2::init();
+    let s = Sim::new_run("EVA0", IC, 0);
+    assert!(!relic_b(RelicId::MassiveScroll).is_allowed(&s.g));
+    assert!(!relic_b(RelicId::MassiveScroll).is_allowed_at_neow(&s.g));
+    for n in 0..60 {
+        let s = Sim::new_run(&format!("EVA{n}"), IC, 0);
+        assert!(!neow_relics(&s).contains(&RelicId::MassiveScroll));
+    }
+}
+
+#[test]
+fn maw_bank_gives_12_gold_per_room_until_something_is_bought() {
+    let mut s = at_map(IC);
+    obtain(&mut s, RelicId::MawBank);
+    let r = uid(&s, RelicId::MawBank);
+    let gold = s.g.player.gold;
+    enter_combat(&mut s);
+    assert_eq!(s.g.player.gold, gold + 12);
+    // A combat started inside another room (e.g. by an event) is not the base room.
+    let base = s.g.run().room_type;
+    let other = if base == RoomType::Elite { RoomType::Monster } else { RoomType::Elite };
+    s.with_cx(|cx| hook::after_room_entered(cx, &RoomInfo { room_type: other, encounter: None, is_combat: true }));
+    assert_eq!(s.g.player.gold, gold + 12);
+    // A free purchase does not count.
+    s.with_cx(|cx| hook::after_item_purchased(cx, &ShopEntryInfo::CardRemoval, 0));
+    assert!(!relic_b(RelicId::MawBank).is_used_up(&s.g, r));
+    s.with_cx(|cx| hook::after_room_entered(cx, &RoomInfo { room_type: base, encounter: None, is_combat: true }));
+    assert_eq!(s.g.player.gold, gold + 24);
+    s.with_cx(|cx| hook::after_item_purchased(cx, &ShopEntryInfo::CardRemoval, 75));
+    assert!(relic_b(RelicId::MawBank).is_used_up(&s.g, r));
+    s.with_cx(|cx| hook::after_room_entered(cx, &RoomInfo { room_type: base, encounter: None, is_combat: true }));
+    assert_eq!(s.g.player.gold, gold + 24);
+}
+
+#[test]
+fn meat_cleaver_adds_the_cook_rest_site_option() {
+    let mut s = at_map(IC);
+    let before = s.with_cx(sts2::core::run::rest::generate_options);
+    assert_eq!(before, vec![RestOption::Heal, RestOption::Smith { count: 1 }]);
+    obtain(&mut s, RelicId::MeatCleaver);
+    let after = s.with_cx(sts2::core::run::rest::generate_options);
+    assert_eq!(after, vec![RestOption::Heal, RestOption::Smith { count: 1 }, RestOption::Cook]);
+}
+
+#[test]
+fn mr_struggles_deals_the_turn_number_to_all_enemies() {
+    let mut s = game("STRUGGLES", IC, &FIVE, &[RelicId::MrStruggles]);
+    s.drain_events();
+    fight(&mut s, &[DUMMY, DUMMY]);
+    let (a, b) = (enemy(&s, 0), enemy(&s, 1));
+    for turn in 1..=4 {
+        let ev = s.drain_events();
+        assert_eq!(hits_on(&ev, a), vec![turn], "turn {turn}");
+        assert_eq!(hits_on(&ev, b), vec![turn], "turn {turn}");
+        end_turns(&mut s, 1);
+    }
+}
+
+#[test]
+fn music_box_copies_the_first_attack_each_turn_as_ethereal() {
+    let mut s = start(&ten(), &[RelicId::MusicBox], &[DUMMY]);
+    let e = enemy(&s, 0);
+    set_energy(&mut s, 20);
+    for _ in 0..3 {
+        give(&mut s, STRIKE);
+    }
+    let strikes = |s: &Sim| hand_ids(s).iter().filter(|c| **c == STRIKE).count();
+    let before = strikes(&s);
+    // A Skill first: nothing.
+    give(&mut s, DEFEND);
+    play(&mut s, DEFEND, None);
+    assert_eq!(strikes(&s), before);
+    play(&mut s, STRIKE, Some(e));
+    assert_eq!(strikes(&s), before, "one played, one copy added");
+    let copy = *s.g.combat().hand.last().unwrap();
+    assert_eq!(s.g.card(copy).id, STRIKE);
+    assert!(sts2::core::card::has_keyword(&s.g, copy, Keywords::ETHEREAL));
+    play(&mut s, STRIKE, Some(e));
+    assert_eq!(strikes(&s), before - 1, "only once per turn");
+    assert_eq!(relic_state(&s, RelicId::MusicBox)[..2], [1, 0]);
+    end_turns(&mut s, 1);
+    assert_eq!(relic_state(&s, RelicId::MusicBox)[..2], [0, 0]);
+    set_energy(&mut s, 20);
+    give(&mut s, STRIKE);
+    let before = strikes(&s);
+    play(&mut s, STRIKE, Some(e));
+    assert_eq!(strikes(&s), before);
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `LoomingFruit` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/LoomingFruit.cs`
 //
 // Other overrides: Rarity, IconBaseName, HasUponPickupEffect, AfterObtained
@@ -40,10 +40,13 @@ use sts2_core::prelude::*;
 
 pub struct LoomingFruit;
 
+// DROPPED: IconBaseName / HasCornucopia: icon choice only.
+
 impl Hooks<RelicRef> for LoomingFruit {}
 
 impl RelicBehavior for LoomingFruit {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let max_hp = cx.relic_var(RelicId::LoomingFruit, Var::MaxHp);
+        CreatureCmd::gain_max_hp(cx, cx.player_creature(), max_hp)
     }
 }

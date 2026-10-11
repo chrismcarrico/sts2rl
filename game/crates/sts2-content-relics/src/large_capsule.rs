@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `LargeCapsule` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/LargeCapsule.cs`
 //
 // Other overrides: Rarity, AfterObtained
@@ -46,10 +46,25 @@ use sts2_core::prelude::*;
 
 pub struct LargeCapsule;
 
+/// `GetStrikeForCharacter` / `GetDefendForCharacter` (TestMode.IsOff branch).
+fn basic_with_tag(character: CharacterId, tag: Tags) -> CardId {
+    let pool = character.def().card_pool.expect("Character.CardPool");
+    card_pools_members(pool).iter().copied().find(|c| c.def().rarity == CardRarity::Basic && c.def().tags.contains(tag)).expect("a basic card with that tag")
+}
+
 impl Hooks<RelicRef> for LargeCapsule {}
 
 impl RelicBehavior for LargeCapsule {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        for _ in 0..cx.relic_var(RelicId::LargeCapsule, Var::Relics).trunc_i32() {
+            let relic = relic_bag::pull_next_relic_from_front(cx.g);
+            RelicCmd::obtain(cx, relic)?;
+        }
+        let character = cx.player.character;
+        let strike = run::create_card(cx.g, basic_with_tag(character, Tags::STRIKE));
+        CardPileCmd::add_to(cx, strike, PileType::Deck)?;
+        let defend = run::create_card(cx.g, basic_with_tag(character, Tags::DEFEND));
+        CardPileCmd::add_to(cx, defend, PileType::Deck)?;
+        Ok(())
     }
 }

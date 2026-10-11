@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `LostWisp` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/LostWisp.cs`
 //
 // Hooks overridden in C#: AfterCardPlayed
@@ -24,10 +24,15 @@ use sts2_core::prelude::*;
 
 pub struct LostWisp;
 
-impl Hooks<RelicRef> for LostWisp {}
-
-impl RelicBehavior for LostWisp {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for LostWisp {
+    fn after_card_played(&self, cx: &mut Cx, _me: RelicRef, play: &CardPlay) -> R {
+        if hook::in_progress(cx.g) && cx.card(play.card).ty() == CardType::Power {
+            let targets = cx.hittable_enemies();
+            let damage = cx.relic_var(RelicId::LostWisp, Var::Damage);
+            CreatureCmd::damage(cx, &targets, damage, ValueProp::UNPOWERED, Some(cx.player_creature()), None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for LostWisp {}

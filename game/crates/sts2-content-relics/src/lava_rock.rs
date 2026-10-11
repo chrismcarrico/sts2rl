@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `LavaRock` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/LavaRock.cs`
 //
 // Hooks overridden in C#: TryModifyRewards
@@ -60,10 +60,27 @@ use sts2_core::prelude::*;
 
 pub struct LavaRock;
 
-impl Hooks<RelicRef> for LavaRock {}
+/// `HasTriggered` (`[SavedProperty]`)
+pub const HAS_TRIGGERED: usize = 0;
 
-impl RelicBehavior for LavaRock {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for LavaRock {
+    fn try_modify_rewards(&self, cx: &mut Cx, me: RelicRef, rewards: &mut Vec<Reward>, room: Option<&RoomInfo>, modified: &mut bool) -> R {
+        if room.is_none_or(|r| r.room_type != RoomType::Boss) {
+            return Ok(());
+        }
+        if cx.act_index != 0 {
+            return Ok(());
+        }
+        if cx.relic(me).expect("relic").state[HAS_TRIGGERED] != 0 {
+            return Ok(());
+        }
+        for _ in 0..cx.relic_var(RelicId::LavaRock, Var::Relics).trunc_i32() {
+            rewards.push(Reward::random_relic());
+        }
+        cx.relic_mut(me).expect("relic").state[HAS_TRIGGERED] = 1;
+        *modified = true;
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for LavaRock {}

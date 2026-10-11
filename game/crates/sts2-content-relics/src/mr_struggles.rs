@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MrStruggles` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/MrStruggles.cs`
 //
 // Hooks overridden in C#: AfterPlayerTurnStart
@@ -24,10 +24,13 @@ use sts2_core::prelude::*;
 
 pub struct MrStruggles;
 
-impl Hooks<RelicRef> for MrStruggles {}
-
-impl RelicBehavior for MrStruggles {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for MrStruggles {
+    fn after_player_turn_start(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let targets = cx.hittable_enemies();
+        let amount = Dec::from_i32(cx.combat().turn_number);
+        CreatureCmd::damage(cx, &targets, amount, ValueProp::UNPOWERED, Some(cx.player_creature()), None)?;
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for MrStruggles {}

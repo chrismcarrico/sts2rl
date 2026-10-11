@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `HeftyTablet` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/HeftyTablet.cs`
 //
 // Other overrides: Rarity, HasUponPickupEffect, AfterObtained
@@ -37,10 +37,23 @@ use sts2_core::prelude::*;
 
 pub struct HeftyTablet;
 
+// DROPPED: CardChoiceHistoryEntry bookkeeping (run history only).
+
 impl Hooks<RelicRef> for HeftyTablet {}
 
 impl RelicBehavior for HeftyTablet {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let pool = cx.player.character.def().card_pool.expect("Character.CardPool");
+        let options = CardCreationOptions::pools(vec![pool], CardCreationSource::Other, CardRarityOddsType::Uniform, CardFilter::Rarity(CardRarity::Rare))
+            .with_flags(CardCreationFlags::NO_UPGRADE_ROLL);
+        let count = cx.relic_var(RelicId::HeftyTablet, Var::Cards).trunc_i32();
+        let options2 = rewards::create_for_reward(cx, count as usize, &options)?;
+        let chosen = CardSelectCmd::from_choose_a_card_screen(cx, &options2, true)?;
+        let mut list = vec![run::create_card(cx.g, CardId::Injury)];
+        if let Some(chosen) = chosen {
+            list.insert(0, chosen);
+        }
+        CardPileCmd::add_many(cx, &list, PileType::Deck, CardPilePosition::Bottom, None)?;
+        Ok(())
     }
 }

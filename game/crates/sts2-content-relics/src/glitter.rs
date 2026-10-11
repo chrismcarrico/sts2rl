@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Glitter` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Glitter.cs`
 //
 // Hooks overridden in C#: TryModifyCardRewardOptionsLate
@@ -35,10 +35,18 @@ use sts2_core::prelude::*;
 
 pub struct Glitter;
 
-impl Hooks<RelicRef> for Glitter {}
-
-impl RelicBehavior for Glitter {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for Glitter {
+    fn try_modify_card_reward_options_late(&self, cx: &mut Cx, _me: RelicRef, cards: &mut Vec<CardUid>, _options: &CardCreationOptions, modified: &mut bool) -> R {
+        for card in cards.iter_mut() {
+            if CardCmd::can_enchant(cx.g, EnchantmentId::Glam, *card) {
+                let card2 = run::clone_card(cx.g, *card);
+                CardCmd::enchant(cx.g, EnchantmentId::Glam, card2, Dec::ONE);
+                *card = card2;
+            }
+        }
+        *modified = true;
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for Glitter {}
