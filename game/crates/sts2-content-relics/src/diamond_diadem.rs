@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DiamondDiadem` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/DiamondDiadem.cs`
 //
 // Hooks overridden in C#: AfterCardPlayed, BeforeSideTurnEnd, AfterCombatEnd
@@ -71,10 +71,40 @@ use sts2_core::prelude::*;
 
 pub struct DiamondDiadem;
 
-impl Hooks<RelicRef> for DiamondDiadem {}
+/// `_cardsPlayedThisTurn`
+const CARDS_PLAYED: usize = 0;
+
+hooks! { impl Hooks<RelicRef> for DiamondDiadem {
+    fn after_card_played(&self, cx: &mut Cx, me: RelicRef, _play: &CardPlay) -> R {
+        if !hook::in_progress(cx.g) {
+            return Ok(());
+        }
+        cx.relic_mut(me).expect("relic").state[CARDS_PLAYED] += 1;
+        Ok(())
+    }
+    fn before_side_turn_end(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        let owner = cx.player_creature();
+        if participants.contains(&owner) {
+            let played = cx.relic(me).expect("relic").state[CARDS_PLAYED];
+            if Dec::from_i32(played) <= cx.relic_var(RelicId::DiamondDiadem, Var::CardThreshold) {
+                PowerCmd::apply(cx, PowerId::DiamondDiademPower, owner, Dec::ONE, Some(owner), None)?;
+            }
+            cx.relic_mut(me).expect("relic").state[CARDS_PLAYED] = 0;
+        }
+        Ok(())
+    }
+    fn after_combat_end(&self, cx: &mut Cx, me: RelicRef, _room: &RoomInfo) -> R {
+        cx.relic_mut(me).expect("relic").state[CARDS_PLAYED] = 0;
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for DiamondDiadem {
-    fn ported(&self) -> bool {
-        false
+    fn display_amount(&self, g: &Game, me: RelicRef) -> Option<i32> {
+        if hook::in_progress(g) {
+            Some(g.relic(me)?.state[CARDS_PLAYED])
+        } else {
+            None
+        }
     }
 }

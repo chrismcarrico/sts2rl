@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FakeBloodVial` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/FakeBloodVial.cs`
 //
 // Hooks overridden in C#: AfterPlayerTurnStartLate
@@ -24,10 +24,14 @@ use sts2_core::prelude::*;
 
 pub struct FakeBloodVial;
 
-impl Hooks<RelicRef> for FakeBloodVial {}
-
-impl RelicBehavior for FakeBloodVial {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for FakeBloodVial {
+    fn after_player_turn_start_late(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        if cx.combat().turn_number <= 1 {
+            let heal = cx.relic_var(RelicId::FakeBloodVial, Var::Heal).trunc_i32();
+            CreatureCmd::heal(cx, cx.player_creature(), Dec::from_i32(heal))?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for FakeBloodVial {}

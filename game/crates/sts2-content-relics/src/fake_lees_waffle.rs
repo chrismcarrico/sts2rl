@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FakeLeesWaffle` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/FakeLeesWaffle.cs`
 //
 // Other overrides: Rarity, HasUponPickupEffect, MerchantCost, AfterObtained
@@ -24,7 +24,9 @@ pub struct FakeLeesWaffle;
 impl Hooks<RelicRef> for FakeLeesWaffle {}
 
 impl RelicBehavior for FakeLeesWaffle {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let owner = cx.player_creature();
+        let amount = Dec::from_i32(cx.creature(owner).max_hp) * (cx.relic_var(RelicId::FakeLeesWaffle, Var::Heal) / dec!(100));
+        CreatureCmd::heal(cx, owner, amount)
     }
 }

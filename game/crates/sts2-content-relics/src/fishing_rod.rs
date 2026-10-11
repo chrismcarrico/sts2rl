@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FishingRod` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/FishingRod.cs`
 //
 // Hooks overridden in C#: AfterCombatEnd
@@ -53,10 +53,30 @@ use sts2_core::prelude::*;
 
 pub struct FishingRod;
 
-impl Hooks<RelicRef> for FishingRod {}
+/// `CombatsSeen` (`[SavedProperty]`)
+pub const COMBATS_SEEN: usize = 0;
+
+hooks! { impl Hooks<RelicRef> for FishingRod {
+    fn after_combat_end(&self, cx: &mut Cx, me: RelicRef, room: &RoomInfo) -> R {
+        // `room.Encounter.RoomType`
+        if room.room_type != RoomType::Monster {
+            return Ok(());
+        }
+        cx.relic_mut(me).expect("relic").state[COMBATS_SEEN] += 1;
+        let seen = cx.relic(me).expect("relic").state[COMBATS_SEEN];
+        if seen % cx.relic_var(RelicId::FishingRod, Var::Combats).trunc_i32() == 0 {
+            let items: Vec<CardUid> = cx.player.deck.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
+            let card = cx.rng(Stream::Niche).next_item(&items);
+            if let Some(card) = card {
+                CardCmd::upgrade(cx.g, card);
+            }
+        }
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for FishingRod {
-    fn ported(&self) -> bool {
-        false
+    fn display_amount(&self, g: &Game, me: RelicRef) -> Option<i32> {
+        Some(g.relic(me)?.state[COMBATS_SEEN] % g.relic_var(RelicId::FishingRod, Var::Combats).trunc_i32())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `EmberTea` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/EmberTea.cs`
 //
 // Hooks overridden in C#: AfterRoomEntered
@@ -54,10 +54,30 @@ use sts2_core::prelude::*;
 
 pub struct EmberTea;
 
-impl Hooks<RelicRef> for EmberTea {}
+/// `_combatsLeft` is `INITIAL_COMBATS - state[COMBATS_USED]` (the field starts at 5, slots start at 0).
+pub const COMBATS_USED: usize = 0;
+const INITIAL_COMBATS: i32 = 5;
+
+fn combats_left(g: &Game, me: RelicRef) -> i32 {
+    INITIAL_COMBATS - g.relic(me).map_or(0, |r| r.state[COMBATS_USED])
+}
+
+hooks! { impl Hooks<RelicRef> for EmberTea {
+    fn after_room_entered(&self, cx: &mut Cx, me: RelicRef, room: &RoomInfo) -> R {
+        if combats_left(cx.g, me) > 0 && room.is_combat {
+            let strength = cx.relic_var(RelicId::EmberTea, Var::StrengthPower);
+            PowerCmd::apply(cx, PowerId::StrengthPower, cx.player_creature(), strength, None, None)?;
+            cx.relic_mut(me).expect("relic").state[COMBATS_USED] += 1;
+        }
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for EmberTea {
-    fn ported(&self) -> bool {
-        false
+    fn is_used_up(&self, g: &Game, me: RelicRef) -> bool {
+        combats_left(g, me) <= 0
+    }
+    fn display_amount(&self, g: &Game, me: RelicRef) -> Option<i32> {
+        Some(combats_left(g, me).max(0))
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: blocked
 //! `DustyTome` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/DustyTome.cs`
 //
 // Other overrides: Rarity, AfterObtained
@@ -49,12 +49,41 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_relics_event_a::TRANSCENDENCE_UPGRADES;
+
 pub struct DustyTome;
+
+/// `AncientCard` (`[SavedProperty] ModelId?`): `CardId as i32 + 1`, 0 = null.
+pub const ANCIENT_CARD: usize = 0;
+
+/// `SetupForPlayer(player)`: picks the ancient card with one `PlayerRng.Rewards` draw.
+fn setup_for_player(g: &mut Game) -> CardId {
+    let items: Vec<CardId> = CardFactory::character_cards(g)
+        .into_iter()
+        .filter(|c| c.def().rarity == CardRarity::Ancient && !TRANSCENDENCE_UPGRADES.iter().any(|(_, a)| a == c))
+        .collect();
+    g.player_rng(PStream::Rewards).next_item(&items).expect("an ancient card")
+}
 
 impl Hooks<RelicRef> for DustyTome {}
 
 impl RelicBehavior for DustyTome {
     fn ported(&self) -> bool {
         false
+    }
+    fn after_obtained(&self, cx: &mut Cx, me: RelicRef) -> R {
+        // BLOCKED(core): relic-setup-before-obtain. In C# the Darv event calls `SetupForPlayer` on the
+        // relic instance when it builds its options (drawing from `PlayerRng.Rewards` even if the tome
+        // is not picked). The engine creates the instance inside `RelicCmd::obtain`, so there is no
+        // instance to configure earlier; until there is, the setup runs here, at pickup.
+        if cx.relic(me).expect("relic").state[ANCIENT_CARD] == 0 {
+            let id = setup_for_player(cx.g);
+            cx.relic_mut(me).expect("relic").state[ANCIENT_CARD] = id as i32 + 1;
+        }
+        let id = CardId::ALL[(cx.relic(me).expect("relic").state[ANCIENT_CARD] - 1) as usize];
+        let card = run::create_card(cx.g, id);
+        CardCmd::upgrade(cx.g, card);
+        CardPileCmd::add_to(cx, card, PileType::Deck)?;
+        Ok(())
     }
 }

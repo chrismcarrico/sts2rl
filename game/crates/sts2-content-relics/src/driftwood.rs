@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Driftwood` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Driftwood.cs`
 //
 // Hooks overridden in C#: TryModifyRewardsLate
@@ -27,10 +27,17 @@ use sts2_core::prelude::*;
 
 pub struct Driftwood;
 
-impl Hooks<RelicRef> for Driftwood {}
-
-impl RelicBehavior for Driftwood {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for Driftwood {
+    fn try_modify_rewards_late(&self, _cx: &mut Cx, _me: RelicRef, rewards: &mut Vec<Reward>, _room: Option<&RoomInfo>, modified: &mut bool) -> R {
+        // `rewards.OfType<CardReward>()`: top-level card rewards only.
+        for item in rewards.iter_mut() {
+            if let Reward::Card(c) = item {
+                c.can_reroll = true;
+            }
+        }
+        *modified = true;
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for Driftwood {}

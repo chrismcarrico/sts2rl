@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Ectoplasm` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Ectoplasm.cs`
 //
 // Hooks overridden in C#: ModifyGoldGained, AfterModifyingGoldGained, ModifyMaxEnergy
@@ -38,10 +38,15 @@ use sts2_core::prelude::*;
 
 pub struct Ectoplasm;
 
-impl Hooks<RelicRef> for Ectoplasm {}
+// DROPPED(AfterModifyingGoldGained): Flash only.
 
-impl RelicBehavior for Ectoplasm {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for Ectoplasm {
+    fn modify_gold_gained(&self, _g: &Game, _me: RelicRef, _amount: Dec) -> Dec {
+        Dec::ZERO
     }
-}
+    fn modify_max_energy(&self, g: &Game, _me: RelicRef, amount: Dec) -> Dec {
+        amount + Dec::from_i32(g.relic_var(RelicId::Ectoplasm, Var::Energy).trunc_i32())
+    }
+}}
+
+impl RelicBehavior for Ectoplasm {}

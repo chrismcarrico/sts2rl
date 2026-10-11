@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FakeOrichalcum` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/FakeOrichalcum.cs`
 //
 // Hooks overridden in C#: BeforeSideTurnEndVeryEarly, BeforeSideTurnEnd, BeforeSideTurnStart
@@ -62,10 +62,36 @@ use sts2_core::prelude::*;
 
 pub struct FakeOrichalcum;
 
-impl Hooks<RelicRef> for FakeOrichalcum {}
+/// `_shouldTrigger`
+const SHOULD_TRIGGER: usize = 0;
 
-impl RelicBehavior for FakeOrichalcum {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for FakeOrichalcum {
+    fn before_side_turn_end_very_early(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        let owner = cx.player_creature();
+        if !participants.contains(&owner) {
+            return Ok(());
+        }
+        if cx.creature(owner).block > 0 {
+            return Ok(());
+        }
+        cx.relic_mut(me).expect("relic").state[SHOULD_TRIGGER] = 1;
+        Ok(())
     }
-}
+    fn before_side_turn_end(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, _participants: &[CreatureId]) -> R {
+        if cx.relic(me).expect("relic").state[SHOULD_TRIGGER] != 0 {
+            cx.relic_mut(me).expect("relic").state[SHOULD_TRIGGER] = 0;
+            let block = cx.relic_var(RelicId::FakeOrichalcum, Var::Block);
+            CreatureCmd::gain_block(cx, cx.player_creature(), block, ValueProp::UNPOWERED, None)?;
+        }
+        Ok(())
+    }
+    fn before_side_turn_start(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if !participants.contains(&cx.player_creature()) {
+            return Ok(());
+        }
+        cx.relic_mut(me).expect("relic").state[SHOULD_TRIGGER] = 0;
+        Ok(())
+    }
+}}
+
+impl RelicBehavior for FakeOrichalcum {}

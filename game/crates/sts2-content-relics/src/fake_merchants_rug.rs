@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FakeMerchantsRug` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/FakeMerchantsRug.cs`
 //
 // Other overrides: Rarity
@@ -14,10 +14,7 @@ use sts2_core::prelude::*;
 
 pub struct FakeMerchantsRug;
 
+// No behaviour: the class only declares its rarity.
 impl Hooks<RelicRef> for FakeMerchantsRug {}
 
-impl RelicBehavior for FakeMerchantsRug {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+impl RelicBehavior for FakeMerchantsRug {}

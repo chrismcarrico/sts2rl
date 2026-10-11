@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `GlassEye` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/GlassEye.cs`
 //
 // Other overrides: Rarity, AfterObtained
@@ -36,7 +36,13 @@ pub struct GlassEye;
 impl Hooks<RelicRef> for GlassEye {}
 
 impl RelicBehavior for GlassEye {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let pool = cx.player.character.def().card_pool.expect("Character.CardPool");
+        let mut list = Vec::new();
+        for rarity in [CardRarity::Common, CardRarity::Common, CardRarity::Uncommon, CardRarity::Uncommon, CardRarity::Rare] {
+            let options = CardCreationOptions::for_non_combat_with_uniform_odds(vec![pool], CardFilter::Rarity(rarity)).with_flags(CardCreationFlags::NO_RARITY_MODIFICATION);
+            list.push(Reward::cards(options, 3));
+        }
+        rewards::offer_custom(cx, list)
     }
 }
