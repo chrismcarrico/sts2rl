@@ -493,8 +493,8 @@ fn paels_eye_never_triggers_on_turn_1_with_whispering_earring() {
 
 #[test]
 fn paels_legion_doubles_card_block_then_sleeps_two_turns() {
-    assert!(monster_b(MonsterId::PaelsLegion).ported());
     let mut sim = sandbox(&of(DEF, 12), &[RelicId::PaelsLegion]);
+    assert!(monster_b(MonsterId::PaelsLegion).ported());
     fight(&mut sim, &[DUMMY]);
     // BeforeCombatStart summons the pet.
     let pets = sim.g.combat().pets.clone();
