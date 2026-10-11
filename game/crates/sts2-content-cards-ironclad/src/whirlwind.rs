@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Whirlwind` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Whirlwind.cs`
 //
 // Other overrides: HasEnergyCostX, OnPlay, OnUpgrade
@@ -43,7 +43,9 @@ pub struct Whirlwind;
 impl Hooks<CardUid> for Whirlwind {}
 
 impl CardBehavior for Whirlwind {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let num = card::resolve_energy_x_value(cx.g, me);
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(num).from_card(me).targeting_all_opponents(cx.g).execute(cx)?;
+        Ok(())
     }
 }

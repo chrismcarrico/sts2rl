@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TrueGrit` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/TrueGrit.cs`
 //
 // Other overrides: GainsBlock, OnPlay, OnUpgrade
@@ -46,7 +46,19 @@ pub struct TrueGrit;
 impl Hooks<CardUid> for TrueGrit {}
 
 impl CardBehavior for TrueGrit {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        if cx.card(me).is_upgraded() {
+            let sel = CardSelectCmd::from_hand(cx, Prefs::exhaust(1), None, ModelRef::Card(me))?;
+            if let Some(&c) = sel.first() {
+                CardCmd::exhaust(cx, c, false)?;
+            }
+            return Ok(());
+        }
+        let hand = cx.combat().hand.clone();
+        if let Some(c) = cx.rng(Stream::CombatCardSelection).next_item(&hand) {
+            CardCmd::exhaust(cx, c, false)?;
+        }
+        Ok(())
     }
 }

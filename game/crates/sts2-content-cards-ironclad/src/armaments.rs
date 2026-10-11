@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Armaments` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Armaments.cs`
 //
 // Other overrides: GainsBlock, OnPlay
@@ -39,7 +39,18 @@ pub struct Armaments;
 impl Hooks<CardUid> for Armaments {}
 
 impl CardBehavior for Armaments {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        if cx.card(me).is_upgraded() {
+            let cards: Vec<CardUid> = cx.combat().hand.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
+            for c in cards {
+                CardCmd::upgrade(cx.g, c);
+            }
+            return Ok(());
+        }
+        if let Some(c) = CardSelectCmd::from_hand_for_upgrade(cx, ModelRef::Card(me))? {
+            CardCmd::upgrade(cx.g, c);
+        }
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Inflame` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Inflame.cs`
 //
 // Other overrides: ExtraRunAssetPaths, OnPlay, OnEnqueuePlayVfx, OnUpgrade
@@ -37,7 +37,9 @@ pub struct Inflame;
 impl Hooks<CardUid> for Inflame {}
 
 impl CardBehavior for Inflame {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let pc = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::StrengthPower, pc, cx.card(me).var(Var::StrengthPower), Some(pc), Some(me))?;
+        Ok(())
     }
 }

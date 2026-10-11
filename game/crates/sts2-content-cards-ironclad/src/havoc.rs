@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Havoc` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Havoc.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -29,7 +29,7 @@ pub struct Havoc;
 impl Hooks<CardUid> for Havoc {}
 
 impl CardBehavior for Havoc {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, _me: CardUid, _play: &CardPlay) -> R {
+        CardPileCmd::auto_play_from_draw_pile(cx, 1, CardPilePosition::Top, true)
     }
 }

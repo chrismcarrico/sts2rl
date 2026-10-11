@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BurningPact` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/BurningPact.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -36,7 +36,12 @@ pub struct BurningPact;
 impl Hooks<CardUid> for BurningPact {}
 
 impl CardBehavior for BurningPact {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let sel = CardSelectCmd::from_hand(cx, Prefs::exhaust(1), None, ModelRef::Card(me))?;
+        if let Some(&c) = sel.first() {
+            CardCmd::exhaust(cx, c, false)?;
+        }
+        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        Ok(())
     }
 }

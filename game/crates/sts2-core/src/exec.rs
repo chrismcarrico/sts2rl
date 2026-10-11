@@ -74,6 +74,8 @@ pub struct ChoiceRequest {
     pub prompt: Prompt,
     /// Pile the options come from (for `CombatPile`).
     pub pile: PileType,
+    /// For bundle choices: the size of each bundle, partitioning `cards`.
+    pub groups: Vec<u16>,
 }
 
 /// The player's reply: indices into the request's option list, in selection order.

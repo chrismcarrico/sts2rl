@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SingleAttackMoveMonster` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/SingleAttackMoveMonster.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, GenerateMoveStateMachine
@@ -31,10 +31,16 @@ pub struct SingleAttackMoveMonster;
 impl Hooks<CreatureId> for SingleAttackMoveMonster {}
 
 impl MonsterBehavior for SingleAttackMoveMonster {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let poke = b.mv("POKE", poke_move, vec![Intent::SingleAttack(1.into())]);
+            b.follow(poke, poke);
+            b.initial(poke);
+        })
     }
+}
+
+fn poke_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    DamageCmd::attack(Dec::ONE).from_monster(me).execute(cx)?;
+    Ok(())
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `GamblingChip` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/GamblingChip.cs`
 //
 // Hooks overridden in C#: AfterPlayerTurnStart
@@ -26,10 +26,16 @@ use sts2_core::prelude::*;
 
 pub struct GamblingChip;
 
-impl Hooks<RelicRef> for GamblingChip {}
-
-impl RelicBehavior for GamblingChip {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for GamblingChip {
+    fn after_player_turn_start(&self, cx: &mut Cx, me: RelicRef) -> R {
+        if cx.combat().turn_number <= 1 {
+            let list = CardSelectCmd::from_hand_for_discard(cx, Prefs::range(Prompt::Source, 0, 999_999_999), None, ModelRef::Relic(me))?;
+            if !list.is_empty() {
+                CardCmd::discard_and_draw(cx, &list, list.len() as i32)?;
+            }
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for GamblingChip {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Headbutt` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Headbutt.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -37,7 +37,13 @@ pub struct Headbutt;
 impl Hooks<CardUid> for Headbutt {}
 
 impl CardBehavior for Headbutt {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        let sel = CardSelectCmd::from_combat_pile(cx, PileType::Discard, Prefs::source(1), None)?;
+        if let Some(&c) = sel.first() {
+            CardPileCmd::add(cx, c, PileType::Draw, CardPilePosition::Top, None)?;
+        }
+        Ok(())
     }
 }

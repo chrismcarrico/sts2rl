@@ -25,7 +25,11 @@ pub mod vars;
 /// Everything content code normally needs.
 pub mod prelude {
     pub use crate::card;
-    pub use crate::cmd::{attack as DamageCmd, card as CardCmd, card_pile as CardPileCmd, creature as CreatureCmd, player as PlayerCmd, power as PowerCmd};
+    pub use crate::cmd::card_select::Prefs;
+    pub use crate::cmd::{
+        attack as DamageCmd, card as CardCmd, card_pile as CardPileCmd, card_select as CardSelectCmd, creature as CreatureCmd, player as PlayerCmd,
+        power as PowerCmd,
+    };
     pub use crate::combat;
     pub use crate::dec;
     pub use crate::dispatch as hook;

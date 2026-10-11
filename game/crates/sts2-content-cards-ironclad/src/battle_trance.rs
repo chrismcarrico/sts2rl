@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BattleTrance` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/BattleTrance.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -30,7 +30,10 @@ pub struct BattleTrance;
 impl Hooks<CardUid> for BattleTrance {}
 
 impl CardBehavior for BattleTrance {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        let pc = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::NoDrawPower, pc, Dec::ONE, Some(pc), Some(me))?;
+        Ok(())
     }
 }

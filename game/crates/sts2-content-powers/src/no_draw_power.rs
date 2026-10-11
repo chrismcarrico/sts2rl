@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `NoDrawPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/NoDrawPower.cs`
 //
 // Hooks overridden in C#: ShouldDraw, AfterSideTurnEnd
@@ -36,10 +36,24 @@ use sts2_core::prelude::*;
 
 pub struct NoDrawPower;
 
-impl Hooks<PowerRef> for NoDrawPower {}
-
-impl PowerBehavior for NoDrawPower {
-    fn ported(&self) -> bool {
+hooks! { impl Hooks<PowerRef> for NoDrawPower {
+    fn should_draw(&self, g: &Game, me: PowerRef, from_hand_draw: bool) -> bool {
+        if from_hand_draw {
+            return true;
+        }
+        // player != Owner.Player
+        if !g.creature(me.owner).is_player {
+            return true;
+        }
         false
     }
-}
+
+    fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) {
+            PowerCmd::remove(cx, me)?;
+        }
+        Ok(())
+    }
+}}
+
+impl PowerBehavior for NoDrawPower {}

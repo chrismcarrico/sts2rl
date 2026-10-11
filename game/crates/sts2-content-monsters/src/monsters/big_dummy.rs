@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BigDummy` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/BigDummy.cs`
 //
 // Other overrides: VisualsPath, MinInitialHp, MaxInitialHp, GenerateMoveStateMachine
@@ -32,10 +32,15 @@ pub struct BigDummy;
 impl Hooks<CreatureId> for BigDummy {}
 
 impl MonsterBehavior for BigDummy {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let nothing = b.mv("NOTHING", nothing_move, vec![Intent::Hidden]);
+            b.follow(nothing, nothing);
+            b.initial(nothing);
+        })
     }
+}
+
+fn nothing_move(_cx: &mut Cx, _me: CreatureId, _targets: &[CreatureId]) -> R {
+    Ok(())
 }
