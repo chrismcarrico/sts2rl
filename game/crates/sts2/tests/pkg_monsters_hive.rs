@@ -1026,3 +1026,557 @@ fn mytes_cycle() {
         assert_eq!(power(&s, enemy(&s, 1), PowerId::StrengthPower), 2 * st);
     }
 }
+
+// ------------------------------------------------------------------ Ovicopter and Tough Eggs
+
+#[test]
+fn ovicopter_lays_eggs_that_hatch() {
+    for asc in ASCS {
+        let mut s = enc("OVI", asc, EncounterId::OvicopterNormal);
+        assert_eq!(monsters(&s), vec![MonsterId::Ovicopter]);
+        let ovi = enemy(&s, 0);
+        hp_in(&s, ovi, av(asc, 126, 124), av(asc, 132, 130));
+        assert_eq!(next_move(&s, ovi), "LAY_EGGS_MOVE");
+        // Turn 1: three eggs in the last free slots (egg5, egg4, egg3); the enemies are sorted by slot.
+        assert_eq!(turn(&mut s), (vec!["LAY_EGGS_MOVE"], 0));
+        assert_eq!(monsters(&s), vec![MonsterId::ToughEgg, MonsterId::ToughEgg, MonsterId::ToughEgg, MonsterId::Ovicopter]);
+        let eggs: Vec<CreatureId> = s.g.combat().enemies[..3].to_vec();
+        let slots: Vec<i8> = eggs.iter().map(|c| s.g.creature(*c).slot).collect();
+        assert_eq!(slots, vec![2, 3, 4]);
+        for &egg in &eggs {
+            hp_in(&s, egg, av(asc, 15, 14), av(asc, 19, 18));
+            assert_eq!(power(&s, egg, PowerId::MinionPower), 1);
+            // Laid on the enemy side's turn with Hatch 2; one tick at the end of that turn.
+            assert_eq!(power(&s, egg, PowerId::HatchPower), 1);
+            assert_eq!(next_move(&s, egg), "HATCH_MOVE");
+        }
+        // Turn 2: the eggs hatch (before the Ovicopter acts), Smash.
+        assert_eq!(turn(&mut s), (vec!["HATCH_MOVE", "HATCH_MOVE", "HATCH_MOVE", "SMASH_MOVE"], av(asc, 17, 16)));
+        for &egg in &eggs {
+            // Hatchling HP: Niche.NextInt(min, max) with an exclusive upper bound.
+            hp_in(&s, egg, av(asc, 20, 19), av(asc, 22, 21));
+            assert_eq!(power(&s, egg, PowerId::HatchPower), 0);
+            assert_eq!(power(&s, egg, PowerId::MinionPower), 1);
+            assert_eq!(mstate(&s, egg, 0), 1, "_hatched");
+            assert_eq!(mstate(&s, egg, 1), 1, "IsHatched");
+        }
+        // Turn 3: three Nibbles, then Tenderizer (Vulnerable 2 lands after the nibbles).
+        let nibble = av(asc, 5, 4);
+        assert_eq!(turn(&mut s), (vec!["NIBBLE_MOVE", "NIBBLE_MOVE", "NIBBLE_MOVE", "TENDERIZER_MOVE"], 3 * nibble + av(asc, 8, 7)));
+        let vuln = power(&s, P, PowerId::VulnerablePower);
+        assert!(vuln >= 1);
+        // Turn 4: four enemies alive, so no more eggs: Nutritional Paste. Nibbles hit a Vulnerable player.
+        assert_eq!(next_move(&s, ovi), "NUTRITIONAL_PASTE_MOVE");
+        let nib_v = nibble * 3 / 2;
+        assert_eq!(turn(&mut s), (vec!["NIBBLE_MOVE", "NIBBLE_MOVE", "NIBBLE_MOVE", "NUTRITIONAL_PASTE_MOVE"], 3 * nib_v));
+        let st = av(asc, 4, 3);
+        assert_eq!(power(&s, ovi, PowerId::StrengthPower), st);
+        // Kill two hatchlings: Smash, Tenderizer, then (two alive) Lay Eggs again.
+        hit(&mut s, eggs[0], 99);
+        hit(&mut s, eggs[1], 99);
+        assert_eq!(monsters(&s), vec![MonsterId::ToughEgg, MonsterId::Ovicopter]);
+        let v = |d: i32, s: &Sim| if power(s, P, PowerId::VulnerablePower) > 0 { d * 3 / 2 } else { d };
+        let expect = v(nibble, &s) + v(av(asc, 17, 16) + st, &s);
+        assert_eq!(turn(&mut s), (vec!["NIBBLE_MOVE", "SMASH_MOVE"], expect));
+        let expect = v(nibble, &s) + v(av(asc, 8, 7) + st, &s);
+        assert_eq!(turn(&mut s), (vec!["NIBBLE_MOVE", "TENDERIZER_MOVE"], expect));
+        assert_eq!(next_move(&s, ovi), "LAY_EGGS_MOVE");
+        turn(&mut s);
+        // egg5 is still occupied: the new eggs take egg4, egg3, egg2.
+        let slots: Vec<i8> = s.g.combat().enemies.iter().map(|c| s.g.creature(*c).slot).collect();
+        assert_eq!(slots, vec![1, 2, 3, 4, 5]);
+        assert_eq!(next_move(&s, ovi), "SMASH_MOVE");
+    }
+}
+
+#[test]
+fn ovicopter_without_slots_cycles() {
+    // Outside its encounter there are no slots: Lay Eggs does nothing and CanLay stays true.
+    for asc in ASCS {
+        let mut s = vs("OVI2", asc, &[MonsterId::Ovicopter]);
+        let (smash, tender) = (av(asc, 17, 16), av(asc, 8, 7));
+        assert_eq!(turn(&mut s), (vec!["LAY_EGGS_MOVE"], 0));
+        assert_eq!(turn(&mut s), (vec!["SMASH_MOVE"], smash));
+        assert_eq!(turn(&mut s), (vec!["TENDERIZER_MOVE"], tender));
+        assert_eq!(power(&s, P, PowerId::VulnerablePower), 2);
+        assert_eq!(turn(&mut s), (vec!["LAY_EGGS_MOVE"], 0));
+        assert_eq!(monsters(&s), vec![MonsterId::Ovicopter]);
+        let (m, _) = turn(&mut s);
+        assert_eq!(m, vec!["SMASH_MOVE"]);
+        let (m, _) = turn(&mut s);
+        assert_eq!(m, vec!["TENDERIZER_MOVE"]);
+    }
+}
+
+#[test]
+fn tough_egg_alone() {
+    for asc in ASCS {
+        let mut s = vs("TEGG", asc, &[MonsterId::ToughEgg]);
+        let e = enemy(&s, 0);
+        hp_in(&s, e, av(asc, 15, 14), av(asc, 19, 18));
+        // Added on the player's turn: Hatch 1.
+        assert_eq!(power(&s, e, PowerId::HatchPower), 1);
+        assert_eq!(mstate(&s, e, 1), 0);
+        hit(&mut s, e, 3);
+        apply_power(&mut s, e, PowerId::StrengthPower, 2);
+        assert_eq!(turn(&mut s), (vec!["HATCH_MOVE"], 0));
+        // Hatching removes every power but Minion and resets max and current HP.
+        assert_eq!(power(&s, e, PowerId::StrengthPower), 0);
+        assert_eq!(power(&s, e, PowerId::HatchPower), 0);
+        hp_in(&s, e, av(asc, 20, 19), av(asc, 22, 21));
+        let d = av(asc, 5, 4);
+        assert_eq!(solo_turns(&mut s, 6), vec![("NIBBLE_MOVE", d); 6]);
+    }
+}
+
+#[test]
+fn hatch_power_counts_down_on_its_side_only() {
+    let mut s = vs("HATCH", 0, &[MonsterId::BigDummy]);
+    let e = enemy(&s, 0);
+    apply_power(&mut s, e, PowerId::HatchPower, 3);
+    apply_power(&mut s, P, PowerId::HatchPower, 3);
+    s.step(Action::EndTurn);
+    // One player turn end and one enemy turn end: each instance ticked once.
+    assert_eq!(power(&s, e, PowerId::HatchPower), 2);
+    assert_eq!(power(&s, P, PowerId::HatchPower), 2);
+    end_turns(&mut s, 2);
+    assert_eq!(power(&s, e, PowerId::HatchPower), 0);
+    assert!(!s.g.has_power(e, PowerId::HatchPower));
+}
+
+// ------------------------------------------------------------------ The Obscura and Parafright
+
+#[test]
+fn parafright_slams() {
+    for asc in ASCS {
+        let mut s = vs("PARA", asc, &[MonsterId::Parafright]);
+        let e = enemy(&s, 0);
+        hp_in(&s, e, 21, 21);
+        assert_eq!(power(&s, e, PowerId::IllusionPower), 1);
+        assert_eq!(solo_turns(&mut s, 6), vec![("SLAM_MOVE", av(asc, 17, 16)); 6]);
+    }
+}
+
+fn obscura_run(seed: &str, asc: u8) -> Vec<&'static str> {
+    let mut s = enc(seed, asc, EncounterId::TheObscuraNormal);
+    assert_eq!(monsters(&s), vec![MonsterId::TheObscura]);
+    let obs = enemy(&s, 0);
+    hp_in(&s, obs, av(asc, 129, 123), av(asc, 129, 123));
+    assert_eq!(turn(&mut s), (vec!["ILLUSION_MOVE"], 0));
+    // The Parafright takes the "illusion" slot, ahead of the Obscura.
+    assert_eq!(monsters(&s), vec![MonsterId::Parafright, MonsterId::TheObscura]);
+    assert_eq!(mstate(&s, obs, 0), 1, "HasSummoned");
+    let para = enemy(&s, 0);
+    assert_eq!(power(&s, para, PowerId::IllusionPower), 1);
+    let slam = av(asc, 17, 16);
+    let mut st = 0;
+    let mut seq = vec!["ILLUSION_MOVE"];
+    for _ in 0..9 {
+        let (m, d) = turn(&mut s);
+        assert_eq!(m[0], "SLAM_MOVE");
+        let own = match m[1] {
+            "PIERCING_GAZE_MOVE" => av(asc, 11, 10) + st,
+            "HARDENING_STRIKE_MOVE" => {
+                assert_eq!(block(&s, obs), av(asc, 7, 6));
+                av(asc, 7, 6) + st
+            }
+            "SAIL_MOVE" => 0,
+            x => panic!("unexpected move {x}"),
+        };
+        // The Parafright acts first, so a Wail this turn does not boost its Slam yet.
+        assert_eq!(d, slam + st + own);
+        if m[1] == "SAIL_MOVE" {
+            st += 3;
+        }
+        assert_eq!(power(&s, obs, PowerId::StrengthPower), st);
+        assert_eq!(power(&s, para, PowerId::StrengthPower), st);
+        seq.push(m[1]);
+    }
+    for w in seq.windows(2) {
+        assert_ne!(w[0], w[1], "no move repeats: {seq:?}");
+    }
+    seq
+}
+
+#[test]
+fn the_obscura_moves() {
+    for asc in ASCS {
+        let a = obscura_run("OBSC", asc);
+        assert_eq!(a, obscura_run("OBSC", asc));
+        // Fixed seeds; the MonsterAi stream does not depend on ascension.
+        let (i, g, w, h) = ("ILLUSION_MOVE", "PIERCING_GAZE_MOVE", "SAIL_MOVE", "HARDENING_STRIKE_MOVE");
+        assert_eq!(a, vec![i, h, w, g, w, h, w, g, h, g]);
+        assert_eq!(obscura_run("OBSC2", asc), vec![i, h, g, h, g, w, g, h, g, w]);
+    }
+}
+
+// ------------------------------------------------------------------ Slumbering Beetle
+
+#[test]
+fn slumbering_beetle_sleeps_three_turns() {
+    for asc in ASCS {
+        let mut s = vs("BEETLE", asc, &[MonsterId::SlumberingBeetle]);
+        let e = enemy(&s, 0);
+        hp_in(&s, e, av(asc, 89, 86), av(asc, 89, 86));
+        assert_eq!(power(&s, e, PowerId::PlatingPower), av(asc, 18, 15));
+        assert_eq!(power(&s, e, PowerId::SlumberPower), 3);
+        assert_eq!(turn(&mut s), (vec!["SNORE_MOVE"], 0));
+        assert_eq!(power(&s, e, PowerId::SlumberPower), 2);
+        assert_eq!(turn(&mut s), (vec!["SNORE_MOVE"], 0));
+        assert_eq!(mstate(&s, e, 0), 0);
+        assert!(s.g.has_power(e, PowerId::PlatingPower));
+        // Third snore: Slumber runs out at the end of the enemy turn and WakeUpMove runs at once.
+        assert_eq!(turn(&mut s), (vec!["SNORE_MOVE"], 0));
+        assert!(!s.g.has_power(e, PowerId::SlumberPower));
+        assert!(!s.g.has_power(e, PowerId::PlatingPower));
+        assert_eq!(mstate(&s, e, 0), 1, "IsAwake");
+        let roll = av(asc, 18, 16);
+        assert_eq!(solo_turns(&mut s, 4), vec![("ROLL_OUT_MOVE", roll), ("ROLL_OUT_MOVE", roll + 2), ("ROLL_OUT_MOVE", roll + 4), ("ROLL_OUT_MOVE", roll + 6)]);
+    }
+}
+
+#[test]
+fn slumbering_beetle_wakes_when_hit() {
+    for asc in ASCS {
+        let mut s = vs("BEETLE2", asc, &[MonsterId::SlumberingBeetle]);
+        let e = enemy(&s, 0);
+        // Fully blocked damage does not count.
+        give_block(&mut s, e, 10);
+        hit(&mut s, e, 10);
+        assert_eq!(power(&s, e, PowerId::SlumberPower), 3);
+        // Any unblocked damage does, powered or not.
+        hit(&mut s, e, 5);
+        s.with_cx(|cx| CreatureCmd::damage_one(cx, e, Dec::from_i32(5), ValueProp::UNPOWERED, None, None).map(|_| ()));
+        assert_eq!(power(&s, e, PowerId::SlumberPower), 1);
+        assert_eq!(next_move(&s, e), "SNORE_MOVE");
+        hit(&mut s, e, 5);
+        assert!(!s.g.has_power(e, PowerId::SlumberPower));
+        // Stunned with WakeUpMove; Plating is only removed when the stun turn is performed.
+        assert_eq!(next_move(&s, e), "STUNNED");
+        assert!(s.g.has_power(e, PowerId::PlatingPower));
+        assert_eq!(mstate(&s, e, 0), 0);
+        assert_eq!(turn(&mut s), (vec!["STUNNED"], 0));
+        assert!(!s.g.has_power(e, PowerId::PlatingPower));
+        assert_eq!(mstate(&s, e, 0), 1);
+        let roll = av(asc, 18, 16);
+        assert_eq!(solo_turns(&mut s, 3), vec![("ROLL_OUT_MOVE", roll), ("ROLL_OUT_MOVE", roll + 2), ("ROLL_OUT_MOVE", roll + 4)]);
+    }
+}
+
+// ------------------------------------------------------------------ Spiny Toad
+
+#[test]
+fn spiny_toad_cycle() {
+    for asc in ASCS {
+        let mut s = enc("TOAD", asc, EncounterId::SpinyToadNormal);
+        assert_eq!(monsters(&s), vec![MonsterId::SpinyToad]);
+        let e = enemy(&s, 0);
+        hp_in(&s, e, av(asc, 121, 116), av(asc, 124, 119));
+        let (boom, lash) = (av(asc, 25, 23), av(asc, 19, 17));
+        for _ in 0..3 {
+            assert_eq!(turn(&mut s), (vec!["PROTRUDING_SPIKES_MOVE"], 0));
+            assert_eq!(power(&s, e, PowerId::ThornsPower), 5);
+            assert_eq!(mstate(&s, e, 0), 1, "IsSpiny");
+            assert_eq!(turn(&mut s), (vec!["SPIKE_EXPLOSION_MOVE"], boom));
+            assert_eq!(power(&s, e, PowerId::ThornsPower), 0);
+            assert!(!s.g.has_power(e, PowerId::ThornsPower));
+            assert_eq!(mstate(&s, e, 0), 0);
+            assert_eq!(turn(&mut s), (vec!["TONGUE_LASH_MOVE"], lash));
+        }
+    }
+}
+
+// ------------------------------------------------------------------ The Insatiable
+
+#[test]
+fn the_insatiable_cycle() {
+    for asc in ASCS {
+        let mut s = mk("INSAT", asc, &strikes(10));
+        s.start_combat(SandboxCombat::Encounter(EncounterId::TheInsatiableBoss));
+        assert_eq!(monsters(&s), vec![MonsterId::TheInsatiable]);
+        let e = enemy(&s, 0);
+        hp_in(&s, e, av(asc, 341, 321), av(asc, 341, 321));
+        assert_eq!(turn(&mut s), (vec!["LIQUIFY_GROUND_MOVE"], 0));
+        // Sandpit 4 on the Insatiable, aimed at the player.
+        let sandpit = s.g.get_power(e, PowerId::SandpitPower).expect("SandpitPower");
+        assert_eq!(s.g.power(sandpit).target, Some(P));
+        assert_eq!(s.g.power(sandpit).applier, Some(e));
+        assert_eq!(mstate(&s, e, 0), 1, "HasLiquified");
+        // Six Frantic Escapes: three into the draw pile, three into the discard pile
+        // (the turn-2 hand has already been drawn, so count hand + draw).
+        assert_eq!(count(&s, PileType::Discard, CardId::FranticEscape), 3);
+        assert_eq!(count(&s, PileType::Draw, CardId::FranticEscape) + count(&s, PileType::Hand, CardId::FranticEscape), 3);
+        // Keep the pit from swallowing the player once SandpitPower is ported.
+        let amount = s.g.power(sandpit).amount;
+        assert!(amount == 4 || amount == 3, "applied with 4 (it may tick at the next enemy turn start)");
+        s.g.power_mut(sandpit).amount = 900;
+        let (thrash, bite, st) = (av(asc, 9, 8), av(asc, 31, 28), av(asc, 3, 2));
+        assert_eq!(
+            solo_turns(&mut s, 9),
+            vec![
+                ("THRASH_MOVE", 2 * thrash),
+                ("LUNGING_BITE_MOVE", bite),
+                ("SALIVATE_MOVE", 0),
+                ("THRASH_MOVE_2", 2 * (thrash + st)),
+                ("THRASH_MOVE", 2 * (thrash + st)),
+                ("LUNGING_BITE_MOVE", bite + st),
+                ("SALIVATE_MOVE", 0),
+                ("THRASH_MOVE_2", 2 * (thrash + 2 * st)),
+                ("THRASH_MOVE", 2 * (thrash + 2 * st)),
+            ]
+        );
+    }
+}
+
+// ------------------------------------------------------------------ Thieving Hopper
+
+#[test]
+fn thieving_hopper_steals_and_escapes() {
+    for asc in ASCS {
+        let mut s = mk("HOP", asc, &strikes(10));
+        s.start_combat(SandboxCombat::Encounter(EncounterId::ThievingHopperWeak));
+        assert_eq!(monsters(&s), vec![MonsterId::ThievingHopper]);
+        let e = enemy(&s, 0);
+        hp_in(&s, e, av(asc, 84, 79), av(asc, 84, 79));
+        assert_eq!(power(&s, e, PowerId::EscapeArtistPower), 5);
+        assert_eq!(s.g.player.deck.len(), 10);
+        assert_eq!(turn(&mut s), (vec!["THIEVERY_MOVE"], av(asc, 19, 17)));
+        // One card left the combat piles and the deck; a Swipe power remembers it.
+        let c = s.g.combat();
+        assert_eq!(c.hand.len() + c.draw.len() + c.discard.len(), 9);
+        assert_eq!(s.g.player.deck.len(), 9);
+        let swipe = s.g.get_power(e, PowerId::SwipePower).expect("SwipePower");
+        assert_eq!(s.g.power(swipe).amount, 1);
+        assert_eq!(s.g.power(swipe).target, Some(P));
+        let stolen = s.g.power(swipe).card.expect("StolenCard");
+        assert_eq!(s.g.card(stolen).id, STRIKE);
+        assert_eq!(s.g.card(stolen).pile, PileType::None);
+        assert_eq!(power(&s, e, PowerId::EscapeArtistPower), 4);
+        assert_eq!(turn(&mut s), (vec!["FLUTTER_MOVE"], 0));
+        assert_eq!(power(&s, e, PowerId::FlutterPower), 5);
+        assert_eq!(mstate(&s, e, 0), 1, "IsHovering");
+        assert_eq!(turn(&mut s), (vec!["HAT_TRICK_MOVE"], av(asc, 23, 21)));
+        assert_eq!(turn(&mut s), (vec!["NAB_MOVE"], av(asc, 16, 14)));
+        // Escape Artist stops at 1.
+        assert_eq!(power(&s, e, PowerId::EscapeArtistPower), 1);
+        assert_eq!(next_move(&s, e), "ESCAPE_MOVE");
+        assert_eq!(turn(&mut s), (vec!["ESCAPE_MOVE"], 0));
+        assert_eq!(s.g.combat().escaped, vec![e]);
+        assert_eq!(mstate(&s, e, 0), 0);
+        assert_eq!(s.context(), Context::CombatOver { victory: true });
+        assert_eq!(s.g.player.deck.len(), 9, "the card is gone");
+    }
+}
+
+#[test]
+fn thieving_hopper_prefers_uncommons() {
+    // Find a seed that leaves the Uncommon in the draw pile on turn 1.
+    let deck: Vec<(CardId, u8)> = strikes(9).into_iter().chain([(CardId::Uppercut, 0)]).collect();
+    assert_eq!(sts2::core::gen::CardId::Uppercut.def().rarity, CardRarity::Uncommon);
+    let mut found = 0;
+    for i in 0..40 {
+        let mut s = mk(&format!("HOPU{i}"), 0, &deck);
+        fight(&mut s, &[MonsterId::ThievingHopper]);
+        let e = enemy(&s, 0);
+        turn(&mut s);
+        let swipe = s.g.get_power(e, PowerId::SwipePower).expect("SwipePower");
+        let stolen = s.g.power(swipe).card.unwrap();
+        // The whole deck was in draw + discard when the hopper struck (the hand is flushed first).
+        assert_eq!(s.g.card(stolen).id, CardId::Uppercut, "seed HOPU{i}");
+        assert!(!s.g.player.deck.iter().any(|c| s.g.card(*c).id == CardId::Uppercut));
+        found += 1;
+    }
+    assert_eq!(found, 40);
+}
+
+#[test]
+fn thieving_hopper_steals_nothing_from_an_empty_deck() {
+    // Cards generated in combat have no deck version and cannot be stolen.
+    let mut s = mk("HOPE", 0, &[]);
+    fight(&mut s, &[MonsterId::ThievingHopper]);
+    let e = enemy(&s, 0);
+    s.with_cx(|cx| {
+        let c = sts2::core::combat::create_card(cx.g, STRIKE);
+        sts2::core::cmd::card_pile::add_generated_card_to_combat(cx, c, PileType::Draw, true, CardPilePosition::Bottom).map(|_| ())
+    });
+    assert_eq!(turn(&mut s), (vec!["THIEVERY_MOVE"], 17));
+    assert!(!s.g.has_power(e, PowerId::SwipePower));
+    let c = s.g.combat();
+    assert_eq!(c.hand.len() + c.draw.len() + c.discard.len(), 1);
+}
+
+#[test]
+fn flutter_halves_damage_then_stuns() {
+    for asc in ASCS {
+        let mut s = mk("FLUT", asc, &strikes(12));
+        fight(&mut s, &[MonsterId::ThievingHopper]);
+        let e = enemy(&s, 0);
+        turn(&mut s);
+        turn(&mut s);
+        assert_eq!(power(&s, e, PowerId::FlutterPower), 5);
+        assert_eq!(next_move(&s, e), "HAT_TRICK_MOVE");
+        energy(&mut s, 10);
+        let mut h = hp(&s, e);
+        for left in [4, 3, 2, 1] {
+            play(&mut s, STRIKE, Some(e));
+            assert_eq!(hp(&s, e), h - 3, "6 * 50 / 100");
+            h -= 3;
+            assert_eq!(power(&s, e, PowerId::FlutterPower), left);
+        }
+        // Unpowered damage is neither halved nor counted.
+        s.with_cx(|cx| CreatureCmd::damage_one(cx, e, Dec::from_i32(7), ValueProp::UNPOWERED, Some(P), None).map(|_| ()));
+        assert_eq!(hp(&s, e), h - 7);
+        h -= 7;
+        assert_eq!(power(&s, e, PowerId::FlutterPower), 1);
+        // Odd damage truncates: 7 * 0.5 = 3.5 -> 3. The fifth hit knocks it out of the air.
+        hit(&mut s, e, 7);
+        assert_eq!(hp(&s, e), h - 3);
+        assert!(!s.g.has_power(e, PowerId::FlutterPower));
+        assert_eq!(mstate(&s, e, 0), 0, "IsHovering cleared");
+        assert_eq!(next_move(&s, e), "STUNNED");
+        // No longer halved.
+        hit(&mut s, e, 6);
+        assert_eq!(hp(&s, e), h - 3 - 6);
+        // The stun replaces Hat Trick; afterwards it continues with Hat Trick's follow-up, Nab.
+        assert_eq!(turn(&mut s), (vec!["STUNNED"], 0));
+        assert_eq!(turn(&mut s), (vec!["NAB_MOVE"], av(asc, 16, 14)));
+        assert_eq!(next_move(&s, e), "ESCAPE_MOVE");
+    }
+}
+
+#[test]
+fn escape_artist_counts_down_to_one() {
+    let mut s = vs("ESC", 0, &[MonsterId::BigDummy]);
+    let e = enemy(&s, 0);
+    apply_power(&mut s, e, PowerId::EscapeArtistPower, 3);
+    s.step(Action::EndTurn);
+    assert_eq!(power(&s, e, PowerId::EscapeArtistPower), 2);
+    s.step(Action::EndTurn);
+    assert_eq!(power(&s, e, PowerId::EscapeArtistPower), 1);
+    end_turns(&mut s, 3);
+    assert_eq!(power(&s, e, PowerId::EscapeArtistPower), 1);
+}
+
+// ------------------------------------------------------------------ Tunneler
+
+#[test]
+fn tunneler_burrows() {
+    for asc in ASCS {
+        let mut s = enc("TUN", asc, EncounterId::TunnelerWeak);
+        assert_eq!(monsters(&s), vec![MonsterId::Tunneler]);
+        let e = enemy(&s, 0);
+        hp_in(&s, e, av(asc, 92, 87), av(asc, 92, 87));
+        let blk = av(asc, 37, 32);
+        assert_eq!(turn(&mut s), (vec!["BITE_MOVE"], av(asc, 15, 13)));
+        assert_eq!(turn(&mut s), (vec!["BURROW_MOVE"], 0));
+        assert_eq!(power(&s, e, PowerId::BurrowedPower), 1);
+        assert_eq!(block(&s, e), blk);
+        let below = av(asc, 26, 23);
+        for _ in 0..5 {
+            assert_eq!(turn(&mut s), (vec!["BELOW_MOVE"], below));
+            // Burrowed keeps the block from clearing.
+            assert_eq!(block(&s, e), blk);
+        }
+    }
+}
+
+#[test]
+fn burrowed_breaks_into_a_stun() {
+    for asc in ASCS {
+        let mut s = enc("TUN2", asc, EncounterId::TunnelerWeak);
+        let e = enemy(&s, 0);
+        let blk = av(asc, 37, 32);
+        turn(&mut s);
+        turn(&mut s);
+        assert_eq!(next_move(&s, e), "BELOW_MOVE");
+        let h = hp(&s, e);
+        // Chipping the block changes nothing.
+        hit(&mut s, e, 10);
+        assert_eq!(block(&s, e), blk - 10);
+        assert_eq!(power(&s, e, PowerId::BurrowedPower), 1);
+        assert_eq!(next_move(&s, e), "BELOW_MOVE");
+        // Breaking it stuns the Tunneler and removes Burrowed.
+        hit(&mut s, e, blk - 10 + 4);
+        assert_eq!(hp(&s, e), h - 4);
+        assert_eq!(block(&s, e), 0);
+        assert!(!s.g.has_power(e, PowerId::BurrowedPower));
+        assert_eq!(mstate(&s, e, 0), 1, "IsStunned");
+        assert_eq!(next_move(&s, e), "STUNNED");
+        assert_eq!(turn(&mut s), (vec!["STUNNED"], 0));
+        assert_eq!(mstate(&s, e, 0), 0, "StillDizzyMove");
+        // Back to Bite, then Burrow again.
+        assert_eq!(turn(&mut s), (vec!["BITE_MOVE"], av(asc, 15, 13)));
+        assert_eq!(turn(&mut s), (vec!["BURROW_MOVE"], 0));
+        assert_eq!(block(&s, e), blk);
+    }
+}
+
+#[test]
+fn burrowed_removal_drops_the_block() {
+    let mut s = vs("BURR", 0, &[MonsterId::BigDummy]);
+    let e = enemy(&s, 0);
+    apply_power(&mut s, e, PowerId::BurrowedPower, 1);
+    give_block(&mut s, e, 20);
+    give_block(&mut s, P, 5);
+    s.step(Action::EndTurn);
+    assert_eq!(block(&s, e), 20, "block is kept");
+    // On a non-Tunneler a broken block does nothing more.
+    hit(&mut s, e, 25);
+    assert_eq!(block(&s, e), 0);
+    assert!(s.g.has_power(e, PowerId::BurrowedPower));
+    give_block(&mut s, e, 20);
+    s.with_cx(|cx| PowerCmd::remove_by_id(cx, e, PowerId::BurrowedPower));
+    assert_eq!(block(&s, e), 0, "AfterRemoved: LoseBlock(999999999)");
+}
+
+// ------------------------------------------------------------------ remaining encounters
+
+#[test]
+fn bowlbugs_weak_encounter() {
+    for asc in ASCS {
+        let mut seen = Vec::new();
+        for i in 0..12 {
+            let s = enc(&format!("BBW{i}"), asc, EncounterId::BowlbugsWeak);
+            let m = monsters(&s);
+            assert_eq!(m.len(), 2);
+            assert_eq!(m[0], MonsterId::BowlbugRock);
+            assert!(m[1] == MonsterId::BowlbugEgg || m[1] == MonsterId::BowlbugNectar, "{m:?}");
+            if !seen.contains(&m[1]) {
+                seen.push(m[1]);
+            }
+        }
+        assert_eq!(seen.len(), 2, "both bugs show up across seeds");
+    }
+    assert_eq!(monsters(&enc("BBW0", 0, EncounterId::BowlbugsWeak)), monsters(&enc("BBW0", 10, EncounterId::BowlbugsWeak)));
+    assert_eq!(monsters(&enc("BBW0", 0, EncounterId::BowlbugsWeak)), vec![MonsterId::BowlbugRock, MonsterId::BowlbugEgg]);
+}
+
+#[test]
+fn bowlbugs_normal_encounter() {
+    let workers = [MonsterId::BowlbugEgg, MonsterId::BowlbugSilk, MonsterId::BowlbugNectar];
+    let mut pairs = Vec::new();
+    for i in 0..30 {
+        let s = enc(&format!("BBN{i}"), 0, EncounterId::BowlbugsNormal);
+        let m = monsters(&s);
+        assert_eq!(m.len(), 3);
+        assert_eq!(m[0], MonsterId::BowlbugRock);
+        assert!(workers.contains(&m[1]) && workers.contains(&m[2]), "{m:?}");
+        assert_ne!(m[1], m[2], "each worker at most once");
+        if !pairs.contains(&(m[1], m[2])) {
+            pairs.push((m[1], m[2]));
+        }
+    }
+    assert_eq!(pairs.len(), 6, "all ordered pairs show up across seeds");
+    assert_eq!(monsters(&enc("BBN0", 0, EncounterId::BowlbugsNormal)), vec![MonsterId::BowlbugRock, MonsterId::BowlbugNectar, MonsterId::BowlbugEgg]);
+    assert_eq!(monsters(&enc("BBN0", 10, EncounterId::BowlbugsNormal)), vec![MonsterId::BowlbugRock, MonsterId::BowlbugNectar, MonsterId::BowlbugEgg]);
+}
+
+#[test]
+fn slumbering_beetle_encounter() {
+    for asc in ASCS {
+        let mut s = enc("SBN", asc, EncounterId::SlumberingBeetleNormal);
+        assert_eq!(monsters(&s), vec![MonsterId::BowlbugRock, MonsterId::BowlbugSilk, MonsterId::SlumberingBeetle]);
+        assert_eq!(turn(&mut s), (vec!["HEADBUTT_MOVE", "TOXIC_SPIT_MOVE", "SNORE_MOVE"], av(asc, 16, 15)));
+        assert_eq!(turn(&mut s), (vec!["HEADBUTT_MOVE", "THRASH_MOVE", "SNORE_MOVE"], av(asc, 16, 15) + 2 * av(asc, 5, 4)));
+    }
+}
