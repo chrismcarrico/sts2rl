@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ExoskeletonsWeak` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/ExoskeletonsWeak.cs`
 //
 // Other overrides: IsWeak, Tags, Slots, HasScene, RoomType, AllPossibleMonsters, GenerateMonsters
@@ -29,10 +29,7 @@ use sts2_core::prelude::*;
 pub struct ExoskeletonsWeak;
 
 impl EncounterBehavior for ExoskeletonsWeak {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::at(MonsterId::Exoskeleton, "first"), Spawn::at(MonsterId::Exoskeleton, "second"), Spawn::at(MonsterId::Exoskeleton, "third")]
     }
 }

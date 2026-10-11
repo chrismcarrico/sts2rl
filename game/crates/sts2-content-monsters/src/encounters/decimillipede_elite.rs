@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DecimillipedeElite` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/DecimillipedeElite.cs`
 //
 // Other overrides: HasScene, Slots, RoomType, AllPossibleMonsters, GetCameraScaling, GetCameraOffset, GenerateMonsters
@@ -44,13 +44,17 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_hive::SEGMENT_STARTER_MOVE_IDX;
+
 pub struct DecimillipedeElite;
 
 impl EncounterBehavior for DecimillipedeElite {
-    fn ported(&self) -> bool {
-        false
-    }
-    fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+    fn generate_monsters(&self, _g: &Game, rng: &mut Rng) -> Vec<Spawn> {
+        let num = rng.next_int(3);
+        vec![
+            Spawn::at(MonsterId::DecimillipedeSegmentFront, "segment1").with(SEGMENT_STARTER_MOVE_IDX, num),
+            Spawn::at(MonsterId::DecimillipedeSegmentMiddle, "segment2").with(SEGMENT_STARTER_MOVE_IDX, (num + 1) % 3),
+            Spawn::at(MonsterId::DecimillipedeSegmentBack, "segment3").with(SEGMENT_STARTER_MOVE_IDX, (num + 2) % 3),
+        ]
     }
 }

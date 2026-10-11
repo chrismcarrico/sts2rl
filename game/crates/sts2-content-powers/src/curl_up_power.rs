@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CurlUpPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/CurlUpPower.cs`
 //
 // Hooks overridden in C#: AfterDamageReceived, AfterCardPlayed
@@ -62,10 +62,42 @@ use sts2_core::prelude::*;
 
 pub struct CurlUpPower;
 
-impl Hooks<PowerRef> for CurlUpPower {}
+use crate::helpers_monsters_hive::LOUSE_PROGENITOR_CURLED;
 
-impl PowerBehavior for CurlUpPower {
-    fn ported(&self) -> bool {
-        false
+// `Data.playedCard` is `PowerInst::card`.
+
+hooks! { impl Hooks<PowerRef> for CurlUpPower {
+    fn after_damage_received(&self, cx: &mut Cx, me: PowerRef, target: CreatureId, _result: &DamageResult, props: ValueProp, _dealer: Option<CreatureId>, card_source: Option<CardUid>) -> R {
+        if target != me.owner {
+            return Ok(());
+        }
+        if !props.is_powered_attack() {
+            return Ok(());
+        }
+        if card_source.is_none() {
+            return Ok(());
+        }
+        let played = cx.power(me).card;
+        if played.is_some() && card_source != played {
+            return Ok(());
+        }
+        cx.power_mut(me).card = card_source;
+        Ok(())
     }
-}
+
+    fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        if Some(play.card) == cx.power(me).card {
+            cx.power_mut(me).card = None;
+            let amount = cx.power(me).amount;
+            CreatureCmd::gain_block(cx, me.owner, Dec::from_i32(amount), ValueProp::UNPOWERED, None)?;
+            if cx.creature(me.owner).monster_id() == Some(MonsterId::LouseProgenitor) {
+                // `louseProgenitor.Curled = true`
+                cx.monster_mut(me.owner).state[LOUSE_PROGENITOR_CURLED] = 1;
+            }
+            PowerCmd::remove(cx, me)?;
+        }
+        Ok(())
+    }
+}}
+
+impl PowerBehavior for CurlUpPower {}

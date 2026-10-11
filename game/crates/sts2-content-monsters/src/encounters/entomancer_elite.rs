@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `EntomancerElite` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/EntomancerElite.cs`
 //
 // Other overrides: RoomType, AllPossibleMonsters, GenerateMonsters
@@ -20,10 +20,7 @@ use sts2_core::prelude::*;
 pub struct EntomancerElite;
 
 impl EncounterBehavior for EntomancerElite {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::new(MonsterId::Entomancer)]
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `OvicopterNormal` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/OvicopterNormal.cs`
 //
 // Other overrides: HasScene, Slots, RoomType, AllPossibleMonsters, GetCameraScaling, GetCameraOffset, GenerateMonsters
@@ -38,10 +38,7 @@ use sts2_core::prelude::*;
 pub struct OvicopterNormal;
 
 impl EncounterBehavior for OvicopterNormal {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::at(MonsterId::Ovicopter, "ovicopter")]
     }
 }

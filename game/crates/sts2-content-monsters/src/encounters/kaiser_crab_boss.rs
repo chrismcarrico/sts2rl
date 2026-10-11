@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `KaiserCrabBoss` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/KaiserCrabBoss.cs`
 //
 // Other overrides: BossNodePath, CustomBgm, HasCustomBackground, BossNodeSpineResource, RoomType, FullyCenterPlayers, Slots, HasScene, AllPossibleMonsters, GetCameraScaling, GetCameraOffset, GenerateMonsters
@@ -46,10 +46,7 @@ use sts2_core::prelude::*;
 pub struct KaiserCrabBoss;
 
 impl EncounterBehavior for KaiserCrabBoss {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::at(MonsterId::Crusher, "crusher"), Spawn::at(MonsterId::Rocket, "rocket")]
     }
 }

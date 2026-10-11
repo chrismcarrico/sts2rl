@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BackAttackLeftPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/BackAttackLeftPower.cs`
 //
 // Other overrides: Type, StackType
@@ -15,10 +15,7 @@ use sts2_core::prelude::*;
 
 pub struct BackAttackLeftPower;
 
+// A marker power: `SurroundedPower` reads its presence on the dealer.
 impl Hooks<PowerRef> for BackAttackLeftPower {}
 
-impl PowerBehavior for BackAttackLeftPower {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+impl PowerBehavior for BackAttackLeftPower {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `EscapeArtistPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/EscapeArtistPower.cs`
 //
 // Hooks overridden in C#: AfterSideTurnEnd
@@ -30,10 +30,16 @@ use sts2_core::prelude::*;
 
 pub struct EscapeArtistPower;
 
-impl Hooks<PowerRef> for EscapeArtistPower {}
-
-impl PowerBehavior for EscapeArtistPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for EscapeArtistPower {
+    fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) {
+            if cx.power(me).amount > 1 {
+                PowerCmd::decrement(cx, me)?;
+            }
+            // `if (Amount == 1) StartPulsing()`: presentation.
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for EscapeArtistPower {}

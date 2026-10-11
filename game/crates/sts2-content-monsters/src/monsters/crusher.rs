@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Crusher` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/Crusher.cs`
 //
 // Hooks overridden in C#: AfterCurrentHpChanged, BeforeDeath
@@ -153,15 +153,71 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_hive::attack;
+
 pub struct Crusher;
 
+const THRASH_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 14, 12);
+const ENLARGING_STRIKE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 4, 4);
+const BUG_STING_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 7, 6);
+const BUG_STING_TIMES: i32 = 2;
+const ADAPT_STRENGTH_GAIN: AscValue = AscValue::new(Ascension::DeadlyEnemies, 3, 2);
+const GUARDED_STRIKE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 14, 12);
+
+// DROPPED(AfterCurrentHpChanged): background hurt animation.
+// DROPPED(BeforeDeath): death SFX, background animations and music parameter.
 impl Hooks<CreatureId> for Crusher {}
 
 impl MonsterBehavior for Crusher {
-    fn ported(&self) -> bool {
+    fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
+        graph!(|b| {
+            let thrash = b.mv("THRASH_MOVE", thrash_move, vec![Intent::SingleAttack(THRASH_DAMAGE.into())]);
+            let enlarging = b.mv("ENLARGING_STRIKE_MOVE", enlarging_strike_move, vec![Intent::SingleAttack(ENLARGING_STRIKE_DAMAGE.into())]);
+            let sting = b.mv("BUG_STING_MOVE", bug_sting_move, vec![Intent::MultiAttack(BUG_STING_DAMAGE.into(), BUG_STING_TIMES.into()), Intent::Debuff]);
+            let adapt = b.mv("ADAPT_MOVE", adapt_move, vec![Intent::Buff]);
+            let guarded = b.mv("GUARDED_STRIKE_MOVE", guarded_strike_move, vec![Intent::SingleAttack(GUARDED_STRIKE_DAMAGE.into()), Intent::Defend]);
+            b.follow(thrash, enlarging);
+            b.follow(enlarging, sting);
+            b.follow(sting, adapt);
+            b.follow(adapt, guarded);
+            b.follow(guarded, thrash);
+            b.initial(thrash);
+        })
+    }
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        PowerCmd::apply(cx, PowerId::BackAttackLeftPower, me, Dec::ONE, Some(me), None)?;
+        PowerCmd::apply(cx, PowerId::CrabRagePower, me, Dec::ONE, Some(me), None)?;
+        Ok(())
+    }
+
+    fn should_disappear_from_doom(&self) -> bool {
         false
     }
-    fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
-    }
+}
+
+fn thrash_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(THRASH_DAMAGE), 1)
+}
+
+fn bug_sting_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(BUG_STING_DAMAGE), BUG_STING_TIMES)?;
+    PowerCmd::apply_all(cx, PowerId::WeakPower, targets, dec!(2), Some(me), None)?;
+    PowerCmd::apply_all(cx, PowerId::FrailPower, targets, dec!(2), Some(me), None)?;
+    Ok(())
+}
+
+fn adapt_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(cx.asc(ADAPT_STRENGTH_GAIN)), Some(me), None)?;
+    Ok(())
+}
+
+fn enlarging_strike_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(ENLARGING_STRIKE_DAMAGE), 1)
+}
+
+fn guarded_strike_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(GUARDED_STRIKE_DAMAGE), 1)?;
+    CreatureCmd::gain_block(cx, me, dec!(18), ValueProp::MOVE, None)?;
+    Ok(())
 }

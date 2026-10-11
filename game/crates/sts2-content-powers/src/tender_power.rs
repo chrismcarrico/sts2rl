@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TenderPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/TenderPower.cs`
 //
 // Hooks overridden in C#: AfterCardPlayed, AfterSideTurnEnd
@@ -55,10 +55,36 @@ use sts2_core::prelude::*;
 
 pub struct TenderPower;
 
-impl Hooks<PowerRef> for TenderPower {}
+/// `_cardsPlayedThisTurn`
+pub const CARDS_PLAYED_THIS_TURN: usize = 0;
+
+hooks! { impl Hooks<PowerRef> for TenderPower {
+    fn after_card_played(&self, cx: &mut Cx, me: PowerRef, _play: &CardPlay) -> R {
+        // `cardPlay.Card.Owner == Owner.Player`
+        if cx.creature(me.owner).is_player {
+            cx.power_mut(me).data[CARDS_PLAYED_THIS_TURN] += 1;
+            let applier = cx.power(me).applier;
+            PowerCmd::apply(cx, PowerId::StrengthPower, me.owner, dec!(-1), applier, None)?;
+            PowerCmd::apply(cx, PowerId::DexterityPower, me.owner, dec!(-1), applier, None)?;
+        }
+        Ok(())
+    }
+
+    fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) {
+            let applier = cx.power(me).applier;
+            let played = cx.power(me).data[CARDS_PLAYED_THIS_TURN];
+            PowerCmd::apply(cx, PowerId::StrengthPower, me.owner, Dec::from_i32(played), applier, None)?;
+            let played = cx.power(me).data[CARDS_PLAYED_THIS_TURN];
+            PowerCmd::apply(cx, PowerId::DexterityPower, me.owner, Dec::from_i32(played), applier, None)?;
+            cx.power_mut(me).data[CARDS_PLAYED_THIS_TURN] = 0;
+        }
+        Ok(())
+    }
+}}
 
 impl PowerBehavior for TenderPower {
-    fn ported(&self) -> bool {
-        false
+    fn display_amount(&self, g: &Game, me: PowerRef) -> i32 {
+        g.power(me).data[CARDS_PLAYED_THIS_TURN]
     }
 }

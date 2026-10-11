@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DecimillipedeSegmentBack` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/DecimillipedeSegmentBack.cs`
 //
 // Hooks inherited from DecimillipedeSegment: AfterDeath
@@ -16,15 +16,26 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_hive::{segment_after_added_to_room, segment_graph};
+
 pub struct DecimillipedeSegmentBack;
 
+// Everything but the presentation-only `SegmentAttack()` comes from the abstract base
+// `DecimillipedeSegment`, ported in `helpers_monsters_hive.rs`.
+
+// DROPPED(AfterDeath): phobia-mode texture swap.
 impl Hooks<CreatureId> for DecimillipedeSegmentBack {}
 
 impl MonsterBehavior for DecimillipedeSegmentBack {
-    fn ported(&self) -> bool {
-        false
+    fn graph(&self, g: &Game, me: CreatureId) -> &'static MoveGraph {
+        segment_graph(g, me)
     }
-    fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        segment_after_added_to_room(cx, me)
+    }
+
+    fn should_disappear_from_doom(&self) -> bool {
+        false
     }
 }

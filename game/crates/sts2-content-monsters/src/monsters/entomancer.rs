@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Entomancer` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/Entomancer.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, DeathSfx, AfterAddedToRoom, GenerateMoveStateMachine, GenerateAnimator
@@ -88,15 +88,51 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_hive::attack;
+
 pub struct Entomancer;
+
+const SPEAR_MOVE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 20, 18);
+const BEES_REPEAT: AscValue = AscValue::new(Ascension::DeadlyEnemies, 8, 7);
+const BEES_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 3, 3);
 
 impl Hooks<CreatureId> for Entomancer {}
 
 impl MonsterBehavior for Entomancer {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let spit = b.mv("PHEROMONE_SPIT_MOVE", spit_move, vec![Intent::Buff]);
+            let bees = b.mv("BEES_MOVE", bees_move, vec![Intent::MultiAttack(BEES_DAMAGE.into(), BEES_REPEAT.into())]);
+            let spear = b.mv("SPEAR_MOVE", spear_move, vec![Intent::SingleAttack(SPEAR_MOVE_DAMAGE.into())]);
+            b.follow(bees, spear);
+            b.follow(spear, spit);
+            b.follow(spit, bees);
+            b.initial(bees);
+        })
     }
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        PowerCmd::apply(cx, PowerId::PersonalHivePower, me, Dec::ONE, Some(me), None)?;
+        Ok(())
+    }
+}
+
+fn spit_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    // `Creature.Powers.OfType<PersonalHivePower>().First()`
+    let personal_hive = cx.get_power(me, PowerId::PersonalHivePower).expect("Sequence contains no elements");
+    if cx.power(personal_hive).amount < 3 {
+        PowerCmd::apply(cx, PowerId::PersonalHivePower, me, Dec::ONE, Some(me), None)?;
+        PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::ONE, Some(me), None)?;
+    } else {
+        PowerCmd::apply(cx, PowerId::StrengthPower, me, dec!(2), Some(me), None)?;
+    }
+    Ok(())
+}
+
+fn bees_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(BEES_DAMAGE), cx.asc(BEES_REPEAT))
+}
+
+fn spear_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(SPEAR_MOVE_DAMAGE), 1)
 }

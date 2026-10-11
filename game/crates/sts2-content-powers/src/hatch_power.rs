@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `HatchPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/HatchPower.cs`
 //
 // Hooks overridden in C#: AfterSideTurnEnd
@@ -23,10 +23,13 @@ use sts2_core::prelude::*;
 
 pub struct HatchPower;
 
-impl Hooks<PowerRef> for HatchPower {}
-
-impl PowerBehavior for HatchPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for HatchPower {
+    fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) {
+            PowerCmd::decrement(cx, me)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for HatchPower {}

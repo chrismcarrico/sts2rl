@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ExoskeletonsNormal` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/ExoskeletonsNormal.cs`
 //
 // Other overrides: Tags, Slots, RoomType, HasScene, AllPossibleMonsters, GenerateMonsters
@@ -33,10 +33,7 @@ use sts2_core::prelude::*;
 pub struct ExoskeletonsNormal;
 
 impl EncounterBehavior for ExoskeletonsNormal {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::at(MonsterId::Exoskeleton, "first"), Spawn::at(MonsterId::Exoskeleton, "second"), Spawn::at(MonsterId::Exoskeleton, "third"), Spawn::at(MonsterId::Exoskeleton, "fourth")]
     }
 }

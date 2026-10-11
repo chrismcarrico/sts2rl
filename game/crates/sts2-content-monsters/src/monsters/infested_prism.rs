@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `InfestedPrism` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/InfestedPrism.cs`
 //
 // Other overrides: DeathSfx, AttackSfx, MinInitialHp, MaxInitialHp, TakeDamageSfxType, AfterAddedToRoom, GenerateMoveStateMachine, GenerateAnimator
@@ -107,15 +107,59 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_hive::attack;
+
 pub struct InfestedPrism;
+
+const JAB_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 17, 15);
+const VITAL_SPARK_AMOUNT: AscValue = AscValue::new(Ascension::DeadlyEnemies, 3, 2);
+const PULSATE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 10, 8);
+const PULSATE_BLOCK: AscValue = AscValue::new(Ascension::ToughEnemies, 22, 20);
+const RADIATE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 13, 11);
+const RADIATE_BLOCK: AscValue = AscValue::new(Ascension::DeadlyEnemies, 13, 11);
+const WHIRLWIND_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 6, 5);
+const WHIRLWIND_REPEAT: i32 = 3;
 
 impl Hooks<CreatureId> for InfestedPrism {}
 
 impl MonsterBehavior for InfestedPrism {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let jab = b.mv("JAB_MOVE", jab_move, vec![Intent::SingleAttack(JAB_DAMAGE.into())]);
+            let radiate = b.mv("RADIATE_MOVE", radiate_move, vec![Intent::SingleAttack(RADIATE_DAMAGE.into()), Intent::Defend]);
+            let whirlwind = b.mv("WHIRLWIND_MOVE", whirlwind_move, vec![Intent::MultiAttack(WHIRLWIND_DAMAGE.into(), WHIRLWIND_REPEAT.into())]);
+            let pulsate = b.mv("PULSATE_MOVE", pulsate_move, vec![Intent::SingleAttack(PULSATE_DAMAGE.into()), Intent::Buff, Intent::Defend]);
+            b.follow(jab, radiate);
+            b.follow(radiate, whirlwind);
+            b.follow(whirlwind, pulsate);
+            b.follow(pulsate, jab);
+            b.initial(jab);
+        })
     }
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        PowerCmd::apply(cx, PowerId::VitalSparkPower, me, Dec::from_i32(cx.asc(VITAL_SPARK_AMOUNT)), Some(me), None)?;
+        Ok(())
+    }
+}
+
+fn jab_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(JAB_DAMAGE), 1)
+}
+
+fn radiate_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(RADIATE_DAMAGE), 1)?;
+    CreatureCmd::gain_block(cx, me, Dec::from_i32(cx.asc(RADIATE_BLOCK)), ValueProp::MOVE, None)?;
+    Ok(())
+}
+
+fn whirlwind_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(WHIRLWIND_DAMAGE), WHIRLWIND_REPEAT)
+}
+
+fn pulsate_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(PULSATE_DAMAGE), 1)?;
+    CreatureCmd::gain_block(cx, me, Dec::from_i32(cx.asc(PULSATE_BLOCK)), ValueProp::MOVE, None)?;
+    PowerCmd::apply(cx, PowerId::VitalSparkPower, me, Dec::from_i32(cx.asc(VITAL_SPARK_AMOUNT)), Some(me), None)?;
+    Ok(())
 }

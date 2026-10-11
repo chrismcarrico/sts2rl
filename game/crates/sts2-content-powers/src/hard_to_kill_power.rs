@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `HardToKillPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/HardToKillPower.cs`
 //
 // Hooks overridden in C#: ModifyDamageCap, AfterModifyingDamageAmount
@@ -29,10 +29,14 @@ use sts2_core::prelude::*;
 
 pub struct HardToKillPower;
 
-impl Hooks<PowerRef> for HardToKillPower {}
-
-impl PowerBehavior for HardToKillPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for HardToKillPower {
+    fn modify_damage_cap(&self, g: &Game, me: PowerRef, target: Option<CreatureId>, _props: ValueProp, _dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> Option<Dec> {
+        if target != Some(me.owner) {
+            return None;
+        }
+        Some(Dec::from_i32(g.power(me).amount))
     }
-}
+    // DROPPED(AfterModifyingDamageAmount): only `Flash()`.
+}}
+
+impl PowerBehavior for HardToKillPower {}

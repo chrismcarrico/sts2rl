@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ChompersNormal` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/ChompersNormal.cs`
 //
 // Other overrides: Tags, RoomType, AllPossibleMonsters, GenerateMonsters
@@ -25,13 +25,12 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::monsters::chomper;
+
 pub struct ChompersNormal;
 
 impl EncounterBehavior for ChompersNormal {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::new(MonsterId::Chomper), Spawn::new(MonsterId::Chomper).with(chomper::SCREAM_FIRST, 1)]
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Chomper` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/Chomper.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfx, AfterAddedToRoom, GenerateMoveStateMachine
@@ -63,15 +63,49 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_hive::attack;
+
 pub struct Chomper;
+
+/// `_screamFirst` (set by the encounter).
+pub const SCREAM_FIRST: usize = 0;
+
+const SCREECH_STATUS_COUNT: i32 = 3;
+const CLAMP_REPEAT: i32 = 2;
+const CLAMP_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 9, 8);
 
 impl Hooks<CreatureId> for Chomper {}
 
+fn build(b: &mut GraphBuilder, scream_first: bool) {
+    let clamp = b.mv("CLAMP_MOVE", clamp_move, vec![Intent::MultiAttack(CLAMP_DAMAGE.into(), CLAMP_REPEAT.into())]);
+    let screech = b.mv("SCREECH_MOVE", screech_move, vec![Intent::Status(SCREECH_STATUS_COUNT)]);
+    b.follow(clamp, screech);
+    b.follow(screech, clamp);
+    b.initial(if scream_first { screech } else { clamp });
+}
+
 impl MonsterBehavior for Chomper {
-    fn ported(&self) -> bool {
-        false
+    fn graph(&self, g: &Game, me: CreatureId) -> &'static MoveGraph {
+        if g.monster(me).state[SCREAM_FIRST] != 0 {
+            graph!(|b| { build(b, true) })
+        } else {
+            graph!(|b| { build(b, false) })
+        }
     }
-    fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        PowerCmd::apply(cx, PowerId::ArtifactPower, me, dec!(2), Some(me), None)?;
+        Ok(())
     }
+}
+
+fn clamp_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(CLAMP_DAMAGE), CLAMP_REPEAT)
+}
+
+fn screech_move(cx: &mut Cx, _me: CreatureId, targets: &[CreatureId]) -> R {
+    for _ in targets {
+        CardPileCmd::add_to_combat_and_preview(cx, CardId::Dazed, PileType::Discard, SCREECH_STATUS_COUNT, false, CardPilePosition::Bottom)?;
+    }
+    Ok(())
 }

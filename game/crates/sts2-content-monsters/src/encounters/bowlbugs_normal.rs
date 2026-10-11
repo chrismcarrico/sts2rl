@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BowlbugsNormal` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/BowlbugsNormal.cs`
 //
 // Other overrides: Tags, RoomType, HasScene, AllPossibleMonsters, GenerateMonsters
@@ -67,11 +67,21 @@ use sts2_core::prelude::*;
 
 pub struct BowlbugsNormal;
 
+/// `_workerValidCounts` (a `Dictionary` enumerated in insertion order).
+const WORKER_VALID_COUNTS: [(MonsterId, usize); 3] = [(MonsterId::BowlbugEgg, 1), (MonsterId::BowlbugSilk, 1), (MonsterId::BowlbugNectar, 1)];
+const SLOT_NAMES: [&str; 3] = ["first", "middle", "last"];
+
 impl EncounterBehavior for BowlbugsNormal {
-    fn ported(&self) -> bool {
-        false
-    }
-    fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+    fn generate_monsters(&self, _g: &Game, rng: &mut Rng) -> Vec<Spawn> {
+        let mut current_workers: Vec<MonsterId> = Vec::new();
+        let mut list = vec![Spawn::at(MonsterId::BowlbugRock, SLOT_NAMES[0])];
+        for i in 0..2 {
+            let items: Vec<MonsterId> =
+                WORKER_VALID_COUNTS.iter().filter(|(r, max)| current_workers.iter().filter(|c| *c == r).count() < *max).map(|(r, _)| *r).collect();
+            let monster_model = rng.next_item(&items).expect("a worker");
+            current_workers.push(monster_model);
+            list.push(Spawn::at(monster_model, SLOT_NAMES[i + 1]));
+        }
+        list
     }
 }

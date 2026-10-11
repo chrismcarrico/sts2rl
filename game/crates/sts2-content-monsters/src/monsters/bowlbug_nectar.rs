@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BowlbugNectar` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/BowlbugNectar.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, DeathSfx, TakeDamageSfxType, SetupSkins, GenerateMoveStateMachine, GenerateAnimator
@@ -71,15 +71,34 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_hive::attack;
+
 pub struct BowlbugNectar;
+
+const THRASH_DAMAGE: i32 = 3;
+const BUFF_STRENGTH_GAIN: AscValue = AscValue::new(Ascension::DeadlyEnemies, 16, 15);
 
 impl Hooks<CreatureId> for BowlbugNectar {}
 
 impl MonsterBehavior for BowlbugNectar {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let thrash = b.mv("THRASH_MOVE", thrash_move, vec![Intent::SingleAttack(THRASH_DAMAGE.into())]);
+            let buff = b.mv("BUFF_MOVE", buff_move, vec![Intent::Buff]);
+            let thrash2 = b.mv("THRASH2_MOVE", thrash_move, vec![Intent::SingleAttack(THRASH_DAMAGE.into())]);
+            b.follow(thrash, buff);
+            b.follow(buff, thrash2);
+            b.follow(thrash2, thrash2);
+            b.initial(thrash);
+        })
     }
+}
+
+fn thrash_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, THRASH_DAMAGE, 1)
+}
+
+fn buff_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(cx.asc(BUFF_STRENGTH_GAIN)), Some(me), None)?;
+    Ok(())
 }

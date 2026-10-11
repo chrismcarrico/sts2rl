@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `HunterKiller` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/HunterKiller.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfx, DeathSfx, GenerateMoveStateMachine, GenerateAnimator
@@ -76,15 +76,42 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_hive::attack;
+
 pub struct HunterKiller;
+
+const PUNCTURE_REPEAT: i32 = 3;
+const BITE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 19, 17);
+const PUNCTURE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 8, 7);
 
 impl Hooks<CreatureId> for HunterKiller {}
 
 impl MonsterBehavior for HunterKiller {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let goop = b.mv("TENDERIZING_GOOP_MOVE", goop_move, vec![Intent::Debuff]);
+            let bite = b.mv("BITE_MOVE", bite_move, vec![Intent::SingleAttack(BITE_DAMAGE.into())]);
+            let puncture = b.mv("PUNCTURE_MOVE", puncture_move, vec![Intent::MultiAttack(PUNCTURE_DAMAGE.into(), PUNCTURE_REPEAT.into())]);
+            let rand = b.random("RAND");
+            b.follow(goop, rand);
+            b.follow(bite, rand);
+            b.follow(puncture, rand);
+            b.branch(rand, bite, MoveRepeatType::CannotRepeat, 1.0);
+            b.branch_times(rand, puncture, 2, 1.0);
+            b.initial(goop);
+        })
     }
+}
+
+fn goop_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    PowerCmd::apply_all(cx, PowerId::TenderPower, targets, Dec::ONE, Some(me), None)?;
+    Ok(())
+}
+
+fn bite_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(BITE_DAMAGE), 1)
+}
+
+fn puncture_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(PUNCTURE_DAMAGE), PUNCTURE_REPEAT)
 }

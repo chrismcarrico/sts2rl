@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `LouseProgenitor` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/LouseProgenitor.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, AttackSfx, DeathSfx, TakeDamageSfxType, AfterAddedToRoom, GenerateMoveStateMachine, GenerateAnimator
@@ -124,15 +124,59 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_hive::attack;
+
 pub struct LouseProgenitor;
+
+/// `_curled` (also set by `CurlUpPower`).
+pub const CURLED: usize = 0;
+
+const WEB_FRAIL: i32 = 2;
+const GROW_STRENGTH: i32 = 5;
+const WEB_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 10, 9);
+const POUNCE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 16, 14);
+const CURL_BLOCK: AscValue = AscValue::new(Ascension::ToughEnemies, 18, 14);
 
 impl Hooks<CreatureId> for LouseProgenitor {}
 
 impl MonsterBehavior for LouseProgenitor {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let web = b.mv("WEB_CANNON_MOVE", web_move, vec![Intent::SingleAttack(WEB_DAMAGE.into()), Intent::Debuff]);
+            let pounce = b.mv("POUNCE_MOVE", pounce_move, vec![Intent::SingleAttack(POUNCE_DAMAGE.into())]);
+            let curl = b.mv("CURL_AND_GROW_MOVE", curl_and_grow_move, vec![Intent::Defend, Intent::Buff]);
+            b.follow(web, curl);
+            b.follow(curl, pounce);
+            b.follow(pounce, web);
+            b.initial(web);
+        })
     }
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        PowerCmd::apply(cx, PowerId::CurlUpPower, me, Dec::from_i32(cx.asc(CURL_BLOCK)), Some(me), None)?;
+        Ok(())
+    }
+}
+
+fn web_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    if cx.monster(me).state[CURLED] != 0 {
+        cx.monster_mut(me).state[CURLED] = 0;
+    }
+    attack(cx, me, cx.asc(WEB_DAMAGE), 1)?;
+    PowerCmd::apply_all(cx, PowerId::FrailPower, targets, Dec::from_i32(WEB_FRAIL), Some(me), None)?;
+    Ok(())
+}
+
+fn curl_and_grow_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    CreatureCmd::gain_block(cx, me, Dec::from_i32(cx.asc(CURL_BLOCK)), ValueProp::MOVE, None)?;
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(GROW_STRENGTH), Some(me), None)?;
+    cx.monster_mut(me).state[CURLED] = 1;
+    Ok(())
+}
+
+fn pounce_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    if cx.monster(me).state[CURLED] != 0 {
+        cx.monster_mut(me).state[CURLED] = 0;
+    }
+    attack(cx, me, cx.asc(POUNCE_DAMAGE), 1)
 }

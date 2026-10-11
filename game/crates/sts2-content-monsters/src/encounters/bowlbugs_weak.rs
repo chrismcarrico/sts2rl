@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BowlbugsWeak` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/BowlbugsWeak.cs`
 //
 // Other overrides: RoomType, Tags, IsWeak, AllPossibleMonsters, HasScene, GenerateMonsters
@@ -31,11 +31,11 @@ use sts2_core::prelude::*;
 
 pub struct BowlbugsWeak;
 
+/// `Bugs`
+const BUGS: [MonsterId; 2] = [MonsterId::BowlbugEgg, MonsterId::BowlbugNectar];
+
 impl EncounterBehavior for BowlbugsWeak {
-    fn ported(&self) -> bool {
-        false
-    }
-    fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+    fn generate_monsters(&self, _g: &Game, rng: &mut Rng) -> Vec<Spawn> {
+        vec![Spawn::at(MonsterId::BowlbugRock, "odd"), Spawn::at(rng.next_item(&BUGS).expect("a bug"), "even")]
     }
 }

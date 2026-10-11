@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TheInsatiable` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/TheInsatiable.cs`
 //
 // Hooks overridden in C#: AfterDeath
@@ -168,15 +168,69 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_hive::attack;
+
 pub struct TheInsatiable;
 
+/// `_hasLiquified` (written, never read by gameplay).
+pub const HAS_LIQUIFIED: usize = 0;
+
+const LIQUIFY_STATUS_DRAW_COUNT: i32 = 3;
+const LIQUIFY_STATUS_DISCARD_COUNT: i32 = 3;
+const THRASH_REPEAT: i32 = 2;
+const THRASH_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 9, 8);
+const BITE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 31, 28);
+const SALIVATE_STRENGTH: AscValue = AscValue::new(Ascension::DeadlyEnemies, 3, 2);
+
+// DROPPED(AfterDeath): music parameter only.
 impl Hooks<CreatureId> for TheInsatiable {}
 
 impl MonsterBehavior for TheInsatiable {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let liquify = b.mv("LIQUIFY_GROUND_MOVE", liquify_move, vec![Intent::Buff, Intent::Status(LIQUIFY_STATUS_DRAW_COUNT + LIQUIFY_STATUS_DISCARD_COUNT)]);
+            let thrash = b.mv("THRASH_MOVE", thrash_move, vec![Intent::MultiAttack(THRASH_DAMAGE.into(), THRASH_REPEAT.into())]);
+            let thrash2 = b.mv("THRASH_MOVE_2", thrash_move, vec![Intent::MultiAttack(THRASH_DAMAGE.into(), THRASH_REPEAT.into())]);
+            let bite = b.mv("LUNGING_BITE_MOVE", bite_move, vec![Intent::SingleAttack(BITE_DAMAGE.into())]);
+            let salivate = b.mv("SALIVATE_MOVE", salivate_move, vec![Intent::Buff]);
+            b.follow(liquify, thrash);
+            b.follow(thrash, bite);
+            b.follow(bite, salivate);
+            b.follow(salivate, thrash2);
+            b.follow(thrash2, thrash);
+            b.initial(liquify);
+        })
     }
+}
+
+fn liquify_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    for &target in targets {
+        // `(SandpitPower)ModelDb.Power<SandpitPower>().ToMutable()` with `Target = target`
+        let sandpit = PowerCmd::new_instance(cx.g, PowerId::SandpitPower, me);
+        cx.power_mut(sandpit).target = Some(target);
+        PowerCmd::apply_instance(cx, sandpit, me, dec!(4), Some(me), None)?;
+    }
+    for _target2 in targets {
+        // `target2.Player ?? target2.PetOwner`: the player.
+        for i in 0..(LIQUIFY_STATUS_DRAW_COUNT + LIQUIFY_STATUS_DISCARD_COUNT) {
+            let card = combat::create_card(cx.g, CardId::FranticEscape);
+            let new_pile_type = if i < LIQUIFY_STATUS_DRAW_COUNT { PileType::Draw } else { PileType::Discard };
+            CardPileCmd::add_generated_card_to_combat(cx, card, new_pile_type, false, CardPilePosition::Random)?;
+        }
+    }
+    cx.monster_mut(me).state[HAS_LIQUIFIED] = 1;
+    Ok(())
+}
+
+fn thrash_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(THRASH_DAMAGE), THRASH_REPEAT)
+}
+
+fn bite_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(BITE_DAMAGE), 1)
+}
+
+fn salivate_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(cx.asc(SALIVATE_STRENGTH)), Some(me), None)?;
+    Ok(())
 }

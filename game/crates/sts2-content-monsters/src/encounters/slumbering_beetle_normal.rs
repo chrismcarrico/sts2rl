@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SlumberingBeetleNormal` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/SlumberingBeetleNormal.cs`
 //
 // Other overrides: Tags, RoomType, AllPossibleMonsters, HasScene, GenerateMonsters, GetCameraScaling, GetCameraOffset
@@ -40,10 +40,7 @@ use sts2_core::prelude::*;
 pub struct SlumberingBeetleNormal;
 
 impl EncounterBehavior for SlumberingBeetleNormal {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::at(MonsterId::BowlbugRock, "first"), Spawn::at(MonsterId::BowlbugSilk, "second"), Spawn::at(MonsterId::SlumberingBeetle, "third")]
     }
 }

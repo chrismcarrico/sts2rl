@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `KnowledgeDemonBoss` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/KnowledgeDemonBoss.cs`
 //
 // Other overrides: RoomType, CustomBgm, BossNodePath, BossNodeSpineResource, AllPossibleMonsters, HasCustomBackground, GetCameraScaling, GetCameraOffset, GenerateMonsters
@@ -32,10 +32,7 @@ use sts2_core::prelude::*;
 pub struct KnowledgeDemonBoss;
 
 impl EncounterBehavior for KnowledgeDemonBoss {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::new(MonsterId::KnowledgeDemon)]
     }
 }
