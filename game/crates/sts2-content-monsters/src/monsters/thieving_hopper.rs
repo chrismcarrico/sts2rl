@@ -354,13 +354,8 @@ fn thievery_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
     for item in cards_to_steal {
         // `(SwipePower)ModelDb.Power<SwipePower>().ToMutable()`
         let swipe = PowerCmd::new_instance(cx.g, PowerId::SwipePower, me);
-        // `swipe.Steal(item)`: `Target = card.Owner.Creature; StolenCard = card;` then the deck copy
-        // is removed from the deck (`StolenCard` is `PowerInst::card`, `Target` is `PowerInst::target`).
-        cx.power_mut(swipe).target = Some(cx.player_creature());
-        cx.power_mut(swipe).card = Some(item);
-        if let Some(deck_version) = cx.card(item).deck_version {
-            CardPileCmd::remove_from_deck(cx, &[deck_version])?;
-        }
+        // `swipe.Steal(item)`: the deck copy leaves the deck but stays allocated so it can be returned.
+        shared::swipe::steal(cx, swipe, item)?;
         PowerCmd::apply_instance(cx, swipe, me, Dec::ONE, Some(me), None)?;
     }
     attack(cx, me, cx.asc(THEFT_DAMAGE), 1)

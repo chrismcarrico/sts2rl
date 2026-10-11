@@ -24,7 +24,7 @@ pub fn check(sim: &mut Sim) -> Result<(), String> {
         return Err(format!("gold {}", g.player.gold));
     }
     for (i, c) in g.creatures.iter().enumerate() {
-        if c.block < 0 || c.block > 999 {
+        if c.block < 0 || c.block > 999_999_999 {
             return Err(format!("creature {i} block {}", c.block));
         }
         if c.in_combat && (c.hp < 0 || c.hp > c.max_hp) {

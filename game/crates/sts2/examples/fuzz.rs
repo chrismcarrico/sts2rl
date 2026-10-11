@@ -1,4 +1,4 @@
-//! Random-agent fuzzer: `cargo run --release -p sts2 --example fuzz -- [runs] [first-seed]`.
+//! Random-agent fuzzer (every eighth run is given a huge HP pool to get through all acts): `cargo run --release -p sts2 --example fuzz -- [runs] [first-seed]`.
 //!
 //! Plays whole runs with uniformly random legal actions for every character and ascension,
 //! checking state invariants after each step and that clone/save copies stay in lockstep.
@@ -23,20 +23,44 @@ fn main() {
         let asc = ((i / 5) % 11) as u8;
         let mut sim = Sim::new_run(&seed, ch, asc);
         sim.log_enabled = false;
+        // Every other run gets a huge HP pool so that a random agent reaches the later acts.
+        let tanky = i % 8 == 7;
+        if tanky {
+            sim.debug_set_player_hp(2_000_000);
+        }
         // Every 16th run also drives a shadow copy through clone and save/load.
         let mut shadow = (i % 16 == 0).then(|| sim.clone());
         let mut rng = Rng::new(i as u32 ^ 0x5eed);
         let mut n = 0u64;
+        let mut trail: std::collections::VecDeque<String> = std::collections::VecDeque::new();
+        let trace = std::env::var("FUZZ_TRACE").is_ok();
+        if trace {
+            sim.log_enabled = true;
+        }
         loop {
             if let Err(e) = invariants::check(&mut sim) {
+                for t in &trail {
+                    eprintln!("{t}");
+                }
                 panic!("invariant violated: {e}\n  seed={seed} character={ch:?} ascension={asc} step={n} context={:?}", sim.context());
             }
             if matches!(sim.context(), Context::RunOver { .. }) {
                 break;
             }
             let legal: Vec<Action> = sim.legal_actions().to_vec();
-            let a = legal[rng.next_int(legal.len() as i32) as usize];
+            // Tanky runs play cards while any are playable, so that fights end in reasonable time.
+            let plays: Vec<Action> = if tanky { legal.iter().copied().filter(|a| matches!(a, Action::PlayCard { .. })).collect() } else { Vec::new() };
+            let pool = if plays.is_empty() || rng.next_int(8) == 0 { &legal } else { &plays };
+            let a = pool[rng.next_int(pool.len() as i32) as usize];
+            let ctx = sim.context();
             sim.step(a);
+            if trace {
+                let ev = sim.drain_events();
+                trail.push_back(format!("#{n} {ctx:?} {a:?} -> {ev:?}"));
+                if trail.len() > 12 {
+                    trail.pop_front();
+                }
+            }
             if let Some(sh) = shadow.as_mut() {
                 if n % 7 == 0 {
                     *sh = Sim::from_bytes(&sh.to_bytes()).expect("load");
@@ -47,7 +71,7 @@ fn main() {
                 assert_eq!(sh.state_hash(), sim.state_hash(), "shadow diverged: seed={seed} step={n} action={a:?}");
             }
             n += 1;
-            assert!(n < 500_000, "run does not terminate: seed={seed} context={:?}", sim.context());
+            assert!(n < 5_000_000, "run does not terminate: seed={seed} context={:?}", sim.context());
         }
         steps += n;
         floors += sim.g.total_floor as u64;
