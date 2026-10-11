@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `GeneticAlgorithm` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/GeneticAlgorithm.cs`
 //
 // Other overrides: GainsBlock, CanonicalKeywords, OnPlay, OnUpgrade, AfterDowngraded
@@ -78,10 +78,38 @@ use sts2_core::prelude::*;
 
 pub struct GeneticAlgorithm;
 
+/// `IncreasedBlock` (`[SavedProperty]`). `CurrentBlock` is always `1 + IncreasedBlock` and is mirrored in the Block var.
+const INCREASED_BLOCK: usize = 0;
+
+/// `UpdateBlock()`: `CurrentBlock = 1 + IncreasedBlock` (the setter writes `DynamicVars.Block.BaseValue`).
+fn update_block(g: &mut Game, c: CardUid) {
+    let current_block = 1 + g.card(c).state[INCREASED_BLOCK];
+    g.card_mut(c).set_var(Var::Block, Dec::from_i32(current_block));
+}
+
+/// `BuffFromPlay(extraBlock)`
+fn buff_from_play(g: &mut Game, c: CardUid, extra_block: i32) {
+    g.card_mut(c).state[INCREASED_BLOCK] += extra_block;
+    update_block(g, c);
+}
+
 impl Hooks<CardUid> for GeneticAlgorithm {}
 
 impl CardBehavior for GeneticAlgorithm {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        let int_value = cx.card(me).var_int(Var::Increase);
+        buff_from_play(cx.g, me, int_value);
+        // `(DeckVersion as GeneticAlgorithm)?.BuffFromPlay(intValue)`
+        if let Some(deck) = cx.card(me).deck_version {
+            if cx.card(deck).id == CardId::GeneticAlgorithm {
+                buff_from_play(cx.g, deck, int_value);
+            }
+        }
+        Ok(())
+    }
+
+    fn after_downgraded(&self, g: &mut Game, me: CardUid) {
+        update_block(g, me);
     }
 }

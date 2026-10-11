@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Storm` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Storm.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -35,7 +35,9 @@ pub struct Storm;
 impl Hooks<CardUid> for Storm {}
 
 impl CardBehavior for Storm {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let owner = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::StormPower, owner, cx.card(me).var(Var::StormPower), Some(owner), Some(me))?;
+        Ok(())
     }
 }

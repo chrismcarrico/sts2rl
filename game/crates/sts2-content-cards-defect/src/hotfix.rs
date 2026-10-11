@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Hotfix` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Hotfix.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -32,7 +32,9 @@ pub struct Hotfix;
 impl Hooks<CardUid> for Hotfix {}
 
 impl CardBehavior for Hotfix {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let owner = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::HotfixPower, owner, cx.card(me).var(Var::FocusPower), Some(owner), Some(me))?;
+        Ok(())
     }
 }

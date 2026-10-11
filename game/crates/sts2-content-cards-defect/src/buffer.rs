@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Buffer` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Buffer.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -30,7 +30,9 @@ pub struct Buffer;
 impl Hooks<CardUid> for Buffer {}
 
 impl CardBehavior for Buffer {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let owner = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::BufferPower, owner, cx.card(me).var(Var::BufferPower), Some(owner), Some(me))?;
+        Ok(())
     }
 }

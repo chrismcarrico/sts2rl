@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TrashToTreasure` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/TrashToTreasure.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -30,7 +30,9 @@ pub struct TrashToTreasure;
 impl Hooks<CardUid> for TrashToTreasure {}
 
 impl CardBehavior for TrashToTreasure {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let owner = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::TrashToTreasurePower, owner, Dec::ONE, Some(owner), Some(me))?;
+        Ok(())
     }
 }

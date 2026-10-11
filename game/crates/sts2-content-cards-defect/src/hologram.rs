@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Hologram` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Hologram.cs`
 //
 // Other overrides: GainsBlock, CanonicalKeywords, OnPlay, OnUpgrade
@@ -37,7 +37,12 @@ pub struct Hologram;
 impl Hooks<CardUid> for Hologram {}
 
 impl CardBehavior for Hologram {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        let sel = CardSelectCmd::from_combat_pile(cx, PileType::Discard, Prefs::source(1), None)?;
+        if let Some(&card_model) = sel.first() {
+            CardPileCmd::add_to(cx, card_model, PileType::Hand)?;
+        }
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CreativeAi` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/CreativeAi.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -31,7 +31,9 @@ pub struct CreativeAi;
 impl Hooks<CardUid> for CreativeAi {}
 
 impl CardBehavior for CreativeAi {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let owner = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::CreativeAiPower, owner, cx.card(me).var(Var::CreativeAi), Some(owner), Some(me))?;
+        Ok(())
     }
 }

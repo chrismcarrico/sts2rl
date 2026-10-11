@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Spinner` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Spinner.cs`
 //
 // Other overrides: OnPlay
@@ -35,7 +35,12 @@ pub struct Spinner;
 impl Hooks<CardUid> for Spinner {}
 
 impl CardBehavior for Spinner {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let owner = cx.player_creature();
+        if cx.card(me).is_upgraded() {
+            OrbCmd::channel(cx, OrbId::GlassOrb)?;
+        }
+        PowerCmd::apply(cx, PowerId::SpinnerPower, owner, cx.card(me).var(Var::SpinnerPower), Some(owner), Some(me))?;
+        Ok(())
     }
 }

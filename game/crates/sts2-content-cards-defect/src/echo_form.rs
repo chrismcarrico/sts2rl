@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `EchoForm` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/EchoForm.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -32,7 +32,9 @@ pub struct EchoForm;
 impl Hooks<CardUid> for EchoForm {}
 
 impl CardBehavior for EchoForm {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let owner = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::EchoFormPower, owner, cx.card(me).var(Var::EchoForm), Some(owner), Some(me))?;
+        Ok(())
     }
 }

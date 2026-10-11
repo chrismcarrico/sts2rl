@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Skim` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Skim.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -29,7 +29,8 @@ pub struct Skim;
 impl Hooks<CardUid> for Skim {}
 
 impl CardBehavior for Skim {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Overclock` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Overclock.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -36,7 +36,10 @@ pub struct Overclock;
 impl Hooks<CardUid> for Overclock {}
 
 impl CardBehavior for Overclock {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        let card = combat::create_card(cx.g, CardId::Burn);
+        CardPileCmd::add_generated_card_to_combat(cx, card, PileType::Discard, true, CardPilePosition::Bottom)?;
+        Ok(())
     }
 }

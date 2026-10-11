@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FeralPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/FeralPower.cs`
 //
 // Hooks overridden in C#: ModifyCardPlayResultPileTypeAndPosition, AfterModifyingCardPlayResultPileOrPosition, AfterSideTurnStart
@@ -72,10 +72,55 @@ use sts2_core::prelude::*;
 
 pub struct FeralPower;
 
-impl Hooks<PowerRef> for FeralPower {}
+/// `Data.zeroCostAttacksPlayed`
+const ZERO_COST_ATTACKS_PLAYED: usize = 0;
+
+hooks! { impl Hooks<PowerRef> for FeralPower {
+    fn modify_card_play_result_pile_type_and_position(&self, g: &Game, me: PowerRef, card: CardUid, _is_auto_play: bool, resources: &ResourceInfo,
+                                                      pile: PileType, position: CardPilePosition) -> (PileType, CardPilePosition) {
+        if g.player_creature() != me.owner {
+            return (pile, position);
+        }
+        if g.card(card).ty() != CardType::Attack {
+            return (pile, position);
+        }
+        if resources.energy_value > 0 {
+            return (pile, position);
+        }
+        if g.power(me).data[ZERO_COST_ATTACKS_PLAYED] >= g.power(me).amount {
+            return (pile, position);
+        }
+        (PileType::Hand, CardPilePosition::Top)
+    }
+
+    fn after_modifying_card_play_result_pile_or_position(&self, cx: &mut Cx, me: PowerRef, _card: CardUid, _pile: PileType, _position: CardPilePosition) -> R {
+        cx.power_mut(me).data[ZERO_COST_ATTACKS_PLAYED] += 1;
+        Ok(())
+    }
+
+    fn after_side_turn_start(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if !participants.contains(&me.owner) {
+            return Ok(());
+        }
+        cx.power_mut(me).data[ZERO_COST_ATTACKS_PLAYED] = 0;
+        Ok(())
+    }
+}}
 
 impl PowerBehavior for FeralPower {
-    fn ported(&self) -> bool {
-        false
+    fn after_applied(&self, cx: &mut Cx, me: PowerRef, _applier: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
+        let g: &Game = cx.g;
+        let count = g
+            .card_plays_started()
+            .filter(|(e, play)| {
+                g.card(play.card).ty() == CardType::Attack && g.player_creature() == me.owner && play.resources.energy_value == 0 && e.happened_this_turn(g)
+            })
+            .count() as i32;
+        cx.power_mut(me).data[ZERO_COST_ATTACKS_PLAYED] = count;
+        Ok(())
+    }
+
+    fn display_amount(&self, g: &Game, me: PowerRef) -> i32 {
+        (g.power(me).amount - g.power(me).data[ZERO_COST_ATTACKS_PLAYED]).max(0)
     }
 }

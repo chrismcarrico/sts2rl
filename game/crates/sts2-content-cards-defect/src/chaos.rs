@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Chaos` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Chaos.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -34,7 +34,13 @@ pub struct Chaos;
 impl Hooks<CardUid> for Chaos {}
 
 impl CardBehavior for Chaos {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let mut i = 0;
+        while i < cx.card(me).var_int(Var::Repeat) {
+            let orb = OrbCmd::get_random_orb(cx.rng(Stream::CombatOrbs));
+            OrbCmd::channel(cx, orb)?;
+            i += 1;
+        }
+        Ok(())
     }
 }

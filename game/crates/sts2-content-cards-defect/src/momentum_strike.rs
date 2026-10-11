@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MomentumStrike` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/MomentumStrike.cs`
 //
 // Other overrides: CanonicalTags, OnPlay, OnUpgrade
@@ -34,7 +34,10 @@ pub struct MomentumStrike;
 impl Hooks<CardUid> for MomentumStrike {}
 
 impl CardBehavior for MomentumStrike {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        cx.card_mut(me).cost.set_this_combat(0, false);
+        Ok(())
     }
 }

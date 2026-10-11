@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FightThrough` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/FightThrough.cs`
 //
 // Other overrides: GainsBlock, OnPlay, OnUpgrade
@@ -36,7 +36,12 @@ pub struct FightThrough;
 impl Hooks<CardUid> for FightThrough {}
 
 impl CardBehavior for FightThrough {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        for _ in 0..2 {
+            let card = combat::create_card(cx.g, CardId::Wound);
+            CardPileCmd::add_generated_card_to_combat(cx, card, PileType::Discard, true, CardPilePosition::Bottom)?;
+        }
+        Ok(())
     }
 }

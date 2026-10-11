@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SmokestackPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/SmokestackPower.cs`
 //
 // Hooks overridden in C#: AfterCardGeneratedForCombat
@@ -24,10 +24,16 @@ use sts2_core::prelude::*;
 
 pub struct SmokestackPower;
 
-impl Hooks<PowerRef> for SmokestackPower {}
-
-impl PowerBehavior for SmokestackPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for SmokestackPower {
+    fn after_card_generated_for_combat(&self, cx: &mut Cx, me: PowerRef, card: CardUid, by_player: bool) -> R {
+        // creator != null && creator.Creature == Owner
+        if cx.card(card).ty() == CardType::Status && by_player && cx.player_creature() == me.owner {
+            let targets = cx.hittable_enemies();
+            let amount = Dec::from_i32(cx.power(me).amount);
+            CreatureCmd::damage(cx, &targets, amount, ValueProp::UNPOWERED, Some(me.owner), None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for SmokestackPower {}

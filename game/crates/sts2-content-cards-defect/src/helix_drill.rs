@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `HelixDrill` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/HelixDrill.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -55,7 +55,30 @@ pub struct HelixDrill;
 impl Hooks<CardUid> for HelixDrill {}
 
 impl CardBehavior for HelixDrill {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        let hits = vars::calculate_int(cx.g, me, Var::CalculatedHits, Some(target));
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(hits).from_card(me).targeting(cx.g, target).execute(cx)?;
+        Ok(())
+    }
+
+    fn calc_multiplier(&self, g: &Game, me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        // card.Pile == null
+        if g.card(me).pile == PileType::None {
+            return Dec::ZERO;
+        }
+        let mut num: i32 = g
+            .history()
+            .iter()
+            .filter_map(|e| match &e.kind {
+                // e.Actor.Player == card.Owner
+                HistoryKind::EnergySpent { amount } if e.happened_this_turn(g) && e.actor == Some(g.player_creature()) => Some(*amount),
+                _ => None,
+            })
+            .sum();
+        if g.card(me).pile == PileType::Play {
+            num -= card::cost(g, me);
+        }
+        Dec::from_i32(num)
     }
 }

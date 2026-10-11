@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Voltaic` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Voltaic.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -46,7 +46,24 @@ pub struct Voltaic;
 impl Hooks<CardUid> for Voltaic {}
 
 impl CardBehavior for Voltaic {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let lightning_channeled_count = vars::calculate_int(cx.g, me, Var::CalculatedChannels, play.target);
+        for _ in 0..lightning_channeled_count {
+            OrbCmd::channel(cx, OrbId::LightningOrb)?;
+        }
+        Ok(())
+    }
+
+    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        let n = g
+            .history()
+            .iter()
+            .filter(|e| match &e.kind {
+                // e.Actor.Player == card.Owner && e.Orb is LightningOrb
+                HistoryKind::OrbChanneled { orb } => e.actor == Some(g.player_creature()) && *orb == OrbId::LightningOrb,
+                _ => false,
+            })
+            .count();
+        Dec::from_i32(n as i32)
     }
 }

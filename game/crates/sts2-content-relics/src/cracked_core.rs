@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CrackedCore` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/CrackedCore.cs`
 //
 // Hooks overridden in C#: BeforeSideTurnStart
@@ -32,10 +32,17 @@ use sts2_core::prelude::*;
 
 pub struct CrackedCore;
 
-impl Hooks<RelicRef> for CrackedCore {}
-
-impl RelicBehavior for CrackedCore {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for CrackedCore {
+    fn before_side_turn_start(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&cx.player_creature()) && cx.combat().turn_number <= 1 {
+            let mut i = 0;
+            while Dec::from_i32(i) < cx.relic_var(RelicId::CrackedCore, Var::Lightning) {
+                OrbCmd::channel(cx, OrbId::LightningOrb)?;
+                i += 1;
+            }
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for CrackedCore {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `EchoFormPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/EchoFormPower.cs`
 //
 // Hooks overridden in C#: ModifyCardPlayCount, AfterModifyingCardPlayCount
@@ -34,10 +34,18 @@ use sts2_core::prelude::*;
 
 pub struct EchoFormPower;
 
-impl Hooks<PowerRef> for EchoFormPower {}
-
-impl PowerBehavior for EchoFormPower {
-    fn ported(&self) -> bool {
-        false
+// DROPPED(AfterModifyingCardPlayCount): only `Flash()`.
+hooks! { impl Hooks<PowerRef> for EchoFormPower {
+    fn modify_card_play_count(&self, g: &Game, me: PowerRef, _card: CardUid, _target: Option<CreatureId>, play_count: i32) -> i32 {
+        if g.player_creature() != me.owner {
+            return play_count;
+        }
+        let num = g.card_plays_started().filter(|(e, play)| e.actor == Some(me.owner) && play.is_first_in_series() && e.happened_this_turn(g)).count() as i32;
+        if num >= g.power(me).amount {
+            return play_count;
+        }
+        play_count + 1
     }
-}
+}}
+
+impl PowerBehavior for EchoFormPower {}

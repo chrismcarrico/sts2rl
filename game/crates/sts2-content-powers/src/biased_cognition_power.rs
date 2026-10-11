@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BiasedCognitionPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/BiasedCognitionPower.cs`
 //
 // Hooks overridden in C#: AfterSideTurnStart
@@ -25,10 +25,14 @@ use sts2_core::prelude::*;
 
 pub struct BiasedCognitionPower;
 
-impl Hooks<PowerRef> for BiasedCognitionPower {}
-
-impl PowerBehavior for BiasedCognitionPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for BiasedCognitionPower {
+    fn after_side_turn_start(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) {
+            let amount = Dec::from_i32(-cx.power(me).amount);
+            PowerCmd::apply(cx, PowerId::FocusPower, me.owner, amount, Some(me.owner), None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for BiasedCognitionPower {}

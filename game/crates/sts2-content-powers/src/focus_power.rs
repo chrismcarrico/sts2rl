@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FocusPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/FocusPower.cs`
 //
 // Hooks overridden in C#: ModifyOrbValue
@@ -25,10 +25,14 @@ use sts2_core::prelude::*;
 
 pub struct FocusPower;
 
-impl Hooks<PowerRef> for FocusPower {}
-
-impl PowerBehavior for FocusPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for FocusPower {
+    fn modify_orb_value(&self, g: &Game, me: PowerRef, _orb: &OrbInst, value: Dec) -> Dec {
+        // Owner.Player != orb.Owner
+        if !g.creature(me.owner).is_player {
+            return value;
+        }
+        (value + Dec::from_i32(g.power(me).amount)).max(Dec::ZERO)
     }
-}
+}}
+
+impl PowerBehavior for FocusPower {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TrashToTreasurePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/TrashToTreasurePower.cs`
 //
 // Hooks overridden in C#: AfterCardGeneratedForCombat
@@ -28,10 +28,19 @@ use sts2_core::prelude::*;
 
 pub struct TrashToTreasurePower;
 
-impl Hooks<PowerRef> for TrashToTreasurePower {}
-
-impl PowerBehavior for TrashToTreasurePower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for TrashToTreasurePower {
+    fn after_card_generated_for_combat(&self, cx: &mut Cx, me: PowerRef, card: CardUid, by_player: bool) -> R {
+        // creator != null && creator.Creature == Owner
+        if cx.card(card).ty() == CardType::Status && by_player && cx.player_creature() == me.owner {
+            let mut i = 0;
+            while i < cx.power(me).amount {
+                let orb = OrbCmd::get_random_orb(cx.rng(Stream::CombatOrbs));
+                OrbCmd::channel(cx, orb)?;
+                i += 1;
+            }
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for TrashToTreasurePower {}

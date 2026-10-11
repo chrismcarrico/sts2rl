@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Loop` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Loop.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -31,7 +31,9 @@ pub struct Loop;
 impl Hooks<CardUid> for Loop {}
 
 impl CardBehavior for Loop {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let owner = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::LoopPower, owner, cx.card(me).var(Var::Loop), Some(owner), Some(me))?;
+        Ok(())
     }
 }

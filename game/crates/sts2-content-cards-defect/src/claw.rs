@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Claw` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Claw.cs`
 //
 // Other overrides: OnPlay, OnUpgrade, AfterDowngraded
@@ -64,10 +64,34 @@ use sts2_core::prelude::*;
 
 pub struct Claw;
 
+// `_extraDamageFromClawPlays` lives in `CardInst::dec_state`.
+
 impl Hooks<CardUid> for Claw {}
 
 impl CardBehavior for Claw {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        // `Owner.PlayerCombatState.AllCards.OfType<Claw>()`
+        let mut claws: Vec<CardUid> = Vec::new();
+        for pile in ALL_PILES {
+            for &c in cx.combat().pile(pile) {
+                if cx.card(c).id == CardId::Claw {
+                    claws.push(c);
+                }
+            }
+        }
+        let base_value = cx.card(me).var(Var::Increase);
+        for item in claws {
+            // `BuffFromClawPlay(extraDamage)`
+            cx.card_mut(item).add_var(Var::Damage, base_value);
+            cx.card_mut(item).dec_state += base_value;
+        }
+        Ok(())
+    }
+
+    fn after_downgraded(&self, g: &mut Game, me: CardUid) {
+        let extra = g.card(me).dec_state;
+        g.card_mut(me).add_var(Var::Damage, extra);
     }
 }

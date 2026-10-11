@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Glacier` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Glacier.cs`
 //
 // Other overrides: GainsBlock, OnPlay, OnUpgrade
@@ -40,7 +40,11 @@ pub struct Glacier;
 impl Hooks<CardUid> for Glacier {}
 
 impl CardBehavior for Glacier {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        for _ in 0..2 {
+            OrbCmd::channel(cx, OrbId::FrostOrb)?;
+        }
+        Ok(())
     }
 }

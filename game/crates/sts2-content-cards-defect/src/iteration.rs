@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Iteration` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Iteration.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -30,7 +30,9 @@ pub struct Iteration;
 impl Hooks<CardUid> for Iteration {}
 
 impl CardBehavior for Iteration {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let owner = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::IterationPower, owner, cx.card(me).var(Var::IterationPower), Some(owner), Some(me))?;
+        Ok(())
     }
 }

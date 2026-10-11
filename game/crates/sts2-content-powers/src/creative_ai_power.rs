@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CreativeAiPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/CreativeAiPower.cs`
 //
 // Hooks overridden in C#: BeforeHandDraw
@@ -33,10 +33,23 @@ use sts2_core::prelude::*;
 
 pub struct CreativeAiPower;
 
-impl Hooks<PowerRef> for CreativeAiPower {}
-
-impl PowerBehavior for CreativeAiPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for CreativeAiPower {
+    fn before_hand_draw(&self, cx: &mut Cx, me: PowerRef) -> R {
+        // player != Owner.Player
+        if !cx.creature(me.owner).is_player {
+            return Ok(());
+        }
+        let mut i = 0;
+        while i < cx.power(me).amount {
+            let pool: Vec<CardId> = CardFactory::character_cards(cx.g).into_iter().filter(|c| c.def().ty == CardType::Power).collect();
+            let card_model = CardFactory::get_distinct_for_combat(cx.g, &pool, 1, Stream::CombatCardGeneration).first().copied();
+            if let Some(c) = card_model {
+                CardPileCmd::add_generated_card_to_combat(cx, c, PileType::Hand, true, CardPilePosition::Bottom)?;
+            }
+            i += 1;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for CreativeAiPower {}

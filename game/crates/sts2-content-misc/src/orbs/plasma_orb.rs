@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PlasmaOrb` (orb). C# source: `src/MegaCrit.Sts2.Core.Models.Orbs/PlasmaOrb.cs`
 //
 // Other overrides: ChannelSfx, DarkenedColor, PassiveVal, EvokeVal, AfterTurnStartOrbTrigger, Passive, Evoke
@@ -39,13 +39,25 @@ pub struct PlasmaOrb;
 impl Hooks<OrbRef> for PlasmaOrb {}
 
 impl OrbBehavior for PlasmaOrb {
-    fn ported(&self) -> bool {
-        false
-    }
     fn passive_val(&self, _g: &Game, _orb: &OrbInst) -> Dec {
-        Dec::ZERO
+        dec!(1)
     }
     fn evoke_val(&self, _g: &Game, _orb: &OrbInst) -> Dec {
-        Dec::ZERO
+        dec!(2)
+    }
+    fn after_turn_start_orb_trigger(&self, cx: &mut Cx, me: OrbRef) -> R {
+        self.passive(cx, me, None)
+    }
+    fn passive(&self, cx: &mut Cx, me: OrbRef, target: Option<CreatureId>) -> R {
+        assert!(target.is_none(), "Plasma orbs cannot target creatures.");
+        let Some(orb) = cx.orb(me).cloned() else { return Ok(()) };
+        let value = self.passive_val(cx.g, &orb);
+        PlayerCmd::gain_energy(cx, value)?;
+        Ok(())
+    }
+    fn evoke(&self, cx: &mut Cx, orb: &OrbInst) -> R<Vec<CreatureId>> {
+        let value = self.evoke_val(cx.g, orb);
+        PlayerCmd::gain_energy(cx, value)?;
+        Ok(vec![cx.player_creature()])
     }
 }

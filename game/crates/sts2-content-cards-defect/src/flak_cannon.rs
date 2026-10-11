@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FlakCannon` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/FlakCannon.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -49,8 +49,31 @@ pub struct FlakCannon;
 
 impl Hooks<CardUid> for FlakCannon {}
 
+/// `GetStatuses(owner)`
+fn get_statuses(g: &Game) -> Vec<CardUid> {
+    let mut out = Vec::new();
+    for pile in ALL_PILES {
+        for &c in g.combat().pile(pile) {
+            if g.card(c).ty() == CardType::Status && g.card(c).pile != PileType::Exhaust {
+                out.push(c);
+            }
+        }
+    }
+    out
+}
+
 impl CardBehavior for FlakCannon {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let list = get_statuses(cx.g);
+        let status_count = vars::calculate_int(cx.g, me, Var::CalculatedHits, play.target);
+        for item in list {
+            CardCmd::exhaust(cx, item, false)?;
+        }
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(status_count).from_card(me).targeting_random_opponents(true).execute(cx)?;
+        Ok(())
+    }
+
+    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        Dec::from_i32(get_statuses(g).len() as i32)
     }
 }

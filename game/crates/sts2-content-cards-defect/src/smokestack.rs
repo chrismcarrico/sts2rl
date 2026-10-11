@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Smokestack` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Smokestack.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -30,7 +30,9 @@ pub struct Smokestack;
 impl Hooks<CardUid> for Smokestack {}
 
 impl CardBehavior for Smokestack {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let owner = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::SmokestackPower, owner, cx.card(me).var(Var::SmokestackPower), Some(owner), Some(me))?;
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BoostAway` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/BoostAway.cs`
 //
 // Other overrides: GainsBlock, OnPlay, OnUpgrade
@@ -34,7 +34,10 @@ pub struct BoostAway;
 impl Hooks<CardUid> for BoostAway {}
 
 impl CardBehavior for BoostAway {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        let card = combat::create_card(cx.g, CardId::Dazed);
+        CardPileCmd::add_generated_card_to_combat(cx, card, PileType::Discard, true, CardPilePosition::Bottom)?;
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DataDisk` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/DataDisk.cs`
 //
 // Hooks overridden in C#: AfterRoomEntered
@@ -25,10 +25,14 @@ use sts2_core::prelude::*;
 
 pub struct DataDisk;
 
-impl Hooks<RelicRef> for DataDisk {}
-
-impl RelicBehavior for DataDisk {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for DataDisk {
+    fn after_room_entered(&self, cx: &mut Cx, _me: RelicRef, room: &RoomInfo) -> R {
+        if room.is_combat {
+            let amount = cx.relic_var(RelicId::DataDisk, Var::FocusPower);
+            PowerCmd::apply(cx, PowerId::FocusPower, cx.player_creature(), amount, Some(cx.player_creature()), None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for DataDisk {}

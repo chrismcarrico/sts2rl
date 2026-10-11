@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Metronome` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Metronome.cs`
 //
 // Hooks overridden in C#: AfterRoomEntered, AfterOrbChanneled, AfterCombatEnd
@@ -114,10 +114,45 @@ use sts2_core::prelude::*;
 
 pub struct Metronome;
 
-impl Hooks<RelicRef> for Metronome {}
+/// `_orbsChanneled`
+const ORBS_CHANNELED: usize = 0;
+// DROPPED: `_isActivating` / `DoActivateVisuals` / `UpdateDisplay`: drive the relic's flash and status only.
+
+hooks! { impl Hooks<RelicRef> for Metronome {
+    fn after_room_entered(&self, cx: &mut Cx, me: RelicRef, room: &RoomInfo) -> R {
+        if !room.is_combat {
+            return Ok(());
+        }
+        cx.relic_mut(me).unwrap().state[ORBS_CHANNELED] = 0;
+        Ok(())
+    }
+
+    fn after_orb_channeled(&self, cx: &mut Cx, me: RelicRef, _orb: OrbRef) -> R {
+        cx.relic_mut(me).unwrap().state[ORBS_CHANNELED] += 1;
+        if cx.relic(me).unwrap().state[ORBS_CHANNELED] == cx.relic_var(RelicId::Metronome, Var::OrbCount).trunc_i32() {
+            // `CreatureCmd.Damage(ctx, targets, DynamicVars.Damage, Owner.Creature)`: the var's value and props (Unpowered).
+            let targets = cx.hittable_enemies();
+            let damage = cx.relic_var(RelicId::Metronome, Var::Damage);
+            CreatureCmd::damage(cx, &targets, damage, ValueProp::UNPOWERED, Some(cx.player_creature()), None)?;
+        }
+        Ok(())
+    }
+
+    fn after_combat_end(&self, cx: &mut Cx, me: RelicRef, _room: &RoomInfo) -> R {
+        cx.relic_mut(me).unwrap().state[ORBS_CHANNELED] = 0;
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for Metronome {
-    fn ported(&self) -> bool {
-        false
+    fn display_amount(&self, g: &Game, me: RelicRef) -> Option<i32> {
+        // `ShowCounter` (minus the `IsActivating` animation window) and `DisplayAmount`.
+        let count = g.relic_var(RelicId::Metronome, Var::OrbCount).trunc_i32();
+        let channeled = g.relic(me).unwrap().state[ORBS_CHANNELED];
+        if hook::in_progress(g) && channeled < count {
+            Some(channeled.min(count))
+        } else {
+            None
+        }
     }
 }

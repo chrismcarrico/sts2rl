@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `IterationPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/IterationPower.cs`
 //
 // Hooks overridden in C#: AfterCardDrawn
@@ -28,10 +28,25 @@ use sts2_core::prelude::*;
 
 pub struct IterationPower;
 
-impl Hooks<PowerRef> for IterationPower {}
-
-impl PowerBehavior for IterationPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for IterationPower {
+    fn after_card_drawn(&self, cx: &mut Cx, me: PowerRef, card: CardUid, _from_hand_draw: bool) -> R {
+        if cx.player_creature() == me.owner && cx.card(card).ty() == CardType::Status {
+            let g: &Game = cx.g;
+            let num = g
+                .history()
+                .iter()
+                .filter(|e| match &e.kind {
+                    HistoryKind::CardDrawn { card, .. } => e.happened_this_turn(g) && e.actor == Some(me.owner) && g.card(*card).ty() == CardType::Status,
+                    _ => false,
+                })
+                .count();
+            if num <= 1 {
+                let amount = Dec::from_i32(cx.power(me).amount);
+                CardPileCmd::draw(cx, amount, false)?;
+            }
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for IterationPower {}

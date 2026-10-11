@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Coolant` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Coolant.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -31,7 +31,9 @@ pub struct Coolant;
 impl Hooks<CardUid> for Coolant {}
 
 impl CardBehavior for Coolant {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let owner = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::CoolantPower, owner, cx.card(me).var(Var::CoolantPower), Some(owner), Some(me))?;
+        Ok(())
     }
 }

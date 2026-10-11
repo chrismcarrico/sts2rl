@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Sunder` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Sunder.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -40,7 +40,13 @@ pub struct Sunder;
 impl Hooks<CardUid> for Sunder {}
 
 impl CardBehavior for Sunder {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        let attack = DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        if attack.all_results().any(|r| r.was_target_killed) {
+            let energy = Dec::from_i32(cx.card(me).var_int(Var::Energy));
+            PlayerCmd::gain_energy(cx, energy)?;
+        }
+        Ok(())
     }
 }

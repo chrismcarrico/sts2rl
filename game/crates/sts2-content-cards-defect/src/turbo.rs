@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Turbo` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Turbo.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -37,7 +37,11 @@ pub struct Turbo;
 impl Hooks<CardUid> for Turbo {}
 
 impl CardBehavior for Turbo {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let energy = Dec::from_i32(cx.card(me).var_int(Var::Energy));
+        PlayerCmd::gain_energy(cx, energy)?;
+        let card = combat::create_card(cx.g, CardId::Void);
+        CardPileCmd::add_generated_card_to_combat(cx, card, PileType::Discard, true, CardPilePosition::Bottom)?;
+        Ok(())
     }
 }

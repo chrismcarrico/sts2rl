@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Capacitor` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Capacitor.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -30,7 +30,9 @@ pub struct Capacitor;
 impl Hooks<CardUid> for Capacitor {}
 
 impl CardBehavior for Capacitor {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let amount = cx.card(me).var_int(Var::Repeat);
+        OrbCmd::add_slots(cx, amount)?;
+        Ok(())
     }
 }

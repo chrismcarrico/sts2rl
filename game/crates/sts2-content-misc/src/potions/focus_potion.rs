@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FocusPotion` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/FocusPotion.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -25,7 +25,9 @@ pub struct FocusPotion;
 impl Hooks<PotionRef> for FocusPotion {}
 
 impl PotionBehavior for FocusPotion {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
+        let amount = cx.potion_var(PotionId::FocusPotion, Var::FocusPower);
+        PowerCmd::apply(cx, PowerId::FocusPower, cx.player_creature(), amount, Some(cx.player_creature()), None)?;
+        Ok(())
     }
 }

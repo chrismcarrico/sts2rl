@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `RunicCapacitor` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/RunicCapacitor.cs`
 //
 // Hooks overridden in C#: AfterSideTurnStart
@@ -24,10 +24,14 @@ use sts2_core::prelude::*;
 
 pub struct RunicCapacitor;
 
-impl Hooks<RelicRef> for RunicCapacitor {}
-
-impl RelicBehavior for RunicCapacitor {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for RunicCapacitor {
+    fn after_side_turn_start(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&cx.player_creature()) && cx.combat().turn_number <= 1 {
+            let amount = cx.relic_var(RelicId::RunicCapacitor, Var::Repeat).trunc_i32();
+            OrbCmd::add_slots(cx, amount)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for RunicCapacitor {}

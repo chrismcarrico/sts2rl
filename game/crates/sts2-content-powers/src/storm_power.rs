@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `StormPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/StormPower.cs`
 //
 // Hooks overridden in C#: BeforeCardPlayed, AfterCardPlayed
@@ -53,10 +53,37 @@ use sts2_core::prelude::*;
 
 pub struct StormPower;
 
-impl Hooks<PowerRef> for StormPower {}
+// `Data.amountsForPlayedCards` (`Dictionary<CardModel, int>`) lives in `PowerInst::cards`.
 
-impl PowerBehavior for StormPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for StormPower {
+    fn before_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        // cardPlay.Card.Owner != Owner.Player
+        if !cx.creature(me.owner).is_player {
+            return Ok(());
+        }
+        if cx.card(play.card).ty() != CardType::Power {
+            return Ok(());
+        }
+        // `Dictionary.Add` (throws on a duplicate key in C#).
+        let amount = cx.power(me).amount;
+        cx.power_mut(me).cards.push((play.card, amount));
+        Ok(())
     }
-}
+
+    fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        if !cx.creature(me.owner).is_player {
+            return Ok(());
+        }
+        // `Dictionary.Remove(card, out lightning)`
+        let Some(pos) = cx.power(me).cards.iter().position(|(c, _)| *c == play.card) else { return Ok(()) };
+        let (_, lightning) = cx.power_mut(me).cards.remove(pos);
+        if lightning > 0 {
+            for _ in 0..lightning {
+                OrbCmd::channel(cx, OrbId::LightningOrb)?;
+            }
+        }
+        Ok(())
+    }
+}}
+
+impl PowerBehavior for StormPower {}

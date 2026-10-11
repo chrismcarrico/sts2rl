@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Synchronize` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Synchronize.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -39,7 +39,21 @@ pub struct Synchronize;
 impl Hooks<CardUid> for Synchronize {}
 
 impl CardBehavior for Synchronize {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let owner = cx.player_creature();
+        let amount = vars::calculate(cx.g, me, Var::CalculatedFocus, play.target);
+        PowerCmd::apply(cx, PowerId::SynchronizePower, owner, amount, Some(owner), Some(me))?;
+        Ok(())
+    }
+
+    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        // `Orbs.GroupBy(orb => orb.Id).Count()`
+        let mut kinds: Vec<OrbId> = Vec::new();
+        for o in &g.combat().orbs {
+            if !kinds.contains(&o.id) {
+                kinds.push(o.id);
+            }
+        }
+        Dec::from_i32(kinds.len() as i32)
     }
 }

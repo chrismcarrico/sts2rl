@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `WhiteNoise` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/WhiteNoise.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -37,7 +37,13 @@ pub struct WhiteNoise;
 impl Hooks<CardUid> for WhiteNoise {}
 
 impl CardBehavior for WhiteNoise {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, _me: CardUid, _play: &CardPlay) -> R {
+        let pool: Vec<CardId> = CardFactory::character_cards(cx.g).into_iter().filter(|c| c.def().ty == CardType::Power).collect();
+        let card_model = CardFactory::get_distinct_for_combat(cx.g, &pool, 1, Stream::CombatCardGeneration).first().copied();
+        if let Some(c) = card_model {
+            cx.card_mut(c).set_to_free_this_turn();
+            CardPileCmd::add_generated_card_to_combat(cx, c, PileType::Hand, true, CardPilePosition::Bottom)?;
+        }
+        Ok(())
     }
 }

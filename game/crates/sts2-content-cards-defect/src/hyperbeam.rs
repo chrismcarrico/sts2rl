@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Hyperbeam` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Hyperbeam.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -55,7 +55,11 @@ pub struct Hyperbeam;
 impl Hooks<CardUid> for Hyperbeam {}
 
 impl CardBehavior for Hyperbeam {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let owner = cx.player_creature();
+        // DROPPED: `BeforeDamage`: only spawns the beam VFX.
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting_all_opponents(cx.g).execute(cx)?;
+        PowerCmd::apply(cx, PowerId::FocusPower, owner, -cx.card(me).var(Var::FocusPower), Some(owner), Some(me))?;
+        Ok(())
     }
 }

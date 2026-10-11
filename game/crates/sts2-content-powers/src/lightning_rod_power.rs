@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `LightningRodPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/LightningRodPower.cs`
 //
 // Hooks overridden in C#: AfterEnergyReset
@@ -29,10 +29,15 @@ use sts2_core::prelude::*;
 
 pub struct LightningRodPower;
 
-impl Hooks<PowerRef> for LightningRodPower {}
-
-impl PowerBehavior for LightningRodPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for LightningRodPower {
+    fn after_energy_reset(&self, cx: &mut Cx, me: PowerRef) -> R {
+        // player == Owner.Player
+        if cx.creature(me.owner).is_player {
+            OrbCmd::channel(cx, OrbId::LightningOrb)?;
+            PowerCmd::decrement(cx, me)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for LightningRodPower {}
