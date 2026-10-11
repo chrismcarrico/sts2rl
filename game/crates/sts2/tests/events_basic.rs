@@ -29,12 +29,21 @@ fn neow_offers_three_relics_and_grants_the_chosen_one() {
     assert_eq!(sim.g.creatures[0].hp, sim.g.creatures[0].max_hp);
     sim.step(Action::Select { idx: 1 });
     assert!(sim.g.player.relics.iter().any(|r| r.id == relics[1]));
+    // Some relics ask for a choice when picked up; answer with the first option.
+    let settle = |sim: &mut Sim| {
+        while sim.context() != Context::Map {
+            let a = sim.legal_actions()[0];
+            sim.step(a);
+        }
+    };
+    settle(&mut sim);
     assert_eq!(sim.context(), Context::Map);
     // Same seed, same offer.
     let mut again = new_run("NEOW1");
     let (req2, _) = again.pending_choice().unwrap();
     assert_eq!(req2.items.len(), 3);
     again.step(Action::Select { idx: 1 });
+    settle(&mut again);
     assert_eq!(sim.state_hash(), again.state_hash());
 }
 
