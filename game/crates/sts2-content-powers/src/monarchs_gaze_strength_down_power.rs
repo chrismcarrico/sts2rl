@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MonarchsGazeStrengthDownPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/MonarchsGazeStrengthDownPower.cs`
 //
 // Hooks inherited from TemporaryStrengthPower: AfterPowerAmountChanged, AfterSideTurnEnd
@@ -14,12 +14,6 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-pub struct MonarchsGazeStrengthDownPower;
+temporary_power!(MonarchsGazeStrengthDownPower, StrengthPower, false);
 
-impl Hooks<PowerRef> for MonarchsGazeStrengthDownPower {}
-
-impl PowerBehavior for MonarchsGazeStrengthDownPower {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+// INHERITED(AfterPowerAmountChanged), INHERITED(AfterSideTurnEnd): implemented by `temporary_power!`.

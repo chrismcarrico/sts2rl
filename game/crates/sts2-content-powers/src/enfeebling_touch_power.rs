@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `EnfeeblingTouchPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/EnfeeblingTouchPower.cs`
 //
 // Hooks inherited from TemporaryStrengthPower: AfterPowerAmountChanged, AfterSideTurnEnd
@@ -14,12 +14,6 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-pub struct EnfeeblingTouchPower;
+temporary_power!(EnfeeblingTouchPower, StrengthPower, false);
 
-impl Hooks<PowerRef> for EnfeeblingTouchPower {}
-
-impl PowerBehavior for EnfeeblingTouchPower {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+// INHERITED(AfterPowerAmountChanged), INHERITED(AfterSideTurnEnd): implemented by `temporary_power!`.

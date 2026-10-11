@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FocusedStrikePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/FocusedStrikePower.cs`
 //
 // Hooks inherited from TemporaryFocusPower: AfterPowerAmountChanged, AfterSideTurnEnd
@@ -13,12 +13,6 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-pub struct FocusedStrikePower;
+temporary_power!(FocusedStrikePower, FocusPower, true);
 
-impl Hooks<PowerRef> for FocusedStrikePower {}
-
-impl PowerBehavior for FocusedStrikePower {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+// INHERITED(AfterPowerAmountChanged), INHERITED(AfterSideTurnEnd): implemented by `temporary_power!`.

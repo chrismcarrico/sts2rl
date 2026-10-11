@@ -40,6 +40,9 @@ CARD_CRATE = {
     "NecrobinderCardPool": "necrobinder", "RegentCardPool": "regent",
 }
 
+OWNERSHIP = json.load(open(os.path.join(ROOT, "port", "ownership.json")))
+OWNER = {(kind, cls): pkg for pkg, kinds in OWNERSHIP.items() for kind, classes in kinds.items() for cls in classes}
+
 # crate -> list of (subdir, kind, class)
 plan = {}
 
@@ -153,16 +156,20 @@ for crate, items in sorted(plan.items()):
                 created += 1
         if sub:
             lib.append("}")
+    # One helper module per porting package that owns files in this crate.
+    pkgs = sorted({OWNER[(k, c)] for _, k, c in items})
     lib.append("")
-    lib.append("/// Registers this crate's content. Crate-specific extras (stun moves, etc.) go in `extras.rs`.")
+    for pkg in pkgs:
+        hm = "helpers_" + pkg.replace("-", "_")
+        lib.append(f"pub mod {hm};")
+        hp = os.path.join(cdir, "src", hm + ".rs")
+        if not os.path.exists(hp):
+            write_if_changed(hp, f"//! Helpers shared by the `{pkg}` package's classes in this crate (owned by that package).\n\n#[allow(unused_imports)]\nuse sts2_core::prelude::*;\n\n/// Extra registrations (custom stun moves, ...).\npub fn register(_r: &mut Registry) {{}}\n")
+        reg_lines.append(f"    {hm}::register(r);")
+    lib.append("")
+    lib.append("/// Registers this crate's content.")
     lib.append("pub fn register(r: &mut sts2_core::registry::Registry) {")
     lib.extend(reg_lines)
-    lib.append("    extras::register(r);")
     lib.append("}")
-    lib.append("")
-    lib.append("pub mod extras;")
     write_if_changed(os.path.join(cdir, "src", "lib.rs"), "\n".join(lib) + "\n")
-    ex = os.path.join(cdir, "src", "extras.rs")
-    if not os.path.exists(ex):
-        write_if_changed(ex, "//! Hand-written registrations that are not one-per-model (custom stun moves, shared helpers).\n\npub fn register(_r: &mut sts2_core::registry::Registry) {}\n")
 print(f"scaffold: wrote {created} stub(s), kept {kept} ported file(s) in {len(plan)} crate(s)")

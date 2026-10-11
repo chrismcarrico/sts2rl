@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FlexPotionPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/FlexPotionPower.cs`
 //
 // Hooks inherited from TemporaryStrengthPower: AfterPowerAmountChanged, AfterSideTurnEnd
@@ -13,12 +13,6 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-pub struct FlexPotionPower;
+temporary_power!(FlexPotionPower, StrengthPower, true);
 
-impl Hooks<PowerRef> for FlexPotionPower {}
-
-impl PowerBehavior for FlexPotionPower {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+// INHERITED(AfterPowerAmountChanged), INHERITED(AfterSideTurnEnd): implemented by `temporary_power!`.

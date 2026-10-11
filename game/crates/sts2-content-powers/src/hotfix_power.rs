@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `HotfixPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/HotfixPower.cs`
 //
 // Hooks inherited from TemporaryFocusPower: AfterPowerAmountChanged, AfterSideTurnEnd
@@ -13,12 +13,6 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-pub struct HotfixPower;
+temporary_power!(HotfixPower, FocusPower, true);
 
-impl Hooks<PowerRef> for HotfixPower {}
-
-impl PowerBehavior for HotfixPower {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+// INHERITED(AfterPowerAmountChanged), INHERITED(AfterSideTurnEnd): implemented by `temporary_power!`.

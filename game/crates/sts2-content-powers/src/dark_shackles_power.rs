@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DarkShacklesPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/DarkShacklesPower.cs`
 //
 // Hooks inherited from TemporaryStrengthPower: AfterPowerAmountChanged, AfterSideTurnEnd
@@ -14,12 +14,6 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-pub struct DarkShacklesPower;
+temporary_power!(DarkShacklesPower, StrengthPower, false);
 
-impl Hooks<PowerRef> for DarkShacklesPower {}
-
-impl PowerBehavior for DarkShacklesPower {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+// INHERITED(AfterPowerAmountChanged), INHERITED(AfterSideTurnEnd): implemented by `temporary_power!`.

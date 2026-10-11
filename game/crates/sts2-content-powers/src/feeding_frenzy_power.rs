@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FeedingFrenzyPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/FeedingFrenzyPower.cs`
 //
 // Hooks inherited from TemporaryStrengthPower: AfterPowerAmountChanged, AfterSideTurnEnd
@@ -13,12 +13,6 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-pub struct FeedingFrenzyPower;
+temporary_power!(FeedingFrenzyPower, StrengthPower, true);
 
-impl Hooks<PowerRef> for FeedingFrenzyPower {}
-
-impl PowerBehavior for FeedingFrenzyPower {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+// INHERITED(AfterPowerAmountChanged), INHERITED(AfterSideTurnEnd): implemented by `temporary_power!`.

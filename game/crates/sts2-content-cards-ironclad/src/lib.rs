@@ -89,7 +89,9 @@ pub mod uppercut;
 pub mod vicious;
 pub mod whirlwind;
 
-/// Registers this crate's content. Crate-specific extras (stun moves, etc.) go in `extras.rs`.
+pub mod helpers_ironclad;
+
+/// Registers this crate's content.
 pub fn register(r: &mut sts2_core::registry::Registry) {
     r.card(sts2_core::gen::CardId::Aggression, &aggression::Aggression);
     r.card(sts2_core::gen::CardId::Anger, &anger::Anger);
@@ -178,7 +180,5 @@ pub fn register(r: &mut sts2_core::registry::Registry) {
     r.card(sts2_core::gen::CardId::Uppercut, &uppercut::Uppercut);
     r.card(sts2_core::gen::CardId::Vicious, &vicious::Vicious);
     r.card(sts2_core::gen::CardId::Whirlwind, &whirlwind::Whirlwind);
-    extras::register(r);
+    helpers_ironclad::register(r);
 }
-
-pub mod extras;

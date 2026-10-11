@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `HelicalDartPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/HelicalDartPower.cs`
 //
 // Hooks inherited from TemporaryDexterityPower: AfterPowerAmountChanged, AfterSideTurnEnd
@@ -13,12 +13,6 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-pub struct HelicalDartPower;
+temporary_power!(HelicalDartPower, DexterityPower, true);
 
-impl Hooks<PowerRef> for HelicalDartPower {}
-
-impl PowerBehavior for HelicalDartPower {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+// INHERITED(AfterPowerAmountChanged), INHERITED(AfterSideTurnEnd): implemented by `temporary_power!`.

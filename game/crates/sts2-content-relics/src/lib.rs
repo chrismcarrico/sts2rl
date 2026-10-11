@@ -298,7 +298,17 @@ pub mod wongo_customer_appreciation_badge;
 pub mod wongos_mystery_ticket;
 pub mod yummy_cookie;
 
-/// Registers this crate's content. Crate-specific extras (stun moves, etc.) go in `extras.rs`.
+pub mod helpers_defect;
+pub mod helpers_ironclad;
+pub mod helpers_necrobinder;
+pub mod helpers_regent;
+pub mod helpers_relics_combat;
+pub mod helpers_relics_event_a;
+pub mod helpers_relics_event_b;
+pub mod helpers_relics_run;
+pub mod helpers_silent;
+
+/// Registers this crate's content.
 pub fn register(r: &mut sts2_core::registry::Registry) {
     r.relic(sts2_core::gen::RelicId::Akabeko, &akabeko::Akabeko);
     r.relic(sts2_core::gen::RelicId::AlchemicalCoffer, &alchemical_coffer::AlchemicalCoffer);
@@ -596,7 +606,13 @@ pub fn register(r: &mut sts2_core::registry::Registry) {
     r.relic(sts2_core::gen::RelicId::WongoCustomerAppreciationBadge, &wongo_customer_appreciation_badge::WongoCustomerAppreciationBadge);
     r.relic(sts2_core::gen::RelicId::WongosMysteryTicket, &wongos_mystery_ticket::WongosMysteryTicket);
     r.relic(sts2_core::gen::RelicId::YummyCookie, &yummy_cookie::YummyCookie);
-    extras::register(r);
+    helpers_defect::register(r);
+    helpers_ironclad::register(r);
+    helpers_necrobinder::register(r);
+    helpers_regent::register(r);
+    helpers_relics_combat::register(r);
+    helpers_relics_event_a::register(r);
+    helpers_relics_event_b::register(r);
+    helpers_relics_run::register(r);
+    helpers_silent::register(r);
 }
-
-pub mod extras;

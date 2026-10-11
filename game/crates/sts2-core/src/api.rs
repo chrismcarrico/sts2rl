@@ -420,6 +420,19 @@ impl Sim {
         }
     }
 
+    /// Runs engine commands directly against the game (test and sandbox setup). The closure
+    /// must not raise a player choice.
+    pub fn with_cx<T>(&mut self, f: impl FnOnce(&mut Cx) -> R<T>) -> T {
+        self.legal_valid = false;
+        let mut x = Exec { log_enabled: self.log_enabled, ..Default::default() };
+        let r = f(&mut Cx::new(&mut self.g, &mut x));
+        self.log.append(&mut x.log);
+        match r {
+            Ok(v) => v,
+            Err(Interrupt::Suspend) => panic!("with_cx: the closure raised a player choice"),
+        }
+    }
+
     /// Discards the finished combat (sandbox): frees its cards and creatures.
     pub fn end_combat(&mut self) {
         self.legal_valid = false;

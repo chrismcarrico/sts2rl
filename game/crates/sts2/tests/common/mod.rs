@@ -72,3 +72,37 @@ pub fn random_playout(sim: &mut Sim, rng_seed: u32, max_steps: usize) -> usize {
     }
     steps
 }
+
+/// Applies `amount` of a power to `target` through the normal command (hooks included).
+pub fn apply_power(sim: &mut Sim, target: CreatureId, power: PowerId, amount: i32) {
+    use sts2::core::prelude::*;
+    sim.with_cx(|cx| PowerCmd::apply(cx, power, target, Dec::from_i32(amount), None, None).map(|_| ()));
+}
+
+pub fn power(sim: &Sim, c: CreatureId, id: PowerId) -> i32 {
+    sim.g.power_amount(c, id)
+}
+
+/// A sandbox game at a given ascension.
+pub fn game_asc(seed: &str, character: CharacterId, deck: &[(CardId, u8)], relics: &[RelicId], ascension: u8) -> Sim {
+    sts2::init();
+    let mut spec = SandboxSpec::new(seed, character);
+    spec.deck = Some(deck.to_vec());
+    spec.relics = Some(relics.to_vec());
+    spec.ascension = ascension;
+    Sim::sandbox(&spec)
+}
+
+/// Ends the turn `n` times.
+pub fn end_turns(sim: &mut Sim, n: usize) {
+    for _ in 0..n {
+        sim.step(Action::EndTurn);
+    }
+}
+
+/// The id of the move a monster intends to perform next.
+pub fn next_move(sim: &Sim, c: CreatureId) -> &'static str {
+    let m = sim.g.monster(c);
+    let graph = sts2::core::monster::graph_of(&sim.g, c);
+    graph.id(m.next_move.expect("a rolled move"))
+}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `AnticipatePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/AnticipatePower.cs`
 //
 // Hooks inherited from TemporaryDexterityPower: AfterPowerAmountChanged, AfterSideTurnEnd
@@ -13,12 +13,6 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-pub struct AnticipatePower;
+temporary_power!(AnticipatePower, DexterityPower, true);
 
-impl Hooks<PowerRef> for AnticipatePower {}
-
-impl PowerBehavior for AnticipatePower {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+// INHERITED(AfterPowerAmountChanged), INHERITED(AfterSideTurnEnd): implemented by `temporary_power!`.

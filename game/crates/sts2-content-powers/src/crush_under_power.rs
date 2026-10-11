@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CrushUnderPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/CrushUnderPower.cs`
 //
 // Hooks inherited from TemporaryStrengthPower: AfterPowerAmountChanged, AfterSideTurnEnd
@@ -14,12 +14,6 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-pub struct CrushUnderPower;
+temporary_power!(CrushUnderPower, StrengthPower, false);
 
-impl Hooks<PowerRef> for CrushUnderPower {}
-
-impl PowerBehavior for CrushUnderPower {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+// INHERITED(AfterPowerAmountChanged), INHERITED(AfterSideTurnEnd): implemented by `temporary_power!`.

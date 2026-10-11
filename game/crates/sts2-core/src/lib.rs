@@ -41,6 +41,7 @@ pub mod prelude {
     pub use crate::exec::{Cx, R};
     pub use crate::gen::*;
     pub use crate::graph;
+    pub use crate::temporary_power;
     pub use crate::hooks;
     pub use crate::hooks::{AutoPlayType, Hooks, RoomInfo};
     pub use crate::monster::{self, Amt, GraphBuilder, Intent, MoveFn, MoveGraph, Weight};

@@ -107,7 +107,14 @@ pub mod potions {
     pub mod weak_potion;
 }
 
-/// Registers this crate's content. Crate-specific extras (stun moves, etc.) go in `extras.rs`.
+pub mod helpers_defect;
+pub mod helpers_ironclad;
+pub mod helpers_misc;
+pub mod helpers_necrobinder;
+pub mod helpers_regent;
+pub mod helpers_silent;
+
+/// Registers this crate's content.
 pub fn register(r: &mut sts2_core::registry::Registry) {
     r.affliction(sts2_core::gen::AfflictionId::Bound, &afflictions::bound::Bound);
     r.affliction(sts2_core::gen::AfflictionId::Entangled, &afflictions::entangled::Entangled);
@@ -206,7 +213,10 @@ pub fn register(r: &mut sts2_core::registry::Registry) {
     r.potion(sts2_core::gen::PotionId::TouchOfInsanity, &potions::touch_of_insanity::TouchOfInsanity);
     r.potion(sts2_core::gen::PotionId::VulnerablePotion, &potions::vulnerable_potion::VulnerablePotion);
     r.potion(sts2_core::gen::PotionId::WeakPotion, &potions::weak_potion::WeakPotion);
-    extras::register(r);
+    helpers_defect::register(r);
+    helpers_ironclad::register(r);
+    helpers_misc::register(r);
+    helpers_necrobinder::register(r);
+    helpers_regent::register(r);
+    helpers_silent::register(r);
 }
-
-pub mod extras;

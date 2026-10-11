@@ -140,7 +140,9 @@ pub mod wither;
 pub mod wound;
 pub mod writhe;
 
-/// Registers this crate's content. Crate-specific extras (stun moves, etc.) go in `extras.rs`.
+pub mod helpers_cards_shared;
+
+/// Registers this crate's content.
 pub fn register(r: &mut sts2_core::registry::Registry) {
     r.card(sts2_core::gen::CardId::Alchemize, &alchemize::Alchemize);
     r.card(sts2_core::gen::CardId::Anointed, &anointed::Anointed);
@@ -280,7 +282,5 @@ pub fn register(r: &mut sts2_core::registry::Registry) {
     r.card(sts2_core::gen::CardId::Wither, &wither::Wither);
     r.card(sts2_core::gen::CardId::Wound, &wound::Wound);
     r.card(sts2_core::gen::CardId::Writhe, &writhe::Writhe);
-    extras::register(r);
+    helpers_cards_shared::register(r);
 }
-
-pub mod extras;

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SynchronizePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/SynchronizePower.cs`
 //
 // Hooks inherited from TemporaryFocusPower: AfterPowerAmountChanged, AfterSideTurnEnd
@@ -13,12 +13,6 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-pub struct SynchronizePower;
+temporary_power!(SynchronizePower, FocusPower, true);
 
-impl Hooks<PowerRef> for SynchronizePower {}
-
-impl PowerBehavior for SynchronizePower {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+// INHERITED(AfterPowerAmountChanged), INHERITED(AfterSideTurnEnd): implemented by `temporary_power!`.

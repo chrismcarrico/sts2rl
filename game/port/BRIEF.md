@@ -1,0 +1,305 @@
+# Porting brief
+
+You are porting Slay the Spire 2 (v0.107.1) content classes from decompiled C# to Rust. The
+engine (`crates/sts2-core`) already exists and mirrors the C# API closely. Your job is to fill
+in the stub files of **one package** so that each class behaves exactly as the C# does.
+
+The goal is **seed-exact fidelity**: same RNG calls in the same order, same hook order, same
+arithmetic. A port that is "equivalent in spirit" but draws one random number differently is wrong.
+
+## Your files
+
+- Run `cargo xtask status <pkg>` to list your package's files and their status.
+- You may edit only:
+  - your package's content files (listed by the command above),
+  - `crates/*/src/helpers_<pkg>.rs` (helpers shared by your classes; one per crate you own files in),
+  - `crates/sts2/tests/pkg_<pkg>.rs` (your tests),
+  - `port/notes/<pkg>.md` and `port/core_requests/<pkg>.md`.
+- Never edit `sts2-core`, generated files (`gen/`, any `lib.rs`), `Cargo.toml`, tools, or another package's files.
+  If the engine lacks something you need, see "When the engine is missing something".
+
+Each stub has the C# source in comments at the top, then a Rust skeleton. Replace the skeleton,
+keep the C# header, and change line 1 to `// PORT-STATUS: done`.
+
+## What a ported file looks like
+
+```rust
+// PORT-STATUS: done
+//! `Bash` (card). C# source: ...
+// ...C# stays here...
+#[allow(unused_imports)]
+use sts2_core::prelude::*;
+
+pub struct Bash;
+
+impl Hooks<CardUid> for Bash {}          // no hook overrides
+
+impl CardBehavior for Bash {
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        PowerCmd::apply(cx, PowerId::VulnerablePower, target, cx.card(me).var(Var::VulnerablePower), Some(cx.player_creature()), Some(me))?;
+        Ok(())
+    }
+}
+```
+
+A class with hook overrides uses the `hooks!` macro (it records which hooks are implemented;
+a hook written outside `hooks!` is never called):
+
+```rust
+hooks! { impl Hooks<PowerRef> for StrengthPower {
+    fn modify_damage_additive(&self, g: &Game, me: PowerRef, _target: Option<CreatureId>, _amount: Dec,
+                              props: ValueProp, dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> Dec {
+        if Some(me.owner) != dealer { return Dec::ZERO; }
+        if !props.is_powered_attack() { return Dec::ZERO; }
+        Dec::from_i32(g.power(me).amount)
+    }
+}}
+impl PowerBehavior for StrengthPower {}
+```
+
+Read these finished files before starting; they cover most patterns:
+
+| Pattern | File |
+|---|---|
+| Attack + apply power | `sts2-content-cards-ironclad/src/bash.rs` |
+| Block, draw | `shrug_it_off.rs`, `pommel_strike.rs` |
+| Player choice (hand / pile / upgrade) | `true_grit.rs`, `headbutt.rs`, `armaments.rs`, `burning_pact.rs` |
+| X-cost, hit count, all enemies | `whirlwind.rs` |
+| Clone a card, generated card | `anger.rs` |
+| Auto-play | `havoc.rs` |
+| Power: damage/block modifiers, turn-end tick | `sts2-content-powers/src/{strength,vulnerable,weak,frail,dexterity}_power.rs` |
+| Power: `Should*` hook, remove itself | `no_draw_power.rs` |
+| Relic: hook with a choice | `sts2-content-relics/src/gambling_chip.rs`, `burning_blood.rs` |
+| Monster: move graph, ascension values, instance fields | `sts2-content-monsters/src/monsters/nibbit.rs` |
+| Encounter | `encounters/nibbits_weak.rs`, `nibbits_normal.rs` |
+| Tests | `crates/sts2/tests/choices.rs`, `tests/common/mod.rs` |
+
+The hook signatures are in `crates/sts2-core/src/hooks.rs` (`define_hooks!`), behaviour traits in
+`registry.rs`, commands in `cmd/*.rs`, card helpers in `card.rs`, queries in `query.rs`.
+**Read those files**; they are the API reference. Each Rust function names the C# member it ports.
+
+## Translation rules
+
+### Mechanical mapping
+
+| C# | Rust |
+|---|---|
+| `await X(...)` | `x(...)?` (effects return `R`; end with `Ok(())`) |
+| `PlayerChoiceContext choiceContext` parameter/argument | dropped |
+| `new ThrowingPlayerChoiceContext()` / `BlockingPlayerChoiceContext` | dropped |
+| `Owner.Creature` (card/relic/potion owner) | `cx.player_creature()` |
+| `Owner` (a power's owner creature) | `me.owner` |
+| `Creature` (in a monster) | `me` |
+| `player == Owner` / `card.Owner == Owner` (player identity checks) | always true in single player: drop the check, **keep** any creature comparison |
+| `DynamicVars.Damage.BaseValue` | `cx.card(me).var(Var::Damage)` (a `Dec`) |
+| `DynamicVars.Cards.IntValue` | `cx.card(me).var_int(Var::Cards)` |
+| `DynamicVars["Name"].BaseValue` | `.var(Var::Name)` |
+| `DynamicVars.X.BaseValue += n` (card) | `cx.card_mut(me).add_var(Var::X, n)` |
+| relic / power / potion vars | `cx.relic_var(RelicId::X, Var::Y)`, `cx.power_var(PowerId::X, Var::Y)`, `cx.potion_var(PotionId::X, Var::Y)` |
+| `Amount` (power) | `cx.power(me).amount` |
+| `IsUpgraded` | `cx.card(me).is_upgraded()` |
+| `ModelDb.Card<T>()` / `Power<T>` / ... | `CardId::T`, `PowerId::TPower`, ... (enum variants are the C# class names) |
+| `PowerCmd.Apply<T>(ctx, target, amount, applier, card)` | `PowerCmd::apply(cx, PowerId::T, target, amount, applier, card)?` |
+| `PowerCmd.Apply<T>(ctx, targets, ...)` (IEnumerable) | `PowerCmd::apply_all(cx, PowerId::T, &targets, ...)?` |
+| `creature.HasPower<T>()` / `GetPower<T>()` / `GetPowerAmount<T>()` | `cx.has_power(c, id)` / `cx.get_power(c, id)` / `cx.power_amount(c, id)` |
+| `DamageCmd.Attack(x).FromCard(this).Targeting(t).Execute(ctx)` | `DamageCmd::attack(x).from_card(me).targeting(cx.g, t).execute(cx)?` |
+| `.TargetingAllOpponents(CombatState)` | `.targeting_all_opponents(cx.g)` |
+| `.TargetingRandomOpponents(CombatState[, false])` | `.targeting_random_opponents(true /*allowDuplicates*/)` |
+| `.FromMonster(this)` | `.from_monster(me)` (targets all opponents, as in C#) |
+| `.FromOsty(osty, this)` | `.from_osty(osty, me)` |
+| `DamageCmd.Attack(DynamicVars.CalculatedDamage)` | `DamageCmd::attack_calculated(me, Var::CalculatedDamage)` + `calc_multiplier` (below) |
+| `attackCommand.Results` | the `AttackCommand` returned by `execute` (`.results`, `.all_results()`) |
+| `CreatureCmd.Damage(ctx, target, amount, props, dealer, card)` | `CreatureCmd::damage_one(cx, target, amount, props, dealer, card)?` (`damage` for a list) |
+| `CreatureCmd.GainBlock(Owner.Creature, DynamicVars.Block, cardPlay)` | `CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?` |
+| `CreatureCmd.GainBlock(c, amount, props, cardPlay)` | `CreatureCmd::gain_block(cx, c, amount, props, play)?` |
+| `CardPileCmd.Draw(ctx, n, Owner)` | `CardPileCmd::draw(cx, n, false)?` |
+| `CardPileCmd.Add(card, PileType.X[, position])` | `CardPileCmd::add_to(cx, card, PileType::X)?` / `CardPileCmd::add(cx, card, pile, position, None)?` |
+| `CombatState.CreateCard<T>(Owner)` | `combat::create_card(cx.g, CardId::T)` |
+| `CardPileCmd.AddGeneratedCardToCombat(card, pile, Owner[, pos])` | `CardPileCmd::add_generated_card_to_combat(cx, card, pile, true, CardPilePosition::Bottom)?` (`true` = creator is the player; pass `false` when C# passes `null`) |
+| `CardPileCmd.AddToCombatAndPreview<T>(targets, pile, n, creator)` | `CardPileCmd::add_to_combat_and_preview(cx, CardId::T, pile, n, by_player, CardPilePosition::Bottom)?` |
+| `PileType.Hand.GetPile(Owner).Cards` | `cx.combat().hand.clone()` (also `.draw`, `.discard`, `.exhaust`, `.play`; index 0 is the top) |
+| `card.Keywords.Contains(CardKeyword.X)` | `card::has_keyword(cx.g, c, Keywords::X)` |
+| `card.EnergyCost.AddThisTurn(n)` etc. | `cx.card_mut(c).cost.add_this_turn(n)` (see `card.rs` `impl EnergyCost`) |
+| `card.SetToFreeThisTurn()` | `cx.card_mut(c).set_to_free_this_turn()` |
+| `ResolveEnergyXValue()` | `card::resolve_energy_x_value(cx.g, me)` |
+| `CreateClone()` / `CreateDupe()` | `card::create_clone(cx.g, me)` / `card::create_dupe(cx.g, me)` |
+| `Owner.RunState.Rng.CombatTargets.NextItem(list)` | `cx.rng(Stream::CombatTargets).next_item(&list)` (collect `list` into a `Vec` first) |
+| `CombatState.HittableEnemies` | `cx.hittable_enemies()` |
+| `CombatState.GetOpponentsOf(c)` / `GetTeammatesOf(c)` / `Enemies` | `cx.opponents_of(c)` / `cx.teammates_of(c)` / `cx.enemies()` |
+| `c.IsAlive` / `IsDead` / `CurrentHp` / `MaxHp` / `Block` | `cx.is_alive(c)` / `cx.is_dead(c)` / `cx.creature(c).hp` / `.max_hp` / `.block` |
+| `AscensionHelper.GetValueIfAscension(level, a, b)` | `const X: AscValue = AscValue::new(Ascension::Level, a, b);` then `cx.asc(X)` |
+| `CombatManager.Instance.IsInProgress` / `IsEnding` / `IsOverOrEnding` | `hook::in_progress(cx.g)` / `hook::is_ending(cx.g)` / `hook::is_over_or_ending(cx.g)` |
+| `CombatManager.Instance.History.CardPlaysFinished` | `cx.card_plays_finished()` yields `(entry, play)`; `entry.happened_this_turn(cx.g)` |
+| `History.Entries.OfType<XEntry>()` | iterate `cx.history()` and match `HistoryKind::X { .. }` |
+| `decimal` literal `1.5m` | `dec!(1.5)`; `Dec::from_i32(n)`, `Dec::ZERO`, `Dec::ONE` |
+| `(int)someDecimal` | `d.trunc_i32()` (the only decimal-to-int conversion; never round) |
+| `CardSelectCmd.FromHand(ctx, Owner, prefs, filter, this)` | `CardSelectCmd::from_hand(cx, prefs, filter, ModelRef::Card(me))?` |
+| `new CardSelectorPrefs(CardSelectorPrefs.ExhaustSelectionPrompt, 1)` | `Prefs::exhaust(1)` (`discard`, `upgrade`, `transform`, `remove`, `enchant`; `Prefs::source(n)` for the class's own `SelectionScreenPrompt`; `Prefs::range(Prompt::X, min, max)`) |
+
+Modify/Should hooks (`modify_*`, `try_modify_*`, `should_*`) receive `g: &Game` instead of
+`cx: &mut Cx` and must not mutate. In C# these are the non-async overrides.
+`TryModifyX(..., out v)` hooks return `Option<v>`: `Some(new)` where C# returns true.
+
+### Strip presentation, keep logic
+
+Delete: `CreatureCmd.TriggerAnim`, `Cmd.Wait`, `Cmd.CustomScaledWait`, `VfxCmd`, `SfxCmd`,
+`TalkCmd`, `ThinkCmd`, anything on `N*` nodes (`NCombatRoom`, `NPowerUpVfx`, ...), `Flash()`,
+`Status = RelicStatus...`, `InvokeDisplayAmountChanged`, `DisplayAmount`, `ShowCounter`, hover tips,
+asset paths, animators, `.WithHitFx/.WithAttackerAnim/.WithAttackerFx/.OnlyPlayAnimOnce`,
+`TaskHelper.RunSafely(<visuals>)`, achievements, `CardCmd.Preview*`, anything using `Rng.Chaotic`,
+`ShouldGlowGold/Red`, `OnEnqueuePlayVfx`.
+
+Keep any field that gameplay code reads, even if it also drives a counter display. When unsure
+whether something is presentation, keep it and say so in your notes.
+
+`TestMode.IsOn/IsOff` branches: use the **non-test** (`TestMode.IsOff`) behaviour unless
+`port/testmode_decisions.md` lists the class. If the two branches differ in gameplay and the class
+is not listed, leave `// BLOCKED(core): TestMode decision needed` and note it.
+
+### Keep literally
+
+- Statement order, early returns, and every guard (`IsDead`, `IsAlive`, `IsOverOrEnding`, null checks).
+- `.ToList()` copies taken before mutation: iterate over a snapshot `Vec`, not the live pile.
+- Apparent bugs and odd edge cases. Do not "fix" the game.
+- Lazy LINQ: if an un-materialised `IEnumerable` is evaluated after a mutation in C#, evaluate it at
+  that later point in Rust too. Mark such spots `// LAZY:`.
+
+### RNG
+
+- Same stream, same method, same arguments, same number of calls, in the same order - including
+  draws whose result is unused and draws inside conditions.
+- `NextItem(emptyList)` draws nothing and returns null; `NextItem` on a one-element list still draws.
+  `rng.next_item(&v)` reproduces both.
+- Never replace `list.UnstableShuffle(rng).Take(n)` with n picks, or vice versa. Use
+  `cx.rng(stream).shuffle(&mut v)` for `UnstableShuffle`/`Rng.Shuffle`; `CardPileCmd::stable_shuffle_cards` for `StableShuffle` of cards.
+- Streams: `Stream::{Shuffle, CombatCardGeneration, CombatPotionGeneration, CombatCardSelection, CombatEnergyCosts, CombatTargets, MonsterAi, Niche, CombatOrbs}`
+  (`Rng.CombatOrbGeneration` is `Stream::CombatOrbs`); player streams `cx.player_rng(PStream::{Rewards, Shops, Transformations})`.
+- Random card generation: `CardFactory::get_distinct_for_combat(cx.g, &cards, n, stream)` and
+  `get_for_combat`; `Owner.Character.CardPool.GetUnlockedCards(...)` is `CardFactory::character_cards(cx.g)`.
+  Keep `.Where(...)` filters applied to the pool in the same order.
+
+### Numbers
+
+- `decimal` -> `Dec`. Truncate with `.trunc_i32()` only where the C# casts to `int`.
+- `float` -> `f32`, `double` -> `f64`, never the other way round. `int` -> `i32`.
+- Collections: use `Vec`. Do not iterate a `HashMap`/`HashSet` (the gate rejects them).
+
+### Per-instance state
+
+Instances are plain data with a few scratch slots. Name each slot with a constant at the top of
+the file, mirroring the C# field:
+
+```rust
+/// `_attacksPlayedThisTurn`
+const ATTACKS: usize = 0;
+cx.relic_mut(me).unwrap().state[ATTACKS] += 1;
+```
+
+| Kind | Slots |
+|---|---|
+| Card | `cx.card_mut(me).state: [i32; 4]` (copied when the card is cloned, like C# fields) |
+| Power | `cx.power_mut(me).data: [i32; 4]`, plus `.card: Option<CardUid>` for a remembered card |
+| Relic | `cx.relic_mut(me).unwrap().state: [i32; 6]` (persists across combats, like `[SavedProperty]`) |
+| Monster | `cx.monster_mut(me).state: [i32; 8]`; slots 0 and 1 are also what `Spawn::with(i, v)` sets from an encounter |
+| Enchantment | `cx.card_mut(c).enchant.as_mut().unwrap().state: [i32; 2]` |
+
+Booleans are 0/1. A creature handle fits in a slot as `c.0 as i32`. If a class needs more or
+richer state than this, file a core request.
+
+For a card whose combat copy writes through to its deck copy (`DeckVersion`), use
+`cx.card(me).deck_version` (an `Option<CardUid>`).
+
+### Cards
+
+- Cost, type, rarity, target, keywords, tags, vars and **`OnUpgrade` are table-driven**. Do not port
+  `OnUpgrade`, `CanonicalVars`, `CanonicalKeywords`, the constructor, or `GainsBlock`. If a card's
+  `OnUpgrade` does something other than change vars/cost/keywords, implement `on_upgrade`.
+- `CalculatedVar` / `CalculatedDamageVar` / `CalculatedBlockVar`: implement
+  `fn calc_multiplier(&self, g, me, key, target) -> Dec` with the body of the `WithMultiplier` lambda;
+  read the result with `vars::calculate(cx.g, me, Var::CalculatedHits, target)`.
+- Dynamic `TargetType`, `IsPlayable`, `HasTurnEndInHandEffect`, `OnTurnEndInHand`, `AfterCreated`,
+  `AfterDowngraded`: there is a `CardBehavior` method for each.
+- Multiplayer-only cards (the header's `MultiplayerConstraint`): mark done with an empty impl and a
+  one-line comment; they cannot appear in single player.
+
+### Powers
+
+- `Type`, `StackType`, `InstanceType`, `AllowNegative` are table-driven.
+- `BeforeApplied`, `AfterApplied`, `AfterRemoved`, `ShouldPowerBeRemovedAfterOwnerDeath`,
+  `ShouldOwnerDeathTriggerFatal` are `PowerBehavior` methods (not hooks).
+- `InitInternalData()` fields go in `data` slots.
+- Subclasses of `TemporaryStrengthPower` / `TemporaryDexterityPower` / `TemporaryFocusPower` are
+  already ported (`temporary_power!`). `ITemporaryPower.IgnoreNextInstance()` is
+  `shared::temporary::ignore_next_instance(cx.g, power_ref)`.
+- When a C# class calls a *method defined on another content class* (e.g. `VulnerablePower`
+  calling `PaperPhrog.ModifyVulnerableMultiplier`), that method must live in `sts2_core::shared`,
+  because content crates do not depend on each other. Check `crates/sts2-core/src/shared/` first;
+  if it is not there, file a core request. Reading another class's *data* (power amount, relic
+  presence, card id) is fine and needs no request.
+
+### Monsters
+
+- HP is table-driven. Port move damage numbers as `AscValue` constants.
+- `GenerateMoveStateMachine()` becomes `fn graph(...)` using `graph!(|b| { ... })`; keep the same
+  states, ids, follow-ups, branch weights and repeat rules. See `monster.rs` `GraphBuilder`.
+  If the C# builds different graphs depending on instance fields, return different `graph!`s (see Nibbit).
+- Intents: `Intent::SingleAttack(X.into())`, `MultiAttack(dmg.into(), hits.into())`, `Buff`, `Debuff`, `Defend`, ...
+- Move bodies are `fn name(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R`.
+- Summons: `CreatureCmd::add(cx, MonsterId::X, Some("slot"))?`. Drop `CombatState.IsLiveCombat()` checks (always true).
+- `SetMoveImmediate(state)`: `monster::set_move_immediate_by_id(cx.g, me, "STATE_ID", false)`.
+- Custom stun moves (`CreatureCmd.Stun(c, SomeMove, next)`): register the move in your
+  `helpers_<pkg>.rs` `register()` with `r.stun_move("Class.MoveName", f)` and call
+  `monster::stun_internal_with(cx.g, c, Some("Class.MoveName"), next)`.
+
+### Encounters
+
+`generate_monsters` returns `Vec<Spawn>` in the same order as C#. Use the `rng` argument where C#
+uses the encounter's `Rng`. Fields the encounter sets on a monster go through `Spawn::with(slot, value)`
+using constants exported by the monster's file.
+
+## When the engine is missing something
+
+Do not work around it and do not edit `sts2-core`. Instead:
+
+1. Add an entry to `port/core_requests/<pkg>.md`: what C# member you need, which classes need it,
+   and the signature you would like.
+2. In the class, port everything else, put `// BLOCKED(core): <short request id>` at the missing
+   spot, and set line 1 to `// PORT-STATUS: blocked`.
+3. Carry on with the other classes.
+
+## Tests
+
+Put tests in `crates/sts2/tests/pkg_<pkg>.rs` (start with `mod common; use common::*; use sts2::*;`).
+
+- Every class: at least one behaviour test asserting **numbers taken from the C#** (and the
+  upgraded numbers for cards).
+- Classes with a player choice, RNG, per-instance state or several hooks: one test per branch/hook.
+- Monsters: assert the move sequence over at least 6 turns, at ascension 0 and at ascension 10
+  (`spec.ascension`), including damage dealt.
+- Use `game(seed, character, &deck, &relics)` + `fight(&mut sim, &[MonsterId::BigDummy])` for a
+  controlled setup; a deck of 5 cards is drawn entirely on turn 1. `MonsterId::BigDummy` has 9999 HP
+  and does nothing; `SingleAttackMoveMonster` hits for 1 each turn; `TenHpMonster`/`OneHpMonster` die easily.
+- To set up state directly use `sim.with_cx(|cx| ...)` (runs engine commands with hooks) or mutate
+  `sim.g`; see `tests/common/mod.rs` (`apply_power`, `next_move`, `end_turns`, `game_asc`, ...) and
+  add your own helpers inside your test file (not in `common/`).
+- Tests must be deterministic (fixed seeds).
+
+Build and test only what you need, with limited parallelism (this machine has no swap):
+
+```
+export CARGO_BUILD_JOBS=3
+cargo test -p sts2 --test pkg_<pkg> -- --test-threads=3
+cargo xtask gate <pkg> --no-build      # fast lint pass
+cargo xtask gate <pkg>                 # full gate (must pass before you finish)
+```
+
+## Finishing
+
+- `cargo xtask gate <pkg>` passes (blocked files are allowed if they carry the marker and a core request).
+- `port/notes/<pkg>.md` lists: anything you deliberately dropped and why (`// DROPPED(HookName): reason`
+  in the file for dropped hooks), every place you were unsure, and anything in the C# that looked like a bug.
+- Commit your work on your branch (`git add -A && git commit`). Do not push, merge, or rebase.
+- Report: counts of done/blocked, the core requests you filed, and your uncertainties. Do not
+  describe a class as done unless its tests pass.

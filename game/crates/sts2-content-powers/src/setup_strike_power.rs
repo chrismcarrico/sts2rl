@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SetupStrikePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/SetupStrikePower.cs`
 //
 // Hooks inherited from TemporaryStrengthPower: AfterPowerAmountChanged, AfterSideTurnEnd
@@ -13,12 +13,6 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-pub struct SetupStrikePower;
+temporary_power!(SetupStrikePower, StrengthPower, true);
 
-impl Hooks<PowerRef> for SetupStrikePower {}
-
-impl PowerBehavior for SetupStrikePower {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+// INHERITED(AfterPowerAmountChanged), INHERITED(AfterSideTurnEnd): implemented by `temporary_power!`.

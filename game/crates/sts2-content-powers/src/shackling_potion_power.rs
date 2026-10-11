@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ShacklingPotionPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/ShacklingPotionPower.cs`
 //
 // Hooks inherited from TemporaryStrengthPower: AfterPowerAmountChanged, AfterSideTurnEnd
@@ -14,12 +14,6 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-pub struct ShacklingPotionPower;
+temporary_power!(ShacklingPotionPower, StrengthPower, false);
 
-impl Hooks<PowerRef> for ShacklingPotionPower {}
-
-impl PowerBehavior for ShacklingPotionPower {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+// INHERITED(AfterPowerAmountChanged), INHERITED(AfterSideTurnEnd): implemented by `temporary_power!`.

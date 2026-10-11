@@ -212,7 +212,14 @@ pub mod monsters {
     pub mod zapbot;
 }
 
-/// Registers this crate's content. Crate-specific extras (stun moves, etc.) go in `extras.rs`.
+pub mod helpers_monsters_glory;
+pub mod helpers_monsters_hive;
+pub mod helpers_monsters_misc;
+pub mod helpers_monsters_overgrowth;
+pub mod helpers_monsters_underdocks;
+pub mod helpers_necrobinder;
+
+/// Registers this crate's content.
 pub fn register(r: &mut sts2_core::registry::Registry) {
     r.encounter(sts2_core::gen::EncounterId::AeonglassBoss, &encounters::aeonglass_boss::AeonglassBoss);
     r.encounter(sts2_core::gen::EncounterId::AxebotsNormal, &encounters::axebots_normal::AxebotsNormal);
@@ -420,7 +427,10 @@ pub fn register(r: &mut sts2_core::registry::Registry) {
     r.monster(sts2_core::gen::MonsterId::WaterfallGiant, &monsters::waterfall_giant::WaterfallGiant);
     r.monster(sts2_core::gen::MonsterId::Wriggler, &monsters::wriggler::Wriggler);
     r.monster(sts2_core::gen::MonsterId::Zapbot, &monsters::zapbot::Zapbot);
-    extras::register(r);
+    helpers_monsters_glory::register(r);
+    helpers_monsters_hive::register(r);
+    helpers_monsters_misc::register(r);
+    helpers_monsters_overgrowth::register(r);
+    helpers_monsters_underdocks::register(r);
+    helpers_necrobinder::register(r);
 }
-
-pub mod extras;

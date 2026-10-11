@@ -90,7 +90,9 @@ pub mod unleash;
 pub mod veilpiercer;
 pub mod wisp;
 
-/// Registers this crate's content. Crate-specific extras (stun moves, etc.) go in `extras.rs`.
+pub mod helpers_necrobinder;
+
+/// Registers this crate's content.
 pub fn register(r: &mut sts2_core::registry::Registry) {
     r.card(sts2_core::gen::CardId::Afterlife, &afterlife::Afterlife);
     r.card(sts2_core::gen::CardId::BansheesCry, &banshees_cry::BansheesCry);
@@ -180,7 +182,5 @@ pub fn register(r: &mut sts2_core::registry::Registry) {
     r.card(sts2_core::gen::CardId::Unleash, &unleash::Unleash);
     r.card(sts2_core::gen::CardId::Veilpiercer, &veilpiercer::Veilpiercer);
     r.card(sts2_core::gen::CardId::Wisp, &wisp::Wisp);
-    extras::register(r);
+    helpers_necrobinder::register(r);
 }
-
-pub mod extras;

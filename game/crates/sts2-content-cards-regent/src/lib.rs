@@ -90,7 +90,9 @@ pub mod venerate;
 pub mod void_form;
 pub mod wrought_in_war;
 
-/// Registers this crate's content. Crate-specific extras (stun moves, etc.) go in `extras.rs`.
+pub mod helpers_regent;
+
+/// Registers this crate's content.
 pub fn register(r: &mut sts2_core::registry::Registry) {
     r.card(sts2_core::gen::CardId::Alignment, &alignment::Alignment);
     r.card(sts2_core::gen::CardId::Arsenal, &arsenal::Arsenal);
@@ -180,7 +182,5 @@ pub fn register(r: &mut sts2_core::registry::Registry) {
     r.card(sts2_core::gen::CardId::Venerate, &venerate::Venerate);
     r.card(sts2_core::gen::CardId::VoidForm, &void_form::VoidForm);
     r.card(sts2_core::gen::CardId::WroughtInWar, &wrought_in_war::WroughtInWar);
-    extras::register(r);
+    helpers_regent::register(r);
 }
-
-pub mod extras;

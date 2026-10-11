@@ -90,7 +90,9 @@ pub mod up_my_sleeve;
 pub mod well_laid_plans;
 pub mod wraith_form;
 
-/// Registers this crate's content. Crate-specific extras (stun moves, etc.) go in `extras.rs`.
+pub mod helpers_silent;
+
+/// Registers this crate's content.
 pub fn register(r: &mut sts2_core::registry::Registry) {
     r.card(sts2_core::gen::CardId::Abrasive, &abrasive::Abrasive);
     r.card(sts2_core::gen::CardId::Accelerant, &accelerant::Accelerant);
@@ -180,7 +182,5 @@ pub fn register(r: &mut sts2_core::registry::Registry) {
     r.card(sts2_core::gen::CardId::UpMySleeve, &up_my_sleeve::UpMySleeve);
     r.card(sts2_core::gen::CardId::WellLaidPlans, &well_laid_plans::WellLaidPlans);
     r.card(sts2_core::gen::CardId::WraithForm, &wraith_form::WraithForm);
-    extras::register(r);
+    helpers_silent::register(r);
 }
-
-pub mod extras;

@@ -90,7 +90,9 @@ pub mod voltaic;
 pub mod white_noise;
 pub mod zap;
 
-/// Registers this crate's content. Crate-specific extras (stun moves, etc.) go in `extras.rs`.
+pub mod helpers_defect;
+
+/// Registers this crate's content.
 pub fn register(r: &mut sts2_core::registry::Registry) {
     r.card(sts2_core::gen::CardId::AdaptiveStrike, &adaptive_strike::AdaptiveStrike);
     r.card(sts2_core::gen::CardId::AllForOne, &all_for_one::AllForOne);
@@ -180,7 +182,5 @@ pub fn register(r: &mut sts2_core::registry::Registry) {
     r.card(sts2_core::gen::CardId::Voltaic, &voltaic::Voltaic);
     r.card(sts2_core::gen::CardId::WhiteNoise, &white_noise::WhiteNoise);
     r.card(sts2_core::gen::CardId::Zap, &zap::Zap);
-    extras::register(r);
+    helpers_defect::register(r);
 }
-
-pub mod extras;

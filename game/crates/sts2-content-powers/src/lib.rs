@@ -259,7 +259,23 @@ pub mod well_laid_plans_power;
 pub mod withering_presence_power;
 pub mod wraith_form_power;
 
-/// Registers this crate's content. Crate-specific extras (stun moves, etc.) go in `extras.rs`.
+pub mod helpers_cards_shared;
+pub mod helpers_defect;
+pub mod helpers_ironclad;
+pub mod helpers_misc;
+pub mod helpers_monsters_glory;
+pub mod helpers_monsters_hive;
+pub mod helpers_monsters_misc;
+pub mod helpers_monsters_overgrowth;
+pub mod helpers_monsters_underdocks;
+pub mod helpers_necrobinder;
+pub mod helpers_powers_shared;
+pub mod helpers_regent;
+pub mod helpers_relics_event_a;
+pub mod helpers_relics_run;
+pub mod helpers_silent;
+
+/// Registers this crate's content.
 pub fn register(r: &mut sts2_core::registry::Registry) {
     r.power(sts2_core::gen::PowerId::AccelerantPower, &accelerant_power::AccelerantPower);
     r.power(sts2_core::gen::PowerId::AccuracyPower, &accuracy_power::AccuracyPower);
@@ -518,7 +534,19 @@ pub fn register(r: &mut sts2_core::registry::Registry) {
     r.power(sts2_core::gen::PowerId::WellLaidPlansPower, &well_laid_plans_power::WellLaidPlansPower);
     r.power(sts2_core::gen::PowerId::WitheringPresencePower, &withering_presence_power::WitheringPresencePower);
     r.power(sts2_core::gen::PowerId::WraithFormPower, &wraith_form_power::WraithFormPower);
-    extras::register(r);
+    helpers_cards_shared::register(r);
+    helpers_defect::register(r);
+    helpers_ironclad::register(r);
+    helpers_misc::register(r);
+    helpers_monsters_glory::register(r);
+    helpers_monsters_hive::register(r);
+    helpers_monsters_misc::register(r);
+    helpers_monsters_overgrowth::register(r);
+    helpers_monsters_underdocks::register(r);
+    helpers_necrobinder::register(r);
+    helpers_powers_shared::register(r);
+    helpers_regent::register(r);
+    helpers_relics_event_a::register(r);
+    helpers_relics_run::register(r);
+    helpers_silent::register(r);
 }
-
-pub mod extras;
