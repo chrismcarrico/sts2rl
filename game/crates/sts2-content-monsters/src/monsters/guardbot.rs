@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Guardbot` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/Guardbot.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, AfterAddedToRoom, GenerateMoveStateMachine
@@ -47,10 +47,20 @@ pub struct Guardbot;
 impl Hooks<CreatureId> for Guardbot {}
 
 impl MonsterBehavior for Guardbot {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let guard = b.mv("GUARD_MOVE", guard_move, vec![Intent::Defend]);
+            b.follow(guard, guard);
+            b.initial(guard);
+        })
     }
+    // DROPPED: AfterAddedToRoom: only positions the creature node (FabricatorNormal.SetBotFallPosition).
+}
+
+fn guard_move(cx: &mut Cx, _me: CreatureId, _targets: &[CreatureId]) -> R {
+    let list: Vec<CreatureId> = cx.enemies().into_iter().filter(|c| cx.creature(*c).monster_id() == Some(MonsterId::Fabricator)).collect();
+    for item in list {
+        CreatureCmd::gain_block(cx, item, Dec::from_i32(15), ValueProp::UNPOWERED, None)?;
+    }
+    Ok(())
 }

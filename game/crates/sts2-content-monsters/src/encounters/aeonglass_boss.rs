@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `AeonglassBoss` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/AeonglassBoss.cs`
 //
 // Other overrides: RoomType, BossNodeSpineResource, BossNodePath, CustomBgm, HasCustomBackground, AllPossibleMonsters, GetCameraScaling, GetCameraOffset, GenerateMonsters
@@ -32,10 +32,7 @@ use sts2_core::prelude::*;
 pub struct AeonglassBoss;
 
 impl EncounterBehavior for AeonglassBoss {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::new(MonsterId::Aeonglass)]
     }
 }

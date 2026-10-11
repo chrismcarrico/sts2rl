@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MagiKnight` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/MagiKnight.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, HurtSfx, GenerateMoveStateMachine, GenerateAnimator, ShouldShowMoveInBestiary
@@ -138,15 +138,69 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_glory::{attack, dampen_add_caster};
+
 pub struct MagiKnight;
+
+const POWER_SHIELD_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 7, 6);
+const POWER_SHIELD_BLOCK: AscValue = AscValue::new(Ascension::ToughEnemies, 9, 5);
+const SPEAR_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 11, 10);
+const BOMB_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 40, 35);
 
 impl Hooks<CreatureId> for MagiKnight {}
 
 impl MonsterBehavior for MagiKnight {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let power_shield = b.mv("POWER_SHIELD_MOVE", power_shield_move, vec![Intent::SingleAttack(POWER_SHIELD_DAMAGE.into()), Intent::Defend]);
+            let dampen = b.mv("DAMPEN_MOVE", dampen_move, vec![Intent::Debuff]);
+            let prep = b.mv("PREP_MOVE", prep_move, vec![Intent::Defend]);
+            let magic_bomb = b.mv("MAGIC_BOMB", magic_bomb_move, vec![Intent::SingleAttack(BOMB_DAMAGE.into())]);
+            let spear = b.mv("RAM_MOVE", spear_move, vec![Intent::SingleAttack(SPEAR_DAMAGE.into())]);
+            b.follow(power_shield, dampen);
+            b.follow(dampen, spear);
+            b.follow(spear, prep);
+            b.follow(prep, magic_bomb);
+            b.follow(magic_bomb, spear);
+            b.initial(power_shield);
+        })
     }
+}
+
+fn dampen_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    for &target in targets {
+        let existing = cx.get_power(target, PowerId::DampenPower);
+        let flag = existing.is_none();
+        let dampen_power = match existing {
+            Some(p) => p,
+            // (DampenPower)ModelDb.Power<DampenPower>().ToMutable()
+            None => PowerCmd::new_instance(cx.g, PowerId::DampenPower, target),
+        };
+        // dampenPower.AddCaster(Creature)
+        dampen_add_caster(cx.g, dampen_power, me);
+        if flag {
+            PowerCmd::apply_instance(cx, dampen_power, target, Dec::ONE, Some(me), None)?;
+        }
+    }
+    Ok(())
+}
+
+fn power_shield_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(POWER_SHIELD_DAMAGE))?;
+    CreatureCmd::gain_block(cx, me, Dec::from_i32(cx.asc(POWER_SHIELD_BLOCK)), ValueProp::MOVE, None)?;
+    Ok(())
+}
+
+fn prep_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    CreatureCmd::gain_block(cx, me, Dec::from_i32(cx.asc(POWER_SHIELD_BLOCK)), ValueProp::MOVE, None)?;
+    Ok(())
+}
+
+fn magic_bomb_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    // The `TestMode.IsOff` block only positions a node.
+    attack(cx, me, cx.asc(BOMB_DAMAGE))
+}
+
+fn spear_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(SPEAR_DAMAGE))
 }

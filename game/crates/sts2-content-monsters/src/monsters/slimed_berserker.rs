@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SlimedBerserker` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/SlimedBerserker.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, HasDeathSfx, CastSfx, GenerateMoveStateMachine, GenerateAnimator, ShouldShowMoveInBestiary
@@ -92,15 +92,50 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_glory::{attack, multi_attack};
+
 pub struct SlimedBerserker;
+
+const PUMMELING_REPEAT: i32 = 4;
+const LEECHING_DRAIN: i32 = 3;
+const VOMIT_SLIME_IN_DISCARD: i32 = 10;
+const PUMMELING_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 5, 4);
+const SMOTHER_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 33, 30);
 
 impl Hooks<CreatureId> for SlimedBerserker {}
 
 impl MonsterBehavior for SlimedBerserker {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let vomit_ichor = b.mv("VOMIT_ICHOR_MOVE", vomit_ichor_move, vec![Intent::Status(VOMIT_SLIME_IN_DISCARD)]);
+            let leeching_hug = b.mv("LEECHING_HUG_MOVE", leeching_hug_move, vec![Intent::Debuff, Intent::Buff]);
+            let smother = b.mv("SMOTHER_MOVE", smother_move, vec![Intent::SingleAttack(SMOTHER_DAMAGE.into())]);
+            let pummeling = b.mv("FURIOUS_PUMMELING_MOVE", furious_pummeling_move, vec![Intent::MultiAttack(PUMMELING_DAMAGE.into(), PUMMELING_REPEAT.into())]);
+            b.follow(vomit_ichor, pummeling);
+            b.follow(pummeling, leeching_hug);
+            b.follow(leeching_hug, smother);
+            b.follow(smother, vomit_ichor);
+            b.initial(vomit_ichor);
+        })
     }
+}
+
+fn vomit_ichor_move(cx: &mut Cx, _me: CreatureId, _targets: &[CreatureId]) -> R {
+    CardPileCmd::add_to_combat_and_preview(cx, CardId::Slimed, PileType::Discard, VOMIT_SLIME_IN_DISCARD, false, CardPilePosition::Bottom)?;
+    Ok(())
+}
+
+fn leeching_hug_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    // The Weak is applied with a null applier.
+    PowerCmd::apply_all(cx, PowerId::WeakPower, targets, Dec::from_i32(LEECHING_DRAIN), None, None)?;
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(LEECHING_DRAIN), Some(me), None)?;
+    Ok(())
+}
+
+fn furious_pummeling_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    multi_attack(cx, me, cx.asc(PUMMELING_DAMAGE), PUMMELING_REPEAT)
+}
+
+fn smother_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(SMOTHER_DAMAGE))
 }

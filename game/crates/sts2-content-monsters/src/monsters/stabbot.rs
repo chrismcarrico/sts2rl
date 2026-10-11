@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Stabbot` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/Stabbot.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, AfterAddedToRoom, GenerateMoveStateMachine
@@ -40,15 +40,27 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_glory::attack;
+
 pub struct Stabbot;
+
+const STAB_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 12, 11);
 
 impl Hooks<CreatureId> for Stabbot {}
 
 impl MonsterBehavior for Stabbot {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let stab = b.mv("STAB_MOVE", stab_move, vec![Intent::SingleAttack(STAB_DAMAGE.into()), Intent::Debuff]);
+            b.follow(stab, stab);
+            b.initial(stab);
+        })
     }
+    // DROPPED: AfterAddedToRoom: only positions the creature node (FabricatorNormal.SetBotFallPosition).
+}
+
+fn stab_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(STAB_DAMAGE))?;
+    PowerCmd::apply_all(cx, PowerId::FrailPower, targets, Dec::ONE, Some(me), None)?;
+    Ok(())
 }

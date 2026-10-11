@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ScrollsOfBitingWeak` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/ScrollsOfBitingWeak.cs`
 //
 // Other overrides: RoomType, IsWeak, Tags, AllPossibleMonsters, GenerateMonsters
@@ -30,13 +30,17 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::monsters::scroll_of_biting;
+
 pub struct ScrollsOfBitingWeak;
 
 impl EncounterBehavior for ScrollsOfBitingWeak {
-    fn ported(&self) -> bool {
-        false
-    }
-    fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+    fn generate_monsters(&self, _g: &Game, rng: &mut Rng) -> Vec<Spawn> {
+        let num = rng.next_int(3);
+        vec![
+            Spawn::new(MonsterId::ScrollOfBiting).with(scroll_of_biting::STARTER_MOVE_IDX, num),
+            Spawn::new(MonsterId::ScrollOfBiting).with(scroll_of_biting::STARTER_MOVE_IDX, (num + 1) % 3),
+            Spawn::new(MonsterId::ScrollOfBiting).with(scroll_of_biting::STARTER_MOVE_IDX, (num + 2) % 3),
+        ]
     }
 }

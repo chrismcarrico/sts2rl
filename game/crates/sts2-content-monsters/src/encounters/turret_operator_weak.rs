@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TurretOperatorWeak` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/TurretOperatorWeak.cs`
 //
 // Other overrides: RoomType, IsWeak, AllPossibleMonsters, GenerateMonsters
@@ -29,10 +29,7 @@ use sts2_core::prelude::*;
 pub struct TurretOperatorWeak;
 
 impl EncounterBehavior for TurretOperatorWeak {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::new(MonsterId::LivingShield), Spawn::new(MonsterId::TurretOperator)]
     }
 }

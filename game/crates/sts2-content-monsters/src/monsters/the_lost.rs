@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TheLost` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/TheLost.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, AfterAddedToRoom, GenerateMoveStateMachine, GenerateAnimator
@@ -64,15 +64,40 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_glory::multi_attack;
+
 pub struct TheLost;
+
+const EYE_LASERS_REPEAT: i32 = 2;
+const EYE_LASERS_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 5, 4);
+const DEBILITATING_SMOG_STRENGTH_STEAL_AMOUNT: AscValue = AscValue::new(Ascension::DeadlyEnemies, 2, 2);
 
 impl Hooks<CreatureId> for TheLost {}
 
 impl MonsterBehavior for TheLost {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let smog = b.mv("DEBILITATING_SMOG", debilitating_smog_move, vec![Intent::Debuff, Intent::Buff]);
+            let eye_lasers = b.mv("EYE_LASERS", eye_lasers_move, vec![Intent::MultiAttack(EYE_LASERS_DAMAGE.into(), EYE_LASERS_REPEAT.into())]);
+            b.follow(smog, eye_lasers);
+            b.follow(eye_lasers, smog);
+            b.initial(smog);
+        })
     }
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        PowerCmd::apply(cx, PowerId::PossessStrengthPower, me, Dec::ONE, None, None)?;
+        Ok(())
+    }
+}
+
+fn debilitating_smog_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    let amount = cx.asc(DEBILITATING_SMOG_STRENGTH_STEAL_AMOUNT);
+    PowerCmd::apply_all(cx, PowerId::StrengthPower, targets, Dec::from_i32(-amount), Some(me), None)?;
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(amount), Some(me), None)?;
+    Ok(())
+}
+
+fn eye_lasers_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    multi_attack(cx, me, cx.asc(EYE_LASERS_DAMAGE), EYE_LASERS_REPEAT)
 }

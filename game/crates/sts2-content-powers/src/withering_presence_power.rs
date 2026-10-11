@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `WitheringPresencePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/WitheringPresencePower.cs`
 //
 // Hooks overridden in C#: AfterCardPlayed
@@ -52,10 +52,34 @@ use sts2_core::prelude::*;
 
 pub struct WitheringPresencePower;
 
-impl Hooks<PowerRef> for WitheringPresencePower {}
+const BASE_CARDS_LEFT: i32 = 6;
+/// `DynamicVars["CardsLeft"]` of this instance, as a delta from the canonical value (6).
+const CARDS_LEFT_DELTA: usize = 0;
+
+/// `DynamicVars["CardsLeft"].IntValue`
+fn cards_left(g: &Game, me: PowerRef) -> i32 {
+    g.power_var(PowerId::WitheringPresencePower, Var::CardsLeft).trunc_i32() + g.power(me).data[CARDS_LEFT_DELTA]
+}
+
+hooks! { impl Hooks<PowerRef> for WitheringPresencePower {
+    fn after_card_played(&self, cx: &mut Cx, me: PowerRef, _play: &CardPlay) -> R {
+        // cardPlay.Card.Owner == Target.Player: the card's owner is the player; `Target.Player` is null for a pet.
+        let target = cx.power(me).target.expect("WitheringPresencePower.Target");
+        if cx.creature(target).is_player {
+            cx.power_mut(me).data[CARDS_LEFT_DELTA] -= 1;
+            if cards_left(cx.g, me) <= 0 {
+                CardPileCmd::add_to_combat_and_preview(cx, CardId::Wither, PileType::Hand, 1, false, CardPilePosition::Bottom)?;
+                // DynamicVars["CardsLeft"].BaseValue = 6m
+                let base = cx.power_var(PowerId::WitheringPresencePower, Var::CardsLeft).trunc_i32();
+                cx.power_mut(me).data[CARDS_LEFT_DELTA] = BASE_CARDS_LEFT - base;
+            }
+        }
+        Ok(())
+    }
+}}
 
 impl PowerBehavior for WitheringPresencePower {
-    fn ported(&self) -> bool {
-        false
+    fn display_amount(&self, g: &Game, me: PowerRef) -> i32 {
+        cards_left(g, me)
     }
 }

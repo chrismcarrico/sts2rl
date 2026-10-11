@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TheForgotten` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/TheForgotten.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, AfterAddedToRoom, GenerateMoveStateMachine, GenerateAnimator
@@ -72,13 +72,43 @@ use sts2_core::prelude::*;
 
 pub struct TheForgotten;
 
+const DREAD_BASE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 15, 13);
+const DEBILITATING_SMOG_DEX_STEAL_AMOUNT: AscValue = AscValue::new(Ascension::DeadlyEnemies, 2, 2);
+
 impl Hooks<CreatureId> for TheForgotten {}
 
+/// `DreadDamage`: the base value plus the monster's own Dexterity.
+fn dread_damage(g: &Game, me: CreatureId) -> i32 {
+    g.asc(DREAD_BASE_DAMAGE) + g.power_amount(me, PowerId::DexterityPower)
+}
+
 impl MonsterBehavior for TheForgotten {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let miasma = b.mv("MIASMA", miasma_move, vec![Intent::Debuff, Intent::Defend, Intent::Buff]);
+            let dread = b.mv("DREAD", dread_move, vec![Intent::SingleAttack(Amt::Dyn(dread_damage))]);
+            b.follow(miasma, dread);
+            b.follow(dread, miasma);
+            b.initial(miasma);
+        })
     }
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        PowerCmd::apply(cx, PowerId::PossessSpeedPower, me, Dec::ONE, None, None)?;
+        Ok(())
+    }
+}
+
+fn miasma_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    let amount = cx.asc(DEBILITATING_SMOG_DEX_STEAL_AMOUNT);
+    PowerCmd::apply_all(cx, PowerId::DexterityPower, targets, Dec::from_i32(-amount), Some(me), None)?;
+    CreatureCmd::gain_block(cx, me, Dec::from_i32(8), ValueProp::MOVE, None)?;
+    PowerCmd::apply(cx, PowerId::DexterityPower, me, Dec::from_i32(amount), Some(me), None)?;
+    Ok(())
+}
+
+fn dread_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    let damage = dread_damage(cx.g, me);
+    DamageCmd::attack(Dec::from_i32(damage)).from_monster(me).execute(cx)?;
+    Ok(())
 }

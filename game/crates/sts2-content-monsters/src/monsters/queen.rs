@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Queen` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/Queen.cs`
 //
 // Hooks overridden in C#: AfterDeath
@@ -206,15 +206,111 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_glory::{attack, multi_attack};
+
 pub struct Queen;
 
-impl Hooks<CreatureId> for Queen {}
+/// `_hasAmalgamDied`
+const HAS_AMALGAM_DIED: usize = 0;
+// DROPPED: Amalgam / _amalgam: assigned but never read by gameplay code.
+
+const BURN_BRIGHT_FOR_ME_MOVE: &str = "BURN_BRIGHT_FOR_ME_MOVE";
+const ENRAGE_MOVE: &str = "ENRAGE_MOVE";
+const OFF_WITH_YOUR_HEAD_REPEAT: i32 = 5;
+const OFF_WITH_YOUR_HEAD_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 4, 3);
+const EXECUTION_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 18, 15);
+const BURN_BRIGHT_STRENGTH: AscValue = AscValue::new(Ascension::DeadlyEnemies, 1, 1);
+
+hooks! { impl Hooks<CreatureId> for Queen {
+    fn after_death(&self, cx: &mut Cx, me: CreatureId, creature: CreatureId, _was_removal_prevented: bool) -> R {
+        if cx.creature(creature).monster_id() == Some(MonsterId::TorchHeadAmalgam) && cx.is_alive(me) {
+            cx.monster_mut(me).state[HAS_AMALGAM_DIED] = 1;
+            // if (NextMove == BurnBrightForMeState) SetMoveImmediate(EnragedState)
+            let burn_bright = monster::graph_of(cx.g, me).index_of(BURN_BRIGHT_FOR_ME_MOVE);
+            if cx.monster(me).next_move == burn_bright {
+                monster::set_move_immediate_by_id(cx.g, me, ENRAGE_MOVE, false);
+            }
+        }
+        // The `creature == Creature` branch only updates music and an animation track.
+        Ok(())
+    }
+}}
+
+fn has_amalgam_died(g: &Game, me: CreatureId) -> bool {
+    g.monster(me).state[HAS_AMALGAM_DIED] != 0
+}
+fn amalgam_alive(g: &Game, me: CreatureId) -> bool {
+    !has_amalgam_died(g, me)
+}
 
 impl MonsterBehavior for Queen {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let puppet_strings = b.mv("PUPPET_STRINGS_MOVE", puppet_strings_move, vec![Intent::CardDebuff]);
+            let youre_mine = b.mv("YOU_ARE_MINE_MOVE", youre_mine_move, vec![Intent::Debuff]);
+            let youre_mine_branch = b.conditional("YOURE_MINE_NOW_BRANCH");
+            let burn_bright = b.mv(BURN_BRIGHT_FOR_ME_MOVE, burn_bright_for_me_move, vec![Intent::Buff, Intent::Defend]);
+            let burn_bright_branch = b.conditional("BURN_BRIGHT_FOR_ME_BRANCH");
+            let off_with_your_head =
+                b.mv("OFF_WITH_YOUR_HEAD_MOVE", off_with_your_head_move, vec![Intent::MultiAttack(OFF_WITH_YOUR_HEAD_DAMAGE.into(), OFF_WITH_YOUR_HEAD_REPEAT.into())]);
+            let execution = b.mv("EXECUTION_MOVE", execution_move, vec![Intent::SingleAttack(EXECUTION_DAMAGE.into())]);
+            let enraged = b.mv(ENRAGE_MOVE, enrage_move, vec![Intent::Buff]);
+            b.follow(puppet_strings, youre_mine);
+            b.follow(youre_mine, youre_mine_branch);
+            b.cond(youre_mine_branch, burn_bright, amalgam_alive);
+            b.cond(youre_mine_branch, off_with_your_head, has_amalgam_died);
+            b.follow(burn_bright, burn_bright_branch);
+            b.cond(burn_bright_branch, burn_bright, amalgam_alive);
+            b.cond(burn_bright_branch, off_with_your_head, has_amalgam_died);
+            b.follow(off_with_your_head, execution);
+            b.follow(execution, enraged);
+            b.follow(enraged, off_with_your_head);
+            b.initial(puppet_strings);
+        })
     }
+
+    fn after_added_to_room(&self, cx: &mut Cx, _me: CreatureId) -> R {
+        // Amalgam = CombatState.Enemies.First(c => c.Monster is TorchHeadAmalgam): throws without an amalgam.
+        let _amalgam = cx
+            .enemies()
+            .into_iter()
+            .find(|c| cx.creature(*c).monster_id() == Some(MonsterId::TorchHeadAmalgam))
+            .expect("Sequence contains no matching element (Queen needs a TorchHeadAmalgam)");
+        Ok(())
+    }
+}
+
+fn puppet_strings_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    PowerCmd::apply_all(cx, PowerId::ChainsOfBindingPower, targets, Dec::from_i32(3), Some(me), None)?;
+    Ok(())
+}
+
+fn youre_mine_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    PowerCmd::apply_all(cx, PowerId::FrailPower, targets, Dec::from_i32(99), Some(me), None)?;
+    PowerCmd::apply_all(cx, PowerId::WeakPower, targets, Dec::from_i32(99), Some(me), None)?;
+    PowerCmd::apply_all(cx, PowerId::VulnerablePower, targets, Dec::from_i32(99), Some(me), None)?;
+    Ok(())
+}
+
+fn burn_bright_for_me_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    let strength_amount = cx.asc(BURN_BRIGHT_STRENGTH);
+    let source: Vec<CreatureId> = cx.teammates_of(me);
+    for item in source.into_iter().filter(|teammate| *teammate != me) {
+        PowerCmd::apply(cx, PowerId::StrengthPower, item, Dec::from_i32(strength_amount), Some(me), None)?;
+    }
+    CreatureCmd::gain_block(cx, me, Dec::from_i32(20), ValueProp::MOVE, None)?;
+    Ok(())
+}
+
+fn off_with_your_head_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    multi_attack(cx, me, cx.asc(OFF_WITH_YOUR_HEAD_DAMAGE), OFF_WITH_YOUR_HEAD_REPEAT)
+}
+
+fn execution_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(EXECUTION_DAMAGE))
+}
+
+fn enrage_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(2), Some(me), None)?;
+    Ok(())
 }

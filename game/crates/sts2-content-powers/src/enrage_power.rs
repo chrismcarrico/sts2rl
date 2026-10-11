@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `EnragePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/EnragePower.cs`
 //
 // Hooks overridden in C#: AfterCardPlayed
@@ -24,10 +24,14 @@ use sts2_core::prelude::*;
 
 pub struct EnragePower;
 
-impl Hooks<PowerRef> for EnragePower {}
-
-impl PowerBehavior for EnragePower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for EnragePower {
+    fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        if cx.card(play.card).ty() == CardType::Skill {
+            let amount = cx.power(me).amount;
+            PowerCmd::apply(cx, PowerId::StrengthPower, me.owner, Dec::from_i32(amount), Some(me.owner), None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for EnragePower {}

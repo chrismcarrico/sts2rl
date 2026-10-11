@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FlailKnight` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/FlailKnight.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, GenerateMoveStateMachine, GenerateAnimator
@@ -80,15 +80,44 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_glory::{attack, multi_attack};
+
 pub struct FlailKnight;
+
+const FLAIL_REPEAT: i32 = 2;
+const FLAIL_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 10, 9);
+const RAM_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 17, 15);
 
 impl Hooks<CreatureId> for FlailKnight {}
 
 impl MonsterBehavior for FlailKnight {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let war_chant = b.mv("WAR_CHANT", war_chant_move, vec![Intent::Buff]);
+            let flail = b.mv("FLAIL_MOVE", flail_move, vec![Intent::MultiAttack(FLAIL_DAMAGE.into(), FLAIL_REPEAT.into())]);
+            let ram = b.mv("RAM_MOVE", ram_move, vec![Intent::SingleAttack(RAM_DAMAGE.into())]);
+            let rand = b.random("RAND");
+            b.follow(ram, rand);
+            b.follow(flail, rand);
+            b.follow(war_chant, rand);
+            // AddBranch(state, MoveRepeatType.CannotRepeat); AddBranch(state, maxRepeats: 2)
+            b.branch(rand, war_chant, MoveRepeatType::CannotRepeat, 1.0);
+            b.branch_times(rand, flail, 2, 1.0);
+            b.branch_times(rand, ram, 2, 1.0);
+            b.initial(ram);
+        })
     }
+}
+
+fn war_chant_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(3), Some(me), None)?;
+    Ok(())
+}
+
+pub fn flail_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    multi_attack(cx, me, cx.asc(FLAIL_DAMAGE), FLAIL_REPEAT)
+}
+
+fn ram_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(RAM_DAMAGE))
 }

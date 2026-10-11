@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Zapbot` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/Zapbot.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, AfterAddedToRoom, GenerateMoveStateMachine
@@ -39,15 +39,30 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_glory::attack;
+
 pub struct Zapbot;
+
+const ZAP_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 15, 14);
 
 impl Hooks<CreatureId> for Zapbot {}
 
 impl MonsterBehavior for Zapbot {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let zap = b.mv("ZAP", zap_move, vec![Intent::SingleAttack(ZAP_DAMAGE.into())]);
+            b.follow(zap, zap);
+            b.initial(zap);
+        })
     }
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        // The `TestMode.IsOff` block only positions the creature node.
+        PowerCmd::apply(cx, PowerId::HighVoltagePower, me, Dec::from_i32(2), Some(me), None)?;
+        Ok(())
+    }
+}
+
+fn zap_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(ZAP_DAMAGE))
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `NemesisPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/NemesisPower.cs`
 //
 // Hooks overridden in C#: AfterSideTurnEnd
@@ -33,10 +33,22 @@ use sts2_core::prelude::*;
 
 pub struct NemesisPower;
 
-impl Hooks<PowerRef> for NemesisPower {}
+/// `_shouldApplyIntangible`
+const SHOULD_APPLY_INTANGIBLE: usize = 0;
 
-impl PowerBehavior for NemesisPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for NemesisPower {
+    fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) {
+            let flag = cx.power(me).data[SHOULD_APPLY_INTANGIBLE] == 0;
+            cx.power_mut(me).data[SHOULD_APPLY_INTANGIBLE] = flag as i32;
+            if flag {
+                PowerCmd::apply(cx, PowerId::IntangiblePower, me.owner, Dec::ONE, Some(me.owner), None)?;
+            } else if let Some(intangible) = cx.get_power(me.owner, PowerId::IntangiblePower) {
+                PowerCmd::remove(cx, intangible)?;
+            }
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for NemesisPower {}

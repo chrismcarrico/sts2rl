@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `KnightsElite` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/KnightsElite.cs`
 //
 // Other overrides: RoomType, Tags, HasScene, ExtraAssetPaths, AllPossibleMonsters, GetCameraScaling, GetCameraOffset, GenerateMonsters
@@ -41,10 +41,7 @@ use sts2_core::prelude::*;
 pub struct KnightsElite;
 
 impl EncounterBehavior for KnightsElite {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::at(MonsterId::FlailKnight, "first"), Spawn::at(MonsterId::SpectralKnight, "second"), Spawn::at(MonsterId::MagiKnight, "third")]
     }
 }

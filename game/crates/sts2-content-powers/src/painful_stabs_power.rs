@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PainfulStabsPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/PainfulStabsPower.cs`
 //
 // Hooks overridden in C#: ShouldCreatureBeRemovedFromCombatAfterDeath, AfterAttack
@@ -60,10 +60,41 @@ use sts2_core::prelude::*;
 
 pub struct PainfulStabsPower;
 
-impl Hooks<PowerRef> for PainfulStabsPower {}
+hooks! { impl Hooks<PowerRef> for PainfulStabsPower {
+    fn should_creature_be_removed_from_combat_after_death(&self, _g: &Game, me: PowerRef, creature: CreatureId) -> bool {
+        creature != me.owner
+    }
+
+    fn after_attack(&self, cx: &mut Cx, me: PowerRef, command: &DamageCmd::AttackCommand) -> R {
+        if command.attacker != Some(me.owner) || command.target_side == cx.creature(me.owner).side || !command.damage_props.is_powered_attack() {
+            return Ok(());
+        }
+        let list: Vec<DamageResult> = command.all_results().cloned().collect();
+        if !list.iter().any(|r| r.unblocked_damage > 0) {
+            return Ok(());
+        }
+        // Dictionary<Creature, List<DamageResult>> in insertion order.
+        let mut damage_results_by_creature: Vec<(CreatureId, Vec<DamageResult>)> = Vec::new();
+        for item in &list {
+            if cx.creature(item.receiver).is_player {
+                if !damage_results_by_creature.iter().any(|(c, _)| *c == item.receiver) {
+                    damage_results_by_creature.push((item.receiver, Vec::new()));
+                }
+                let entry = damage_results_by_creature.iter_mut().find(|(c, _)| *c == item.receiver).expect("entry");
+                entry.1.push(item.clone());
+            }
+        }
+        for (_key, results) in &damage_results_by_creature {
+            let num = results.iter().filter(|r| r.unblocked_damage > 0).count() as i32;
+            let amount = cx.power(me).amount;
+            CardPileCmd::add_to_combat_and_preview(cx, CardId::Wound, PileType::Discard, amount * num, false, CardPilePosition::Bottom)?;
+        }
+        Ok(())
+    }
+}}
 
 impl PowerBehavior for PainfulStabsPower {
-    fn ported(&self) -> bool {
+    fn should_power_be_removed_after_owner_death(&self, _g: &Game, _me: PowerRef) -> bool {
         false
     }
 }

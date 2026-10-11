@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `LivingShield` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/LivingShield.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, HasDeathSfx, AfterAddedToRoom, GenerateMoveStateMachine
@@ -57,15 +57,53 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_glory::attack;
+
 pub struct LivingShield;
+
+const SHIELD_SLAM_DAMAGE: i32 = 6;
+const SMASH_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 18, 16);
+const ENRAGE_STR: i32 = 3;
 
 impl Hooks<CreatureId> for LivingShield {}
 
+/// `GetAllyCount()`
+fn get_ally_count(g: &Game, me: CreatureId) -> usize {
+    g.teammates_of(me).iter().filter(|c| g.is_alive(**c) && **c != me).count()
+}
+fn has_allies(g: &Game, me: CreatureId) -> bool {
+    get_ally_count(g, me) > 0
+}
+fn has_no_allies(g: &Game, me: CreatureId) -> bool {
+    get_ally_count(g, me) == 0
+}
+
 impl MonsterBehavior for LivingShield {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let shield_slam = b.mv("SHIELD_SLAM_MOVE", shield_slam_move, vec![Intent::SingleAttack(SHIELD_SLAM_DAMAGE.into())]);
+            let branch = b.conditional("SHIELD_SLAM_BRANCH");
+            let smash = b.mv("SMASH_MOVE", smash_move, vec![Intent::SingleAttack(SMASH_DAMAGE.into()), Intent::Buff]);
+            b.follow(shield_slam, branch);
+            b.cond(branch, shield_slam, has_allies);
+            b.cond(branch, smash, has_no_allies);
+            b.follow(smash, smash);
+            b.initial(shield_slam);
+        })
     }
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        PowerCmd::apply(cx, PowerId::RampartPower, me, Dec::from_i32(25), Some(me), None)?;
+        Ok(())
+    }
+}
+
+fn shield_slam_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, SHIELD_SLAM_DAMAGE)
+}
+
+fn smash_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(SMASH_DAMAGE))?;
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(ENRAGE_STR), Some(me), None)?;
+    Ok(())
 }
