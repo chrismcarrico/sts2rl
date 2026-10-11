@@ -38,8 +38,8 @@ C# members: `EncounterModel.MinGoldReward` / `MaxGoldReward`, overridden to `300
 type only (10..20 for a Monster room, x0.75 at the Poverty ascension).
 
 Wanted: `EncounterBehavior::gold_reward_range(&self, g: &Game) -> Option<(i32, i32)>` (default `None` = room-type
-range), consulted by `encounter_gold_range`. Please check in `EncounterModel` whether the Poverty multiplier is
-part of the base property (then an override bypasses it) or applied afterwards.
+range), consulted by `encounter_gold_range`. The Poverty multiplier lives inside the base `MinGoldReward` /
+`MaxGoldReward` getters, so the override bypasses it: the range is a flat 300..300 at every ascension.
 
 Current behaviour: the fight is complete; its gold reward would be 10..20 instead of 300.
 
