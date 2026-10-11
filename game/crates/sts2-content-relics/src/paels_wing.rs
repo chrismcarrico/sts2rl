@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PaelsWing` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/PaelsWing.cs`
 //
 // Hooks overridden in C#: TryModifyCardRewardAlternatives
@@ -84,10 +84,33 @@ use sts2_core::prelude::*;
 
 pub struct PaelsWing;
 
-impl Hooks<RelicRef> for PaelsWing {}
+/// `RewardsSacrificed` (`[SavedProperty]`)
+const REWARDS_SACRIFICED: usize = 0;
+
+// DROPPED: `IsActivating` / `DoActivateVisuals` (counter display only).
+
+hooks! { impl Hooks<RelicRef> for PaelsWing {
+    fn try_modify_card_reward_alternatives(&self, _cx: &mut Cx, _me: RelicRef, _reward: &CardReward, alternatives: &mut Vec<CardRewardAlt>, modified: &mut bool) -> R {
+        // `new CardRewardAlternative("SACRIFICE", OnSacrifice, PostAlternateCardRewardAction.EndSelectionAndCompleteReward)`
+        alternatives.push(CardRewardAlt::Custom { owner: RelicId::PaelsWing, completes_reward: true, ends_selection: true });
+        *modified = true;
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for PaelsWing {
-    fn ported(&self) -> bool {
-        false
+    /// `OnSacrifice()`
+    fn on_card_reward_alternative(&self, cx: &mut Cx, _reward: &mut CardReward) -> R {
+        let me = cx.get_relic(RelicId::PaelsWing).expect("PaelsWing owner");
+        cx.relic_mut(me).unwrap().state[REWARDS_SACRIFICED] += 1;
+        let sacrifices = cx.relic_var(RelicId::PaelsWing, Var::Sacrifices).trunc_i32();
+        if cx.relic(me).unwrap().state[REWARDS_SACRIFICED] % sacrifices == 0 {
+            let relic = relic_bag::pull_next_relic_from_front(cx.g);
+            RelicCmd::obtain(cx, relic)?;
+        }
+        Ok(())
+    }
+    fn display_amount(&self, g: &Game, me: RelicRef) -> Option<i32> {
+        Some(g.relic(me).unwrap().state[REWARDS_SACRIFICED] % g.relic_var(RelicId::PaelsWing, Var::Sacrifices).trunc_i32())
     }
 }

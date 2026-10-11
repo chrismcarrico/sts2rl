@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PaelsFlesh` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/PaelsFlesh.cs`
 //
 // Hooks overridden in C#: ModifyMaxEnergy, BeforeCombatStart, BeforeSideTurnStart, AfterSideTurnStart, AfterCombatEnd
@@ -80,10 +80,26 @@ use sts2_core::prelude::*;
 
 pub struct PaelsFlesh;
 
-impl Hooks<RelicRef> for PaelsFlesh {}
+// DROPPED(BeforeCombatStart): only refreshes the counter display.
+// DROPPED(BeforeSideTurnStart): only refreshes the counter display.
+// DROPPED(AfterSideTurnStart): only sets `Status`, flashes and refreshes the counter display.
+// DROPPED(AfterCombatEnd): only resets `Status` and refreshes the counter display.
+
+hooks! { impl Hooks<RelicRef> for PaelsFlesh {
+    fn modify_max_energy(&self, g: &Game, _me: RelicRef, amount: Dec) -> Dec {
+        if g.combat().turn_number < 3 {
+            return amount;
+        }
+        amount + g.relic_var(RelicId::PaelsFlesh, Var::Energy)
+    }
+}}
 
 impl RelicBehavior for PaelsFlesh {
-    fn ported(&self) -> bool {
-        false
+    /// `ShowCounter`: in combat while `Status == Normal` (it turns Active from turn 3 until the combat ends).
+    fn display_amount(&self, g: &Game, _me: RelicRef) -> Option<i32> {
+        if !hook::in_progress(g) || g.combat().turn_number >= 3 {
+            return None;
+        }
+        Some(g.combat().turn_number)
     }
 }

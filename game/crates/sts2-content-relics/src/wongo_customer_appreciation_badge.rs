@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `WongoCustomerAppreciationBadge` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/WongoCustomerAppreciationBadge.cs`
 //
 // Other overrides: Rarity
@@ -12,12 +12,9 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+/// No behaviour of its own: the Wongo event hands it out as a keepsake.
 pub struct WongoCustomerAppreciationBadge;
 
 impl Hooks<RelicRef> for WongoCustomerAppreciationBadge {}
 
-impl RelicBehavior for WongoCustomerAppreciationBadge {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+impl RelicBehavior for WongoCustomerAppreciationBadge {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SmallCapsule` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/SmallCapsule.cs`
 //
 // Other overrides: Rarity, AfterObtained
@@ -24,7 +24,7 @@ pub struct SmallCapsule;
 impl Hooks<RelicRef> for SmallCapsule {}
 
 impl RelicBehavior for SmallCapsule {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        rewards::offer_custom(cx, vec![Reward::random_relic()])
     }
 }

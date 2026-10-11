@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `RunicPyramid` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/RunicPyramid.cs`
 //
 // Hooks overridden in C#: ShouldFlush
@@ -23,10 +23,10 @@ use sts2_core::prelude::*;
 
 pub struct RunicPyramid;
 
-impl Hooks<RelicRef> for RunicPyramid {}
-
-impl RelicBehavior for RunicPyramid {
-    fn ported(&self) -> bool {
+hooks! { impl Hooks<RelicRef> for RunicPyramid {
+    fn should_flush(&self, _g: &Game, _me: RelicRef) -> bool {
         false
     }
-}
+}}
+
+impl RelicBehavior for RunicPyramid {}

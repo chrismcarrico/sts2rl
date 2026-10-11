@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SignetRing` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/SignetRing.cs`
 //
 // Other overrides: Rarity, AfterObtained
@@ -22,7 +22,7 @@ pub struct SignetRing;
 impl Hooks<RelicRef> for SignetRing {}
 
 impl RelicBehavior for SignetRing {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        PlayerCmd::gain_gold(cx, cx.relic_var(RelicId::SignetRing, Var::Gold))
     }
 }

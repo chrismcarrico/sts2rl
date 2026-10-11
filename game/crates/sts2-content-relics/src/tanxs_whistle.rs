@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TanxsWhistle` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/TanxsWhistle.cs`
 //
 // Other overrides: Rarity, AfterObtained
@@ -23,7 +23,9 @@ pub struct TanxsWhistle;
 impl Hooks<RelicRef> for TanxsWhistle {}
 
 impl RelicBehavior for TanxsWhistle {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let card = run::create_card(cx.g, CardId::Whistle);
+        CardPileCmd::add_to(cx, card, PileType::Deck)?;
+        Ok(())
     }
 }

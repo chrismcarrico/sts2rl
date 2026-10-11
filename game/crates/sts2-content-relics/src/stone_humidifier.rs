@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `StoneHumidifier` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/StoneHumidifier.cs`
 //
 // Hooks overridden in C#: AfterRestSiteHeal, ModifyExtraRestSiteHealText
@@ -40,10 +40,13 @@ use sts2_core::prelude::*;
 
 pub struct StoneHumidifier;
 
-impl Hooks<RelicRef> for StoneHumidifier {}
+// DROPPED(ModifyExtraRestSiteHealText): rest-site button text only.
 
-impl RelicBehavior for StoneHumidifier {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for StoneHumidifier {
+    fn after_rest_site_heal(&self, cx: &mut Cx, _me: RelicRef, _is_mimicked: bool) -> R {
+        let amount = cx.relic_var(RelicId::StoneHumidifier, Var::MaxHp);
+        CreatureCmd::gain_max_hp(cx, cx.player_creature(), amount)
     }
-}
+}}
+
+impl RelicBehavior for StoneHumidifier {}

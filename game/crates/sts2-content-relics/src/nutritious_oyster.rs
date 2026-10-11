@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `NutritiousOyster` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/NutritiousOyster.cs`
 //
 // Other overrides: Rarity, HasUponPickupEffect, AfterObtained
@@ -23,7 +23,8 @@ pub struct NutritiousOyster;
 impl Hooks<RelicRef> for NutritiousOyster {}
 
 impl RelicBehavior for NutritiousOyster {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let amount = cx.relic_var(RelicId::NutritiousOyster, Var::MaxHp);
+        CreatureCmd::gain_max_hp(cx, cx.player_creature(), amount)
     }
 }

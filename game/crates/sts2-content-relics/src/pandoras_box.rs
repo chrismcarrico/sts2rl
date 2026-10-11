@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PandorasBox` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/PandorasBox.cs`
 //
 // Other overrides: Rarity, HasUponPickupEffect, AfterObtained
@@ -28,7 +28,16 @@ pub struct PandorasBox;
 impl Hooks<RelicRef> for PandorasBox {}
 
 impl RelicBehavior for PandorasBox {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let source: Vec<CardUid> = cx.player.deck.iter().copied().filter(|c| cx.card(*c).is_basic_strike_or_defend() && card::is_removable(cx.g, *c)).collect();
+        // LAZY: the `Select` is enumerated by `transformations.ToArray()` at the top of `CardCmd.Transform`,
+        // i.e. every replacement is rolled (Niche stream, deck order) before any card leaves the deck.
+        let mut transformations: Vec<(CardUid, CardUid)> = Vec::with_capacity(source.len());
+        for c in source {
+            let replacement = run::with_rng(cx.g, RngSel::Run(Stream::Niche), |g, rng| CardFactory::create_random_card_for_transform(g, c, false, rng));
+            transformations.push((c, replacement));
+        }
+        CardCmd::transform_many(cx, &transformations)?;
+        Ok(())
     }
 }

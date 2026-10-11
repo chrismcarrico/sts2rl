@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Sozu` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Sozu.cs`
 //
 // Hooks overridden in C#: ShouldProcurePotion, ModifyMaxEnergy
@@ -29,10 +29,13 @@ use sts2_core::prelude::*;
 
 pub struct Sozu;
 
-impl Hooks<RelicRef> for Sozu {}
-
-impl RelicBehavior for Sozu {
-    fn ported(&self) -> bool {
+hooks! { impl Hooks<RelicRef> for Sozu {
+    fn should_procure_potion(&self, _g: &Game, _me: RelicRef, _potion: PotionId) -> bool {
         false
     }
-}
+    fn modify_max_energy(&self, g: &Game, _me: RelicRef, amount: Dec) -> Dec {
+        amount + Dec::from_i32(g.relic_var(RelicId::Sozu, Var::Energy).trunc_i32())
+    }
+}}
+
+impl RelicBehavior for Sozu {}

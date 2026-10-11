@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SereTalon` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/SereTalon.cs`
 //
 // Other overrides: Rarity, HasUponPickupEffect, AfterObtained
@@ -46,12 +46,20 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_relics_event_b::add_random_curses;
+
 pub struct SereTalon;
 
 impl Hooks<RelicRef> for SereTalon {}
 
 impl RelicBehavior for SereTalon {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let curses = cx.relic_var(RelicId::SereTalon, Var::Curses).trunc_i32();
+        add_random_curses(cx, curses)?;
+        for _ in 0..cx.relic_var(RelicId::SereTalon, Var::Wishes).trunc_i32() {
+            let card2 = run::create_card(cx.g, CardId::Wish);
+            CardPileCmd::add_to(cx, card2, PileType::Deck)?;
+        }
+        Ok(())
     }
 }

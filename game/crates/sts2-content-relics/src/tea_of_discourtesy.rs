@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TeaOfDiscourtesy` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/TeaOfDiscourtesy.cs`
 //
 // Hooks overridden in C#: BeforeCombatStart
@@ -55,10 +55,26 @@ use sts2_core::prelude::*;
 
 pub struct TeaOfDiscourtesy;
 
-impl Hooks<RelicRef> for TeaOfDiscourtesy {}
+/// `1 - CombatsLeft` (`CombatsLeft` is a `[SavedProperty]` that starts at 1; stored as combats used so 0 is the initial state).
+const COMBATS_USED: usize = 0;
+
+fn combats_left(g: &Game, me: RelicRef) -> i32 {
+    1 - g.relic(me).unwrap().state[COMBATS_USED]
+}
+
+hooks! { impl Hooks<RelicRef> for TeaOfDiscourtesy {
+    fn before_combat_start(&self, cx: &mut Cx, me: RelicRef) -> R {
+        if combats_left(cx.g, me) > 0 {
+            let count = cx.relic_var(RelicId::TeaOfDiscourtesy, Var::DazedCount).trunc_i32();
+            CardPileCmd::add_to_combat_and_preview(cx, CardId::Dazed, PileType::Draw, count, true, CardPilePosition::Random)?;
+            cx.relic_mut(me).unwrap().state[COMBATS_USED] += 1;
+        }
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for TeaOfDiscourtesy {
-    fn ported(&self) -> bool {
-        false
+    fn is_used_up(&self, g: &Game, me: RelicRef) -> bool {
+        combats_left(g, me) <= 0
     }
 }

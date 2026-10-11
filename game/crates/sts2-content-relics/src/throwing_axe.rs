@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ThrowingAxe` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/ThrowingAxe.cs`
 //
 // Hooks overridden in C#: AfterRoomEntered, ModifyCardPlayCount, AfterModifyingCardPlayCount, AfterCombatEnd
@@ -63,10 +63,31 @@ use sts2_core::prelude::*;
 
 pub struct ThrowingAxe;
 
-impl Hooks<RelicRef> for ThrowingAxe {}
+/// `_usedThisCombat`
+const USED_THIS_COMBAT: usize = 0;
 
-impl RelicBehavior for ThrowingAxe {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for ThrowingAxe {
+    fn after_room_entered(&self, cx: &mut Cx, me: RelicRef, room: &RoomInfo) -> R {
+        if !room.is_combat {
+            return Ok(());
+        }
+        cx.relic_mut(me).unwrap().state[USED_THIS_COMBAT] = 0;
+        Ok(())
     }
-}
+    fn modify_card_play_count(&self, g: &Game, me: RelicRef, _card: CardUid, _target: Option<CreatureId>, play_count: i32) -> i32 {
+        if g.relic(me).unwrap().state[USED_THIS_COMBAT] != 0 {
+            return play_count;
+        }
+        play_count + 1
+    }
+    fn after_modifying_card_play_count(&self, cx: &mut Cx, me: RelicRef, _card: CardUid) -> R {
+        cx.relic_mut(me).unwrap().state[USED_THIS_COMBAT] = 1;
+        Ok(())
+    }
+    fn after_combat_end(&self, cx: &mut Cx, me: RelicRef, _room: &RoomInfo) -> R {
+        cx.relic_mut(me).unwrap().state[USED_THIS_COMBAT] = 0;
+        Ok(())
+    }
+}}
+
+impl RelicBehavior for ThrowingAxe {}

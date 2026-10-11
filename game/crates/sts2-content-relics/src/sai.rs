@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Sai` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Sai.cs`
 //
 // Hooks overridden in C#: AfterSideTurnStart
@@ -22,12 +22,18 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_relics_event_b::var_props;
+
 pub struct Sai;
 
-impl Hooks<RelicRef> for Sai {}
-
-impl RelicBehavior for Sai {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for Sai {
+    fn after_side_turn_start(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&cx.player_creature()) {
+            let amount = cx.relic_var(RelicId::Sai, Var::Block);
+            CreatureCmd::gain_block(cx, cx.player_creature(), amount, var_props(RelicId::Sai, Var::Block), None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for Sai {}

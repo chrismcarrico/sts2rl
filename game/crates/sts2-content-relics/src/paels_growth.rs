@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PaelsGrowth` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/PaelsGrowth.cs`
 //
 // Hooks overridden in C#: TryModifyRestSiteOptions
@@ -34,10 +34,20 @@ use sts2_core::prelude::*;
 
 pub struct PaelsGrowth;
 
-impl Hooks<RelicRef> for PaelsGrowth {}
+hooks! { impl Hooks<RelicRef> for PaelsGrowth {
+    fn try_modify_rest_site_options(&self, _cx: &mut Cx, _me: RelicRef, options: &mut Vec<RestOption>, modified: &mut bool) -> R {
+        options.push(RestOption::Clone);
+        *modified = true;
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for PaelsGrowth {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        let list = CardSelectCmd::from_deck_for_enchantment(cx, EnchantmentId::Clone, None, Prefs::enchant(1))?;
+        for item in list {
+            CardCmd::enchant(cx.g, EnchantmentId::Clone, item, Dec::from_i32(4));
+        }
+        Ok(())
     }
 }

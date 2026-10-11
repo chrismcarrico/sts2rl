@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SilverCrucible` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/SilverCrucible.cs`
 //
 // Hooks overridden in C#: TryModifyCardRewardOptionsLate, AfterModifyingCardRewardOptions, AfterRoomEntered, ShouldGenerateTreasure
@@ -132,10 +132,70 @@ use sts2_core::prelude::*;
 
 pub struct SilverCrucible;
 
-impl Hooks<RelicRef> for SilverCrucible {}
+/// `TimesUsed` (`[SavedProperty]`)
+const TIMES_USED: usize = 0;
+/// `TreasureRoomsEntered` (`[SavedProperty]`)
+const TREASURE_ROOMS_ENTERED: usize = 1;
+
+fn cards_var(g: &Game) -> i32 {
+    g.relic_var(RelicId::SilverCrucible, Var::Cards).trunc_i32()
+}
+
+hooks! { impl Hooks<RelicRef> for SilverCrucible {
+    fn try_modify_card_reward_options_late(&self, cx: &mut Cx, me: RelicRef, cards: &mut Vec<CardUid>, options: &CardCreationOptions, modified: &mut bool) -> R {
+        if cx.relic(me).unwrap().state[TIMES_USED] >= cards_var(cx.g) {
+            return Ok(());
+        }
+        if !options.flags.contains(CardCreationFlags::IS_CARD_REWARD) {
+            return Ok(());
+        }
+        for card_reward in cards.iter_mut() {
+            let card = *card_reward;
+            if cx.card(card).is_upgradable() {
+                let card2 = run::clone_card(cx.g, card);
+                CardCmd::upgrade(cx.g, card2);
+                // `cardReward.ModifyCard(card2, this)`
+                *card_reward = card2;
+            }
+        }
+        *modified = true;
+        Ok(())
+    }
+    fn after_modifying_card_reward_options(&self, cx: &mut Cx, me: RelicRef) -> R {
+        if cx.relic(me).unwrap().state[TIMES_USED] >= cards_var(cx.g) {
+            return Ok(());
+        }
+        cx.relic_mut(me).unwrap().state[TIMES_USED] += 1;
+        Ok(())
+    }
+    fn after_room_entered(&self, cx: &mut Cx, me: RelicRef, room: &RoomInfo) -> R {
+        if room.room_type == RoomType::Treasure {
+            cx.relic_mut(me).unwrap().state[TREASURE_ROOMS_ENTERED] += 1;
+        }
+        Ok(())
+    }
+    fn should_generate_treasure(&self, g: &Game, me: RelicRef) -> bool {
+        g.relic(me).unwrap().state[TREASURE_ROOMS_ENTERED] > 1
+    }
+}}
 
 impl RelicBehavior for SilverCrucible {
-    fn ported(&self) -> bool {
+    /// `runState.Players.Count == 1`: always true in single player.
+    fn is_allowed(&self, _g: &Game) -> bool {
+        true
+    }
+    fn is_used_up(&self, g: &Game, me: RelicRef) -> bool {
+        let st = g.relic(me).unwrap().state;
+        if st[TIMES_USED] >= cards_var(g) {
+            return st[TREASURE_ROOMS_ENTERED] > 0;
+        }
         false
+    }
+    fn display_amount(&self, g: &Game, me: RelicRef) -> Option<i32> {
+        let used = g.relic(me).unwrap().state[TIMES_USED];
+        if cards_var(g) > 0 && used < cards_var(g) {
+            return Some(cards_var(g) - used);
+        }
+        None
     }
 }

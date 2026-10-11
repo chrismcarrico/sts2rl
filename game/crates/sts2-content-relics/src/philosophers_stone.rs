@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PhilosophersStone` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/PhilosophersStone.cs`
 //
 // Hooks overridden in C#: ModifyMaxEnergy, AfterCreatureAddedToCombat, AfterRoomEntered
@@ -53,10 +53,24 @@ use sts2_core::prelude::*;
 
 pub struct PhilosophersStone;
 
-impl Hooks<RelicRef> for PhilosophersStone {}
-
-impl RelicBehavior for PhilosophersStone {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for PhilosophersStone {
+    fn modify_max_energy(&self, g: &Game, _me: RelicRef, amount: Dec) -> Dec {
+        amount + Dec::from_i32(g.relic_var(RelicId::PhilosophersStone, Var::Energy).trunc_i32())
     }
-}
+    fn after_creature_added_to_combat(&self, cx: &mut Cx, _me: RelicRef, creature: CreatureId) -> R {
+        if cx.creature(creature).side == cx.creature(cx.player_creature()).side {
+            return Ok(());
+        }
+        PowerCmd::apply(cx, PowerId::StrengthPower, creature, cx.relic_var(RelicId::PhilosophersStone, Var::StrengthPower), None, None)?;
+        Ok(())
+    }
+    fn after_room_entered(&self, cx: &mut Cx, _me: RelicRef, room: &RoomInfo) -> R {
+        if room.is_combat {
+            let targets: Vec<CreatureId> = cx.opponents_of(cx.player_creature()).into_iter().filter(|c| cx.is_alive(*c)).collect();
+            PowerCmd::apply_all(cx, PowerId::StrengthPower, &targets, cx.relic_var(RelicId::PhilosophersStone, Var::StrengthPower), None, None)?;
+        }
+        Ok(())
+    }
+}}
+
+impl RelicBehavior for PhilosophersStone {}

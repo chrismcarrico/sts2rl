@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SealOfGold` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/SealOfGold.cs`
 //
 // Hooks overridden in C#: AfterSideTurnStart
@@ -30,10 +30,15 @@ use sts2_core::prelude::*;
 
 pub struct SealOfGold;
 
-impl Hooks<RelicRef> for SealOfGold {}
-
-impl RelicBehavior for SealOfGold {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for SealOfGold {
+    fn after_side_turn_start(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        let gold = cx.relic_var(RelicId::SealOfGold, Var::Gold).trunc_i32();
+        if participants.contains(&cx.player_creature()) && cx.player.gold >= gold {
+            PlayerCmd::gain_energy(cx, cx.relic_var(RelicId::SealOfGold, Var::Energy))?;
+            PlayerCmd::lose_gold(cx, Dec::from_i32(gold))?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for SealOfGold {}

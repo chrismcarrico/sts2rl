@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PumpkinCandle` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/PumpkinCandle.cs`
 //
 // Hooks overridden in C#: ModifyMaxEnergy, AfterCombatEnd, TryModifyRestSiteOptions
@@ -77,10 +77,48 @@ use sts2_core::prelude::*;
 
 pub struct PumpkinCandle;
 
-impl Hooks<RelicRef> for PumpkinCandle {}
+/// `KindleCount` (`[SavedProperty]`)
+const KINDLE_COUNT: usize = 0;
+/// `kindleAmount`
+const KINDLE_AMOUNT: i32 = 5;
+
+/// `Rekindle()`
+fn rekindle(cx: &mut Cx, me: RelicRef) {
+    cx.relic_mut(me).unwrap().state[KINDLE_COUNT] += KINDLE_AMOUNT;
+}
+
+hooks! { impl Hooks<RelicRef> for PumpkinCandle {
+    fn modify_max_energy(&self, g: &Game, me: RelicRef, amount: Dec) -> Dec {
+        if g.relic(me).unwrap().state[KINDLE_COUNT] <= 0 {
+            return amount;
+        }
+        amount + Dec::from_i32(g.relic_var(RelicId::PumpkinCandle, Var::Energy).trunc_i32())
+    }
+    fn after_combat_end(&self, cx: &mut Cx, me: RelicRef, _room: &RoomInfo) -> R {
+        let st = &mut cx.relic_mut(me).unwrap().state;
+        st[KINDLE_COUNT] = (st[KINDLE_COUNT] - 1).max(0);
+        Ok(())
+    }
+    fn try_modify_rest_site_options(&self, _cx: &mut Cx, _me: RelicRef, options: &mut Vec<RestOption>, modified: &mut bool) -> R {
+        options.push(RestOption::Kindle);
+        *modified = true;
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for PumpkinCandle {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, me: RelicRef) -> R {
+        rekindle(cx, me);
+        Ok(())
+    }
+    /// `KindleRestSiteOption.OnSelect()`: `Owner.GetRelic<PumpkinCandle>()?.Rekindle()`
+    fn on_rest_site_option(&self, cx: &mut Cx, me: RelicRef, option: RestOption) -> R {
+        if option == RestOption::Kindle {
+            rekindle(cx, me);
+        }
+        Ok(())
+    }
+    fn display_amount(&self, g: &Game, me: RelicRef) -> Option<i32> {
+        Some(g.relic(me).unwrap().state[KINDLE_COUNT])
     }
 }

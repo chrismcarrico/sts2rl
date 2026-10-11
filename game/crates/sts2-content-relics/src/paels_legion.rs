@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PaelsLegion` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/PaelsLegion.cs`
 //
 // Hooks overridden in C#: BeforeCombatStart, ModifyBlockMultiplicative, AfterModifyingBlockAmount, AfterCardPlayed, AfterSideTurnStart, AfterCombatEnd
@@ -194,10 +194,89 @@ use sts2_core::prelude::*;
 
 pub struct PaelsLegion;
 
-impl Hooks<RelicRef> for PaelsLegion {}
+/// `_cooldown`
+const COOLDOWN: usize = 0;
+/// `_affectedCardPlay`: the play's serial + 1 (0 = null).
+const AFFECTED_CARD_PLAY: usize = 1;
+
+// DROPPED: `Skin` (cosmetic; rolled from a private `new Rng(Owner, Id)`, no shared stream is touched),
+// `_triggeredBlockLastTurn` (only selects the pet's sleep/wake animation), `Status`.
+
+fn play_key(play: &CardPlay) -> i32 {
+    play.serial as i32 + 1
+}
+
+/// `SummonPet()`
+fn summon_pet(cx: &mut Cx) -> R {
+    OstyCmd::add_pet(cx, MonsterId::PaelsLegion)?;
+    Ok(())
+}
+
+hooks! { impl Hooks<RelicRef> for PaelsLegion {
+    fn before_combat_start(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        summon_pet(cx)
+    }
+    fn modify_block_multiplicative(&self, g: &Game, me: RelicRef, _target: CreatureId, _block: Dec, props: ValueProp, card_source: Option<CardUid>, _play: Option<&CardPlay>) -> Dec {
+        if !props.is_card_or_monster_move() {
+            return Dec::ONE;
+        }
+        if card_source.is_none() {
+            return Dec::ONE;
+        }
+        if g.relic(me).unwrap().state[COOLDOWN] > 0 {
+            return Dec::ONE;
+        }
+        Dec::from_i32(2)
+    }
+    fn after_modifying_block_amount(&self, cx: &mut Cx, me: RelicRef, modified_amount: Dec, _card_source: Option<CardUid>, play: Option<&CardPlay>) -> R {
+        if modified_amount <= Dec::ZERO {
+            return Ok(());
+        }
+        let Some(play) = play else { return Ok(()) };
+        let affected = cx.relic(me).unwrap().state[AFFECTED_CARD_PLAY];
+        if affected != 0 && affected != play_key(play) {
+            return Ok(());
+        }
+        cx.relic_mut(me).unwrap().state[AFFECTED_CARD_PLAY] = play_key(play);
+        Ok(())
+    }
+    fn after_card_played(&self, cx: &mut Cx, me: RelicRef, play: &CardPlay) -> R {
+        let affected = cx.relic(me).unwrap().state[AFFECTED_CARD_PLAY];
+        if affected != 0 && affected == play_key(play) {
+            let turns = cx.relic_var(RelicId::PaelsLegion, Var::Turns).trunc_i32();
+            let st = &mut cx.relic_mut(me).unwrap().state;
+            st[AFFECTED_CARD_PLAY] = 0;
+            st[COOLDOWN] = turns;
+        }
+        Ok(())
+    }
+    fn after_side_turn_start(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&cx.player_creature()) {
+            // As in C#, the cooldown keeps counting down below zero.
+            cx.relic_mut(me).unwrap().state[COOLDOWN] -= 1;
+        }
+        Ok(())
+    }
+    fn after_combat_end(&self, cx: &mut Cx, me: RelicRef, _room: &RoomInfo) -> R {
+        let st = &mut cx.relic_mut(me).unwrap().state;
+        st[COOLDOWN] = 0;
+        st[AFFECTED_CARD_PLAY] = 0;
+        Ok(())
+    }
+}}
 
 impl RelicBehavior for PaelsLegion {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        if hook::in_progress(cx.g) {
+            summon_pet(cx)?;
+        }
+        Ok(())
+    }
+    fn display_amount(&self, g: &Game, me: RelicRef) -> Option<i32> {
+        let cooldown = g.relic(me).unwrap().state[COOLDOWN];
+        if !hook::in_progress(g) || cooldown <= 0 {
+            return None;
+        }
+        Some(cooldown)
     }
 }

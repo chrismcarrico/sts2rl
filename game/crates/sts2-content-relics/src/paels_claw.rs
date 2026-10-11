@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PaelsClaw` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/PaelsClaw.cs`
 //
 // Other overrides: Rarity, AfterObtained
@@ -38,7 +38,14 @@ pub struct PaelsClaw;
 impl Hooks<RelicRef> for PaelsClaw {}
 
 impl RelicBehavior for PaelsClaw {
-    fn ported(&self) -> bool {
-        false
+    fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        // As in C#: every enchantable deck card is enchanted (`cardsCount`/the Cards var are not read here).
+        let enumerable: Vec<CardUid> = cx.player.deck.clone();
+        for item in enumerable {
+            if CardCmd::can_enchant(cx.g, EnchantmentId::Goopy, item) {
+                CardCmd::enchant(cx.g, EnchantmentId::Goopy, item, Dec::ONE);
+            }
+        }
+        Ok(())
     }
 }
