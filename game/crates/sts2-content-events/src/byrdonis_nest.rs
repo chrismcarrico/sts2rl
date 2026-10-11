@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ByrdonisNest` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/ByrdonisNest.cs`
 //
 //
@@ -39,13 +39,39 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_events_a::has_event_pet;
+
 pub struct ByrdonisNest;
 
 impl EventBehavior for ByrdonisNest {
-    fn ported(&self) -> bool {
-        false
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        event::set_var(cx.g, "MaxHp", dec!(7));
+        // `Card` is a StringVar (the egg's title): presentation only.
+        Ok(())
     }
+
+    fn is_allowed(&self, g: &Game) -> bool {
+        !has_event_pet(g)
+    }
+
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        let options = [
+            EventOption::new("BYRDONIS_NEST.pages.INITIAL.options.EAT"),
+            EventOption::new("BYRDONIS_NEST.pages.INITIAL.options.TAKE"),
+        ];
+        match event::choose_option(cx, "BYRDONIS_NEST.pages.INITIAL.description", &options)? {
+            0 => {
+                // Eat
+                let max_hp = event::var(cx.g, "MaxHp");
+                CreatureCmd::gain_max_hp(cx, cx.player_creature(), max_hp)?;
+                event::finish(cx, "BYRDONIS_NEST.pages.EAT.description")
+            }
+            _ => {
+                // Take
+                let card = run::create_card(cx.g, CardId::ByrdonisEgg);
+                CardPileCmd::add_to(cx, card, PileType::Deck)?;
+                event::finish(cx, "BYRDONIS_NEST.pages.TAKE.description")
+            }
+        }
     }
 }

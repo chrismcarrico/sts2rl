@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `AbyssalBaths` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/AbyssalBaths.cs`
 //
 //
@@ -94,11 +94,74 @@ use sts2_core::prelude::*;
 
 pub struct AbyssalBaths;
 
+/// `_lingerCount`
+const LINGER_COUNT: usize = 0;
+
+/// `OnImmerse()`
+fn on_immerse(cx: &mut Cx) -> R {
+    let max_hp = event::var(cx.g, "MaxHp");
+    CreatureCmd::gain_max_hp(cx, cx.player_creature(), max_hp)?;
+    // `CreatureCmd.Damage(ctx, creature, DynamicVars.Damage, null, null)`: the DamageVar's value and props.
+    let damage = event::var(cx.g, "Damage");
+    CreatureCmd::damage_one(cx, cx.player_creature(), damage, ValueProp::UNBLOCKABLE | ValueProp::UNPOWERED, None, None)?;
+    event::set_var(cx.g, "Damage", damage + Dec::ONE);
+    Ok(())
+}
+
 impl EventBehavior for AbyssalBaths {
-    fn ported(&self) -> bool {
-        false
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        event::set_var(cx.g, "MaxHp", dec!(2));
+        event::set_var(cx.g, "Damage", dec!(3));
+        event::set_var(cx.g, "Heal", dec!(10));
+        Ok(())
     }
+
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        let options = [
+            EventOption::new("ABYSSAL_BATHS.pages.INITIAL.options.IMMERSE"),
+            EventOption::new("ABYSSAL_BATHS.pages.INITIAL.options.ABSTAIN"),
+        ];
+        match event::choose_option(cx, "ABYSSAL_BATHS.pages.INITIAL.description", &options)? {
+            0 => {
+                // Immerse
+                on_immerse(cx)?;
+                let all = [
+                    EventOption::new("ABYSSAL_BATHS.pages.ALL.options.LINGER"),
+                    EventOption::new("ABYSSAL_BATHS.pages.ALL.options.EXIT_BATHS"),
+                ];
+                let mut page = "ABYSSAL_BATHS.pages.IMMERSE.description".to_string();
+                loop {
+                    // The run is over once the bath has killed the player: no further page is shown.
+                    if cx.is_dead(CreatureId::PLAYER) {
+                        return Ok(());
+                    }
+                    if event::choose_option(cx, &page, &all)? != 0 {
+                        // ExitBaths
+                        return event::finish(cx, "ABYSSAL_BATHS.pages.EXIT_BATHS.description");
+                    }
+                    // Linger
+                    let st = event::state_mut(cx.g);
+                    st.state[LINGER_COUNT] += 1;
+                    if st.state[LINGER_COUNT] > 9 {
+                        st.state[LINGER_COUNT] = 9;
+                    }
+                    let count = st.state[LINGER_COUNT];
+                    on_immerse(cx)?;
+                    let damage = Dec::from_i32(event::var_int(cx.g, "Damage")) - event::var(cx.g, "MaxHp");
+                    // WillKillPlayer(damage)
+                    page = if Dec::from_i32(cx.creature(CreatureId::PLAYER).hp) <= damage {
+                        "ABYSSAL_BATHS.pages.DEATH_WARNING.description".to_string()
+                    } else {
+                        format!("ABYSSAL_BATHS.pages.LINGER{count}.description")
+                    };
+                }
+            }
+            _ => {
+                // Abstain
+                let heal = event::var_int(cx.g, "Heal");
+                CreatureCmd::heal(cx, cx.player_creature(), Dec::from_i32(heal))?;
+                event::finish(cx, "ABYSSAL_BATHS.pages.ABSTAIN.description")
+            }
+        }
     }
 }

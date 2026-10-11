@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Bugslayer` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/Bugslayer.cs`
 //
 //
@@ -39,11 +39,24 @@ use sts2_core::prelude::*;
 
 pub struct Bugslayer;
 
+// Vars `Card1`/`Card2` are `StringVar`s (card titles): presentation only.
+
+/// `AddAndPreview<T>(loc)`
+fn add_and_preview(cx: &mut Cx, id: CardId, page: &str) -> R {
+    let card = run::create_card(cx.g, id);
+    CardPileCmd::add_to(cx, card, PileType::Deck)?;
+    event::finish(cx, page)
+}
+
 impl EventBehavior for Bugslayer {
-    fn ported(&self) -> bool {
-        false
-    }
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        let options = [
+            EventOption::new("BUGSLAYER.pages.INITIAL.options.EXTERMINATION"),
+            EventOption::new("BUGSLAYER.pages.INITIAL.options.SQUASH"),
+        ];
+        match event::choose_option(cx, "BUGSLAYER.pages.INITIAL.description", &options)? {
+            0 => add_and_preview(cx, CardId::Exterminate, "BUGSLAYER.pages.EXTERMINATION.description"),
+            _ => add_and_preview(cx, CardId::Squash, "BUGSLAYER.pages.SQUASH.description"),
+        }
     }
 }
