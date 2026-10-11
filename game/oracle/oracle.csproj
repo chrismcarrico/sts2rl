@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <NoWarn>CS8632;CS0649;CS0169;CS8618;CS8600;CS8601;CS8602;CS8603;CS8604;CS8625</NoWarn>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <BaseIntermediateOutputPath>../target/oracle/obj/</BaseIntermediateOutputPath>
+    <OutputPath>../target/oracle/bin/</OutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <!-- Verbatim decompiled game sources (not checked in; see .reference/) -->
+    <Compile Include="../../.reference/src/MegaCrit.Sts2.Core.Random/MegaRandom.cs" />
+    <Compile Include="../../.reference/src/MegaCrit.Sts2.Core.Random/Rng.cs" />
+    <Compile Include="../../.reference/src/MegaCrit.Sts2.Core.Extensions/ListExtensions.cs" />
+    <Compile Include="../../.reference/src/MegaCrit.Sts2.Core.Helpers/GrabBag.cs" />
+  </ItemGroup>
+</Project>
