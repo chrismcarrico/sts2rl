@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MultiCast` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/MultiCast.cs`
 //
 // Other overrides: HasEnergyCostX, OrbEvokeType, OnPlay
@@ -36,7 +36,14 @@ pub struct MultiCast;
 impl Hooks<CardUid> for MultiCast {}
 
 impl CardBehavior for MultiCast {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let mut evoke_count = card::resolve_energy_x_value(cx.g, me);
+        if cx.card(me).is_upgraded() {
+            evoke_count += 1;
+        }
+        for i in 0..evoke_count {
+            OrbCmd::evoke_next(cx, i == evoke_count - 1)?;
+        }
+        Ok(())
     }
 }

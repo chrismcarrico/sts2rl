@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Zap` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Zap.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -34,7 +34,8 @@ pub struct Zap;
 impl Hooks<CardUid> for Zap {}
 
 impl CardBehavior for Zap {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, _me: CardUid, _play: &CardPlay) -> R {
+        OrbCmd::channel(cx, OrbId::LightningOrb)?;
+        Ok(())
     }
 }

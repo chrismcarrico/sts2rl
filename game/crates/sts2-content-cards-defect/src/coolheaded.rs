@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Coolheaded` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Coolheaded.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -36,7 +36,9 @@ pub struct Coolheaded;
 impl Hooks<CardUid> for Coolheaded {}
 
 impl CardBehavior for Coolheaded {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        OrbCmd::channel(cx, OrbId::FrostOrb)?;
+        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        Ok(())
     }
 }

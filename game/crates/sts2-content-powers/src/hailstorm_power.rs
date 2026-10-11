@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `HailstormPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/HailstormPower.cs`
 //
 // Hooks overridden in C#: BeforeSideTurnEnd
@@ -32,10 +32,18 @@ use sts2_core::prelude::*;
 
 pub struct HailstormPower;
 
-impl Hooks<PowerRef> for HailstormPower {}
-
-impl PowerBehavior for HailstormPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for HailstormPower {
+    fn before_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) {
+            let num = cx.combat().orbs.iter().filter(|o| o.id == OrbId::FrostOrb).count() as i32;
+            if num >= cx.power_var(PowerId::HailstormPower, Var::FrostOrbs).trunc_i32() {
+                let targets = cx.hittable_enemies();
+                let amount = Dec::from_i32(cx.power(me).amount);
+                CreatureCmd::damage(cx, &targets, amount, ValueProp::UNPOWERED, Some(me.owner), None)?;
+            }
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for HailstormPower {}

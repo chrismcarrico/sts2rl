@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Feral` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Feral.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -30,7 +30,9 @@ pub struct Feral;
 impl Hooks<CardUid> for Feral {}
 
 impl CardBehavior for Feral {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let owner = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::FeralPower, owner, cx.card(me).var(Var::FeralPower), Some(owner), Some(me))?;
+        Ok(())
     }
 }

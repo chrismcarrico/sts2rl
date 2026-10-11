@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `GunkUp` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/GunkUp.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -42,7 +42,11 @@ pub struct GunkUp;
 impl Hooks<CardUid> for GunkUp {}
 
 impl CardBehavior for GunkUp {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(cx.card(me).var_int(Var::Repeat)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        let card = combat::create_card(cx.g, CardId::Slimed);
+        CardPileCmd::add_generated_card_to_combat(cx, card, PileType::Discard, true, CardPilePosition::Bottom)?;
+        Ok(())
     }
 }

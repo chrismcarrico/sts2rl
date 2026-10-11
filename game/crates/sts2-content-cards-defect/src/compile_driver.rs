@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CompileDriver` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/CompileDriver.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -41,7 +41,22 @@ pub struct CompileDriver;
 impl Hooks<CardUid> for CompileDriver {}
 
 impl CardBehavior for CompileDriver {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        let count = vars::calculate(cx.g, me, Var::CalculatedCards, Some(target));
+        CardPileCmd::draw(cx, count, false)?;
+        Ok(())
+    }
+
+    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        // `Orbs.GroupBy(orb => orb.Id).Count()`
+        let mut kinds: Vec<OrbId> = Vec::new();
+        for o in &g.combat().orbs {
+            if !kinds.contains(&o.id) {
+                kinds.push(o.id);
+            }
+        }
+        Dec::from_i32(kinds.len() as i32)
     }
 }

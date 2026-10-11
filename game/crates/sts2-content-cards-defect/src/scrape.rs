@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Scrape` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Scrape.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -39,7 +39,13 @@ pub struct Scrape;
 impl Hooks<CardUid> for Scrape {}
 
 impl CardBehavior for Scrape {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        let drawn = CardPileCmd::draw(cx, Dec::from_i32(cx.card(me).var_int(Var::Cards)), false)?;
+        // LAZY: the `Where` runs when `CardCmd.Discard` enumerates it, i.e. right here.
+        let cards: Vec<CardUid> = drawn.into_iter().filter(|&c| card::cost_with_modifiers(cx.g, c, true, false) != 0 || cx.card(c).cost.costs_x).collect();
+        CardCmd::discard_many(cx, &cards)?;
+        Ok(())
     }
 }

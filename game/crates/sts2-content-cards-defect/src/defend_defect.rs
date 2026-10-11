@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DefendDefect` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/DefendDefect.cs`
 //
 // Other overrides: GainsBlock, CanonicalTags, OnPlay, OnUpgrade
@@ -31,7 +31,8 @@ pub struct DefendDefect;
 impl Hooks<CardUid> for DefendDefect {}
 
 impl CardBehavior for DefendDefect {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `EnergySurge` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/EnergySurge.cs`
 //
 // Other overrides: MultiplayerConstraint, CanonicalKeywords, OnPlay, OnUpgrade
@@ -38,8 +38,14 @@ pub struct EnergySurge;
 
 impl Hooks<CardUid> for EnergySurge {}
 
+// Multiplayer only (`MultiplayerConstraint`); ported literally for the single player.
 impl CardBehavior for EnergySurge {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let enumerable: Vec<CreatureId> = cx.teammates_of(cx.player_creature()).into_iter().filter(|&c| cx.is_alive(c) && cx.creature(c).is_player).collect();
+        for _item in enumerable {
+            let energy = Dec::from_i32(cx.card(me).var_int(Var::Energy));
+            PlayerCmd::gain_energy(cx, energy)?;
+        }
+        Ok(())
     }
 }

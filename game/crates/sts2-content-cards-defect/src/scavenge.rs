@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Scavenge` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Scavenge.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -39,7 +39,14 @@ pub struct Scavenge;
 impl Hooks<CardUid> for Scavenge {}
 
 impl CardBehavior for Scavenge {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let owner = cx.player_creature();
+        let sel = CardSelectCmd::from_hand(cx, Prefs::exhaust(1), None, ModelRef::Card(me))?;
+        if let Some(&card_model) = sel.first() {
+            CardCmd::exhaust(cx, card_model, false)?;
+        }
+        let energy = Dec::from_i32(cx.card(me).var_int(Var::Energy));
+        PowerCmd::apply(cx, PowerId::EnergyNextTurnPower, owner, energy, Some(owner), Some(me))?;
+        Ok(())
     }
 }

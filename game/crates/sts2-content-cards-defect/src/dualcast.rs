@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Dualcast` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Dualcast.cs`
 //
 // Other overrides: OrbEvokeType, OnPlay, OnUpgrade
@@ -36,7 +36,11 @@ pub struct Dualcast;
 impl Hooks<CardUid> for Dualcast {}
 
 impl CardBehavior for Dualcast {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, _me: CardUid, _play: &CardPlay) -> R {
+        if !cx.combat().orbs.is_empty() {
+            OrbCmd::evoke_next(cx, false)?;
+            OrbCmd::evoke_next(cx, true)?;
+        }
+        Ok(())
     }
 }

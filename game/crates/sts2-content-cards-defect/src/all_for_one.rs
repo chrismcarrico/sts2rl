@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `AllForOne` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/AllForOne.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -49,8 +49,21 @@ pub struct AllForOne;
 
 impl Hooks<CardUid> for AllForOne {}
 
+/// `Filter(card)`
+fn filter(g: &Game, c: CardUid) -> bool {
+    let flag = card::cost(g, c) == 0 && !g.card(c).cost.costs_x;
+    // `(uint)(type - 1) <= 2u`: Attack, Skill or Power.
+    flag && matches!(g.card(c).ty(), CardType::Attack | CardType::Skill | CardType::Power)
+}
+
 impl CardBehavior for AllForOne {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        let enumerable: Vec<CardUid> = cx.combat().discard.iter().copied().filter(|&c| filter(cx.g, c)).collect();
+        for item in enumerable {
+            CardPileCmd::add_to(cx, item, PileType::Hand)?;
+        }
+        Ok(())
     }
 }

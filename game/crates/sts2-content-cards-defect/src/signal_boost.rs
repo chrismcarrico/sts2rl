@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SignalBoost` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/SignalBoost.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -31,7 +31,9 @@ pub struct SignalBoost;
 impl Hooks<CardUid> for SignalBoost {}
 
 impl CardBehavior for SignalBoost {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let owner = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::SignalBoostPower, owner, cx.card(me).var(Var::SignalBoostPower), Some(owner), Some(me))?;
+        Ok(())
     }
 }

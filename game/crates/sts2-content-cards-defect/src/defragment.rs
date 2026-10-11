@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Defragment` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Defragment.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -31,7 +31,9 @@ pub struct Defragment;
 impl Hooks<CardUid> for Defragment {}
 
 impl CardBehavior for Defragment {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let owner = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::FocusPower, owner, cx.card(me).var(Var::FocusPower), Some(owner), Some(me))?;
+        Ok(())
     }
 }

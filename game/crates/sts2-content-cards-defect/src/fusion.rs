@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Fusion` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Fusion.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -35,7 +35,8 @@ pub struct Fusion;
 impl Hooks<CardUid> for Fusion {}
 
 impl CardBehavior for Fusion {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, _me: CardUid, _play: &CardPlay) -> R {
+        OrbCmd::channel(cx, OrbId::PlasmaOrb)?;
+        Ok(())
     }
 }

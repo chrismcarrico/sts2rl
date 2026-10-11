@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FrostOrb` (orb). C# source: `src/MegaCrit.Sts2.Core.Models.Orbs/FrostOrb.cs`
 //
 // Other overrides: ChannelSfx, DarkenedColor, PassiveVal, EvokeVal, BeforeTurnEndOrbTrigger, Passive, Evoke
@@ -40,13 +40,25 @@ pub struct FrostOrb;
 impl Hooks<OrbRef> for FrostOrb {}
 
 impl OrbBehavior for FrostOrb {
-    fn ported(&self) -> bool {
-        false
+    fn passive_val(&self, g: &Game, orb: &OrbInst) -> Dec {
+        hook::modify_orb_value(g, orb, dec!(2))
     }
-    fn passive_val(&self, _g: &Game, _orb: &OrbInst) -> Dec {
-        Dec::ZERO
+    fn evoke_val(&self, g: &Game, orb: &OrbInst) -> Dec {
+        hook::modify_orb_value(g, orb, dec!(5))
     }
-    fn evoke_val(&self, _g: &Game, _orb: &OrbInst) -> Dec {
-        Dec::ZERO
+    fn before_turn_end_orb_trigger(&self, cx: &mut Cx, me: OrbRef) -> R {
+        self.passive(cx, me, None)
+    }
+    fn passive(&self, cx: &mut Cx, me: OrbRef, target: Option<CreatureId>) -> R {
+        assert!(target.is_none(), "Frost orbs cannot target creatures.");
+        let Some(orb) = cx.orb(me).cloned() else { return Ok(()) };
+        let value = self.passive_val(cx.g, &orb);
+        CreatureCmd::gain_block(cx, cx.player_creature(), value, ValueProp::UNPOWERED, None)?;
+        Ok(())
+    }
+    fn evoke(&self, cx: &mut Cx, orb: &OrbInst) -> R<Vec<CreatureId>> {
+        let value = self.evoke_val(cx.g, orb);
+        CreatureCmd::gain_block(cx, cx.player_creature(), value, ValueProp::UNPOWERED, None)?;
+        Ok(vec![cx.player_creature()])
     }
 }

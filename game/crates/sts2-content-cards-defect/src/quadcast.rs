@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Quadcast` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Quadcast.cs`
 //
 // Other overrides: OrbEvokeType, OnPlay, OnUpgrade
@@ -42,7 +42,16 @@ pub struct Quadcast;
 impl Hooks<CardUid> for Quadcast {}
 
 impl CardBehavior for Quadcast {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        if cx.combat().orbs.is_empty() {
+            return Ok(());
+        }
+        let mut i = 0;
+        while i < cx.card(me).var_int(Var::Repeat) {
+            let dequeue = i == cx.card(me).var_int(Var::Repeat) - 1;
+            OrbCmd::evoke_next(cx, dequeue)?;
+            i += 1;
+        }
+        Ok(())
     }
 }

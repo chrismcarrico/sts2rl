@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `IceLance` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/IceLance.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -45,7 +45,14 @@ pub struct IceLance;
 impl Hooks<CardUid> for IceLance {}
 
 impl CardBehavior for IceLance {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        let mut i = 0;
+        while i < cx.card(me).var_int(Var::Repeat) {
+            OrbCmd::channel(cx, OrbId::FrostOrb)?;
+            i += 1;
+        }
+        Ok(())
     }
 }

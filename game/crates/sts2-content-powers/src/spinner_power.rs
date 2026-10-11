@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SpinnerPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/SpinnerPower.cs`
 //
 // Hooks overridden in C#: AfterEnergyReset
@@ -31,10 +31,18 @@ use sts2_core::prelude::*;
 
 pub struct SpinnerPower;
 
-impl Hooks<PowerRef> for SpinnerPower {}
-
-impl PowerBehavior for SpinnerPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for SpinnerPower {
+    fn after_energy_reset(&self, cx: &mut Cx, me: PowerRef) -> R {
+        // player == Owner.Player
+        if cx.creature(me.owner).is_player {
+            let mut i = 0;
+            while i < cx.power(me).amount {
+                OrbCmd::channel(cx, OrbId::GlassOrb)?;
+                i += 1;
+            }
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for SpinnerPower {}

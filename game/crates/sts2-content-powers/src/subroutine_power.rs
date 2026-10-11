@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SubroutinePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/SubroutinePower.cs`
 //
 // Hooks overridden in C#: BeforeCardPlayed, AfterCardPlayed
@@ -48,10 +48,37 @@ use sts2_core::prelude::*;
 
 pub struct SubroutinePower;
 
-impl Hooks<PowerRef> for SubroutinePower {}
+// `Data.amountsForPlayedCards` (`Dictionary<CardModel, int>`) lives in `PowerInst::cards`.
 
-impl PowerBehavior for SubroutinePower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for SubroutinePower {
+    fn before_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        // cardPlay.Card.Owner != Owner.Player
+        if !cx.creature(me.owner).is_player {
+            return Ok(());
+        }
+        if cx.card(play.card).ty() != CardType::Power {
+            return Ok(());
+        }
+        // `Dictionary.Add` (throws on a duplicate key in C#).
+        let amount = cx.power(me).amount;
+        cx.power_mut(me).cards.push((play.card, amount));
+        Ok(())
     }
-}
+
+    fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        if !cx.creature(me.owner).is_player {
+            return Ok(());
+        }
+        // `Dictionary.Remove(card, out energy)`
+        let Some(pos) = cx.power(me).cards.iter().position(|(c, _)| *c == play.card) else { return Ok(()) };
+        let (_, energy) = cx.power_mut(me).cards.remove(pos);
+        if energy > 0 {
+            for _ in 0..energy {
+                PlayerCmd::gain_energy(cx, Dec::ONE)?;
+            }
+        }
+        Ok(())
+    }
+}}
+
+impl PowerBehavior for SubroutinePower {}

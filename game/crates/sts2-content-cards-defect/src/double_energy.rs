@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DoubleEnergy` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/DoubleEnergy.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -31,7 +31,9 @@ pub struct DoubleEnergy;
 impl Hooks<CardUid> for DoubleEnergy {}
 
 impl CardBehavior for DoubleEnergy {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, _me: CardUid, _play: &CardPlay) -> R {
+        let energy = Dec::from_i32(cx.combat().energy);
+        PlayerCmd::gain_energy(cx, energy)?;
+        Ok(())
     }
 }

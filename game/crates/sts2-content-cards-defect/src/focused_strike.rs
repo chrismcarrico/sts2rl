@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FocusedStrike` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/FocusedStrike.cs`
 //
 // Other overrides: CanonicalTags, OnPlay, OnUpgrade
@@ -40,7 +40,11 @@ pub struct FocusedStrike;
 impl Hooks<CardUid> for FocusedStrike {}
 
 impl CardBehavior for FocusedStrike {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        let owner = cx.player_creature();
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        PowerCmd::apply(cx, PowerId::FocusedStrikePower, owner, cx.card(me).var(Var::FocusPower), Some(owner), Some(me))?;
+        Ok(())
     }
 }

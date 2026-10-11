@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MachineLearning` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/MachineLearning.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -30,7 +30,9 @@ pub struct MachineLearning;
 impl Hooks<CardUid> for MachineLearning {}
 
 impl CardBehavior for MachineLearning {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let owner = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::MachineLearningPower, owner, cx.card(me).var(Var::Cards), Some(owner), Some(me))?;
+        Ok(())
     }
 }

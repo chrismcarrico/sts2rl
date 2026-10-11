@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ChargeBattery` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/ChargeBattery.cs`
 //
 // Other overrides: GainsBlock, OnPlay, OnUpgrade
@@ -37,7 +37,10 @@ pub struct ChargeBattery;
 impl Hooks<CardUid> for ChargeBattery {}
 
 impl CardBehavior for ChargeBattery {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let owner = cx.player_creature();
+        CreatureCmd::gain_block_var(cx, owner, me, Var::Block, Some(play))?;
+        PowerCmd::apply(cx, PowerId::EnergyNextTurnPower, owner, cx.card(me).var(Var::Energy), Some(owner), Some(me))?;
+        Ok(())
     }
 }

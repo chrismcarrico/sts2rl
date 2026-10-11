@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BiasedCognition` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/BiasedCognition.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -36,7 +36,10 @@ pub struct BiasedCognition;
 impl Hooks<CardUid> for BiasedCognition {}
 
 impl CardBehavior for BiasedCognition {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let owner = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::FocusPower, owner, cx.card(me).var(Var::FocusPower), Some(owner), Some(me))?;
+        PowerCmd::apply(cx, PowerId::BiasedCognitionPower, owner, cx.card(me).var(Var::BiasedCognitionPower), Some(owner), Some(me))?;
+        Ok(())
     }
 }

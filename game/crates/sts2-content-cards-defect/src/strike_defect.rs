@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `StrikeDefect` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/StrikeDefect.cs`
 //
 // Other overrides: CanonicalTags, OnPlay, OnUpgrade
@@ -33,7 +33,9 @@ pub struct StrikeDefect;
 impl Hooks<CardUid> for StrikeDefect {}
 
 impl CardBehavior for StrikeDefect {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        Ok(())
     }
 }

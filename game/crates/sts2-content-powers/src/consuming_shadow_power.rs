@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ConsumingShadowPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/ConsumingShadowPower.cs`
 //
 // Hooks overridden in C#: AfterSideTurnEnd
@@ -27,10 +27,17 @@ use sts2_core::prelude::*;
 
 pub struct ConsumingShadowPower;
 
-impl Hooks<PowerRef> for ConsumingShadowPower {}
-
-impl PowerBehavior for ConsumingShadowPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for ConsumingShadowPower {
+    fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) && !cx.combat().orbs.is_empty() {
+            let mut i = 0;
+            while i < cx.power(me).amount {
+                OrbCmd::evoke_last(cx, true)?;
+                i += 1;
+            }
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for ConsumingShadowPower {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `RocketPunch` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/RocketPunch.cs`
 //
 // Hooks overridden in C#: AfterCardGeneratedForCombat
@@ -53,10 +53,25 @@ use sts2_core::prelude::*;
 
 pub struct RocketPunch;
 
-impl Hooks<CardUid> for RocketPunch {}
+hooks! { impl Hooks<CardUid> for RocketPunch {
+    fn after_card_generated_for_combat(&self, cx: &mut Cx, me: CardUid, card: CardUid, by_player: bool) -> R {
+        // creator != Owner
+        if !by_player {
+            return Ok(());
+        }
+        if cx.card(card).ty() != CardType::Status {
+            return Ok(());
+        }
+        cx.card_mut(me).cost.set_until_played(0, false);
+        Ok(())
+    }
+}}
 
 impl CardBehavior for RocketPunch {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        Ok(())
     }
 }

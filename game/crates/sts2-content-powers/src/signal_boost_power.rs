@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SignalBoostPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/SignalBoostPower.cs`
 //
 // Hooks overridden in C#: ModifyCardPlayCount, AfterModifyingCardPlayCount
@@ -32,10 +32,21 @@ use sts2_core::prelude::*;
 
 pub struct SignalBoostPower;
 
-impl Hooks<PowerRef> for SignalBoostPower {}
-
-impl PowerBehavior for SignalBoostPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for SignalBoostPower {
+    fn modify_card_play_count(&self, g: &Game, me: PowerRef, card: CardUid, _target: Option<CreatureId>, play_count: i32) -> i32 {
+        if g.player_creature() != me.owner {
+            return play_count;
+        }
+        if g.card(card).ty() != CardType::Power {
+            return play_count;
+        }
+        play_count + 1
     }
-}
+
+    fn after_modifying_card_play_count(&self, cx: &mut Cx, me: PowerRef, _card: CardUid) -> R {
+        PowerCmd::decrement(cx, me)?;
+        Ok(())
+    }
+}}
+
+impl PowerBehavior for SignalBoostPower {}

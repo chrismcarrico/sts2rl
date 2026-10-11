@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `LoopPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/LoopPower.cs`
 //
 // Hooks overridden in C#: AfterPlayerTurnStart
@@ -27,10 +27,20 @@ use sts2_core::prelude::*;
 
 pub struct LoopPower;
 
-impl Hooks<PowerRef> for LoopPower {}
-
-impl PowerBehavior for LoopPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for LoopPower {
+    fn after_player_turn_start(&self, cx: &mut Cx, me: PowerRef) -> R {
+        // player == Owner.Player
+        if cx.creature(me.owner).is_player && !cx.combat().orbs.is_empty() {
+            let mut i = 0;
+            while i < cx.power(me).amount {
+                // `OrbQueue.Orbs[0]`, re-read every iteration.
+                let orb = cx.combat().orbs[0].uid;
+                OrbCmd::passive(cx, orb, None)?;
+                i += 1;
+            }
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for LoopPower {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Thunder` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Thunder.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -35,7 +35,9 @@ pub struct Thunder;
 impl Hooks<CardUid> for Thunder {}
 
 impl CardBehavior for Thunder {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let owner = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::ThunderPower, owner, cx.card(me).var(Var::ThunderPower), Some(owner), Some(me))?;
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `EmotionChip` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/EmotionChip.cs`
 //
 // Hooks overridden in C#: AfterDamageReceived, AfterPlayerTurnStart, AfterCombatEnd
@@ -57,10 +57,31 @@ use sts2_core::prelude::*;
 
 pub struct EmotionChip;
 
-impl Hooks<RelicRef> for EmotionChip {}
-
-impl RelicBehavior for EmotionChip {
-    fn ported(&self) -> bool {
-        false
-    }
+/// `LostHpInPreviousTurn`
+fn lost_hp_in_previous_turn(g: &Game) -> bool {
+    let owner = g.player_creature();
+    g.history().iter().any(|e| match &e.kind {
+        HistoryKind::DamageReceived { result, .. } => result.receiver == owner && !result.was_fully_blocked && e.happened_last_player_turn(g),
+        _ => false,
+    })
 }
+
+// DROPPED(AfterDamageReceived): only sets `Status = RelicStatus.Active` and flashes.
+// DROPPED(AfterCombatEnd): only resets `Status`.
+hooks! { impl Hooks<RelicRef> for EmotionChip {
+    fn after_player_turn_start(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        if !lost_hp_in_previous_turn(cx.g) {
+            return Ok(());
+        }
+        // `foreach (OrbModel orb in Owner.PlayerCombatState.OrbQueue.Orbs)`: the live queue (passives never change it).
+        let mut i = 0;
+        while i < cx.combat().orbs.len() {
+            let orb = cx.combat().orbs[i].uid;
+            OrbCmd::passive(cx, orb, None)?;
+            i += 1;
+        }
+        Ok(())
+    }
+}}
+
+impl RelicBehavior for EmotionChip {}

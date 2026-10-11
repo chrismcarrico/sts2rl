@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Hailstorm` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Hailstorm.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -31,7 +31,9 @@ pub struct Hailstorm;
 impl Hooks<CardUid> for Hailstorm {}
 
 impl CardBehavior for Hailstorm {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let owner = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::HailstormPower, owner, cx.card(me).var(Var::HailstormPower), Some(owner), Some(me))?;
+        Ok(())
     }
 }

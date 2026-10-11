@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ConsumingShadow` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/ConsumingShadow.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -44,7 +44,14 @@ pub struct ConsumingShadow;
 impl Hooks<CardUid> for ConsumingShadow {}
 
 impl CardBehavior for ConsumingShadow {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let owner = cx.player_creature();
+        let mut i = 0;
+        while i < cx.card(me).var_int(Var::Repeat) {
+            OrbCmd::channel(cx, OrbId::DarkOrb)?;
+            i += 1;
+        }
+        PowerCmd::apply(cx, PowerId::ConsumingShadowPower, owner, cx.card(me).var(Var::ConsumingShadowPower), Some(owner), Some(me))?;
+        Ok(())
     }
 }

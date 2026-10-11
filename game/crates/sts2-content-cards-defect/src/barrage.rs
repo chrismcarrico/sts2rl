@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Barrage` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Barrage.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -41,7 +41,14 @@ pub struct Barrage;
 impl Hooks<CardUid> for Barrage {}
 
 impl CardBehavior for Barrage {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        let hits = vars::calculate_int(cx.g, me, Var::CalculatedHits, Some(target));
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(hits).from_card(me).targeting(cx.g, target).execute(cx)?;
+        Ok(())
+    }
+
+    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        Dec::from_i32(g.combat().orbs.len() as i32)
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ThunderPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/ThunderPower.cs`
 //
 // Hooks overridden in C#: AfterOrbEvoked
@@ -33,10 +33,16 @@ use sts2_core::prelude::*;
 
 pub struct ThunderPower;
 
-impl Hooks<PowerRef> for ThunderPower {}
-
-impl PowerBehavior for ThunderPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for ThunderPower {
+    fn after_orb_evoked(&self, cx: &mut Cx, me: PowerRef, orb: &OrbInst, targets: &[CreatureId]) -> R {
+        // orb.Owner == Owner.Player
+        if cx.creature(me.owner).is_player && orb.id == OrbId::LightningOrb {
+            let living_targets: Vec<CreatureId> = targets.iter().copied().filter(|&c| cx.is_alive(c)).collect();
+            let amount = Dec::from_i32(cx.power(me).amount);
+            CreatureCmd::damage(cx, &living_targets, amount, ValueProp::UNPOWERED, Some(me.owner), None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for ThunderPower {}

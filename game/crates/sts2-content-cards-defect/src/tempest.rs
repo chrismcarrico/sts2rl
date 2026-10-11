@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Tempest` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Tempest.cs`
 //
 // Other overrides: HasEnergyCostX, OnPlay
@@ -39,7 +39,14 @@ pub struct Tempest;
 impl Hooks<CardUid> for Tempest {}
 
 impl CardBehavior for Tempest {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let mut num_of_orbs = card::resolve_energy_x_value(cx.g, me);
+        if cx.card(me).is_upgraded() {
+            num_of_orbs += 1;
+        }
+        for _ in 0..num_of_orbs {
+            OrbCmd::channel(cx, OrbId::LightningOrb)?;
+        }
+        Ok(())
     }
 }

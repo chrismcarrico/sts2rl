@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Shatter` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Shatter.cs`
 //
 // Other overrides: OrbEvokeType, OnPlay, OnUpgrade
@@ -39,7 +39,13 @@ pub struct Shatter;
 impl Hooks<CardUid> for Shatter {}
 
 impl CardBehavior for Shatter {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting_all_opponents(cx.g).execute(cx)?;
+        let orb_count = cx.combat().orbs.len();
+        for _ in 0..orb_count {
+            OrbCmd::evoke_next(cx, false)?;
+            OrbCmd::evoke_next(cx, true)?;
+        }
+        Ok(())
     }
 }

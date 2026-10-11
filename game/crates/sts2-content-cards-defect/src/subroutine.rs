@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Subroutine` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Subroutine.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -29,7 +29,9 @@ pub struct Subroutine;
 impl Hooks<CardUid> for Subroutine {}
 
 impl CardBehavior for Subroutine {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let owner = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::SubroutinePower, owner, Dec::ONE, Some(owner), Some(me))?;
+        Ok(())
     }
 }

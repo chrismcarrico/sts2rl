@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CoolantPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/CoolantPower.cs`
 //
 // Hooks overridden in C#: AfterSideTurnStart
@@ -27,10 +27,22 @@ use sts2_core::prelude::*;
 
 pub struct CoolantPower;
 
-impl Hooks<PowerRef> for CoolantPower {}
-
-impl PowerBehavior for CoolantPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for CoolantPower {
+    fn after_side_turn_start(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) {
+            // `Orbs.GroupBy(orb => orb.Id).Count()`
+            let mut kinds: Vec<OrbId> = Vec::new();
+            for o in &cx.combat().orbs {
+                if !kinds.contains(&o.id) {
+                    kinds.push(o.id);
+                }
+            }
+            let num = kinds.len() as i32;
+            let amount = Dec::from_i32(num * cx.power(me).amount);
+            CreatureCmd::gain_block(cx, me.owner, amount, ValueProp::UNPOWERED, None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for CoolantPower {}

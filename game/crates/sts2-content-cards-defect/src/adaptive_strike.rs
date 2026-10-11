@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `AdaptiveStrike` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/AdaptiveStrike.cs`
 //
 // Other overrides: CanonicalTags, OnPlay, OnUpgrade
@@ -36,7 +36,12 @@ pub struct AdaptiveStrike;
 impl Hooks<CardUid> for AdaptiveStrike {}
 
 impl CardBehavior for AdaptiveStrike {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        let card_model = card::create_clone(cx.g, me);
+        cx.card_mut(card_model).cost.set_this_combat(0, false);
+        CardPileCmd::add_generated_card_to_combat(cx, card_model, PileType::Discard, true, CardPilePosition::Bottom)?;
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `GlassOrb` (orb). C# source: `src/MegaCrit.Sts2.Core.Models.Orbs/GlassOrb.cs`
 //
 // Other overrides: ChannelSfx, DarkenedColor, PassiveVal, EvokeVal, BeforeTurnEndOrbTrigger, Passive, Evoke
@@ -44,16 +44,42 @@ use sts2_core::prelude::*;
 
 pub struct GlassOrb;
 
+// `_passiveVal` lives in `OrbInst::value` (initially 4).
+
 impl Hooks<OrbRef> for GlassOrb {}
 
 impl OrbBehavior for GlassOrb {
-    fn ported(&self) -> bool {
-        false
+    fn initial_value(&self) -> Dec {
+        dec!(4)
     }
-    fn passive_val(&self, _g: &Game, _orb: &OrbInst) -> Dec {
-        Dec::ZERO
+    fn passive_val(&self, g: &Game, orb: &OrbInst) -> Dec {
+        hook::modify_orb_value(g, orb, orb.value)
     }
-    fn evoke_val(&self, _g: &Game, _orb: &OrbInst) -> Dec {
-        Dec::ZERO
+    fn evoke_val(&self, g: &Game, orb: &OrbInst) -> Dec {
+        self.passive_val(g, orb) * dec!(2)
+    }
+    fn before_turn_end_orb_trigger(&self, cx: &mut Cx, me: OrbRef) -> R {
+        self.passive(cx, me, None)
+    }
+    fn passive(&self, cx: &mut Cx, me: OrbRef, _target: Option<CreatureId>) -> R {
+        let Some(orb) = cx.orb(me).cloned() else { return Ok(()) };
+        let targets: Vec<CreatureId> = cx.hittable_enemies().into_iter().filter(|&e| cx.is_hittable(e)).collect();
+        let passive_val = self.passive_val(cx.g, &orb);
+        if !(passive_val <= Dec::ZERO) {
+            if let Some(o) = cx.orb_mut(me) {
+                o.value = (o.value - Dec::ONE).max(Dec::ZERO);
+            }
+            CreatureCmd::damage(cx, &targets, passive_val, ValueProp::UNPOWERED, Some(cx.player_creature()), None)?;
+        }
+        Ok(())
+    }
+    fn evoke(&self, cx: &mut Cx, orb: &OrbInst) -> R<Vec<CreatureId>> {
+        let enemies: Vec<CreatureId> = cx.hittable_enemies().into_iter().filter(|&e| cx.is_hittable(e)).collect();
+        if self.evoke_val(cx.g, orb) <= Dec::ZERO {
+            return Ok(Vec::new());
+        }
+        let value = self.evoke_val(cx.g, orb);
+        CreatureCmd::damage(cx, &enemies, value, ValueProp::UNPOWERED, Some(cx.player_creature()), None)?;
+        Ok(enemies)
     }
 }

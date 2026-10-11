@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PotionOfCapacity` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/PotionOfCapacity.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -25,7 +25,9 @@ pub struct PotionOfCapacity;
 impl Hooks<PotionRef> for PotionOfCapacity {}
 
 impl PotionBehavior for PotionOfCapacity {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
+        let amount = cx.potion_var(PotionId::PotionOfCapacity, Var::Repeat).trunc_i32();
+        OrbCmd::add_slots(cx, amount)?;
+        Ok(())
     }
 }

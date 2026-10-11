@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Compact` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Compact.cs`
 //
 // Other overrides: GainsBlock, OnPlay, OnUpgrade
@@ -47,7 +47,16 @@ pub struct Compact;
 impl Hooks<CardUid> for Compact {}
 
 impl CardBehavior for Compact {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        let list: Vec<CardUid> = cx.combat().hand.iter().copied().filter(|&c| card::is_transformable(cx.g, c) && cx.card(c).ty() == CardType::Status).collect();
+        for item in list {
+            let card_model = combat::create_card(cx.g, CardId::Fuel);
+            if cx.card(me).is_upgraded() {
+                CardCmd::upgrade(cx.g, card_model);
+            }
+            CardCmd::transform(cx, item, card_model)?;
+        }
+        Ok(())
     }
 }

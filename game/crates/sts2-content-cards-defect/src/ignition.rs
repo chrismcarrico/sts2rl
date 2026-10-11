@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Ignition` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Ignition.cs`
 //
 // Other overrides: MultiplayerConstraint, CanonicalKeywords, OnPlay, OnUpgrade
@@ -36,8 +36,12 @@ pub struct Ignition;
 
 impl Hooks<CardUid> for Ignition {}
 
+// Multiplayer only (`MultiplayerConstraint`, targets `AnyAlly`); ported literally for the single player.
 impl CardBehavior for Ignition {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, _me: CardUid, play: &CardPlay) -> R {
+        let _target = play.target.expect("cardPlay.Target");
+        // `OrbCmd.Channel<PlasmaOrb>(ctx, cardPlay.Target.Player)`: the only player.
+        OrbCmd::channel(cx, OrbId::PlasmaOrb)?;
+        Ok(())
     }
 }

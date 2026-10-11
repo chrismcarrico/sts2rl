@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BootSequence` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/BootSequence.cs`
 //
 // Other overrides: GainsBlock, CanonicalKeywords, OnPlay, OnUpgrade
@@ -35,7 +35,8 @@ pub struct BootSequence;
 impl Hooks<CardUid> for BootSequence {}
 
 impl CardBehavior for BootSequence {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        Ok(())
     }
 }

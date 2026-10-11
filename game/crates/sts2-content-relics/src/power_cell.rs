@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PowerCell` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/PowerCell.cs`
 //
 // Hooks overridden in C#: BeforeSideTurnStart
@@ -26,10 +26,22 @@ use sts2_core::prelude::*;
 
 pub struct PowerCell;
 
-impl Hooks<RelicRef> for PowerCell {}
-
-impl RelicBehavior for PowerCell {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for PowerCell {
+    fn before_side_turn_start(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&cx.player_creature()) && cx.combat().turn_number <= 1 {
+            let mut cards: Vec<CardUid> = cx
+                .combat()
+                .draw
+                .iter()
+                .copied()
+                .filter(|&c| !cx.card(c).cost.costs_x && card::cost_with_modifiers(cx.g, c, true, false) == 0)
+                .collect();
+            CardPileCmd::stable_shuffle_cards(cx.g, &mut cards, Stream::CombatCardSelection);
+            cards.truncate(cx.relic_var(RelicId::PowerCell, Var::Cards).trunc_i32().max(0) as usize);
+            CardPileCmd::add_many(cx, &cards, PileType::Hand, CardPilePosition::Bottom, None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl RelicBehavior for PowerCell {}

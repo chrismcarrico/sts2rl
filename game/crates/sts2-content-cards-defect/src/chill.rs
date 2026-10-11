@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Chill` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Chill.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -40,7 +40,11 @@ pub struct Chill;
 impl Hooks<CardUid> for Chill {}
 
 impl CardBehavior for Chill {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, _me: CardUid, _play: &CardPlay) -> R {
+        let hittable_enemies = cx.hittable_enemies();
+        for _item in hittable_enemies {
+            OrbCmd::channel(cx, OrbId::FrostOrb)?;
+        }
+        Ok(())
     }
 }

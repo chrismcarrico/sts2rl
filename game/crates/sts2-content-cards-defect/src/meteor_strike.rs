@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MeteorStrike` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/MeteorStrike.cs`
 //
 // Other overrides: CanonicalTags, OnPlay, OnUpgrade
@@ -49,7 +49,12 @@ pub struct MeteorStrike;
 impl Hooks<CardUid> for MeteorStrike {}
 
 impl CardBehavior for MeteorStrike {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        for _ in 0..3 {
+            OrbCmd::channel(cx, OrbId::PlasmaOrb)?;
+        }
+        Ok(())
     }
 }

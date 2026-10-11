@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Modded` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Modded.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -36,7 +36,11 @@ pub struct Modded;
 impl Hooks<CardUid> for Modded {}
 
 impl CardBehavior for Modded {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let slots = cx.card(me).var_int(Var::Repeat);
+        OrbCmd::add_slots(cx, slots)?;
+        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        cx.card_mut(me).cost.add_this_combat(1);
+        Ok(())
     }
 }

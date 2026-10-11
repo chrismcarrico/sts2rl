@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BulkUp` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/BulkUp.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -44,7 +44,12 @@ pub struct BulkUp;
 impl Hooks<CardUid> for BulkUp {}
 
 impl CardBehavior for BulkUp {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let owner = cx.player_creature();
+        let slots = cx.card(me).var_int(Var::OrbSlots);
+        OrbCmd::remove_slots(cx, slots);
+        PowerCmd::apply(cx, PowerId::StrengthPower, owner, cx.card(me).var(Var::StrengthPower), Some(owner), Some(me))?;
+        PowerCmd::apply(cx, PowerId::DexterityPower, owner, cx.card(me).var(Var::DexterityPower), Some(owner), Some(me))?;
+        Ok(())
     }
 }

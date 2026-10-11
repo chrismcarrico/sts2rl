@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `GoldPlatedCables` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/GoldPlatedCables.cs`
 //
 // Hooks overridden in C#: ModifyOrbPassiveTriggerCounts, AfterModifyingOrbPassiveTriggerCount
@@ -32,10 +32,15 @@ use sts2_core::prelude::*;
 
 pub struct GoldPlatedCables;
 
-impl Hooks<RelicRef> for GoldPlatedCables {}
-
-impl RelicBehavior for GoldPlatedCables {
-    fn ported(&self) -> bool {
-        false
+// DROPPED(AfterModifyingOrbPassiveTriggerCount): only `Flash()`.
+hooks! { impl Hooks<RelicRef> for GoldPlatedCables {
+    fn modify_orb_passive_trigger_counts(&self, g: &Game, _me: RelicRef, orb: OrbRef, trigger_count: i32) -> i32 {
+        // `orb != Owner.PlayerCombatState.OrbQueue.Orbs[0]` (C# would throw on an empty queue; here that is "not the first orb").
+        if g.combat().orbs.first().map(|o| o.uid) != Some(orb) {
+            return trigger_count;
+        }
+        trigger_count + 1
     }
-}
+}}
+
+impl RelicBehavior for GoldPlatedCables {}

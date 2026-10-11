@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Glasswork` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Glasswork.cs`
 //
 // Other overrides: GainsBlock, OnPlay, OnUpgrade
@@ -37,7 +37,9 @@ pub struct Glasswork;
 impl Hooks<CardUid> for Glasswork {}
 
 impl CardBehavior for Glasswork {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        OrbCmd::channel(cx, OrbId::GlassOrb)?;
+        Ok(())
     }
 }

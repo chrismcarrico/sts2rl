@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `EssenceOfDarkness` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/EssenceOfDarkness.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -32,7 +32,11 @@ pub struct EssenceOfDarkness;
 impl Hooks<PotionRef> for EssenceOfDarkness {}
 
 impl PotionBehavior for EssenceOfDarkness {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
+        let count = cx.combat().orb_capacity;
+        for _ in 0..count {
+            OrbCmd::channel(cx, OrbId::DarkOrb)?;
+        }
+        Ok(())
     }
 }

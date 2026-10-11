@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Ftl` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Ftl.cs`
 //
 // Other overrides: ShouldGlowGoldInternal, OnPlay, OnUpgrade
@@ -51,8 +51,19 @@ pub struct Ftl;
 
 impl Hooks<CardUid> for Ftl {}
 
+/// `CanDrawCard`
+fn can_draw_card(g: &Game, me: CardUid) -> bool {
+    let num = g.card_plays_finished().filter(|(e, _)| e.happened_this_turn(g)).count() as i32;
+    num < g.card(me).var_int(Var::PlayMax)
+}
+
 impl CardBehavior for Ftl {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        if can_draw_card(cx.g, me) {
+            CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        }
+        Ok(())
     }
 }
