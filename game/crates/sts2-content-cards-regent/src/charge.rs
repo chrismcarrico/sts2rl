@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Charge` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Charge.cs`
 //
 // Other overrides: OnPlay
@@ -35,7 +35,18 @@ pub struct Charge;
 impl Hooks<CardUid> for Charge {}
 
 impl CardBehavior for Charge {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let selection = CardSelectCmd::from_combat_pile(cx, PileType::Draw, Prefs::transform(cx.card(me).var_int(Var::Cards)), None)?;
+        for item in selection {
+            // `CardCmd.TransformTo<MinionDiveBomb>(item)`: `original.CardScope.CreateCard<T>` (a combat card here).
+            let replacement = combat::create_card(cx.g, CardId::MinionDiveBomb);
+            let card_pile_add_result = CardCmd::transform(cx, item, replacement)?;
+            if cx.card(me).is_upgraded() {
+                if let Some(r) = card_pile_add_result {
+                    CardCmd::upgrade(cx.g, r.card);
+                }
+            }
+        }
+        Ok(())
     }
 }

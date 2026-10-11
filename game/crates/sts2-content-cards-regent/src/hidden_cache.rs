@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `HiddenCache` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/HiddenCache.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -30,12 +30,16 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::apply_self;
+
 pub struct HiddenCache;
 
 impl Hooks<CardUid> for HiddenCache {}
 
 impl CardBehavior for HiddenCache {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        PlayerCmd::gain_stars(cx, cx.card(me).var(Var::Stars))?;
+        apply_self(cx, me, PowerId::StarNextTurnPower, cx.card(me).var(Var::StarNextTurnPower))?;
+        Ok(())
     }
 }

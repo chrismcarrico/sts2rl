@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DecisionsDecisions` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/DecisionsDecisions.cs`
 //
 // Other overrides: CanonicalStarCost, CanonicalKeywords, OnPlay, OnUpgrade
@@ -48,7 +48,18 @@ pub struct DecisionsDecisions;
 impl Hooks<CardUid> for DecisionsDecisions {}
 
 impl CardBehavior for DecisionsDecisions {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        CardPileCmd::draw(cx, Dec::from_i32(cx.card(me).var_int(Var::Cards)), false)?;
+        // DROPPED: `PretendCardsCanBePlayed` only changes how the selectable cards are drawn.
+        let filter = |g: &Game, c: CardUid| g.card(c).ty() == CardType::Skill && !card::has_keyword(g, c, Keywords::UNPLAYABLE);
+        let sel = CardSelectCmd::from_hand(cx, Prefs::source(1), Some(&filter), ModelRef::Card(me))?;
+        if let Some(&c) = sel.first() {
+            let mut i = 0;
+            while i < cx.card(me).var_int(Var::Repeat) {
+                CardCmd::auto_play(cx, c, None, AutoPlayType::Default, false)?;
+                i += 1;
+            }
+        }
+        Ok(())
     }
 }

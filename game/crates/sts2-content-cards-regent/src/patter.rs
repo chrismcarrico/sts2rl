@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Patter` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Patter.cs`
 //
 // Other overrides: GainsBlock, OnPlay, OnUpgrade
@@ -33,12 +33,16 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::apply_self;
+
 pub struct Patter;
 
 impl Hooks<CardUid> for Patter {}
 
 impl CardBehavior for Patter {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        apply_self(cx, me, PowerId::VigorPower, Dec::from_i32(cx.card(me).var_int(Var::VigorPower)))?;
+        Ok(())
     }
 }

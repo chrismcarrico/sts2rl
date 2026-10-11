@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CollisionCourse` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/CollisionCourse.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -30,12 +30,17 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::attack_target;
+
 pub struct CollisionCourse;
 
 impl Hooks<CardUid> for CollisionCourse {}
 
 impl CardBehavior for CollisionCourse {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        attack_target(cx, me, play)?;
+        let debris = combat::create_card(cx.g, CardId::Debris);
+        CardPileCmd::add_generated_card_to_combat(cx, debris, PileType::Hand, true, CardPilePosition::Bottom)?;
+        Ok(())
     }
 }

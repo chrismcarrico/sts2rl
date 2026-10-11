@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Genesis` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Genesis.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -26,12 +26,15 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::apply_self;
+
 pub struct Genesis;
 
 impl Hooks<CardUid> for Genesis {}
 
 impl CardBehavior for Genesis {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        apply_self(cx, me, PowerId::GenesisPower, cx.card(me).var(Var::StarsPerTurn))?;
+        Ok(())
     }
 }

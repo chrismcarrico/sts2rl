@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Resonance` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Resonance.cs`
 //
 // Other overrides: CanonicalStarCost, OnPlay, OnUpgrade
@@ -32,12 +32,19 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::apply_self;
+
 pub struct Resonance;
 
 impl Hooks<CardUid> for Resonance {}
 
 impl CardBehavior for Resonance {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let int_value = cx.card(me).var_int(Var::StrengthPower);
+        apply_self(cx, me, PowerId::StrengthPower, Dec::from_i32(int_value))?;
+        for hittable_enemy in cx.hittable_enemies() {
+            PowerCmd::apply(cx, PowerId::StrengthPower, hittable_enemy, Dec::from_i32(-1), Some(cx.player_creature()), Some(me))?;
+        }
+        Ok(())
     }
 }

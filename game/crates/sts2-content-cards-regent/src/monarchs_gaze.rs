@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MonarchsGaze` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/MonarchsGaze.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -27,12 +27,15 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::apply_self;
+
 pub struct MonarchsGaze;
 
 impl Hooks<CardUid> for MonarchsGaze {}
 
 impl CardBehavior for MonarchsGaze {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        apply_self(cx, me, PowerId::MonarchsGazePower, cx.card(me).var(Var::StrengthLoss))?;
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SwordSage` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/SwordSage.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -35,12 +35,15 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::apply_self;
+
 pub struct SwordSage;
 
 impl Hooks<CardUid> for SwordSage {}
 
 impl CardBehavior for SwordSage {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        apply_self(cx, me, PowerId::SwordSagePower, cx.card(me).var(Var::SwordSagePower))?;
+        Ok(())
     }
 }

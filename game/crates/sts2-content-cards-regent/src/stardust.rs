@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Stardust` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Stardust.cs`
 //
 // Other overrides: HasStarCostX, OnPlay, OnUpgrade
@@ -33,7 +33,9 @@ pub struct Stardust;
 impl Hooks<CardUid> for Stardust {}
 
 impl CardBehavior for Stardust {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let hits = card::resolve_star_x_value(cx.g, me);
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(hits).from_card(me).targeting_random_opponents(true /*allowDuplicates*/).execute(cx)?;
+        Ok(())
     }
 }

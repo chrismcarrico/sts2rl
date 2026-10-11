@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ForegoneConclusionPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/ForegoneConclusionPower.cs`
 //
 // Hooks overridden in C#: BeforeHandDraw
@@ -25,10 +25,17 @@ use sts2_core::prelude::*;
 
 pub struct ForegoneConclusionPower;
 
-impl Hooks<PowerRef> for ForegoneConclusionPower {}
-
-impl PowerBehavior for ForegoneConclusionPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for ForegoneConclusionPower {
+    fn before_hand_draw(&self, cx: &mut Cx, me: PowerRef) -> R {
+        if cx.creature(me.owner).is_player {
+            CardPileCmd::shuffle_if_necessary(cx)?;
+            let amount = cx.power(me).amount;
+            let sel = CardSelectCmd::from_combat_pile(cx, PileType::Draw, Prefs::source(amount), None)?;
+            CardPileCmd::add_many(cx, &sel, PileType::Hand, CardPilePosition::Bottom, None)?;
+            PowerCmd::remove(cx, me)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for ForegoneConclusionPower {}

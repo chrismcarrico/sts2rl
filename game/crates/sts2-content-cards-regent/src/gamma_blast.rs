@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `GammaBlast` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/GammaBlast.cs`
 //
 // Other overrides: CanonicalStarCost, OnPlay, OnUpgrade
@@ -40,12 +40,15 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::{attack_target, weak_then_vulnerable};
+
 pub struct GammaBlast;
 
 impl Hooks<CardUid> for GammaBlast {}
 
 impl CardBehavior for GammaBlast {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let (target, _) = attack_target(cx, me, play)?;
+        weak_then_vulnerable(cx, me, target)
     }
 }

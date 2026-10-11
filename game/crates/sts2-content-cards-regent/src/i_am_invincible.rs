@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `IAmInvincible` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/IAmInvincible.cs`
 //
 // Hooks overridden in C#: AfterAutoPostPlayPhaseEntered
@@ -39,10 +39,18 @@ use sts2_core::prelude::*;
 
 pub struct IAmInvincible;
 
-impl Hooks<CardUid> for IAmInvincible {}
+hooks! { impl Hooks<CardUid> for IAmInvincible {
+    fn after_auto_post_play_phase_entered(&self, cx: &mut Cx, me: CardUid) -> R {
+        if cx.combat().draw.first() == Some(&me) {
+            CardPileCmd::auto_play_from_draw_pile(cx, 1, CardPilePosition::Top, false)?;
+        }
+        Ok(())
+    }
+}}
 
 impl CardBehavior for IAmInvincible {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        Ok(())
     }
 }

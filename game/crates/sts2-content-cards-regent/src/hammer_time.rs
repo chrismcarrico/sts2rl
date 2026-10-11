@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `HammerTime` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/HammerTime.cs`
 //
 // Other overrides: MultiplayerConstraint, OnPlay, OnUpgrade
@@ -26,12 +26,16 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::apply_self;
+
+/// Multiplayer only (`CardMultiplayerConstraint.MultiplayerOnly`); ported literally because it is one line.
 pub struct HammerTime;
 
 impl Hooks<CardUid> for HammerTime {}
 
 impl CardBehavior for HammerTime {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        apply_self(cx, me, PowerId::HammerTimePower, Dec::ONE)?;
+        Ok(())
     }
 }

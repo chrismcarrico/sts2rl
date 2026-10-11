@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BlackHolePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/BlackHolePower.cs`
 //
 // Hooks overridden in C#: AfterCardPlayed, AfterStarsGained
@@ -35,10 +35,27 @@ use sts2_core::prelude::*;
 
 pub struct BlackHolePower;
 
-impl Hooks<PowerRef> for BlackHolePower {}
-
-impl PowerBehavior for BlackHolePower {
-    fn ported(&self) -> bool {
-        false
-    }
+/// `DealDamageToAllEnemies()`
+fn deal_damage_to_all_enemies(cx: &mut Cx, me: PowerRef) -> R {
+    let enemies = cx.hittable_enemies();
+    let amount = Dec::from_i32(cx.power(me).amount);
+    CreatureCmd::damage(cx, &enemies, amount, ValueProp::UNPOWERED, Some(me.owner), None)?;
+    Ok(())
 }
+
+hooks! { impl Hooks<PowerRef> for BlackHolePower {
+    fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        if play.resources.stars_spent > 0 && cx.creature(me.owner).is_player && play.is_last_in_series() {
+            deal_damage_to_all_enemies(cx, me)?;
+        }
+        Ok(())
+    }
+    fn after_stars_gained(&self, cx: &mut Cx, me: PowerRef, amount: i32) -> R {
+        if amount > 0 && cx.creature(me.owner).is_player {
+            deal_damage_to_all_enemies(cx, me)?;
+        }
+        Ok(())
+    }
+}}
+
+impl PowerBehavior for BlackHolePower {}

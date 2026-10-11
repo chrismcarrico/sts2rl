@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BeatIntoShape` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/BeatIntoShape.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -40,12 +40,32 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::attack_target;
+
 pub struct BeatIntoShape;
 
 impl Hooks<CardUid> for BeatIntoShape {}
 
 impl CardBehavior for BeatIntoShape {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let (target, attack_command) = attack_target(cx, me, play)?;
+        let mut amount = vars::calculate(cx.g, me, Var::CalculatedForge, Some(target));
+        // `attackCommand.Results.Count()`: one entry per hit.
+        amount -= Dec::from_i32(attack_command.results.len() as i32) * cx.card(me).var(Var::CalculationExtra);
+        ForgeCmd::forge(cx, amount, Some(ModelRef::Card(me)))?;
+        Ok(())
+    }
+    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, target: Option<CreatureId>) -> Dec {
+        let n = g
+            .history()
+            .iter()
+            .filter(|e| match &e.kind {
+                HistoryKind::DamageReceived { result, dealer, .. } => {
+                    Some(result.receiver) == target && *dealer == Some(g.player_creature()) && result.props.is_powered_attack() && e.happened_this_turn(g)
+                }
+                _ => false,
+            })
+            .count();
+        Dec::from_i32(n as i32)
     }
 }

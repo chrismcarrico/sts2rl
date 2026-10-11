@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SummonForth` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/SummonForth.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -41,12 +41,23 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::forge_var;
+
 pub struct SummonForth;
 
 impl Hooks<CardUid> for SummonForth {}
 
 impl CardBehavior for SummonForth {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        // LAZY: the enumerable is first evaluated inside `CardPileCmd.Add`; nothing mutates in between.
+        // `PlayerCombatState.AllCards.OfType<SovereignBlade>().Where(c => c.Pile?.Type != PileType.Hand)`
+        let cb = cx.combat();
+        let cards: Vec<CardUid> = ALL_PILES
+            .iter()
+            .flat_map(|p| cb.pile(*p).iter().copied())
+            .filter(|&c| cx.card(c).id == CardId::SovereignBlade && cx.card(c).pile != PileType::Hand)
+            .collect();
+        CardPileCmd::add_many(cx, &cards, PileType::Hand, CardPilePosition::Bottom, None)?;
+        forge_var(cx, me)
     }
 }

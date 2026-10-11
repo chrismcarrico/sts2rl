@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Largesse` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Largesse.cs`
 //
 // Other overrides: MultiplayerConstraint, OnPlay
@@ -30,12 +30,10 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+/// Multiplayer only (`CardMultiplayerConstraint.MultiplayerOnly`, targets another player).
 pub struct Largesse;
 
 impl Hooks<CardUid> for Largesse {}
 
-impl CardBehavior for Largesse {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+// DROPPED: multiplayer only (`OnPlay` generates a colorless card for `cardPlay.Target.Player`).
+impl CardBehavior for Largesse {}

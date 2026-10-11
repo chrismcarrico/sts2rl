@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `LunarBlast` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/LunarBlast.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -40,7 +40,14 @@ pub struct LunarBlast;
 impl Hooks<CardUid> for LunarBlast {}
 
 impl CardBehavior for LunarBlast {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        let hits = vars::calculate_int(cx.g, me, Var::CalculatedHits, Some(target));
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(hits).from_card(me).targeting(cx.g, target).execute(cx)?;
+        Ok(())
+    }
+    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        let n = g.card_plays_finished().filter(|(e, play)| e.happened_this_turn(g) && g.card(play.card).ty() == CardType::Skill).count();
+        Dec::from_i32(n as i32)
     }
 }

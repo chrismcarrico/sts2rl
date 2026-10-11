@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `KinglyKick` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/KinglyKick.cs`
 //
 // Hooks overridden in C#: AfterCardDrawn
@@ -37,12 +37,23 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::attack_target;
+
 pub struct KinglyKick;
 
-impl Hooks<CardUid> for KinglyKick {}
+hooks! { impl Hooks<CardUid> for KinglyKick {
+    fn after_card_drawn(&self, cx: &mut Cx, me: CardUid, card: CardUid, _from_hand_draw: bool) -> R {
+        if card != me {
+            return Ok(());
+        }
+        cx.card_mut(me).cost.add_this_combat(-1);
+        Ok(())
+    }
+}}
 
 impl CardBehavior for KinglyKick {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        attack_target(cx, me, play)?;
+        Ok(())
     }
 }

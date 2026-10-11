@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TheSmith` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/TheSmith.cs`
 //
 // Other overrides: CanonicalStarCost, OnPlay, OnUpgrade
@@ -27,12 +27,14 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::forge_var;
+
 pub struct TheSmith;
 
 impl Hooks<CardUid> for TheSmith {}
 
 impl CardBehavior for TheSmith {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        forge_var(cx, me)
     }
 }

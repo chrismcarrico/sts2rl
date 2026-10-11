@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SpectrumShiftPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/SpectrumShiftPower.cs`
 //
 // Hooks overridden in C#: BeforeHandDraw
@@ -25,10 +25,16 @@ use sts2_core::prelude::*;
 
 pub struct SpectrumShiftPower;
 
-impl Hooks<PowerRef> for SpectrumShiftPower {}
-
-impl PowerBehavior for SpectrumShiftPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for SpectrumShiftPower {
+    fn before_hand_draw(&self, cx: &mut Cx, me: PowerRef) -> R {
+        if cx.creature(me.owner).is_player {
+            let n = cx.power(me).amount.max(0) as usize;
+            let pool = CardFactory::unlocked_cards(CardPoolId::ColorlessCardPool);
+            let cards = CardFactory::get_distinct_for_combat(cx.g, &pool, n, Stream::CombatCardGeneration);
+            CardPileCmd::add_generated_cards_to_combat(cx, &cards, PileType::Hand, true, CardPilePosition::Bottom)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for SpectrumShiftPower {}

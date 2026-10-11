@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `VitruvianMinion` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/VitruvianMinion.cs`
 //
 // Hooks overridden in C#: ModifyDamageMultiplicative, ModifyBlockMultiplicative
@@ -48,10 +48,21 @@ use sts2_core::prelude::*;
 
 pub struct VitruvianMinion;
 
-impl Hooks<RelicRef> for VitruvianMinion {}
-
-impl RelicBehavior for VitruvianMinion {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for VitruvianMinion {
+    fn modify_damage_multiplicative(&self, g: &Game, _me: RelicRef, _target: Option<CreatureId>, _amount: Dec, _props: ValueProp, _dealer: Option<CreatureId>, card_source: Option<CardUid>) -> Dec {
+        let Some(card_source) = card_source else { return Dec::ONE };
+        if !g.card(card_source).tags().contains(Tags::MINION) {
+            return Dec::ONE;
+        }
+        dec!(2)
     }
-}
+    fn modify_block_multiplicative(&self, g: &Game, _me: RelicRef, _target: CreatureId, _block: Dec, _props: ValueProp, card_source: Option<CardUid>, _play: Option<&CardPlay>) -> Dec {
+        let Some(card_source) = card_source else { return Dec::ONE };
+        if !g.card(card_source).tags().contains(Tags::MINION) {
+            return Dec::ONE;
+        }
+        dec!(2)
+    }
+}}
+
+impl RelicBehavior for VitruvianMinion {}

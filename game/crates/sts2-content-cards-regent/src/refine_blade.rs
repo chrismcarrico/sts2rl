@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `RefineBlade` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/RefineBlade.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -31,12 +31,16 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::{apply_self, forge_var};
+
 pub struct RefineBlade;
 
 impl Hooks<CardUid> for RefineBlade {}
 
 impl CardBehavior for RefineBlade {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        forge_var(cx, me)?;
+        apply_self(cx, me, PowerId::EnergyNextTurnPower, cx.card(me).var(Var::Energy))?;
+        Ok(())
     }
 }

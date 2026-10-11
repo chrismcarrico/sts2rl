@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Hegemony` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Hegemony.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -34,12 +34,16 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::{apply_self, attack_target};
+
 pub struct Hegemony;
 
 impl Hooks<CardUid> for Hegemony {}
 
 impl CardBehavior for Hegemony {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        attack_target(cx, me, play)?;
+        apply_self(cx, me, PowerId::EnergyNextTurnPower, Dec::from_i32(cx.card(me).var_int(Var::Energy)))?;
+        Ok(())
     }
 }

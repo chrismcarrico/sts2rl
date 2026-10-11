@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Orbit` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Orbit.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -26,12 +26,15 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::apply_self;
+
 pub struct Orbit;
 
 impl Hooks<CardUid> for Orbit {}
 
 impl CardBehavior for Orbit {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        apply_self(cx, me, PowerId::OrbitPower, cx.card(me).var(Var::Energy))?;
+        Ok(())
     }
 }

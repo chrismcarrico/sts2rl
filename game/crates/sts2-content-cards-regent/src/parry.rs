@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Parry` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Parry.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -30,12 +30,15 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::apply_self;
+
 pub struct Parry;
 
 impl Hooks<CardUid> for Parry {}
 
 impl CardBehavior for Parry {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        apply_self(cx, me, PowerId::ParryPower, cx.card(me).var(Var::ParryPower))?;
+        Ok(())
     }
 }

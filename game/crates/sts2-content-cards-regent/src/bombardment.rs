@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Bombardment` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Bombardment.cs`
 //
 // Hooks overridden in C#: AfterAutoPrePlayPhaseEnteredEarly
@@ -44,12 +44,22 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::attack_target;
+
 pub struct Bombardment;
 
-impl Hooks<CardUid> for Bombardment {}
+hooks! { impl Hooks<CardUid> for Bombardment {
+    fn after_auto_pre_play_phase_entered_early(&self, cx: &mut Cx, me: CardUid) -> R {
+        if cx.card(me).pile == PileType::Exhaust {
+            CardCmd::auto_play(cx, me, None, AutoPlayType::Default, false)?;
+        }
+        Ok(())
+    }
+}}
 
 impl CardBehavior for Bombardment {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        attack_target(cx, me, play)?;
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `HammerTimePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/HammerTimePower.cs`
 //
 // Hooks overridden in C#: AfterForge
@@ -27,12 +27,20 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+/// Only applied by the multiplayer-only card `HammerTime`.
 pub struct HammerTimePower;
 
-impl Hooks<PowerRef> for HammerTimePower {}
-
-impl PowerBehavior for HammerTimePower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for HammerTimePower {
+    fn after_forge(&self, cx: &mut Cx, me: PowerRef, _amount: Dec, source: Option<ModelRef>) -> R {
+        // `source is HammerTimePower || forger != Owner.Player`
+        let from_hammer_time = matches!(source, Some(ModelRef::Power(p)) if cx.power(p).id == PowerId::HammerTimePower);
+        if from_hammer_time || !cx.creature(me.owner).is_player {
+            return Ok(());
+        }
+        // `CombatState.Players.Where(p => p.Creature.IsAlive && p != forger)` is empty in single player,
+        // so nobody else forges.
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for HammerTimePower {}

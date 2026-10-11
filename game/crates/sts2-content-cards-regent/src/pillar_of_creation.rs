@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PillarOfCreation` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/PillarOfCreation.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -25,12 +25,15 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::apply_self;
+
 pub struct PillarOfCreation;
 
 impl Hooks<CardUid> for PillarOfCreation {}
 
 impl CardBehavior for PillarOfCreation {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        apply_self(cx, me, PowerId::PillarOfCreationPower, cx.card(me).var(Var::Block))?;
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BigBang` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/BigBang.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -45,12 +45,17 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::forge_var;
+
 pub struct BigBang;
 
 impl Hooks<CardUid> for BigBang {}
 
 impl CardBehavior for BigBang {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        PlayerCmd::gain_stars(cx, cx.card(me).var(Var::Stars))?;
+        PlayerCmd::gain_energy(cx, Dec::from_i32(cx.card(me).var_int(Var::Energy)))?;
+        forge_var(cx, me)
     }
 }

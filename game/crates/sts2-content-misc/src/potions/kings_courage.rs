@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `KingsCourage` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/KingsCourage.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -26,7 +26,11 @@ pub struct KingsCourage;
 impl Hooks<PotionRef> for KingsCourage {}
 
 impl PotionBehavior for KingsCourage {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
+        let _target = target.expect("target");
+        // `target.Player` is the single player.
+        let amount = Dec::from_i32(cx.potion_var(PotionId::KingsCourage, Var::Forge).trunc_i32());
+        ForgeCmd::forge(cx, amount, Some(ModelRef::Potion(me)))?;
+        Ok(())
     }
 }

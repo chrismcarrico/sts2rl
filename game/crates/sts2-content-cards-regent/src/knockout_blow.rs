@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `KnockoutBlow` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/KnockoutBlow.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -34,12 +34,18 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::attack_target;
+
 pub struct KnockoutBlow;
 
 impl Hooks<CardUid> for KnockoutBlow {}
 
 impl CardBehavior for KnockoutBlow {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let (_, attack_command) = attack_target(cx, me, play)?;
+        if attack_command.all_results().any(|r| r.was_target_killed) {
+            PlayerCmd::gain_stars(cx, cx.card(me).var(Var::Stars))?;
+        }
+        Ok(())
     }
 }

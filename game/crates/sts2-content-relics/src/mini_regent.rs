@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MiniRegent` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/MiniRegent.cs`
 //
 // Hooks overridden in C#: AfterStarsSpent, BeforeSideTurnStart, AfterCombatEnd
@@ -51,12 +51,31 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+/// `_usedThisTurn`
+const USED_THIS_TURN: usize = 0;
+
 pub struct MiniRegent;
 
-impl Hooks<RelicRef> for MiniRegent {}
-
-impl RelicBehavior for MiniRegent {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for MiniRegent {
+    fn after_stars_spent(&self, cx: &mut Cx, me: RelicRef, _amount: i32) -> R {
+        if cx.relic(me).unwrap().state[USED_THIS_TURN] == 0 {
+            cx.relic_mut(me).unwrap().state[USED_THIS_TURN] = 1;
+            let amount = cx.relic_var(RelicId::MiniRegent, Var::StrengthPower);
+            PowerCmd::apply(cx, PowerId::StrengthPower, cx.player_creature(), amount, Some(cx.player_creature()), None)?;
+        }
+        Ok(())
     }
-}
+    fn before_side_turn_start(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if !participants.contains(&cx.player_creature()) {
+            return Ok(());
+        }
+        cx.relic_mut(me).unwrap().state[USED_THIS_TURN] = 0;
+        Ok(())
+    }
+    fn after_combat_end(&self, cx: &mut Cx, me: RelicRef, _room: &RoomInfo) -> R {
+        cx.relic_mut(me).unwrap().state[USED_THIS_TURN] = 0;
+        Ok(())
+    }
+}}
+
+impl RelicBehavior for MiniRegent {}

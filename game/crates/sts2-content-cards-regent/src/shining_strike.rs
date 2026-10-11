@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ShiningStrike` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/ShiningStrike.cs`
 //
 // Other overrides: CanonicalTags, OnPlay, OnUpgrade
@@ -37,12 +37,19 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::attack_target;
+
 pub struct ShiningStrike;
 
 impl Hooks<CardUid> for ShiningStrike {}
 
 impl CardBehavior for ShiningStrike {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        attack_target(cx, me, play)?;
+        PlayerCmd::gain_stars(cx, cx.card(me).var(Var::Stars))?;
+        if !card::has_keyword(cx.g, me, Keywords::EXHAUST) && !cx.card(me).exhaust_on_next_play {
+            CardPileCmd::add(cx, me, PileType::Draw, CardPilePosition::Top, None)?;
+        }
+        Ok(())
     }
 }

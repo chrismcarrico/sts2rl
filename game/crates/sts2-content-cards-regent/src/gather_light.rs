@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `GatherLight` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/GatherLight.cs`
 //
 // Other overrides: GainsBlock, OnPlay, OnUpgrade
@@ -35,7 +35,8 @@ pub struct GatherLight;
 impl Hooks<CardUid> for GatherLight {}
 
 impl CardBehavior for GatherLight {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        PlayerCmd::gain_stars(cx, cx.card(me).var(Var::Stars))
     }
 }

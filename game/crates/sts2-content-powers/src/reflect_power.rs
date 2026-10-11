@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ReflectPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/ReflectPower.cs`
 //
 // Hooks overridden in C#: AfterDamageReceived, AfterSideTurnStart
@@ -30,10 +30,21 @@ use sts2_core::prelude::*;
 
 pub struct ReflectPower;
 
-impl Hooks<PowerRef> for ReflectPower {}
-
-impl PowerBehavior for ReflectPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for ReflectPower {
+    fn after_damage_received(&self, cx: &mut Cx, me: PowerRef, target: CreatureId, result: &DamageResult, props: ValueProp, dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
+        if target == me.owner && result.blocked_damage > 0 && props.is_powered_attack() {
+            if let Some(dealer) = dealer {
+                CreatureCmd::damage_one(cx, dealer, Dec::from_i32(result.blocked_damage), ValueProp::UNPOWERED, Some(me.owner), None)?;
+            }
+        }
+        Ok(())
     }
-}
+    fn after_side_turn_start(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) {
+            PowerCmd::decrement(cx, me)?;
+        }
+        Ok(())
+    }
+}}
+
+impl PowerBehavior for ReflectPower {}

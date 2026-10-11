@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Begone` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Begone.cs`
 //
 // Other overrides: OnPlay
@@ -34,7 +34,15 @@ pub struct Begone;
 impl Hooks<CardUid> for Begone {}
 
 impl CardBehavior for Begone {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let sel = CardSelectCmd::from_hand(cx, Prefs::transform(1), None, ModelRef::Card(me))?;
+        if let Some(&card_model) = sel.first() {
+            let card_model2 = combat::create_card(cx.g, CardId::MinionStrike);
+            if cx.card(me).is_upgraded() {
+                CardCmd::upgrade(cx.g, card_model2);
+            }
+            CardCmd::transform(cx, card_model, card_model2)?;
+        }
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `NeutronAegis` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/NeutronAegis.cs`
 //
 // Other overrides: CanonicalStarCost, OnPlay, OnUpgrade
@@ -26,12 +26,15 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::apply_self;
+
 pub struct NeutronAegis;
 
 impl Hooks<CardUid> for NeutronAegis {}
 
 impl CardBehavior for NeutronAegis {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        apply_self(cx, me, PowerId::PlatingPower, cx.card(me).var(Var::PlatingPower))?;
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SolarStrike` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/SolarStrike.cs`
 //
 // Other overrides: CanonicalTags, OnPlay, OnUpgrade
@@ -34,12 +34,15 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::attack_target;
+
 pub struct SolarStrike;
 
 impl Hooks<CardUid> for SolarStrike {}
 
 impl CardBehavior for SolarStrike {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        attack_target(cx, me, play)?;
+        PlayerCmd::gain_stars(cx, cx.card(me).var(Var::Stars))
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `KnowThyPlace` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/KnowThyPlace.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -37,12 +37,15 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::weak_then_vulnerable;
+
 pub struct KnowThyPlace;
 
 impl Hooks<CardUid> for KnowThyPlace {}
 
 impl CardBehavior for KnowThyPlace {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        weak_then_vulnerable(cx, me, target)
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Royalties` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Royalties.cs`
 //
 // Other overrides: CanBeGeneratedInCombat, OnPlay, OnUpgrade
@@ -26,12 +26,15 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::apply_self;
+
 pub struct Royalties;
 
 impl Hooks<CardUid> for Royalties {}
 
 impl CardBehavior for Royalties {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        apply_self(cx, me, PowerId::RoyaltiesPower, cx.card(me).var(Var::Gold))?;
+        Ok(())
     }
 }

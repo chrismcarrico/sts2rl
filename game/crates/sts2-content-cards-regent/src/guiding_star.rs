@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `GuidingStar` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/GuidingStar.cs`
 //
 // Other overrides: CanonicalStarCost, OnPlay, OnUpgrade
@@ -49,7 +49,10 @@ pub struct GuidingStar;
 impl Hooks<CardUid> for GuidingStar {}
 
 impl CardBehavior for GuidingStar {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        Ok(())
     }
 }

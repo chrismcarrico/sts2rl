@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `RoyaltiesPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/RoyaltiesPower.cs`
 //
 // Hooks overridden in C#: AfterCombatEnd
@@ -21,10 +21,16 @@ use sts2_core::prelude::*;
 
 pub struct RoyaltiesPower;
 
-impl Hooks<PowerRef> for RoyaltiesPower {}
-
-impl PowerBehavior for RoyaltiesPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for RoyaltiesPower {
+    fn after_combat_end(&self, cx: &mut Cx, me: PowerRef, _room: &RoomInfo) -> R {
+        // `room.AddExtraReward(Owner.Player, new GoldReward(Amount, Owner.Player))`.
+        // A sandbox combat has no room (and no rewards), so there is nothing to add to.
+        if cx.in_run() {
+            let amount = cx.power(me).amount;
+            cx.run_mut().extra_rewards.push(sts2_core::run::types::Reward::gold(amount));
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for RoyaltiesPower {}

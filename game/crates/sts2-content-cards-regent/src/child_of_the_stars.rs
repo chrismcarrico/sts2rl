@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ChildOfTheStars` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/ChildOfTheStars.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -27,12 +27,15 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::apply_self;
+
 pub struct ChildOfTheStars;
 
 impl Hooks<CardUid> for ChildOfTheStars {}
 
 impl CardBehavior for ChildOfTheStars {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        apply_self(cx, me, PowerId::ChildOfTheStarsPower, cx.card(me).var(Var::BlockForStars))?;
+        Ok(())
     }
 }

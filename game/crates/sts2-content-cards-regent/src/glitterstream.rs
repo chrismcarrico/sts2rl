@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Glitterstream` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Glitterstream.cs`
 //
 // Other overrides: GainsBlock, OnPlay, OnUpgrade
@@ -35,12 +35,19 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::apply_self;
+
 pub struct Glitterstream;
 
 impl Hooks<CardUid> for Glitterstream {}
 
 impl CardBehavior for Glitterstream {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let base = cx.card(me).var(Var::BlockNextTurn);
+        let props = cx.card(me).var_def(Var::BlockNextTurn).props;
+        let block_next_turn_amount = hook::modify_block(cx.g, cx.player_creature(), base, props, Some(me), Some(play)).0;
+        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        apply_self(cx, me, PowerId::BlockNextTurnPower, block_next_turn_amount)?;
+        Ok(())
     }
 }

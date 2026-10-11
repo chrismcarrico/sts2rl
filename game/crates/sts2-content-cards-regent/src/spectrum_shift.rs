@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SpectrumShift` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/SpectrumShift.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -25,12 +25,15 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::apply_self;
+
 pub struct SpectrumShift;
 
 impl Hooks<CardUid> for SpectrumShift {}
 
 impl CardBehavior for SpectrumShift {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        apply_self(cx, me, PowerId::SpectrumShiftPower, cx.card(me).var(Var::Cards))?;
+        Ok(())
     }
 }

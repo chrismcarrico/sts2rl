@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Arsenal` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Arsenal.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -26,12 +26,15 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_regent::apply_self;
+
 pub struct Arsenal;
 
 impl Hooks<CardUid> for Arsenal {}
 
 impl CardBehavior for Arsenal {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        apply_self(cx, me, PowerId::ArsenalPower, cx.card(me).var(Var::ArsenalPower))?;
+        Ok(())
     }
 }
