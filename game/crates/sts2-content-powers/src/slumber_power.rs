@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SlumberPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/SlumberPower.cs`
 //
 // Hooks overridden in C#: AfterDamageReceived, AfterSideTurnEnd
@@ -45,10 +45,33 @@ use sts2_core::prelude::*;
 
 pub struct SlumberPower;
 
-impl Hooks<PowerRef> for SlumberPower {}
+use crate::helpers_monsters_hive::{slumbering_beetle_wake_up_move, SLUMBERING_BEETLE_WAKE_UP_MOVE};
 
-impl PowerBehavior for SlumberPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for SlumberPower {
+    fn after_damage_received(&self, cx: &mut Cx, me: PowerRef, target: CreatureId, result: &DamageResult, _props: ValueProp, _dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
+        if target == me.owner && result.unblocked_damage != 0 {
+            PowerCmd::decrement(cx, me)?;
+            if cx.power(me).amount <= 0 {
+                // `(SlumberingBeetle)Owner.Monster`
+                assert!(cx.creature(me.owner).monster_id() == Some(MonsterId::SlumberingBeetle), "InvalidCastException: SlumberingBeetle");
+                monster::stun_internal_with(cx.g, me.owner, Some(SLUMBERING_BEETLE_WAKE_UP_MOVE), Some("ROLL_OUT_MOVE"));
+            }
+        }
+        Ok(())
     }
-}
+
+    fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) {
+            PowerCmd::decrement(cx, me)?;
+            if cx.power(me).amount <= 0 {
+                assert!(cx.creature(me.owner).monster_id() == Some(MonsterId::SlumberingBeetle), "InvalidCastException: SlumberingBeetle");
+                // `await slumberingBeetle.WakeUpMove(Array.Empty<Creature>())`
+                slumbering_beetle_wake_up_move(cx, me.owner)?;
+            }
+        }
+        Ok(())
+    }
+}}
+
+// DROPPED: AfterRemoved: only stops the sleep SFX loop.
+impl PowerBehavior for SlumberPower {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ToughEgg` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/ToughEgg.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, DeathSfx, TakeDamageSfxType, SetupSkins, AfterAddedToRoom, GenerateMoveStateMachine, GenerateAnimator
@@ -170,15 +170,71 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_hive::attack;
+
 pub struct ToughEgg;
+
+/// `_hatched` (drives the title and death SFX only).
+pub const HATCHED: usize = 0;
+/// `_isHatched`
+pub const IS_HATCHED: usize = 1;
+
+const HATCHLING_MIN_HP: AscValue = AscValue::new(Ascension::ToughEnemies, 20, 19);
+const HATCHLING_MAX_HP: AscValue = AscValue::new(Ascension::ToughEnemies, 23, 22);
+const NIBBLE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 5, 4);
 
 impl Hooks<CreatureId> for ToughEgg {}
 
 impl MonsterBehavior for ToughEgg {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let hatch = b.mv("HATCH_MOVE", hatch_move, vec![Intent::Summon]);
+            // `AfterHatchedState`
+            let nibble = b.mv("NIBBLE_MOVE", nibble_move, vec![Intent::SingleAttack(NIBBLE_DAMAGE.into())]);
+            b.follow(hatch, nibble);
+            b.follow(nibble, nibble);
+            b.initial(hatch);
+        })
     }
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        // `HatchPos` only positions the node.
+        if cx.monster(me).state[IS_HATCHED] == 0 {
+            let num = if cx.combat().side != CombatSide::Enemy { 1 } else { 2 };
+            PowerCmd::apply(cx, PowerId::HatchPower, me, Dec::from_i32(num), Some(me), None)?;
+        } else {
+            // Unreachable in v0.107.1: nothing sets `IsHatched` before the egg is added.
+            hatch(cx, me)?;
+            // `MoveStateMachine?.ForceCurrentState(AfterHatchedState)` (`SetCurrentState`: the state
+            // being left forgets that it was performed).
+            let nibble = monster::graph_of(cx.g, me).index_of("NIBBLE_MOVE").expect("NIBBLE_MOVE");
+            let m = cx.monster_mut(me);
+            m.performed_at_least_once = false;
+            m.current = Some(nibble);
+        }
+        Ok(())
+    }
+}
+
+fn hatch_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    cx.monster_mut(me).state[IS_HATCHED] = 1;
+    PowerCmd::remove_by_id(cx, me, PowerId::HatchPower)?;
+    cx.monster_mut(me).state[HATCHED] = 1;
+    let list: Vec<PowerRef> = cx.powers_of(me).filter(|&p| cx.power(p).id != PowerId::MinionPower).collect();
+    for item in list {
+        PowerCmd::remove(cx, item)?;
+    }
+    hatch(cx, me)
+}
+
+/// `Hatch()`
+fn hatch(cx: &mut Cx, me: CreatureId) -> R {
+    // `ScaleHpForMultiplayer` is the identity for one player.
+    let (min, max) = (cx.asc(HATCHLING_MIN_HP), cx.asc(HATCHLING_MAX_HP));
+    let amount = cx.rng(Stream::Niche).next_int_range(min, max);
+    CreatureCmd::set_max_and_current_hp(cx, me, Dec::from_i32(amount))
+}
+
+fn nibble_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(NIBBLE_DAMAGE), 1)
 }

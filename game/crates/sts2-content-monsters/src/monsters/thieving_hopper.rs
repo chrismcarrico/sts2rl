@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ThievingHopper` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/ThievingHopper.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, AttackSfx, DeathSfx, TakeDamageSfxType, TakeDamageSfx, AfterAddedToRoom, BeforeRemovedFromRoom, GenerateMoveStateMachine, GenerateAnimator
@@ -279,15 +279,110 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_hive::attack;
+
 pub struct ThievingHopper;
+
+/// `_isHovering` (also cleared by `FlutterPower`).
+pub const IS_HOVERING: usize = 0;
+
+const THEFT_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 19, 17);
+const HAT_TRICK_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 23, 21);
+const NAB_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 16, 14);
 
 impl Hooks<CreatureId> for ThievingHopper {}
 
+fn is_imbued(c: &CardInst) -> bool {
+    c.enchant.as_ref().is_some_and(|e| e.id == EnchantmentId::Imbued)
+}
+
+/// `_stealPriorities`
+const STEAL_PRIORITIES: [fn(&CardInst) -> bool; 4] = [
+    |c| !is_imbued(c) && c.rarity() == CardRarity::Uncommon,
+    |c| !is_imbued(c) && matches!(c.rarity(), CardRarity::Common | CardRarity::Rare | CardRarity::Event),
+    |c| !is_imbued(c) && matches!(c.rarity(), CardRarity::Basic | CardRarity::Quest),
+    |c| c.rarity() == CardRarity::Ancient || is_imbued(c),
+];
+
 impl MonsterBehavior for ThievingHopper {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let thievery = b.mv("THIEVERY_MOVE", thievery_move, vec![Intent::SingleAttack(THEFT_DAMAGE.into()), Intent::CardDebuff]);
+            let nab = b.mv("NAB_MOVE", nab_move, vec![Intent::SingleAttack(NAB_DAMAGE.into())]);
+            let hat_trick = b.mv("HAT_TRICK_MOVE", hat_trick_move, vec![Intent::SingleAttack(HAT_TRICK_DAMAGE.into())]);
+            let flutter = b.mv("FLUTTER_MOVE", flutter_move, vec![Intent::Buff]);
+            let escape = b.mv("ESCAPE_MOVE", escape_move, vec![Intent::Escape]);
+            b.follow(thievery, flutter);
+            b.follow(flutter, hat_trick);
+            b.follow(hat_trick, nab);
+            b.follow(nab, escape);
+            b.follow(escape, escape);
+            b.initial(thievery);
+        })
     }
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        PowerCmd::apply(cx, PowerId::EscapeArtistPower, me, dec!(5), Some(me), None)?;
+        Ok(())
+    }
+    // DROPPED: BeforeRemovedFromRoom: stops the hover SFX loop.
+}
+
+fn thievery_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    let mut cards_to_steal: Vec<CardUid> = Vec::new();
+    for &target in targets {
+        if cx.is_dead(target) {
+            continue;
+        }
+        // `CardPile.GetCards(player, PileType.Draw, PileType.Discard).Where(c => c.DeckVersion != null)`
+        let list: Vec<CardUid> =
+            cx.combat().draw.iter().chain(cx.combat().discard.iter()).copied().filter(|&c| cx.card(c).deck_version.is_some()).collect();
+        let mut enumerable: Vec<CardUid> = list.clone();
+        for predicate in STEAL_PRIORITIES {
+            let enumerable2: Vec<CardUid> = list.iter().copied().filter(|&c| predicate(cx.card(c))).collect();
+            if !enumerable2.is_empty() {
+                enumerable = enumerable2;
+                break;
+            }
+        }
+        if !enumerable.is_empty() {
+            let card_to_steal = cx.rng(Stream::CombatCardGeneration).next_item(&enumerable).expect("non-empty");
+            CardPileCmd::remove_from_combat(cx, &[card_to_steal])?;
+            cards_to_steal.push(card_to_steal);
+        }
+    }
+    for item in cards_to_steal {
+        // `(SwipePower)ModelDb.Power<SwipePower>().ToMutable()`
+        let swipe = PowerCmd::new_instance(cx.g, PowerId::SwipePower, me);
+        // `swipe.Steal(item)`: `Target = card.Owner.Creature; StolenCard = card;` then the deck copy
+        // is removed from the deck (`StolenCard` is `PowerInst::card`, `Target` is `PowerInst::target`).
+        cx.power_mut(swipe).target = Some(cx.player_creature());
+        cx.power_mut(swipe).card = Some(item);
+        if let Some(deck_version) = cx.card(item).deck_version {
+            CardPileCmd::remove_from_deck(cx, &[deck_version])?;
+        }
+        PowerCmd::apply_instance(cx, swipe, me, Dec::ONE, Some(me), None)?;
+    }
+    attack(cx, me, cx.asc(THEFT_DAMAGE), 1)
+}
+
+fn nab_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(NAB_DAMAGE), 1)
+}
+
+fn hat_trick_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(HAT_TRICK_DAMAGE), 1)
+}
+
+fn flutter_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    cx.monster_mut(me).state[IS_HOVERING] = 1;
+    PowerCmd::apply(cx, PowerId::FlutterPower, me, dec!(5), Some(me), None)?;
+    Ok(())
+}
+
+fn escape_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    if cx.monster(me).state[IS_HOVERING] != 0 {
+        cx.monster_mut(me).state[IS_HOVERING] = 0;
+    }
+    CreatureCmd::escape(cx, me)
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TunnelerWeak` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/TunnelerWeak.cs`
 //
 // Other overrides: Tags, RoomType, IsWeak, AllPossibleMonsters, GenerateMonsters
@@ -22,10 +22,7 @@ use sts2_core::prelude::*;
 pub struct TunnelerWeak;
 
 impl EncounterBehavior for TunnelerWeak {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::new(MonsterId::Tunneler)]
     }
 }

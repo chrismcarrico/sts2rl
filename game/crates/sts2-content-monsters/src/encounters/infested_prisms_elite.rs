@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `InfestedPrismsElite` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/InfestedPrismsElite.cs`
 //
 // Other overrides: RoomType, ExtraAssetPaths, AllPossibleMonsters, GenerateMonsters
@@ -21,10 +21,7 @@ use sts2_core::prelude::*;
 pub struct InfestedPrismsElite;
 
 impl EncounterBehavior for InfestedPrismsElite {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::new(MonsterId::InfestedPrism)]
     }
 }

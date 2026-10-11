@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Exoskeleton` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/Exoskeleton.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, AttackSfx, DeathSfx, TakeDamageSfxType, AfterAddedToRoom, GenerateMoveStateMachine, GenerateAnimator
@@ -98,15 +98,66 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_hive::{attack, slot_name};
+
 pub struct Exoskeleton;
+
+const BUFF_AMOUNT: i32 = 2;
+const SKITTER_DAMAGE: i32 = 1;
+const SKITTER_REPEATS: AscValue = AscValue::new(Ascension::DeadlyEnemies, 4, 3);
+const MANDIBLES_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 9, 8);
 
 impl Hooks<CreatureId> for Exoskeleton {}
 
+fn in_first(g: &Game, me: CreatureId) -> bool {
+    slot_name(g, me) == Some("first")
+}
+fn in_second(g: &Game, me: CreatureId) -> bool {
+    slot_name(g, me) == Some("second")
+}
+fn in_third(g: &Game, me: CreatureId) -> bool {
+    slot_name(g, me) == Some("third")
+}
+fn in_fourth(g: &Game, me: CreatureId) -> bool {
+    slot_name(g, me) == Some("fourth")
+}
+
 impl MonsterBehavior for Exoskeleton {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let skitter = b.mv("SKITTER_MOVE", skitter_move, vec![Intent::MultiAttack(SKITTER_DAMAGE.into(), SKITTER_REPEATS.into())]);
+            let mandibles = b.mv("MANDIBLES_MOVE", mandibles_move, vec![Intent::SingleAttack(MANDIBLES_DAMAGE.into())]);
+            let enrage = b.mv("ENRAGE_MOVE", enrage_move, vec![Intent::Buff]);
+            let rand = b.random("RAND");
+            b.branch(rand, skitter, MoveRepeatType::CannotRepeat, 1.0);
+            b.branch(rand, mandibles, MoveRepeatType::CannotRepeat, 1.0);
+            let init = b.conditional("INIT_MOVE");
+            b.cond(init, skitter, in_first);
+            b.cond(init, mandibles, in_second);
+            b.cond(init, enrage, in_third);
+            b.cond(init, rand, in_fourth);
+            b.follow(skitter, rand);
+            b.follow(mandibles, enrage);
+            b.follow(enrage, rand);
+            b.initial(init);
+        })
     }
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        PowerCmd::apply(cx, PowerId::HardToKillPower, me, dec!(9), Some(me), None)?;
+        Ok(())
+    }
+}
+
+fn skitter_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, SKITTER_DAMAGE, cx.asc(SKITTER_REPEATS))
+}
+
+fn mandibles_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(MANDIBLES_DAMAGE), 1)
+}
+
+fn enrage_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(BUFF_AMOUNT), Some(me), None)?;
+    Ok(())
 }

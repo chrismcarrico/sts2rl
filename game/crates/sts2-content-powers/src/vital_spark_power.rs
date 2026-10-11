@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `VitalSparkPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/VitalSparkPower.cs`
 //
 // Hooks overridden in C#: BeforeCombatStart, AfterCardEnteredCombat, AfterCardPlayed, AfterPowerAmountChanged
@@ -88,10 +88,71 @@ use sts2_core::prelude::*;
 
 pub struct VitalSparkPower;
 
-impl Hooks<PowerRef> for VitalSparkPower {}
+/// `item.Player.PlayerCombatState.AllCards.Where(pred)` for the (single) player.
+fn all_cards_where(g: &Game, pred: impl Fn(&CardInst) -> bool) -> Vec<CardUid> {
+    let mut out = Vec::new();
+    for pile in ALL_PILES {
+        for &c in g.combat().pile(pile) {
+            if pred(g.card(c)) {
+                out.push(c);
+            }
+        }
+    }
+    out
+}
+
+fn is_tainted(c: &CardInst) -> bool {
+    c.afflict.as_ref().is_some_and(|a| a.id == AfflictionId::Tainted)
+}
+
+hooks! { impl Hooks<PowerRef> for VitalSparkPower {
+    fn before_combat_start(&self, cx: &mut Cx, me: PowerRef) -> R {
+        // `Owner.CombatState.Allies` that are players: the player.
+        let cards = all_cards_where(cx.g, |c| c.ty() == CardType::Skill);
+        for c in cards {
+            let amount = cx.power(me).amount;
+            CardCmd::afflict(cx, AfflictionId::Tainted, c, Dec::from_i32(amount))?;
+        }
+        Ok(())
+    }
+
+    fn after_card_entered_combat(&self, cx: &mut Cx, me: PowerRef, card: CardUid) -> R {
+        if cx.card(card).afflict.is_none() && cx.card(card).ty() == CardType::Skill {
+            let amount = cx.power(me).amount;
+            CardCmd::afflict(cx, AfflictionId::Tainted, card, Dec::from_i32(amount))?;
+        }
+        Ok(())
+    }
+
+    fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        if is_tainted(cx.card(play.card)) {
+            let amount = cx.power(me).amount;
+            PowerCmd::apply(cx, PowerId::TaintedPower, cx.player_creature(), Dec::from_i32(amount), None, None)?;
+        }
+        Ok(())
+    }
+
+    fn after_power_amount_changed(&self, cx: &mut Cx, me: PowerRef, power: PowerRef, _amount: Dec, _applier: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
+        if power != me {
+            return Ok(());
+        }
+        let amount = cx.power(me).amount;
+        for c in all_cards_where(cx.g, is_tainted) {
+            cx.card_mut(c).afflict.as_mut().expect("affliction").amount = amount;
+        }
+        Ok(())
+    }
+}}
 
 impl PowerBehavior for VitalSparkPower {
-    fn ported(&self) -> bool {
-        false
+    fn after_removed(&self, cx: &mut Cx, _me: PowerRef, old_owner: CreatureId) -> R {
+        // `oldOwner.CombatState == null`
+        if !cx.creature(old_owner).in_combat {
+            return Ok(());
+        }
+        for c in all_cards_where(cx.g, is_tainted) {
+            CardCmd::clear_affliction(cx.g, c);
+        }
+        Ok(())
     }
 }

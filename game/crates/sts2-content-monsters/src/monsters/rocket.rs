@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Rocket` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/Rocket.cs`
 //
 // Hooks overridden in C#: AfterCurrentHpChanged, BeforeDeath
@@ -138,15 +138,68 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_hive::attack;
+
 pub struct Rocket;
 
+const TARGETING_RETICLE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 4, 3);
+const PRECISION_BEAM_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 20, 18);
+const LASER_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 35, 31);
+const CHARGE_UP_STRENGTH_GAIN: AscValue = AscValue::new(Ascension::DeadlyEnemies, 3, 2);
+
+// DROPPED(AfterCurrentHpChanged): background hurt animation.
+// DROPPED(BeforeDeath): death SFX, background animations and music parameter.
 impl Hooks<CreatureId> for Rocket {}
 
 impl MonsterBehavior for Rocket {
-    fn ported(&self) -> bool {
+    fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
+        graph!(|b| {
+            let reticle = b.mv("TARGETING_RETICLE_MOVE", targeting_reticle_move, vec![Intent::SingleAttack(TARGETING_RETICLE_DAMAGE.into())]);
+            let beam = b.mv("PRECISION_BEAM_MOVE", precision_beam_move, vec![Intent::SingleAttack(PRECISION_BEAM_DAMAGE.into())]);
+            let charge = b.mv("CHARGE_UP_MOVE", charge_up_move, vec![Intent::Buff]);
+            let laser = b.mv("LASER_MOVE", laser_move, vec![Intent::SingleAttack(LASER_DAMAGE.into())]);
+            let recharge = b.mv("RECHARGE_MOVE", recharge_move, vec![Intent::Sleep]);
+            b.follow(reticle, beam);
+            b.follow(beam, charge);
+            b.follow(charge, laser);
+            b.follow(laser, recharge);
+            b.follow(recharge, reticle);
+            b.initial(reticle);
+        })
+    }
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        let opponents = cx.opponents_of(me);
+        PowerCmd::apply_all(cx, PowerId::SurroundedPower, &opponents, Dec::ONE, Some(me), None)?;
+        PowerCmd::apply(cx, PowerId::BackAttackRightPower, me, Dec::ONE, Some(me), None)?;
+        PowerCmd::apply(cx, PowerId::CrabRagePower, me, Dec::ONE, Some(me), None)?;
+        Ok(())
+    }
+
+    // DROPPED: BeforeRemovedFromRoom: stops an SFX loop.
+
+    fn should_disappear_from_doom(&self) -> bool {
         false
     }
-    fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
-    }
+}
+
+fn targeting_reticle_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(TARGETING_RETICLE_DAMAGE), 1)
+}
+
+fn precision_beam_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(PRECISION_BEAM_DAMAGE), 1)
+}
+
+fn charge_up_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(cx.asc(CHARGE_UP_STRENGTH_GAIN)), Some(me), None)?;
+    Ok(())
+}
+
+fn laser_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(LASER_DAMAGE), 1)
+}
+
+fn recharge_move(_cx: &mut Cx, _me: CreatureId, _targets: &[CreatureId]) -> R {
+    Ok(())
 }

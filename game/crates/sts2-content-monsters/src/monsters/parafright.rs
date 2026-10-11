@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Parafright` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/Parafright.cs`
 //
 // Other overrides: AttackSfx, DeathSfx, MinInitialHp, MaxInitialHp, HasDeathSfx, ShouldDisappearFromDoom, AfterAddedToRoom, GenerateMoveStateMachine, GenerateAnimator
@@ -65,15 +65,33 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_hive::attack;
+
 pub struct Parafright;
+
+const SLAM_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 17, 16);
 
 impl Hooks<CreatureId> for Parafright {}
 
 impl MonsterBehavior for Parafright {
-    fn ported(&self) -> bool {
+    fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
+        graph!(|b| {
+            let slam = b.mv("SLAM_MOVE", slam_move, vec![Intent::SingleAttack(SLAM_DAMAGE.into())]);
+            b.follow(slam, slam);
+            b.initial(slam);
+        })
+    }
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        PowerCmd::apply(cx, PowerId::IllusionPower, me, Dec::ONE, Some(me), None)?;
+        Ok(())
+    }
+
+    fn should_disappear_from_doom(&self) -> bool {
         false
     }
-    fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
-    }
+}
+
+fn slam_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(SLAM_DAMAGE), 1)
 }

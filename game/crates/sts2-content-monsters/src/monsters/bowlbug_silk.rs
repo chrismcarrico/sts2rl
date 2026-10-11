@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BowlbugSilk` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/BowlbugSilk.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, DeathSfx, SetupSkins, GenerateMoveStateMachine, GenerateAnimator
@@ -83,15 +83,33 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_hive::attack;
+
 pub struct BowlbugSilk;
+
+const THRASH_REPEAT: i32 = 2;
+const THRASH_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 5, 4);
 
 impl Hooks<CreatureId> for BowlbugSilk {}
 
 impl MonsterBehavior for BowlbugSilk {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let thrash = b.mv("THRASH_MOVE", thrash_move, vec![Intent::MultiAttack(THRASH_DAMAGE.into(), THRASH_REPEAT.into())]);
+            let spit = b.mv("TOXIC_SPIT_MOVE", spit_move, vec![Intent::Debuff]);
+            b.follow(thrash, spit);
+            b.follow(spit, thrash);
+            b.initial(spit);
+        })
     }
+}
+
+fn thrash_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(THRASH_DAMAGE), THRASH_REPEAT)
+}
+
+fn spit_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    // The `TestMode.IsOff` block only positions a spine bone.
+    PowerCmd::apply_all(cx, PowerId::WeakPower, targets, Dec::ONE, Some(me), None)?;
+    Ok(())
 }

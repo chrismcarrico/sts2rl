@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PersonalHivePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/PersonalHivePower.cs`
 //
 // Hooks overridden in C#: AfterDamageReceived
@@ -37,10 +37,20 @@ use sts2_core::prelude::*;
 
 pub struct PersonalHivePower;
 
-impl Hooks<PowerRef> for PersonalHivePower {}
-
-impl PowerBehavior for PersonalHivePower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for PersonalHivePower {
+    fn after_damage_received(&self, cx: &mut Cx, me: PowerRef, target: CreatureId, _result: &DamageResult, props: ValueProp, dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
+        if target == me.owner && dealer.is_some() && props.is_powered_attack() {
+            // `if (dealer.Monster is Osty) dealer = dealer.PetOwner.Creature;` then `dealer.Player`:
+            // in single player the card is always created for the player.
+            let mut i = 0;
+            while i < cx.power(me).amount {
+                let card = combat::create_card(cx.g, CardId::Dazed);
+                CardPileCmd::add_generated_card_to_combat(cx, card, PileType::Draw, false, CardPilePosition::Random)?;
+                i += 1;
+            }
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for PersonalHivePower {}

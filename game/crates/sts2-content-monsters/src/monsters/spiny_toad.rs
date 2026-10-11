@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SpinyToad` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/SpinyToad.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, AttackSfx, DeathSfx, TakeDamageSfxType, GenerateMoveStateMachine, AfterAddedToRoom, GenerateAnimator
@@ -106,15 +106,45 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_hive::attack;
+
 pub struct SpinyToad;
+
+/// `_isSpiny` (only read by the animator; kept because it is cheap).
+pub const IS_SPINY: usize = 0;
+
+const LASH_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 19, 17);
+const EXPLOSION_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 25, 23);
 
 impl Hooks<CreatureId> for SpinyToad {}
 
 impl MonsterBehavior for SpinyToad {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let spikes = b.mv("PROTRUDING_SPIKES_MOVE", spikes_move, vec![Intent::Buff]);
+            let explosion = b.mv("SPIKE_EXPLOSION_MOVE", explosion_move, vec![Intent::SingleAttack(EXPLOSION_DAMAGE.into())]);
+            let lash = b.mv("TONGUE_LASH_MOVE", lash_move, vec![Intent::SingleAttack(LASH_DAMAGE.into())]);
+            b.follow(spikes, explosion);
+            b.follow(explosion, lash);
+            b.follow(lash, spikes);
+            b.initial(spikes);
+        })
     }
+}
+
+fn spikes_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    cx.monster_mut(me).state[IS_SPINY] = 1;
+    PowerCmd::apply(cx, PowerId::ThornsPower, me, dec!(5), Some(me), None)?;
+    Ok(())
+}
+
+fn explosion_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    cx.monster_mut(me).state[IS_SPINY] = 0;
+    attack(cx, me, cx.asc(EXPLOSION_DAMAGE), 1)?;
+    PowerCmd::apply(cx, PowerId::ThornsPower, me, dec!(-5), Some(me), None)?;
+    Ok(())
+}
+
+fn lash_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(LASH_DAMAGE), 1)
 }

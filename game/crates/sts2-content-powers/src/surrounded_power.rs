@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SurroundedPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/SurroundedPower.cs`
 //
 // Hooks overridden in C#: ModifyDamageMultiplicative, BeforeCardPlayed, BeforePotionUsed, AfterDeath
@@ -143,10 +143,83 @@ use sts2_core::prelude::*;
 
 pub struct SurroundedPower;
 
-impl Hooks<PowerRef> for SurroundedPower {}
+/// `_facing` (`Direction`): 0 = `Right` (the default), 1 = `Left`.
+pub const FACING: usize = 0;
+const RIGHT: i32 = 0;
+const LEFT: i32 = 1;
 
-impl PowerBehavior for SurroundedPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for SurroundedPower {
+    fn modify_damage_multiplicative(&self, g: &Game, me: PowerRef, target: Option<CreatureId>, _amount: Dec, _props: ValueProp, dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> Dec {
+        let Some(dealer) = dealer else { return Dec::ONE };
+        if target != Some(me.owner) {
+            return Dec::ONE;
+        }
+        match g.power(me).data[FACING] {
+            RIGHT => {
+                if !g.has_power(dealer, PowerId::BackAttackLeftPower) {
+                    return Dec::ONE;
+                }
+            }
+            LEFT => {
+                if !g.has_power(dealer, PowerId::BackAttackRightPower) {
+                    return Dec::ONE;
+                }
+            }
+            _ => {}
+        }
+        dec!(1.5)
+    }
+
+    fn before_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        // `cardPlay.Card.Owner == Owner.Player`: the power's owner is the player.
+        if let Some(target) = play.target {
+            if cx.creature(me.owner).is_player {
+                update_direction(cx, me, target);
+            }
+        }
+        Ok(())
+    }
+
+    fn before_potion_used(&self, cx: &mut Cx, me: PowerRef, _potion: PotionRef, _potion_id: PotionId, target: Option<CreatureId>) -> R {
+        if hook::in_progress(cx.g) {
+            if let Some(target) = target {
+                if cx.creature(me.owner).is_player {
+                    update_direction(cx, me, target);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn after_death(&self, cx: &mut Cx, me: PowerRef, creature: CreatureId, was_removal_prevented: bool) -> R {
+        if !was_removal_prevented && cx.creature(creature).side != cx.creature(me.owner).side {
+            let hittable_enemies = cx.hittable_enemies();
+            if !hittable_enemies.is_empty()
+                && (hittable_enemies.iter().all(|&e| cx.has_power(e, PowerId::BackAttackLeftPower))
+                    || hittable_enemies.iter().all(|&e| cx.has_power(e, PowerId::BackAttackRightPower)))
+            {
+                update_direction(cx, me, hittable_enemies[0]);
+            }
+        }
+        Ok(())
+    }
+}}
+
+/// `UpdateDirection(target)`; `FaceDirection` only sets `Facing` (the rest flips nodes and music).
+fn update_direction(cx: &mut Cx, me: PowerRef, target: CreatureId) {
+    match cx.power(me).data[FACING] {
+        RIGHT => {
+            if cx.has_power(target, PowerId::BackAttackLeftPower) {
+                cx.power_mut(me).data[FACING] = LEFT;
+            }
+        }
+        LEFT => {
+            if cx.has_power(target, PowerId::BackAttackRightPower) {
+                cx.power_mut(me).data[FACING] = RIGHT;
+            }
+        }
+        _ => {}
     }
 }
+
+impl PowerBehavior for SurroundedPower {}

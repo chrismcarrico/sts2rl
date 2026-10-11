@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SlumberingBeetle` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/SlumberingBeetle.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, AfterAddedToRoom, GenerateMoveStateMachine, GenerateAnimator
@@ -141,15 +141,64 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_hive::attack;
+
 pub struct SlumberingBeetle;
+
+/// `_isAwake` (also set through `WakeUpMove` by `SlumberPower`).
+pub const IS_AWAKE: usize = 0;
+
+const ROLLOUT_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 18, 16);
+const PLATING_AMOUNT: AscValue = AscValue::new(Ascension::ToughEnemies, 18, 15);
 
 impl Hooks<CreatureId> for SlumberingBeetle {}
 
+fn has_slumber(g: &Game, me: CreatureId) -> bool {
+    g.has_power(me, PowerId::SlumberPower)
+}
+fn has_no_slumber(g: &Game, me: CreatureId) -> bool {
+    !has_slumber(g, me)
+}
+
 impl MonsterBehavior for SlumberingBeetle {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let snore = b.mv("SNORE_MOVE", snore_move, vec![Intent::Sleep]);
+            let rollout = b.mv("ROLL_OUT_MOVE", rollout_move, vec![Intent::SingleAttack(ROLLOUT_DAMAGE.into()), Intent::Buff]);
+            let snore_next = b.conditional("SNORE_NEXT");
+            b.follow(snore, snore_next);
+            b.cond(snore_next, snore, has_slumber);
+            b.cond(snore_next, rollout, has_no_slumber);
+            b.follow(rollout, rollout);
+            b.initial(snore);
+        })
     }
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        PowerCmd::apply(cx, PowerId::PlatingPower, me, Dec::from_i32(cx.asc(PLATING_AMOUNT)), Some(me), None)?;
+        PowerCmd::apply(cx, PowerId::SlumberPower, me, dec!(3), Some(me), None)?;
+        // The rest creates the sleeping VFX and a `Died` handler that stops it.
+        Ok(())
+    }
+}
+
+/// `WakeUpMove`: the stun move `SlumberPower` uses (the powers crate carries the same body for
+/// the direct call in `SlumberPower.AfterSideTurnEnd`).
+pub fn wake_up_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    cx.monster_mut(me).state[IS_AWAKE] = 1;
+    if cx.has_power(me, PowerId::PlatingPower) {
+        let p = cx.get_power(me, PowerId::PlatingPower).expect("PlatingPower");
+        PowerCmd::remove(cx, p)?;
+    }
+    Ok(())
+}
+
+fn snore_move(_cx: &mut Cx, _me: CreatureId, _targets: &[CreatureId]) -> R {
+    Ok(())
+}
+
+fn rollout_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(ROLLOUT_DAMAGE), 1)?;
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, dec!(2), Some(me), None)?;
+    Ok(())
 }

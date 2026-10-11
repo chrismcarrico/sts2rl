@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TheInsatiableBoss` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/TheInsatiableBoss.cs`
 //
 // Other overrides: CustomBgm, RoomType, HasCustomBackground, AmbientSfx, AllPossibleMonsters, GetCameraScaling, GenerateMonsters
@@ -27,10 +27,7 @@ use sts2_core::prelude::*;
 pub struct TheInsatiableBoss;
 
 impl EncounterBehavior for TheInsatiableBoss {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::new(MonsterId::TheInsatiable)]
     }
 }

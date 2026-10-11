@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Ovicopter` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/Ovicopter.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, DeathSfx, AttackSfx, TakeDamageSfxType, AfterAddedToRoom, BeforeRemovedFromRoom, GenerateMoveStateMachine, GenerateAnimator, ShouldShowMoveInBestiary
@@ -117,15 +117,71 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_hive::attack;
+
 pub struct Ovicopter;
+
+const SMASH_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 17, 16);
+const TENDERIZER_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 8, 7);
+const NUTRITIONAL_PASTE_STRENGTH_AMOUNT: AscValue = AscValue::new(Ascension::DeadlyEnemies, 4, 3);
 
 impl Hooks<CreatureId> for Ovicopter {}
 
+/// `CanLay`
+fn can_lay(g: &Game, me: CreatureId) -> bool {
+    g.teammates_of(me).iter().filter(|&&c| g.is_alive(c)).count() <= 3
+}
+fn cannot_lay(g: &Game, me: CreatureId) -> bool {
+    !can_lay(g, me)
+}
+
 impl MonsterBehavior for Ovicopter {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let lay = b.mv("LAY_EGGS_MOVE", lay_eggs_move, vec![Intent::Summon]);
+            let smash = b.mv("SMASH_MOVE", smash_move, vec![Intent::SingleAttack(SMASH_DAMAGE.into())]);
+            let tenderizer = b.mv("TENDERIZER_MOVE", tenderizer_move, vec![Intent::SingleAttack(TENDERIZER_DAMAGE.into()), Intent::Debuff]);
+            let paste = b.mv("NUTRITIONAL_PASTE_MOVE", nutritional_paste_move, vec![Intent::Buff]);
+            let branch = b.conditional("SUMMON_BRANCH_STATE");
+            b.follow(lay, smash);
+            b.follow(paste, smash);
+            b.follow(smash, tenderizer);
+            b.follow(tenderizer, branch);
+            b.cond(branch, lay, can_lay);
+            b.cond(branch, paste, cannot_lay);
+            b.initial(lay);
+        })
     }
+    // DROPPED: AfterAddedToRoom / BeforeRemovedFromRoom: idle SFX loop.
+}
+
+fn lay_eggs_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    for _ in 0..3 {
+        // `CombatState.Encounter?.Slots.LastOrDefault(s => CombatState.Enemies.All(c => c.SlotName != s))`
+        let text: Option<&'static str> = cx.combat().encounter.and_then(|e| {
+            let slots = e.def().slots;
+            let enemies = cx.enemies();
+            (0..slots.len()).rev().find(|&i| enemies.iter().all(|&c| cx.creature(c).slot != i as i8)).map(|i| slots[i])
+        });
+        if let Some(text) = text {
+            let target = CreatureCmd::add(cx, MonsterId::ToughEgg, Some(text))?;
+            PowerCmd::apply(cx, PowerId::MinionPower, target, Dec::ONE, Some(me), None)?;
+        }
+    }
+    Ok(())
+}
+
+fn nutritional_paste_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(cx.asc(NUTRITIONAL_PASTE_STRENGTH_AMOUNT)), Some(me), None)?;
+    Ok(())
+}
+
+fn smash_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(SMASH_DAMAGE), 1)
+}
+
+fn tenderizer_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(TENDERIZER_DAMAGE), 1)?;
+    PowerCmd::apply_all(cx, PowerId::VulnerablePower, targets, dec!(2), Some(me), None)?;
+    Ok(())
 }

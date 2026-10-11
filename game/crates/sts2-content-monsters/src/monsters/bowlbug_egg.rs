@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BowlbugEgg` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/BowlbugEgg.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, DeathSfx, AttackSfx, TakeDamageSfxType, SetupSkins, AfterAddedToRoom, GenerateMoveStateMachine, GenerateAnimator
@@ -72,15 +72,27 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_hive::attack;
+
 pub struct BowlbugEgg;
+
+const BITE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 8, 7);
+const PROTECT_BLOCK: AscValue = AscValue::new(Ascension::DeadlyEnemies, 8, 7);
 
 impl Hooks<CreatureId> for BowlbugEgg {}
 
 impl MonsterBehavior for BowlbugEgg {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let bite = b.mv("BITE_MOVE", bite_move, vec![Intent::SingleAttack(BITE_DAMAGE.into()), Intent::Defend]);
+            b.follow(bite, bite);
+            b.initial(bite);
+        })
     }
+}
+
+fn bite_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(BITE_DAMAGE), 1)?;
+    CreatureCmd::gain_block(cx, me, Dec::from_i32(cx.asc(PROTECT_BLOCK)), ValueProp::MOVE, None)?;
+    Ok(())
 }

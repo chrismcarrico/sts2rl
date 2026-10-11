@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Tunneler` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/Tunneler.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, AttackSfx, HurtSfx, DeathSfx, GenerateMoveStateMachine, GenerateAnimator, ShouldShowMoveInBestiary
@@ -142,15 +142,52 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_hive::attack;
+
 pub struct Tunneler;
+
+/// `_isStunned` (set by `BurrowedPower` through `GetStunned()`; only read by the animator).
+pub const IS_STUNNED: usize = 0;
+
+const BITE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 15, 13);
+const BLOCK_GAIN: AscValue = AscValue::new(Ascension::ToughEnemies, 37, 32);
+const BELOW_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 26, 23);
 
 impl Hooks<CreatureId> for Tunneler {}
 
 impl MonsterBehavior for Tunneler {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let bite = b.mv("BITE_MOVE", bite_move, vec![Intent::SingleAttack(BITE_DAMAGE.into())]);
+            let burrow = b.mv("BURROW_MOVE", burrow_move, vec![Intent::Buff, Intent::Defend]);
+            let below = b.mv("BELOW_MOVE", below_move, vec![Intent::SingleAttack(BELOW_DAMAGE.into())]);
+            let dizzy = b.mv("DIZZY_MOVE", still_dizzy_move, vec![Intent::Stun]);
+            b.follow(bite, burrow);
+            b.follow(burrow, below);
+            b.follow(below, below);
+            b.follow(dizzy, bite);
+            b.initial(bite);
+        })
     }
+}
+
+fn bite_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(BITE_DAMAGE), 1)
+}
+
+fn burrow_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    PowerCmd::apply(cx, PowerId::BurrowedPower, me, Dec::ONE, Some(me), None)?;
+    CreatureCmd::gain_block(cx, me, Dec::from_i32(cx.asc(BLOCK_GAIN)), ValueProp::MOVE, None)?;
+    Ok(())
+}
+
+fn below_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    // The `TestMode.IsOff` block only positions a spine bone.
+    attack(cx, me, cx.asc(BELOW_DAMAGE), 1)
+}
+
+/// `StillDizzyMove`: the `DIZZY_MOVE` state and the stun move `BurrowedPower` uses.
+pub fn still_dizzy_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    cx.monster_mut(me).state[IS_STUNNED] = 0;
+    Ok(())
 }

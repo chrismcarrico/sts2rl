@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Myte` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/Myte.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, DeathSfx, GenerateMoveStateMachine, GenerateAnimator
@@ -89,15 +89,56 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_hive::{attack, slot_name};
+
 pub struct Myte;
+
+const TOXIC_COUNT: i32 = 2;
+const BITE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 15, 13);
+const SUCK_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 6, 4);
+const SUCK_STRENGTH: AscValue = AscValue::new(Ascension::DeadlyEnemies, 3, 2);
 
 impl Hooks<CreatureId> for Myte {}
 
+fn in_first(g: &Game, me: CreatureId) -> bool {
+    slot_name(g, me) == Some("first")
+}
+fn in_second(g: &Game, me: CreatureId) -> bool {
+    slot_name(g, me) == Some("second")
+}
+
 impl MonsterBehavior for Myte {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let toxic = b.mv("TOXIC_MOVE", toxic_move, vec![Intent::Status(TOXIC_COUNT)]);
+            let bite = b.mv("BITE_MOVE", bite_move, vec![Intent::SingleAttack(BITE_DAMAGE.into())]);
+            let suck = b.mv("SUCK_MOVE", suck_move, vec![Intent::SingleAttack(SUCK_DAMAGE.into()), Intent::Buff]);
+            // The C# never adds INIT_MOVE to the state list; it is only the initial state.
+            let init = b.conditional("INIT_MOVE");
+            b.cond(init, toxic, in_first);
+            b.cond(init, suck, in_second);
+            b.follow(toxic, bite);
+            b.follow(bite, suck);
+            b.follow(suck, toxic);
+            b.initial(init);
+        })
     }
+}
+
+fn toxic_move(cx: &mut Cx, _me: CreatureId, targets: &[CreatureId]) -> R {
+    // The `TestMode.IsOff` block only aims a VFX node.
+    for _ in targets {
+        CardPileCmd::add_to_combat_and_preview(cx, CardId::Toxic, PileType::Hand, TOXIC_COUNT, false, CardPilePosition::Bottom)?;
+    }
+    Ok(())
+}
+
+fn bite_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(BITE_DAMAGE), 1)
+}
+
+fn suck_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(SUCK_DAMAGE), 1)?;
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(cx.asc(SUCK_STRENGTH)), Some(me), None)?;
+    Ok(())
 }

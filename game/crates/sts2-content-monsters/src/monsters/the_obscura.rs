@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TheObscura` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/TheObscura.cs`
 //
 // Other overrides: HasPhobiaSpineSkin, AttackSfx, DeathSfx, MinInitialHp, MaxInitialHp, GenerateMoveStateMachine, GenerateAnimator, ShouldShowMoveInBestiary
@@ -115,15 +115,58 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_hive::attack;
+
 pub struct TheObscura;
+
+/// `_hasSummoned` (written, never read by gameplay).
+pub const HAS_SUMMONED: usize = 0;
+
+const PIERCING_GAZE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 11, 10);
+const HARDENING_STRIKE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 7, 6);
+const HARDENING_STRIKE_BLOCK: AscValue = AscValue::new(Ascension::DeadlyEnemies, 7, 6);
 
 impl Hooks<CreatureId> for TheObscura {}
 
 impl MonsterBehavior for TheObscura {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let illusion = b.mv("ILLUSION_MOVE", illusion_move, vec![Intent::Summon]);
+            let gaze = b.mv("PIERCING_GAZE_MOVE", piercing_gaze_move, vec![Intent::SingleAttack(PIERCING_GAZE_DAMAGE.into())]);
+            // The id really is "SAIL_MOVE" in the C#.
+            let wail = b.mv("SAIL_MOVE", wail_move, vec![Intent::Buff]);
+            let hardening = b.mv("HARDENING_STRIKE_MOVE", hardening_strike_move, vec![Intent::SingleAttack(HARDENING_STRIKE_DAMAGE.into()), Intent::Defend]);
+            let rand = b.random("RAND");
+            b.follow(illusion, rand);
+            b.follow(gaze, rand);
+            b.follow(wail, rand);
+            b.follow(hardening, rand);
+            b.branch(rand, gaze, MoveRepeatType::CannotRepeat, 1.0);
+            b.branch(rand, wail, MoveRepeatType::CannotRepeat, 1.0);
+            b.branch(rand, hardening, MoveRepeatType::CannotRepeat, 1.0);
+            b.initial(illusion);
+        })
     }
+}
+
+fn illusion_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    CreatureCmd::add(cx, MonsterId::Parafright, Some("illusion"))?;
+    cx.monster_mut(me).state[HAS_SUMMONED] = 1;
+    Ok(())
+}
+
+fn piercing_gaze_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(PIERCING_GAZE_DAMAGE), 1)
+}
+
+fn wail_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    let teammates = cx.teammates_of(me);
+    PowerCmd::apply_all(cx, PowerId::StrengthPower, &teammates, dec!(3), Some(me), None)?;
+    Ok(())
+}
+
+fn hardening_strike_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(HARDENING_STRIKE_DAMAGE), 1)?;
+    CreatureCmd::gain_block(cx, me, Dec::from_i32(cx.asc(HARDENING_STRIKE_BLOCK)), ValueProp::MOVE, None)?;
+    Ok(())
 }

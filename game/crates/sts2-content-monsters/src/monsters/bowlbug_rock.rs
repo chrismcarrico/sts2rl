@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BowlbugRock` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/BowlbugRock.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, DeathSfx, AttackSfx, TakeDamageSfxType, SetupSkins, AfterAddedToRoom, GenerateMoveStateMachine, GenerateAnimator, GenerateBestiaryMoveList
@@ -114,15 +114,55 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_hive::{attack, BOWLBUG_ROCK_DIZZY_MOVE};
+
 pub struct BowlbugRock;
+
+/// `_isOffBalance` (set by `ImbalancedPower`).
+pub const IS_OFF_BALANCE: usize = 0;
+
+pub const HEADBUTT_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 16, 15);
 
 impl Hooks<CreatureId> for BowlbugRock {}
 
+fn is_off_balance(g: &Game, me: CreatureId) -> bool {
+    g.monster(me).state[IS_OFF_BALANCE] != 0
+}
+fn is_not_off_balance(g: &Game, me: CreatureId) -> bool {
+    !is_off_balance(g, me)
+}
+
 impl MonsterBehavior for BowlbugRock {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let headbutt = b.mv("HEADBUTT_MOVE", headbutt_move, vec![Intent::SingleAttack(HEADBUTT_DAMAGE.into())]);
+            let dizzy = b.mv("DIZZY_MOVE", dizzy_move, vec![Intent::Stun]);
+            let post = b.conditional("POST_HEADBUTT");
+            b.follow(headbutt, post);
+            b.follow(dizzy, headbutt);
+            b.cond(post, dizzy, is_off_balance);
+            b.cond(post, headbutt, is_not_off_balance);
+            b.initial(headbutt);
+        })
     }
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        PowerCmd::apply(cx, PowerId::ImbalancedPower, me, Dec::ONE, Some(me), None)?;
+        Ok(())
+    }
+}
+
+fn headbutt_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(HEADBUTT_DAMAGE), 1)?;
+    if is_off_balance(cx.g, me) {
+        // `Stun()`: `CreatureCmd.Stun(Creature, DizzyMove)`
+        monster::stun_internal_with(cx.g, me, Some(BOWLBUG_ROCK_DIZZY_MOVE), None);
+    }
+    Ok(())
+}
+
+/// `DizzyMove`: both the `DIZZY_MOVE` state and the stun move.
+pub fn dizzy_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    cx.monster_mut(me).state[IS_OFF_BALANCE] = 0;
+    Ok(())
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FlutterPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/FlutterPower.cs`
 //
 // Hooks overridden in C#: ModifyDamageMultiplicative, AfterDamageReceived
@@ -52,10 +52,40 @@ use sts2_core::prelude::*;
 
 pub struct FlutterPower;
 
-impl Hooks<PowerRef> for FlutterPower {}
+use crate::helpers_monsters_hive::THIEVING_HOPPER_IS_HOVERING;
 
-impl PowerBehavior for FlutterPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for FlutterPower {
+    fn modify_damage_multiplicative(&self, g: &Game, me: PowerRef, target: Option<CreatureId>, _amount: Dec, props: ValueProp, _dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> Dec {
+        if target != Some(me.owner) {
+            return Dec::ONE;
+        }
+        if !props.is_powered_attack() {
+            return Dec::ONE;
+        }
+        g.power_var(PowerId::FlutterPower, Var::DamageDecrease) / dec!(100)
     }
-}
+
+    fn after_damage_received(&self, cx: &mut Cx, me: PowerRef, target: CreatureId, result: &DamageResult, props: ValueProp, _dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
+        if target == me.owner && result.unblocked_damage != 0 && props.is_powered_attack() {
+            PowerCmd::decrement(cx, me)?;
+            if cx.power(me).amount <= 0 {
+                // `StateLog.Last().GetNextState(Owner, rng)`: the logged states are moves, whose
+                // next state is their fixed follow-up (no RNG draw).
+                let graph = monster::graph_of(cx.g, me.owner);
+                let last = *cx.monster(me.owner).log.last().expect("state log is empty");
+                let next_state = match &graph.states[last as usize].kind {
+                    monster::StateKind::Move { follow_up, .. } => graph.id(follow_up.expect("No valid followup state.")),
+                    _ => unreachable!("only move states appear in the state log"),
+                };
+                // `StunnedMove` does nothing: the default stun.
+                CreatureCmd::stun(cx, me.owner, Some(next_state))?;
+                // `((ThievingHopper)Owner.Monster).IsHovering = false`
+                assert!(cx.creature(me.owner).monster_id() == Some(MonsterId::ThievingHopper), "InvalidCastException: ThievingHopper");
+                cx.monster_mut(me.owner).state[THIEVING_HOPPER_IS_HOVERING] = 0;
+            }
+        }
+        Ok(())
+    }
+}}
+
+impl PowerBehavior for FlutterPower {}

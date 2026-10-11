@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `KnowledgeDemon` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/KnowledgeDemon.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, BeforeRemovedFromRoom, GenerateMoveStateMachine, GenerateAnimator
@@ -203,15 +203,118 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_hive::attack;
+
 pub struct KnowledgeDemon;
+
+/// `_curseOfKnowledgeCounter`
+pub const CURSE_OF_KNOWLEDGE_COUNTER: usize = 0;
+/// `_isBurnt` (only read by the animator; kept because it is cheap).
+pub const IS_BURNT: usize = 1;
+
+/// `_disintegrationDamageValues`
+const DISINTEGRATION_DAMAGE_VALUES: [i32; 3] = [6, 7, 8];
+/// `_curseOfKnowledgeSets`: each card with the power its `IChoosable.OnChosen()` applies
+/// (the power's var on the card has the same name as the power).
+const CURSE_OF_KNOWLEDGE_SETS: [[(CardId, PowerId, Var); 2]; 3] = [
+    [(CardId::Disintegration, PowerId::DisintegrationPower, Var::DisintegrationPower), (CardId::MindRot, PowerId::MindRotPower, Var::MindRotPower)],
+    [(CardId::Disintegration, PowerId::DisintegrationPower, Var::DisintegrationPower), (CardId::Sloth, PowerId::SlothPower, Var::SlothPower)],
+    [(CardId::Disintegration, PowerId::DisintegrationPower, Var::DisintegrationPower), (CardId::WasteAway, PowerId::WasteAwayPower, Var::WasteAwayPower)],
+];
+const KNOWLEDGE_OVERWHELMING_REPEAT: i32 = 3;
+const PONDER_HEAL: i32 = 30;
+
+const SLAP_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 18, 17);
+const PONDER_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 13, 11);
+const KNOWLEDGE_OVERWHELMING_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 9, 8);
+const PONDER_STRENGTH: AscValue = AscValue::new(Ascension::DeadlyEnemies, 3, 2);
 
 impl Hooks<CreatureId> for KnowledgeDemon {}
 
+fn counter_below_3(g: &Game, me: CreatureId) -> bool {
+    g.monster(me).state[CURSE_OF_KNOWLEDGE_COUNTER] < 3
+}
+fn counter_at_least_3(g: &Game, me: CreatureId) -> bool {
+    g.monster(me).state[CURSE_OF_KNOWLEDGE_COUNTER] >= 3
+}
+
 impl MonsterBehavior for KnowledgeDemon {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let curse = b.mv("CURSE_OF_KNOWLEDGE_MOVE", curse_of_knowledge, vec![Intent::Debuff]);
+            let slap = b.mv("SLAP_MOVE", slap_move, vec![Intent::SingleAttack(SLAP_DAMAGE.into())]);
+            let overwhelming = b.mv(
+                "KNOWLEDGE_OVERWHELMING_MOVE",
+                knowledge_overwhelming_move,
+                vec![Intent::MultiAttack(KNOWLEDGE_OVERWHELMING_DAMAGE.into(), KNOWLEDGE_OVERWHELMING_REPEAT.into())],
+            );
+            let ponder = b.mv("PONDER_MOVE", ponder_move, vec![Intent::SingleAttack(PONDER_DAMAGE.into()), Intent::Heal, Intent::Buff]);
+            let branch = b.conditional("CurseOfKnowledgeBranch");
+            b.follow(curse, slap);
+            b.follow(slap, overwhelming);
+            b.follow(overwhelming, ponder);
+            b.follow(ponder, branch);
+            b.cond(branch, curse, counter_below_3);
+            b.cond(branch, slap, counter_at_least_3);
+            b.initial(curse);
+        })
     }
+    // DROPPED: BeforeRemovedFromRoom: music parameter.
+}
+
+fn curse_of_knowledge(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    let counter = cx.monster(me).state[CURSE_OF_KNOWLEDGE_COUNTER];
+    assert!((counter as usize) < CURSE_OF_KNOWLEDGE_SETS.len(), "There are no valid sets at this index {counter}");
+    for &target in targets {
+        choose_curse(cx, me, target)?;
+    }
+    cx.monster_mut(me).state[CURSE_OF_KNOWLEDGE_COUNTER] += 1;
+    Ok(())
+}
+
+/// `ChooseCurse(target)`
+fn choose_curse(cx: &mut Cx, me: CreatureId, target: CreatureId) -> R {
+    if cx.is_dead(target) {
+        return Ok(());
+    }
+    let counter = cx.monster(me).state[CURSE_OF_KNOWLEDGE_COUNTER] as usize;
+    let disintegration_damage = DISINTEGRATION_DAMAGE_VALUES[counter];
+    let set = CURSE_OF_KNOWLEDGE_SETS[counter];
+    let mut cards: Vec<CardUid> = Vec::with_capacity(set.len());
+    for (id, _, _) in set {
+        let card = combat::create_card(cx.g, id);
+        if id == CardId::Disintegration {
+            cx.card_mut(card).set_var(Var::DisintegrationPower, Dec::from_i32(disintegration_damage));
+        }
+        cards.push(card);
+    }
+    let chosen = CardSelectCmd::from_choose_a_card_screen(cx, &cards, false)?;
+    if let Some(card) = chosen {
+        // `((IChoosable)cardModel).OnChosen()`: every implementation (Disintegration, MindRot, Sloth,
+        // WasteAway) is `PowerCmd.Apply<XPower>(ctx, Owner.Creature, DynamicVars["XPower"], Owner.Creature, this)`.
+        // Disintegration passes `BaseValue`, the others `IntValue`.
+        let (_, power, var) = set[cards.iter().position(|c| *c == card).expect("chosen card")];
+        let amount = if power == PowerId::DisintegrationPower { cx.card(card).var(var) } else { Dec::from_i32(cx.card(card).var_int(var)) };
+        let player = cx.player_creature();
+        PowerCmd::apply(cx, power, player, amount, Some(player), Some(card))?;
+    }
+    Ok(())
+}
+
+fn slap_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(SLAP_DAMAGE), 1)
+}
+
+fn knowledge_overwhelming_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    cx.monster_mut(me).state[IS_BURNT] = 1;
+    attack(cx, me, cx.asc(KNOWLEDGE_OVERWHELMING_DAMAGE), KNOWLEDGE_OVERWHELMING_REPEAT)
+}
+
+fn ponder_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    cx.monster_mut(me).state[IS_BURNT] = 0;
+    attack(cx, me, cx.asc(PONDER_DAMAGE), 1)?;
+    // `30 * Creature.CombatState.Players.Count`
+    CreatureCmd::heal(cx, me, Dec::from_i32(PONDER_HEAL))?;
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(cx.asc(PONDER_STRENGTH)), Some(me), None)?;
+    Ok(())
 }
