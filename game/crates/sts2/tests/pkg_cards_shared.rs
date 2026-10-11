@@ -1721,3 +1721,840 @@ fn rip_and_tear_hits_random_enemies_twice() {
     assert_eq!(total - hp(&s, a) - hp(&s, b), 14);
     assert_eq!(rng_counter(&s, Stream::CombatTargets) - before, 2, "one target roll per hit");
 }
+
+// ------------------------------------------------------------------ cards: S..W
+
+#[test]
+fn salvo_retains_the_hand() {
+    assert_eq!(dealt(CardId::Salvo, 0), 12);
+    assert_eq!(dealt(CardId::Salvo, 1), 16);
+    assert_eq!(power(&played(CardId::Salvo, 0), P, PowerId::RetainHandPower), 1);
+}
+
+#[test]
+fn scrawl_fills_the_hand() {
+    let mut s = solo(CardId::Scrawl, 0);
+    for _ in 0..9 {
+        put(&mut s, STRIKE, PileType::Draw);
+    }
+    go(&mut s, CardId::Scrawl);
+    assert_eq!(s.g.combat().hand.len(), 10);
+    assert_eq!(count_in(&s, PileType::Draw, STRIKE), 3);
+    assert_eq!(pile_ids(&s, PileType::Exhaust), vec![CardId::Scrawl]);
+    assert_eq!(kws(CardId::Scrawl, 0), Keywords::EXHAUST);
+    assert_eq!(kws(CardId::Scrawl, 1), Keywords::EXHAUST | Keywords::RETAIN);
+}
+
+#[test]
+fn secret_technique_and_weapon_fetch_by_type() {
+    for (id, want, other) in [(CardId::SecretTechnique, CardId::ShrugItOff, CardId::Bash), (CardId::SecretWeapon, CardId::Bash, CardId::ShrugItOff)] {
+        let mut s = solo(id, 0);
+        put(&mut s, want, PileType::Draw);
+        put(&mut s, other, PileType::Draw);
+        put(&mut s, CardId::Inflame, PileType::Draw);
+        put(&mut s, if id == CardId::SecretWeapon { STRIKE } else { CardId::TrueGrit }, PileType::Draw);
+        go(&mut s, id);
+        assert_eq!(s.context(), Context::Choice(SelectKind::CombatPile));
+        let (req, _) = s.pending_choice().unwrap();
+        assert_eq!(req.cards.len(), 2, "{id:?}: only cards of the right type");
+        pick_card(&mut s, want);
+        assert_eq!(count_in(&s, PileType::Hand, want), 1);
+        assert_eq!(pile_ids(&s, PileType::Draw).len(), 3);
+        assert_eq!(pile_ids(&s, PileType::Exhaust), vec![id]);
+        // A single candidate is taken without asking; the upgrade does not exhaust.
+        let mut s = solo(id, 1);
+        put(&mut s, want, PileType::Draw);
+        put(&mut s, other, PileType::Draw);
+        go(&mut s, id);
+        assert_eq!(s.context(), Context::CombatPlay);
+        assert_eq!(count_in(&s, PileType::Hand, want), 1);
+        assert_eq!(pile_ids(&s, PileType::Discard), vec![id]);
+        // No candidate: nothing happens.
+        let mut s = solo(id, 0);
+        put(&mut s, other, PileType::Draw);
+        go(&mut s, id);
+        assert_eq!(s.g.combat().hand.len(), 4);
+    }
+}
+
+#[test]
+fn seeker_strike_offers_three_random_draw_pile_cards() {
+    for (up, dmg) in [(0u8, 9), (1, 12)] {
+        let mut s = solo(CardId::SeekerStrike, up);
+        for id in [STRIKE, CardId::Bash, CardId::Inflame, CardId::ShrugItOff, CardId::Anger, CardId::TrueGrit] {
+            put(&mut s, id, PileType::Draw);
+        }
+        let e = e0(&s);
+        let h = hp(&s, e);
+        let before = rng_counter(&s, Stream::CombatCardSelection);
+        go(&mut s, CardId::SeekerStrike);
+        assert_eq!(h - hp(&s, e), dmg);
+        assert!(rng_counter(&s, Stream::CombatCardSelection) > before);
+        assert_eq!(s.context(), Context::Choice(SelectKind::CombatPile));
+        let (req, _) = s.pending_choice().unwrap();
+        assert_eq!((req.cards.len(), req.min, req.max), (3, 1, 1));
+        let pick = s.g.card(req.cards[2]).id;
+        s.step(Action::Select { idx: 2 });
+        assert_eq!(count_in(&s, PileType::Hand, pick), 1);
+        assert_eq!(pile_ids(&s, PileType::Draw).len(), 5);
+    }
+    assert!(CardId::SeekerStrike.def().tags.contains(Tags::STRIKE));
+}
+
+#[test]
+fn shiv_exhausts_and_fans_out_with_fan_of_knives() {
+    let mut s = duo(CardId::Shiv, 0);
+    let u = find(&s, PileType::Hand, CardId::Shiv);
+    assert_eq!(card::target_type(&s.g, u), TargetType::AnyEnemy);
+    assert_eq!(cost(&s, u), 0);
+    assert!(CardId::Shiv.def().tags.contains(Tags::SHIV));
+    let (a, b) = (enemy(&s, 0), enemy(&s, 1));
+    let (ha, hb) = (hp(&s, a), hp(&s, b));
+    play(&mut s, CardId::Shiv, Some(b));
+    assert_eq!((ha - hp(&s, a), hb - hp(&s, b)), (0, 4));
+    assert_eq!(pile_ids(&s, PileType::Exhaust), vec![CardId::Shiv]);
+    // Fan of Knives: all enemies, no target.
+    let mut s = duo(CardId::Shiv, 1);
+    apply_power(&mut s, P, PowerId::FanOfKnivesPower, 1);
+    let u = find(&s, PileType::Hand, CardId::Shiv);
+    assert_eq!(card::target_type(&s.g, u), TargetType::AllEnemies);
+    let (a, b) = (enemy(&s, 0), enemy(&s, 1));
+    let (ha, hb) = (hp(&s, a), hp(&s, b));
+    play(&mut s, CardId::Shiv, None);
+    assert_eq!((ha - hp(&s, a), hb - hp(&s, b)), (6, 6));
+}
+
+#[test]
+fn shockwave_weakens_everyone() {
+    for (up, n) in [(0u8, 3), (1, 5)] {
+        let mut s = duo(CardId::Shockwave, up);
+        go(&mut s, CardId::Shockwave);
+        for i in 0..2 {
+            let e = enemy(&s, i);
+            assert_eq!((power(&s, e, PowerId::WeakPower), power(&s, e, PowerId::VulnerablePower)), (n, n));
+        }
+        assert_eq!(pile_ids(&s, PileType::Exhaust), vec![CardId::Shockwave]);
+    }
+}
+
+#[test]
+fn slimed_and_soul_draw() {
+    for (id, up, n) in [(CardId::Slimed, 0u8, 1usize), (CardId::Soul, 0, 2), (CardId::Soul, 1, 3)] {
+        let mut s = solo(id, up);
+        for _ in 0..4 {
+            put(&mut s, STRIKE, PileType::Draw);
+        }
+        go(&mut s, id);
+        assert_eq!(count_in(&s, PileType::Hand, STRIKE), n, "{id:?}");
+        assert_eq!(pile_ids(&s, PileType::Exhaust), vec![id]);
+    }
+    assert_eq!(CardId::Slimed.def().max_upgrade, 0);
+}
+
+fn forge(sim: &mut Sim, n: i32) -> Vec<CardUid> {
+    sim.with_cx(|cx| ForgeCmd::forge(cx, Dec::from_i32(n), None))
+}
+
+#[test]
+fn sovereign_blade_grows_when_forged() {
+    let mut s = start_as(CharacterId::Regent, "CS", &[(CardId::DefendRegent, 0)], &[DUMMY]);
+    let blades = forge(&mut s, 5);
+    assert_eq!(blades.len(), 1);
+    let b = blades[0];
+    assert_eq!(s.g.card(b).pile, PileType::Hand);
+    assert_eq!(s.g.card(b).var_int(Var::Damage), 15);
+    assert_eq!(forge(&mut s, 7), vec![b], "the same blade is forged again");
+    assert_eq!(s.g.card(b).var_int(Var::Damage), 22);
+    assert_eq!(cost(&s, b), 2);
+    assert!(has_kw(&s, b, Keywords::RETAIN));
+    let e = e0(&s);
+    let h = hp(&s, e);
+    play(&mut s, CardId::SovereignBlade, Some(e));
+    assert_eq!(h - hp(&s, e), 22);
+    assert_eq!(block(&s, P), 0);
+    // Forging while it sits in the discard pile still grows it and makes no second blade.
+    assert_eq!(forge(&mut s, 3), vec![b]);
+    assert_eq!(s.g.card(b).var_int(Var::Damage), 25);
+    // An exhausted blade grows too, but a new one is made (starting from 10).
+    s.with_cx(|cx| CardCmd::exhaust(cx, b, false));
+    let blades = forge(&mut s, 4);
+    assert_eq!(blades.len(), 1);
+    assert_ne!(blades[0], b);
+    assert_eq!((s.g.card(b).var_int(Var::Damage), s.g.card(blades[0]).var_int(Var::Damage)), (29, 14));
+}
+
+#[test]
+fn sovereign_blade_upgrade_downgrade_and_clone() {
+    let mut s = start_as(CharacterId::Regent, "CS", &[(CardId::DefendRegent, 0)], &[DUMMY]);
+    let b = forge(&mut s, 6)[0];
+    CardCmd::upgrade(&mut s.g, b);
+    assert_eq!(cost(&s, b), 1);
+    CardCmd::downgrade(&mut s.g, b);
+    assert_eq!((cost(&s, b), s.g.card(b).var_int(Var::Damage), s.g.card(b).var_int(Var::Repeat)), (2, 16, 1));
+    // A never-forged blade downgrades to the base 10.
+    let fresh = give(&mut s, CardId::SovereignBlade, 1);
+    CardCmd::downgrade(&mut s.g, fresh);
+    assert_eq!(s.g.card(fresh).var_int(Var::Damage), 10);
+    // A clone keeps the forged damage.
+    let c = s.with_cx(|cx| Ok(card::create_clone(cx.g, b)));
+    assert_eq!(s.g.card(c).var_int(Var::Damage), 16);
+    CardCmd::downgrade(&mut s.g, c);
+    assert_eq!(s.g.card(c).var_int(Var::Damage), 16);
+}
+
+#[test]
+fn sovereign_blade_with_seeking_edge_parry_and_repeat() {
+    let mut s = start_as(CharacterId::Regent, "CS", &[(CardId::DefendRegent, 0)], &[DUMMY, DUMMY]);
+    let b = forge(&mut s, 2)[0];
+    let behaviour = sts2::core::registry::card_b(CardId::SovereignBlade);
+    assert_eq!(card::target_type(&s.g, b), TargetType::AnyEnemy);
+    assert!(!behaviour.gains_block(&s.g, b));
+    apply_power(&mut s, P, PowerId::SeekingEdgePower, 1);
+    apply_power(&mut s, P, PowerId::ParryPower, 6);
+    assert_eq!(card::target_type(&s.g, b), TargetType::AllEnemies);
+    assert!(behaviour.gains_block(&s.g, b));
+    assert_eq!(vars::calculate(&s.g, b, Var::CalculatedBlock, None), Dec::from_i32(6));
+    s.g.card_mut(b).set_var(Var::Repeat, Dec::from_i32(2));
+    let (x, y) = (enemy(&s, 0), enemy(&s, 1));
+    let (hx, hy) = (hp(&s, x), hp(&s, y));
+    play(&mut s, CardId::SovereignBlade, None);
+    assert_eq!((hx - hp(&s, x), hy - hp(&s, y)), (24, 24), "12 twice to each");
+    assert_eq!(block(&s, P), 6, "0 + 1 * Parry");
+}
+
+#[test]
+fn splash_offers_attacks_of_other_characters() {
+    for up in [0u8, 1] {
+        let mut s = solo(CardId::Splash, up);
+        go(&mut s, CardId::Splash);
+        assert_eq!(s.context(), Context::Choice(SelectKind::ChooseACard));
+        let (req, _) = s.pending_choice().unwrap();
+        assert!(req.can_skip);
+        let opts = req.cards.clone();
+        assert_eq!(opts.len(), 3);
+        for c in &opts {
+            let ci = s.g.card(*c);
+            assert_eq!(ci.ty(), CardType::Attack);
+            let pool = ci.def().pool.unwrap();
+            assert!(matches!(
+                pool,
+                CardPoolId::SilentCardPool | CardPoolId::RegentCardPool | CardPoolId::NecrobinderCardPool | CardPoolId::DefectCardPool
+            ));
+            assert_eq!(ci.is_upgraded(), up == 1 && ci.def().max_upgrade > 0);
+        }
+        s.step(Action::Select { idx: 0 });
+        let got = *s.g.combat().hand.last().unwrap();
+        assert_eq!(got, opts[0]);
+        assert!(cost(&s, got) <= 0, "free this turn");
+        assert_eq!(pile_ids(&s, PileType::Discard), vec![CardId::Splash]);
+    }
+    assert_eq!(CardId::Splash.def().max_upgrade, 1);
+}
+
+#[test]
+fn splash_can_be_skipped() {
+    let mut s = solo(CardId::Splash, 0);
+    go(&mut s, CardId::Splash);
+    s.step(Action::Skip);
+    assert_eq!(s.g.combat().hand.len(), 4);
+}
+
+#[test]
+fn spoils_map_marks_the_first_treasure_room() {
+    use sts2::core::map::MapPointType;
+    use sts2_content_cards_shared::spoils_map as sm;
+    let mut s = Sim::new_run("SPOILS", CharacterId::Ironclad, 0);
+    let c = s.with_cx(|cx| {
+        let c = sts2::core::run::create_card(cx.g, CardId::SpoilsMap);
+        CardPileCmd::add_to(cx, c, PileType::Deck)?;
+        Ok(c)
+    });
+    assert_eq!(s.g.card(c).state[sm::SPOILS_ACT_INDEX], 1, "AfterCreated");
+    assert_eq!(s.g.card(c).var_int(Var::Gold), 600);
+    // Another act's map is left alone.
+    s.with_cx(|cx| hook::modify_generated_map(cx, 0));
+    assert_eq!(s.g.card(c).state[sm::HAS_SPOILS_COORD], 0);
+    assert!(s.g.run().map.as_ref().unwrap().points.iter().all(|p| p.quests.is_empty()));
+    // Act 2 (index 1): the first treasure point in grid order gets the quest marker.
+    s.with_cx(|cx| hook::modify_generated_map(cx, 1));
+    assert_eq!(s.g.card(c).state[sm::HAS_SPOILS_COORD], 1);
+    let (col, row) = (s.g.card(c).state[sm::SPOILS_COORD_COL], s.g.card(c).state[sm::SPOILS_COORD_ROW]);
+    let map = s.g.run().map.as_ref().unwrap();
+    let first = map.all_map_points().into_iter().find(|p| map.p(*p).ty == MapPointType::Treasure).unwrap();
+    assert_eq!((map.p(first).coord.col, map.p(first).coord.row), (col, row));
+    assert_eq!(map.p(first).quests, vec![CardId::SpoilsMap]);
+    assert_eq!(map.points.iter().filter(|p| !p.quests.is_empty()).count(), 1);
+    // Removing the card in another act leaves the marker; in its own act it clears it.
+    let other = s.with_cx(|cx| {
+        let o = sts2::core::run::create_card(cx.g, CardId::SpoilsMap);
+        CardPileCmd::add_to(cx, o, PileType::Deck)?;
+        Ok(o)
+    });
+    let _ = other;
+    s.g.act_index = 1;
+    s.with_cx(|cx| CardPileCmd::remove_from_deck(cx, &[c]));
+    let map = s.g.run().map.as_ref().unwrap();
+    assert!(map.p(first).quests.is_empty());
+}
+
+#[test]
+fn spoils_map_quest_pays_out() {
+    let mut s = Sim::new_run("SPOILS", CharacterId::Ironclad, 0);
+    let c = s.with_cx(|cx| {
+        let c = sts2::core::run::create_card(cx.g, CardId::SpoilsMap);
+        CardPileCmd::add_to(cx, c, PileType::Deck)?;
+        Ok(c)
+    });
+    let (gold, n) = (s.g.player.gold, s.g.player.deck.len());
+    let got = s.with_cx(|cx| sts2_content_cards_shared::spoils_map::on_quest_complete(cx, c));
+    assert_eq!(got, 600);
+    assert_eq!(s.g.player.gold - gold, 600);
+    assert_eq!(s.g.player.deck.len(), n - 1);
+    assert_eq!(CardId::SpoilsMap.def().keywords, Keywords::UNPLAYABLE);
+}
+
+#[test]
+fn squash_applies_vulnerable() {
+    for (up, dmg, v) in [(0u8, 10, 2), (1, 12, 3)] {
+        let mut s = solo(CardId::Squash, up);
+        let e = e0(&s);
+        let h = hp(&s, e);
+        go(&mut s, CardId::Squash);
+        assert_eq!((h - hp(&s, e), power(&s, e, PowerId::VulnerablePower)), (dmg, v), "the hit lands before the Vulnerable");
+    }
+}
+
+#[test]
+fn stack_blocks_for_the_discard_pile_size() {
+    for (up, base) in [(0u8, 0), (1, 3)] {
+        let mut s = solo(CardId::Stack, up);
+        for _ in 0..6 {
+            put(&mut s, STRIKE, PileType::Discard);
+        }
+        go(&mut s, CardId::Stack);
+        assert_eq!(block(&s, P), base + 6);
+    }
+    assert_eq!(block(&played(CardId::Stack, 0), P), 0);
+    // Powered: Dexterity adds, Frail multiplies ((6 + 2) * 0.75 = 6).
+    let mut s = solo(CardId::Stack, 0);
+    for _ in 0..6 {
+        put(&mut s, STRIKE, PileType::Discard);
+    }
+    apply_power(&mut s, P, PowerId::DexterityPower, 2);
+    apply_power(&mut s, P, PowerId::FrailPower, 1);
+    go(&mut s, CardId::Stack);
+    assert_eq!(block(&s, P), 6);
+}
+
+#[test]
+fn sweeping_gaze_attacks_with_osty() {
+    // Without Osty nothing happens.
+    let mut s = solo(CardId::SweepingGaze, 0);
+    let e = e0(&s);
+    let h = hp(&s, e);
+    go(&mut s, CardId::SweepingGaze);
+    assert_eq!(hp(&s, e), h);
+    assert_eq!(pile_ids(&s, PileType::Exhaust), vec![CardId::SweepingGaze]);
+    for (up, dmg) in [(0u8, 10), (1, 15)] {
+        let mut s = start_as(CharacterId::Necrobinder, "CS", &[(CardId::SweepingGaze, up), (CardId::DefendNecrobinder, 0)], &[DUMMY]);
+        s.with_cx(|cx| sts2::core::cmd::osty::summon(cx, Dec::from_i32(5), None).map(|_| ()));
+        assert!(s.g.is_osty_alive());
+        let e = e0(&s);
+        let h = hp(&s, e);
+        let before = rng_counter(&s, Stream::CombatTargets);
+        go(&mut s, CardId::SweepingGaze);
+        assert_eq!(h - hp(&s, e), dmg);
+        assert_eq!(rng_counter(&s, Stream::CombatTargets) - before, 1);
+    }
+    assert_eq!(kws(CardId::SweepingGaze, 0), Keywords::ETHEREAL | Keywords::EXHAUST);
+    assert!(CardId::SweepingGaze.def().tags.contains(Tags::OSTY_ATTACK));
+}
+
+#[test]
+fn the_bomb_explodes_after_three_turns() {
+    for (up, dmg) in [(0u8, 40), (1, 50)] {
+        let mut s = duo(CardId::TheBomb, up);
+        go(&mut s, CardId::TheBomb);
+        assert_eq!(power(&s, P, PowerId::TheBombPower), 3);
+        let (a, b) = (enemy(&s, 0), enemy(&s, 1));
+        apply_power(&mut s, a, PowerId::VulnerablePower, 9);
+        let (ha, hb) = (hp(&s, a), hp(&s, b));
+        end_turns(&mut s, 1);
+        assert_eq!(power(&s, P, PowerId::TheBombPower), 2);
+        end_turns(&mut s, 1);
+        assert_eq!((power(&s, P, PowerId::TheBombPower), hp(&s, a)), (1, ha));
+        end_turns(&mut s, 1);
+        assert_eq!((ha - hp(&s, a), hb - hp(&s, b)), (dmg, dmg), "unpowered: Vulnerable is ignored");
+        assert!(!s.g.has_power(P, PowerId::TheBombPower));
+    }
+}
+
+#[test]
+fn the_bomb_instances_are_separate() {
+    let mut s = start("CS", &[(CardId::TheBomb, 0), (CardId::TheBomb, 1), (DEF, 0)], &[DUMMY]);
+    go(&mut s, CardId::TheBomb);
+    end_turns(&mut s, 1);
+    go(&mut s, CardId::TheBomb);
+    let amounts: Vec<i32> = s.g.get_power_instances(P, PowerId::TheBombPower).iter().map(|p| s.g.power(*p).amount).collect();
+    assert_eq!(amounts, vec![2, 3]);
+    let e = e0(&s);
+    let h = hp(&s, e);
+    end_turns(&mut s, 2);
+    let first = h - hp(&s, e);
+    assert!(first == 40 || first == 50);
+    end_turns(&mut s, 1);
+    assert_eq!(h - hp(&s, e), 90);
+}
+
+#[test]
+fn the_gambit_kills_on_unblocked_attack_damage() {
+    for (up, b) in [(0u8, 50), (1, 75)] {
+        let s = played(CardId::TheGambit, up);
+        assert_eq!((block(&s, P), power(&s, P, PowerId::TheGambitPower)), (b, 1));
+    }
+    let mut s = start("CS", &[(CardId::TheGambit, 0), (DEF, 0)], &[MonsterId::SingleAttackMoveMonster]);
+    go(&mut s, CardId::TheGambit);
+    // Unpowered damage and blocked attacks do not trigger it.
+    s.with_cx(|cx| CreatureCmd::damage_one(cx, P, Dec::from_i32(60), ValueProp::UNPOWERED, None, None).map(|_| ()));
+    assert!(s.g.is_alive(P));
+    gain_block(&mut s, 5);
+    end_turns(&mut s, 1);
+    assert!(s.g.is_alive(P), "the 1-damage attack was blocked");
+    assert_eq!(power(&s, P, PowerId::TheGambitPower), 1);
+    end_turns(&mut s, 1);
+    assert!(s.g.is_dead(P), "an unblocked attack is fatal");
+}
+
+#[test]
+fn thinking_ahead_draws_then_puts_a_card_back() {
+    let mut s = solo(CardId::ThinkingAhead, 0);
+    put(&mut s, STRIKE, PileType::Draw);
+    put(&mut s, CardId::Bash, PileType::Draw);
+    put(&mut s, CardId::Anger, PileType::Draw);
+    go(&mut s, CardId::ThinkingAhead);
+    assert_eq!(s.context(), Context::Choice(SelectKind::Hand));
+    assert_eq!(s.g.combat().hand.len(), 6, "two drawn first");
+    pick_card(&mut s, CardId::Bash);
+    assert_eq!(pile_ids(&s, PileType::Draw), vec![CardId::Bash, STRIKE]);
+    assert_eq!(s.g.combat().hand.len(), 5);
+    assert_eq!(pile_ids(&s, PileType::Exhaust), vec![CardId::ThinkingAhead]);
+    assert_eq!(kws(CardId::ThinkingAhead, 1), Keywords::empty());
+}
+
+#[test]
+fn toric_toughness_repeats_its_block() {
+    for (up, b) in [(0u8, 5), (1, 7)] {
+        let mut s = solo(CardId::ToricToughness, up);
+        go(&mut s, CardId::ToricToughness);
+        assert_eq!((block(&s, P), power(&s, P, PowerId::ToricToughnessPower)), (b, 2));
+        end_turns(&mut s, 1);
+        assert_eq!((block(&s, P), power(&s, P, PowerId::ToricToughnessPower)), (b, 1));
+        end_turns(&mut s, 1);
+        assert_eq!((block(&s, P), power(&s, P, PowerId::ToricToughnessPower)), (b, 0));
+        end_turns(&mut s, 1);
+        assert_eq!(block(&s, P), 0);
+    }
+}
+
+#[test]
+fn toric_toughness_remembers_the_block_actually_gained() {
+    // Dexterity 3: 8 gained, and 8 again each turn (unpowered, so Dexterity is not added twice).
+    let mut s = solo(CardId::ToricToughness, 0);
+    apply_power(&mut s, P, PowerId::DexterityPower, 3);
+    go(&mut s, CardId::ToricToughness);
+    assert_eq!(block(&s, P), 8);
+    end_turns(&mut s, 1);
+    assert_eq!(block(&s, P), 8);
+    // Frail: 5 * 0.75 = 3.75 -> 3 now; the power stores 3.75 and grants 3 each turn.
+    let mut s = solo(CardId::ToricToughness, 0);
+    apply_power(&mut s, P, PowerId::FrailPower, 5);
+    go(&mut s, CardId::ToricToughness);
+    assert_eq!(block(&s, P), 3);
+    let p = s.g.get_power(P, PowerId::ToricToughnessPower).unwrap();
+    assert_eq!(s.g.power(p).data[0], 37500);
+    end_turns(&mut s, 1);
+    assert_eq!(block(&s, P), 3);
+    // Two plays: two instances, each with its own block.
+    let mut s = start("CS", &[(CardId::ToricToughness, 0), (CardId::ToricToughness, 1), (DEF, 0)], &[DUMMY]);
+    go(&mut s, CardId::ToricToughness);
+    go(&mut s, CardId::ToricToughness);
+    assert_eq!(s.g.get_power_instances(P, PowerId::ToricToughnessPower).len(), 2);
+    assert_eq!(block(&s, P), 12);
+    end_turns(&mut s, 1);
+    assert_eq!(block(&s, P), 12);
+}
+
+#[test]
+fn ultimate_defend() {
+    assert_eq!(block(&played(CardId::UltimateDefend, 0), P), 11);
+    assert_eq!(block(&played(CardId::UltimateDefend, 1), P), 15);
+    assert!(CardId::UltimateDefend.def().tags.contains(Tags::DEFEND));
+    // Frail: 11 * 0.75 = 8.25 -> 8.
+    let mut s = solo(CardId::UltimateDefend, 0);
+    apply_power(&mut s, P, PowerId::FrailPower, 1);
+    go(&mut s, CardId::UltimateDefend);
+    assert_eq!(block(&s, P), 8);
+}
+
+#[test]
+fn void_costs_energy_when_drawn() {
+    let mut s = solo(DEF, 0);
+    let v = put(&mut s, CardId::Void, PileType::Draw);
+    draw(&mut s, 1);
+    assert_eq!(s.g.card(v).pile, PileType::Hand);
+    assert_eq!(en(&s), 19);
+    // Drawing something else costs nothing; neither does a Void that merely sits in hand.
+    put(&mut s, STRIKE, PileType::Draw);
+    draw(&mut s, 1);
+    assert_eq!(en(&s), 19);
+    assert_eq!(kws(CardId::Void, 0), Keywords::UNPLAYABLE | Keywords::ETHEREAL);
+    // In the opening hand it eats one of the three energy.
+    let mut s = game("CS", CharacterId::Ironclad, &[(CardId::Void, 0), (DEF, 0)], &[]);
+    fight(&mut s, &[DUMMY]);
+    assert_eq!(en(&s), 2);
+}
+
+#[test]
+fn volley_hits_x_times() {
+    for (up, dmg) in [(0u8, 10), (1, 14)] {
+        let mut s = solo(CardId::Volley, up);
+        energy(&mut s, 3);
+        let e = e0(&s);
+        let h = hp(&s, e);
+        go(&mut s, CardId::Volley);
+        assert_eq!(h - hp(&s, e), 3 * dmg);
+        assert_eq!(en(&s), 0);
+    }
+    let mut s = solo(CardId::Volley, 0);
+    energy(&mut s, 0);
+    let e = e0(&s);
+    let h = hp(&s, e);
+    go(&mut s, CardId::Volley);
+    assert_eq!(hp(&s, e), h);
+}
+
+#[test]
+fn whistle_stuns() {
+    assert_eq!(dealt(CardId::Whistle, 0), 33);
+    assert_eq!(dealt(CardId::Whistle, 1), 44);
+    let mut s = start("CS", &[(CardId::Whistle, 0), (DEF, 0)], &[MonsterId::SingleAttackMoveMonster]);
+    let h = player_hp(&s);
+    go(&mut s, CardId::Whistle);
+    assert_eq!(pile_ids(&s, PileType::Exhaust), vec![CardId::Whistle]);
+    end_turns(&mut s, 1);
+    assert_eq!(player_hp(&s), h, "the stunned monster does not attack");
+    end_turns(&mut s, 1);
+    assert_eq!(player_hp(&s), h - 1, "it resumes afterwards");
+}
+
+#[test]
+fn wish_fetches_any_card() {
+    let mut s = solo(CardId::Wish, 0);
+    for id in [STRIKE, CardId::Bash, CardId::Inflame] {
+        put(&mut s, id, PileType::Draw);
+    }
+    go(&mut s, CardId::Wish);
+    let (req, _) = s.pending_choice().unwrap();
+    assert_eq!((req.cards.len(), req.min, req.max), (3, 1, 1));
+    pick_card(&mut s, CardId::Inflame);
+    assert_eq!(count_in(&s, PileType::Hand, CardId::Inflame), 1);
+    assert_eq!(pile_ids(&s, PileType::Exhaust), vec![CardId::Wish]);
+    assert_eq!(kws(CardId::Wish, 1), Keywords::EXHAUST | Keywords::RETAIN);
+}
+
+// ------------------------------------------------------------------ powers
+
+#[test]
+fn curious_power_discounts_power_cards() {
+    let mut s = start("CS", &[(CardId::Inflame, 0), (CardId::DemonForm, 0), (CardId::Bludgeon, 0), (DEF, 0)], &[DUMMY]);
+    let (inf, df, bl) =
+        (find(&s, PileType::Hand, CardId::Inflame), find(&s, PileType::Hand, CardId::DemonForm), find(&s, PileType::Hand, CardId::Bludgeon));
+    assert_eq!((cost(&s, inf), cost(&s, df), cost(&s, bl)), (1, 3, 3));
+    apply_power(&mut s, P, PowerId::CuriousPower, 1);
+    assert_eq!((cost(&s, inf), cost(&s, df), cost(&s, bl)), (0, 2, 3));
+    apply_power(&mut s, P, PowerId::CuriousPower, 1);
+    assert_eq!((cost(&s, inf), cost(&s, df), cost(&s, bl)), (0, 1, 3), "never below 0");
+    // On an enemy it does nothing for the player's cards.
+    let mut s = start("CS", &[(CardId::Inflame, 0), (DEF, 0)], &[DUMMY]);
+    let e = e0(&s);
+    apply_power(&mut s, e, PowerId::CuriousPower, 1);
+    assert_eq!(cost(&s, find(&s, PileType::Hand, CardId::Inflame)), 1);
+}
+
+#[test]
+fn hello_world_power_adds_common_cards_each_turn() {
+    let deck: Vec<(CardId, u8)> = (0..15).map(|_| (DEF, 0)).collect();
+    let mut s = start("CS", &deck, &[DUMMY]);
+    apply_by_player(&mut s, P, PowerId::HelloWorldPower, 2);
+    let before = rng_counter(&s, Stream::CombatCardGeneration);
+    end_turns(&mut s, 1);
+    let hand = s.g.combat().hand.clone();
+    assert_eq!(hand.len(), 7, "two generated, then five drawn");
+    let new: Vec<CardId> = hand.iter().map(|c| s.g.card(*c).id).filter(|c| *c != DEF).collect();
+    assert_eq!(new.len(), 2);
+    assert_ne!(new[0], new[1]);
+    for id in new {
+        assert_eq!(id.def().rarity, CardRarity::Common);
+        assert_eq!(id.def().pool, Some(CardPoolId::IroncladCardPool));
+    }
+    assert!(rng_counter(&s, Stream::CombatCardGeneration) > before);
+}
+
+#[test]
+fn improvement_power_upgrades_deck_cards_after_combat() {
+    let mut s = start("CS", &[(STRIKE, 0), (DEF, 0), (CardId::Bash, 0), (CardId::Wound, 0)], &[MonsterId::OneHpMonster]);
+    apply_by_player(&mut s, P, PowerId::ImprovementPower, 2);
+    let e = e0(&s);
+    let before = rng_counter(&s, Stream::CombatCardSelection);
+    play(&mut s, STRIKE, Some(e));
+    assert!(!s.in_combat());
+    let upgraded = s.g.player.deck.iter().filter(|c| s.g.card(**c).is_upgraded()).count();
+    assert_eq!(upgraded, 2);
+    assert_eq!(rng_counter(&s, Stream::CombatCardSelection) - before, 2);
+}
+
+#[test]
+fn improvement_power_stops_when_nothing_is_upgradable() {
+    let mut s = start("CS", &[(STRIKE, 0), (CardId::Wound, 0)], &[MonsterId::OneHpMonster]);
+    apply_by_player(&mut s, P, PowerId::ImprovementPower, 3);
+    let e = e0(&s);
+    play(&mut s, STRIKE, Some(e));
+    assert_eq!(s.g.player.deck.iter().filter(|c| s.g.card(**c).is_upgraded()).count(), 1);
+}
+
+#[test]
+fn mind_rot_power_reduces_the_hand_draw() {
+    let deck: Vec<(CardId, u8)> = (0..15).map(|_| (DEF, 0)).collect();
+    let mut s = start("CS", &deck, &[DUMMY]);
+    apply_power(&mut s, P, PowerId::MindRotPower, 2);
+    end_turns(&mut s, 1);
+    assert_eq!(s.g.combat().hand.len(), 3);
+    apply_power(&mut s, P, PowerId::MindRotPower, 9);
+    end_turns(&mut s, 1);
+    assert_eq!(s.g.combat().hand.len(), 0, "never negative");
+}
+
+#[test]
+fn nostalgia_power_returns_the_first_attacks_and_skills() {
+    let mut s = start("CS", &[(STRIKE, 0), (DEF, 0), (DEF, 0), (CardId::Inflame, 0), (STRIKE, 0)], &[DUMMY]);
+    apply_by_player(&mut s, P, PowerId::NostalgiaPower, 1);
+    go(&mut s, CardId::Inflame);
+    assert!(pile_ids(&s, PileType::Draw).is_empty(), "powers are not affected");
+    go(&mut s, STRIKE);
+    assert_eq!(pile_ids(&s, PileType::Draw), vec![STRIKE], "the first attack or skill of the turn");
+    go(&mut s, DEF);
+    assert_eq!(pile_ids(&s, PileType::Draw), vec![STRIKE]);
+    assert_eq!(pile_ids(&s, PileType::Discard), vec![DEF]);
+    // Amount 2: the first two.
+    let mut s = start("CS", &[(STRIKE, 0), (DEF, 0), (DEF, 0), (STRIKE, 0)], &[DUMMY]);
+    apply_by_player(&mut s, P, PowerId::NostalgiaPower, 2);
+    go(&mut s, STRIKE);
+    go(&mut s, DEF);
+    go(&mut s, DEF);
+    assert_eq!(pile_ids(&s, PileType::Draw), vec![DEF, STRIKE]);
+    assert_eq!(pile_ids(&s, PileType::Discard), vec![DEF]);
+}
+
+#[test]
+fn panache_power_fires_every_fifth_card() {
+    let deck: Vec<(CardId, u8)> = std::iter::once((CardId::Panache, 0)).chain((0..4).map(|_| (DEF, 0))).collect();
+    let mut s = start("CS", &deck, &[DUMMY, DUMMY]);
+    for _ in 0..8 {
+        give(&mut s, DEF, 0);
+    }
+    go(&mut s, CardId::Panache);
+    let p = s.g.get_power(P, PowerId::PanachePower).unwrap();
+    let shown = |s: &Sim| sts2::core::registry::power_b(PowerId::PanachePower).display_amount(&s.g, p);
+    assert_eq!(shown(&s), 5, "the Panache play itself does not count");
+    let (a, b) = (enemy(&s, 0), enemy(&s, 1));
+    apply_power(&mut s, a, PowerId::VulnerablePower, 5);
+    let (ha, hb) = (hp(&s, a), hp(&s, b));
+    for i in 1..=4 {
+        go(&mut s, DEF);
+        assert_eq!(shown(&s), 5 - i);
+        assert_eq!(hp(&s, a), ha);
+    }
+    go(&mut s, DEF);
+    assert_eq!((ha - hp(&s, a), hb - hp(&s, b)), (10, 10), "unpowered damage to all enemies");
+    assert_eq!(shown(&s), 5);
+    // The counter resets at the end of the turn.
+    go(&mut s, DEF);
+    go(&mut s, DEF);
+    assert_eq!(shown(&s), 3);
+    end_turns(&mut s, 1);
+    assert_eq!(shown(&s), 5);
+}
+
+#[test]
+fn prep_time_power_grants_vigor_each_turn() {
+    let mut s = solo(CardId::PrepTime, 0);
+    go(&mut s, CardId::PrepTime);
+    assert_eq!(power(&s, P, PowerId::VigorPower), 0);
+    end_turns(&mut s, 1);
+    assert_eq!(power(&s, P, PowerId::VigorPower), 4);
+    end_turns(&mut s, 1);
+    assert_eq!(power(&s, P, PowerId::VigorPower), 8);
+}
+
+#[test]
+fn rolling_boulder_power_grows_each_turn() {
+    let mut s = duo(CardId::RollingBoulder, 0);
+    go(&mut s, CardId::RollingBoulder);
+    let (a, b) = (enemy(&s, 0), enemy(&s, 1));
+    apply_power(&mut s, a, PowerId::VulnerablePower, 9);
+    let (ha, hb) = (hp(&s, a), hp(&s, b));
+    end_turns(&mut s, 1);
+    assert_eq!((ha - hp(&s, a), hb - hp(&s, b)), (5, 5), "unpowered");
+    assert_eq!(power(&s, P, PowerId::RollingBoulderPower), 10);
+    end_turns(&mut s, 1);
+    assert_eq!((ha - hp(&s, a), hb - hp(&s, b)), (15, 15));
+    assert_eq!(power(&s, P, PowerId::RollingBoulderPower), 15);
+    // Upgraded starts at 10 and still grows by 5.
+    let mut s = solo(CardId::RollingBoulder, 1);
+    go(&mut s, CardId::RollingBoulder);
+    let e = e0(&s);
+    let h = hp(&s, e);
+    end_turns(&mut s, 1);
+    assert_eq!((h - hp(&s, e), power(&s, P, PowerId::RollingBoulderPower)), (10, 15));
+}
+
+#[test]
+fn sloth_power_limits_cards_per_turn() {
+    let deck: Vec<(CardId, u8)> = (0..10).map(|_| (DEF, 0)).collect();
+    let mut s = start("CS", &deck, &[DUMMY]);
+    apply_power(&mut s, P, PowerId::SlothPower, 3);
+    let p = s.g.get_power(P, PowerId::SlothPower).unwrap();
+    let shown = |s: &Sim| sts2::core::registry::power_b(PowerId::SlothPower).display_amount(&s.g, p);
+    for i in 1..=3 {
+        assert!(playable(&s, DEF));
+        go(&mut s, DEF);
+        assert_eq!(shown(&s), i);
+    }
+    assert!(!playable(&s, DEF));
+    end_turns(&mut s, 1);
+    assert_eq!(shown(&s), 0);
+    assert!(playable(&s, DEF));
+}
+
+#[test]
+fn stratagem_power_picks_a_card_after_each_shuffle() {
+    let mut s = start("CS", &[(CardId::Stratagem, 0), (CardId::Finesse, 0), (DEF, 0), (STRIKE, 0), (CardId::Bash, 0)], &[DUMMY]);
+    go(&mut s, CardId::Stratagem);
+    go(&mut s, DEF);
+    go(&mut s, STRIKE);
+    assert!(pile_ids(&s, PileType::Draw).is_empty());
+    go(&mut s, CardId::Finesse);
+    assert_eq!(s.context(), Context::Choice(SelectKind::CombatPile), "the draw shuffles, then Stratagem asks");
+    let (req, _) = s.pending_choice().unwrap();
+    assert_eq!((req.cards.len(), req.min, req.max), (2, 1, 1));
+    pick_card(&mut s, STRIKE);
+    assert_eq!(s.context(), Context::CombatPlay);
+    let mut hand = hand_ids(&s);
+    hand.sort();
+    let mut want = vec![CardId::Bash, STRIKE, DEF];
+    want.sort();
+    assert_eq!(hand, want, "the picked Strike, then the drawn Defend");
+}
+
+#[test]
+fn waste_away_power_lowers_max_energy() {
+    let mut s = game("CS", CharacterId::Ironclad, &[(DEF, 0), (DEF, 0)], &[]);
+    fight(&mut s, &[DUMMY]);
+    assert_eq!(en(&s), 3);
+    apply_power(&mut s, P, PowerId::WasteAwayPower, 1);
+    end_turns(&mut s, 1);
+    assert_eq!(en(&s), 2);
+    apply_power(&mut s, P, PowerId::WasteAwayPower, 1);
+    end_turns(&mut s, 1);
+    assert_eq!(en(&s), 1);
+}
+
+#[test]
+fn beacon_of_hope_power_has_nobody_to_share_with() {
+    let mut s = solo(DEF, 0);
+    apply_by_player(&mut s, P, PowerId::BeaconOfHopePower, 1);
+    go(&mut s, DEF);
+    go(&mut s, DEF);
+    assert_eq!(block(&s, P), 10);
+    let p = s.g.get_power(P, PowerId::BeaconOfHopePower).unwrap();
+    assert_eq!(s.g.power(p).data[0], 0);
+}
+
+#[test]
+fn covered_and_intercept_powers_redirect_attacks() {
+    // Covered (applied by the interceptor): the covered creature takes no attack damage; the
+    // interceptor takes it once more per covered creature.
+    let mut s = start("CS", &[(STRIKE, 0), (STRIKE, 0), (DEF, 0)], &[MonsterId::SingleAttackMoveMonster]);
+    let e = e0(&s);
+    s.with_cx(|cx| PowerCmd::apply(cx, PowerId::CoveredPower, P, Dec::from_i32(1), Some(e), None).map(|_| ()));
+    assert_eq!(power(&s, P, PowerId::CoveredPower), 1);
+    assert_eq!(power(&s, e, PowerId::InterceptPower), 1, "created on the applier");
+    let h = hp(&s, e);
+    play(&mut s, STRIKE, Some(e));
+    assert_eq!(h - hp(&s, e), 12, "x (1 covered + 1)");
+    // Unpowered damage is not multiplied.
+    let h = hp(&s, e);
+    s.with_cx(|cx| CreatureCmd::damage_one(cx, e, Dec::from_i32(3), ValueProp::UNPOWERED, Some(P), None).map(|_| ()));
+    assert_eq!(h - hp(&s, e), 3);
+    let ph = player_hp(&s);
+    end_turns(&mut s, 1);
+    assert_eq!(player_hp(&s), ph, "covered: the attack does nothing");
+    assert!(!s.g.has_power(P, PowerId::CoveredPower) && !s.g.has_power(e, PowerId::InterceptPower), "both end with the enemy turn");
+    end_turns(&mut s, 1);
+    assert_eq!(player_hp(&s), ph - 1);
+}
+
+#[test]
+fn covered_power_ends_when_its_applier_dies() {
+    let mut s = start("CS", &[(STRIKE, 0), (DEF, 0)], &[MonsterId::OneHpMonster, DUMMY]);
+    let e = e0(&s);
+    s.with_cx(|cx| PowerCmd::apply(cx, PowerId::CoveredPower, P, Dec::from_i32(1), Some(e), None).map(|_| ()));
+    play(&mut s, STRIKE, Some(e));
+    assert!(s.g.is_dead(e));
+    assert!(!s.g.has_power(P, PowerId::CoveredPower));
+}
+
+#[test]
+fn knockdown_power_multiplies_damage_from_others() {
+    let mut s = start("CS", &[(STRIKE, 0), (STRIKE, 0), (DEF, 0)], &[DUMMY]);
+    let e = e0(&s);
+    // Applied by someone else (no applier): the player's attacks are multiplied by the amount.
+    apply_power(&mut s, e, PowerId::KnockdownPower, 3);
+    let h = hp(&s, e);
+    play(&mut s, STRIKE, Some(e));
+    assert_eq!(h - hp(&s, e), 18);
+    end_turns(&mut s, 1);
+    assert!(!s.g.has_power(e, PowerId::KnockdownPower), "removed at the end of its owner's turn");
+    // Applied by the player: their own attacks are not multiplied.
+    let mut s = start("CS", &[(STRIKE, 0), (STRIKE, 0), (DEF, 0)], &[DUMMY]);
+    let e = e0(&s);
+    apply_by_player(&mut s, e, PowerId::KnockdownPower, 3);
+    let h = hp(&s, e);
+    play(&mut s, STRIKE, Some(e));
+    assert_eq!(h - hp(&s, e), 6);
+}
+
+#[test]
+fn tag_team_power_replays_the_next_attack_by_someone_else() {
+    let mut s = start("CS", &[(STRIKE, 0), (STRIKE, 0), (DEF, 0)], &[DUMMY, DUMMY]);
+    let (a, b) = (enemy(&s, 0), enemy(&s, 1));
+    apply_power(&mut s, a, PowerId::TagTeamPower, 1);
+    let p = s.g.get_power(a, PowerId::TagTeamPower).unwrap();
+    assert_eq!(sts2::core::registry::power_b(PowerId::TagTeamPower).display_amount(&s.g, p), 1);
+    // Skills and attacks on another enemy do not use it up.
+    go(&mut s, DEF);
+    play(&mut s, STRIKE, Some(b));
+    assert!(s.g.has_power(a, PowerId::TagTeamPower));
+    let h = hp(&s, a);
+    play(&mut s, STRIKE, Some(a));
+    assert_eq!(h - hp(&s, a), 12, "played twice");
+    assert!(!s.g.has_power(a, PowerId::TagTeamPower));
+    // The applier's own attacks are not replayed.
+    let mut s = start("CS", &[(STRIKE, 0), (DEF, 0)], &[DUMMY]);
+    let e = e0(&s);
+    apply_by_player(&mut s, e, PowerId::TagTeamPower, 1);
+    let h = hp(&s, e);
+    play(&mut s, STRIKE, Some(e));
+    assert_eq!(h - hp(&s, e), 6);
+    assert!(s.g.has_power(e, PowerId::TagTeamPower));
+}
