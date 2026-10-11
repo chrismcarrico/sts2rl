@@ -80,8 +80,10 @@ use sts2_core::prelude::*;
 
 pub struct PaelsFlesh;
 
-// DROPPED(BeforeCombatStart, BeforeSideTurnStart, AfterSideTurnStart, AfterCombatEnd): they only set
-// `Status`, flash and refresh the counter display.
+// DROPPED(BeforeCombatStart): only refreshes the counter display.
+// DROPPED(BeforeSideTurnStart): only refreshes the counter display.
+// DROPPED(AfterSideTurnStart): only sets `Status`, flashes and refreshes the counter display.
+// DROPPED(AfterCombatEnd): only resets `Status` and refreshes the counter display.
 
 hooks! { impl Hooks<RelicRef> for PaelsFlesh {
     fn modify_max_energy(&self, g: &Game, _me: RelicRef, amount: Dec) -> Dec {

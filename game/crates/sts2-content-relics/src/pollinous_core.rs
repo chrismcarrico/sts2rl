@@ -117,7 +117,8 @@ pub struct PollinousCore;
 /// `TurnsSeen` (`[SavedProperty]`)
 const TURNS_SEEN: usize = 0;
 
-// DROPPED: `IsActivating` / `DoActivateVisuals` / `UpdateDisplay` / `AfterCombatEnd` (status and counter display only).
+// DROPPED(AfterCombatEnd): only resets `Status`.
+// DROPPED: `IsActivating` / `DoActivateVisuals` / `UpdateDisplay` (status and counter display only).
 
 hooks! { impl Hooks<RelicRef> for PollinousCore {
     fn before_side_turn_start(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
