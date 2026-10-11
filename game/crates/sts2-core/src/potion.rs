@@ -77,8 +77,19 @@ pub fn use_potion_action(cx: &mut Cx, slot: u8, target: Option<CreatureId>) -> R
     if !is_valid_target(cx.g, p.id, target) {
         return Ok(());
     }
+    on_use_wrapper(cx, p.uid, target)?;
+    if cx.in_combat() {
+        combat::check_win_condition(cx)?;
+    }
+    Ok(())
+}
+
+/// `PotionModel.OnUseWrapper(ctx, target)` for a potion still in the belt.
+pub fn on_use_wrapper(cx: &mut Cx, me: PotionRef, target: Option<CreatureId>) -> R {
+    let Some(slot) = cx.player.potions.iter().position(|p| p.as_ref().is_some_and(|p| p.uid == me)) else { return Ok(()) };
+    let p = cx.player.potions[slot].clone().expect("potion");
     // RemoveBeforeUse
-    cx.player.potions[slot as usize] = None;
+    cx.player.potions[slot] = None;
     let in_combat = cx.in_combat();
     hook::before_potion_used(cx, p.uid, p.id, target)?;
     cx.log(LogEvent::PotionUsed { potion: p.id });
@@ -96,7 +107,6 @@ pub fn use_potion_action(cx: &mut Cx, slot: u8, target: Option<CreatureId>) -> R
     hook::after_potion_used(cx, p.uid, p.id, target)?;
     if cx.in_combat() {
         combat::check_for_empty_hand(cx)?;
-        combat::check_win_condition(cx)?;
     }
     Ok(())
 }
