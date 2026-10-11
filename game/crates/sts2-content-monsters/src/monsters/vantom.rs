@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Vantom` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/Vantom.cs`
 //
 // Hooks overridden in C#: AfterDeath
@@ -196,15 +196,66 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_overgrowth::{attack, multi_attack};
+
 pub struct Vantom;
 
+/// `SlipperyAmt`
+const SLIPPERY_AMT: AscValue = AscValue::new(Ascension::ToughEnemies, 9, 8);
+const INK_BLOT_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 8, 7);
+const INKY_LANCE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 7, 6);
+const DISMEMBER_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 30, 26);
+/// `_inkyLanceRepeat`
+const INKY_LANCE_REPEAT: i32 = 2;
+/// `_dismemberWounds`
+const DISMEMBER_WOUNDS: i32 = 3;
+/// `_prepareStrength`
+const PREPARE_STRENGTH: i32 = 2;
+
+// DROPPED(AfterDeath): only updates the music parameter.
+// DROPPED: `ScaleTo` / `_scaleTween` (called by `ShrinkPower`): node scaling.
 impl Hooks<CreatureId> for Vantom {}
 
 impl MonsterBehavior for Vantom {
-    fn ported(&self) -> bool {
+    fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
+        graph!(|b| {
+            let ink_blot = b.mv("INK_BLOT_MOVE", ink_blot_move, vec![Intent::SingleAttack(INK_BLOT_DAMAGE.into())]);
+            let inky_lance = b.mv("INKY_LANCE_MOVE", inky_lance_move, vec![Intent::MultiAttack(INKY_LANCE_DAMAGE.into(), INKY_LANCE_REPEAT.into())]);
+            let dismember = b.mv("DISMEMBER_MOVE", dismember_move, vec![Intent::SingleAttack(DISMEMBER_DAMAGE.into()), Intent::Status(DISMEMBER_WOUNDS)]);
+            let prepare = b.mv("PREPARE_MOVE", prepare_move, vec![Intent::Buff]);
+            b.follow(ink_blot, inky_lance);
+            b.follow(inky_lance, dismember);
+            b.follow(dismember, prepare);
+            b.follow(prepare, ink_blot);
+            b.initial(ink_blot);
+        })
+    }
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        PowerCmd::apply(cx, PowerId::SlipperyPower, me, Dec::from_i32(cx.asc(SLIPPERY_AMT)), Some(me), None)?;
+        Ok(())
+    }
+
+    fn should_disappear_from_doom(&self) -> bool {
         false
     }
-    fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
-    }
+}
+
+fn ink_blot_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(INK_BLOT_DAMAGE))
+}
+
+fn inky_lance_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    multi_attack(cx, me, cx.asc(INKY_LANCE_DAMAGE), INKY_LANCE_REPEAT)
+}
+
+fn dismember_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(DISMEMBER_DAMAGE))?;
+    CardPileCmd::add_to_combat_and_preview(cx, CardId::Wound, PileType::Discard, DISMEMBER_WOUNDS, false, CardPilePosition::Bottom)?;
+    Ok(())
+}
+
+fn prepare_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(PREPARE_STRENGTH), Some(me), None)?;
+    Ok(())
 }

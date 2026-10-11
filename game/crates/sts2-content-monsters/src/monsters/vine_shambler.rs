@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `VineShambler` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/VineShambler.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, GenerateMoveStateMachine, GenerateAnimator
@@ -87,15 +87,42 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_overgrowth::{attack, multi_attack};
+
 pub struct VineShambler;
+
+const GRASPING_VINES_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 9, 8);
+const SWIPE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 7, 6);
+const CHOMP_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 18, 16);
+/// `_swipeRepeat`
+const SWIPE_REPEAT: i32 = 2;
 
 impl Hooks<CreatureId> for VineShambler {}
 
 impl MonsterBehavior for VineShambler {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let grasping_vines = b.mv("GRASPING_VINES_MOVE", grasping_vines_move, vec![Intent::SingleAttack(GRASPING_VINES_DAMAGE.into()), Intent::CardDebuff]);
+            let swipe = b.mv("SWIPE_MOVE", swipe_move, vec![Intent::MultiAttack(SWIPE_DAMAGE.into(), SWIPE_REPEAT.into())]);
+            let chomp = b.mv("CHOMP_MOVE", chomp_move, vec![Intent::SingleAttack(CHOMP_DAMAGE.into())]);
+            b.follow(swipe, grasping_vines);
+            b.follow(grasping_vines, chomp);
+            b.follow(chomp, swipe);
+            b.initial(swipe);
+        })
     }
+}
+
+fn grasping_vines_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(GRASPING_VINES_DAMAGE))?;
+    PowerCmd::apply_all(cx, PowerId::TangledPower, targets, Dec::ONE, Some(me), None)?;
+    Ok(())
+}
+
+fn swipe_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    multi_attack(cx, me, cx.asc(SWIPE_DAMAGE), SWIPE_REPEAT)
+}
+
+fn chomp_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(CHOMP_DAMAGE))
 }

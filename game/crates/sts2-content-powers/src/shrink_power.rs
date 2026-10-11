@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ShrinkPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/ShrinkPower.cs`
 //
 // Hooks overridden in C#: AfterSideTurnEnd, AfterDeath, ModifyDamageMultiplicative
@@ -91,10 +91,37 @@ use sts2_core::prelude::*;
 
 pub struct ShrinkPower;
 
-impl Hooks<PowerRef> for ShrinkPower {}
-
-impl PowerBehavior for ShrinkPower {
-    fn ported(&self) -> bool {
-        false
-    }
+/// `IsInfinite`
+fn is_infinite(g: &Game, me: PowerRef) -> bool {
+    g.power(me).amount < 0
 }
+
+hooks! { impl Hooks<PowerRef> for ShrinkPower {
+    fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if !is_infinite(cx.g, me) && participants.contains(&me.owner) {
+            PowerCmd::decrement(cx, me)?;
+        }
+        Ok(())
+    }
+
+    fn after_death(&self, cx: &mut Cx, me: PowerRef, creature: CreatureId, was_removal_prevented: bool) -> R {
+        if !was_removal_prevented && Some(creature) == cx.power(me).applier {
+            PowerCmd::remove(cx, me)?;
+        }
+        Ok(())
+    }
+
+    fn modify_damage_multiplicative(&self, g: &Game, me: PowerRef, _target: Option<CreatureId>, _amount: Dec, props: ValueProp, dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> Dec {
+        if Some(me.owner) != dealer {
+            return Dec::ONE;
+        }
+        if !props.is_powered_attack() {
+            return Dec::ONE;
+        }
+        (Dec::from_i32(100) - g.power_var(PowerId::ShrinkPower, Var::DamageDecrease)) / Dec::from_i32(100)
+    }
+}}
+
+// DROPPED: AfterApplied / AfterRemoved: scale the creature node and fill the `ApplierName` string var.
+// The dynamic `StackType` (Single while infinite) only changes how the amount is displayed.
+impl PowerBehavior for ShrinkPower {}

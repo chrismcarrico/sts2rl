@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SlipperyPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/SlipperyPower.cs`
 //
 // Hooks overridden in C#: ModifyHpLostAfterOsty, AfterDamageReceived
@@ -41,10 +41,24 @@ use sts2_core::prelude::*;
 
 pub struct SlipperyPower;
 
-impl Hooks<PowerRef> for SlipperyPower {}
-
-impl PowerBehavior for SlipperyPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for SlipperyPower {
+    fn modify_hp_lost_after_osty(&self, _g: &Game, me: PowerRef, target: CreatureId, amount: Dec, _props: ValueProp, _dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> Dec {
+        if target != me.owner {
+            return amount;
+        }
+        if amount < Dec::ONE {
+            return amount;
+        }
+        Dec::ONE
     }
-}
+
+    fn after_damage_received(&self, cx: &mut Cx, me: PowerRef, target: CreatureId, result: &DamageResult, _props: ValueProp, _dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
+        if target == me.owner && result.unblocked_damage >= 1 {
+            PowerCmd::decrement(cx, me)?;
+        }
+        Ok(())
+    }
+}}
+
+// DROPPED: GetScaledAmountForMultiplayer / ShouldScaleInMultiplayer: one player, the amount is unchanged.
+impl PowerBehavior for SlipperyPower {}

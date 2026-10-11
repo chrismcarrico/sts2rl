@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `RetainHandPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/RetainHandPower.cs`
 //
 // Hooks overridden in C#: ShouldFlush, AfterSideTurnEnd
@@ -31,10 +31,21 @@ use sts2_core::prelude::*;
 
 pub struct RetainHandPower;
 
-impl Hooks<PowerRef> for RetainHandPower {}
-
-impl PowerBehavior for RetainHandPower {
-    fn ported(&self) -> bool {
+hooks! { impl Hooks<PowerRef> for RetainHandPower {
+    fn should_flush(&self, g: &Game, me: PowerRef) -> bool {
+        // player != Owner.Player
+        if !g.creature(me.owner).is_player {
+            return true;
+        }
         false
     }
-}
+
+    fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) {
+            PowerCmd::decrement(cx, me)?;
+        }
+        Ok(())
+    }
+}}
+
+impl PowerBehavior for RetainHandPower {}

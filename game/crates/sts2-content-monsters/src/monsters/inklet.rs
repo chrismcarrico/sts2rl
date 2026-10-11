@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Inklet` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/Inklet.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, HurtSfx, AfterAddedToRoom, GenerateMoveStateMachine, GenerateAnimator, ShouldShowMoveInBestiary
@@ -109,15 +109,58 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_overgrowth::{attack, multi_attack};
+
 pub struct Inklet;
+
+/// `_middleInklet` (set by the encounter).
+pub const MIDDLE_INKLET: usize = 0;
+
+const JAB_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 4, 3);
+const WHIRLWIND_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 3, 2);
+const PIERCING_GAZE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 11, 10);
+/// `_whirlwindRepeat`
+const WHIRLWIND_REPEAT: i32 = 3;
 
 impl Hooks<CreatureId> for Inklet {}
 
+fn build(b: &mut GraphBuilder, middle_inklet: bool) {
+    let jab = b.mv("JAB_MOVE", jab_move, vec![Intent::SingleAttack(JAB_DAMAGE.into())]);
+    let whirlwind = b.mv("WHIRLWIND_MOVE", whirlwind_move, vec![Intent::MultiAttack(WHIRLWIND_DAMAGE.into(), WHIRLWIND_REPEAT.into())]);
+    let piercing_gaze = b.mv("PIERCING_GAZE_MOVE", piercing_gaze_move, vec![Intent::SingleAttack(PIERCING_GAZE_DAMAGE.into())]);
+    // The C# also builds an "INIT_RAND" state (Jab x2 / Whirlwind) that nothing leads to and that is not in the state list.
+    let rand = b.random("RAND");
+    b.branch(rand, piercing_gaze, MoveRepeatType::CannotRepeat, 1.0);
+    b.branch(rand, whirlwind, MoveRepeatType::CannotRepeat, 1.0);
+    b.follow(jab, rand);
+    b.follow(whirlwind, jab);
+    b.follow(piercing_gaze, jab);
+    b.initial(if middle_inklet { whirlwind } else { jab });
+}
+
 impl MonsterBehavior for Inklet {
-    fn ported(&self) -> bool {
-        false
+    fn graph(&self, g: &Game, me: CreatureId) -> &'static MoveGraph {
+        if g.monster(me).state[MIDDLE_INKLET] != 0 {
+            graph!(|b| { build(b, true) })
+        } else {
+            graph!(|b| { build(b, false) })
+        }
     }
-    fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        PowerCmd::apply(cx, PowerId::SlipperyPower, me, Dec::ONE, Some(me), None)?;
+        Ok(())
     }
+}
+
+fn jab_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(JAB_DAMAGE))
+}
+
+fn whirlwind_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    multi_attack(cx, me, cx.asc(WHIRLWIND_DAMAGE), WHIRLWIND_REPEAT)
+}
+
+fn piercing_gaze_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(PIERCING_GAZE_DAMAGE))
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `KinPriest` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/KinPriest.cs`
 //
 // Hooks overridden in C#: AfterDeath
@@ -159,15 +159,54 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_overgrowth::{attack, multi_attack};
+
 pub struct KinPriest;
 
+const ORB_OF_FRAILTY_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 9, 8);
+const ORB_OF_WEAKNESS_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 9, 8);
+const BEAM_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 3, 3);
+const RITUAL_STRENGTH: AscValue = AscValue::new(Ascension::DeadlyEnemies, 3, 2);
+/// `_beamRepeat`
+const BEAM_REPEAT: i32 = 3;
+
+// DROPPED(AfterDeath): only updates the music parameter and plays a speech line (`AllFollowerDeathResponse`).
+// DROPPED: `_speechUsed`: gates a `TalkCmd` line in `RitualMove`.
 impl Hooks<CreatureId> for KinPriest {}
 
 impl MonsterBehavior for KinPriest {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let orb_of_frailty = b.mv("ORB_OF_FRAILTY_MOVE", orb_of_frailty_move, vec![Intent::SingleAttack(ORB_OF_FRAILTY_DAMAGE.into()), Intent::Debuff]);
+            let orb_of_weakness = b.mv("ORB_OF_WEAKNESS_MOVE", orb_of_weakness_move, vec![Intent::SingleAttack(ORB_OF_WEAKNESS_DAMAGE.into()), Intent::Debuff]);
+            let beam = b.mv("BEAM_MOVE", beam_move, vec![Intent::MultiAttack(BEAM_DAMAGE.into(), BEAM_REPEAT.into())]);
+            let ritual = b.mv("RITUAL_MOVE", ritual_move, vec![Intent::Buff]);
+            b.follow(orb_of_frailty, orb_of_weakness);
+            b.follow(orb_of_weakness, beam);
+            b.follow(beam, ritual);
+            b.follow(ritual, orb_of_frailty);
+            b.initial(orb_of_frailty);
+        })
     }
+}
+
+fn orb_of_frailty_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(ORB_OF_FRAILTY_DAMAGE))?;
+    PowerCmd::apply_all(cx, PowerId::FrailPower, targets, Dec::ONE, Some(me), None)?;
+    Ok(())
+}
+
+fn orb_of_weakness_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(ORB_OF_WEAKNESS_DAMAGE))?;
+    PowerCmd::apply_all(cx, PowerId::WeakPower, targets, Dec::ONE, Some(me), None)?;
+    Ok(())
+}
+
+fn beam_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    multi_attack(cx, me, cx.asc(BEAM_DAMAGE), BEAM_REPEAT)
+}
+
+fn ritual_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(cx.asc(RITUAL_STRENGTH)), Some(me), None)?;
+    Ok(())
 }

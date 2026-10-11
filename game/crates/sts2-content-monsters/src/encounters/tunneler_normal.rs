@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TunnelerNormal` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/TunnelerNormal.cs`
 //
 // Other overrides: Tags, RoomType, AllPossibleMonsters, GenerateMonsters
@@ -34,11 +34,12 @@ use sts2_core::prelude::*;
 
 pub struct TunnelerNormal;
 
+// `Chomper` belongs to another package and exports no slot constant yet; its only encounter-set field takes slot 0.
+/// `Chomper.ScreamFirst`
+const CHOMPER_SCREAM_FIRST: usize = 0;
+
 impl EncounterBehavior for TunnelerNormal {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::new(MonsterId::Chomper).with(CHOMPER_SCREAM_FIRST, 1), Spawn::new(MonsterId::Tunneler)]
     }
 }

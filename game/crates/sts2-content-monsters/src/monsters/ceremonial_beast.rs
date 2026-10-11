@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CeremonialBeast` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/CeremonialBeast.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, ShouldDisappearFromDoom, ShouldFadeAfterDeath, DeathSfx, TakeDamageSfxType, GenerateMoveStateMachine, GenerateAnimator, ShouldShowMoveInBestiary, GenerateBestiaryMoveList
@@ -262,15 +262,81 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_overgrowth::attack;
+
 pub struct CeremonialBeast;
+
+/// `IsInSecondPhase` (public getter; set by `SetStunned()`, which `PlowPower` calls).
+pub const IS_IN_SECOND_PHASE: usize = 0;
+// DROPPED: `_isStunnedByPlowRemoval`, `_inMidCharge`: only read by `ShouldPlayRegularHurtAnim` (animator).
+
+/// Registered name of `StunnedMove`, the custom stun move `PlowPower` passes to `CreatureCmd.Stun`.
+pub const STUNNED_MOVE: &str = "CeremonialBeast.StunnedMove";
+/// `BeastCryState.StateId`: the follow-up `PlowPower` passes to `CreatureCmd.Stun`.
+pub const BEAST_CRY_STATE_ID: &str = "BEAST_CRY_MOVE";
+
+const PLOW_AMOUNT: AscValue = AscValue::new(Ascension::DeadlyEnemies, 160, 150);
+const PLOW_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 20, 18);
+const PLOW_STRENGTH: i32 = 2;
+const STOMP_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 17, 15);
+const CRUSH_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 19, 17);
+const CRUSH_STRENGTH: AscValue = AscValue::new(Ascension::DeadlyEnemies, 4, 3);
 
 impl Hooks<CreatureId> for CeremonialBeast {}
 
 impl MonsterBehavior for CeremonialBeast {
-    fn ported(&self) -> bool {
+    fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
+        graph!(|b| {
+            let stamp = b.mv("STAMP_MOVE", stamp_move, vec![Intent::Buff]);
+            let plow = b.mv("PLOW_MOVE", plow_move, vec![Intent::SingleAttack(PLOW_DAMAGE.into()), Intent::Buff]);
+            // Never reached through the graph: `PlowPower` stuns with `CreatureCmd.Stun(Owner, StunnedMove, BEAST_CRY_MOVE)`.
+            let stun = b.mv("STUN_MOVE", stunned_move, vec![Intent::Stun]);
+            b.must_perform_once(stun);
+            let beast_cry = b.mv(BEAST_CRY_STATE_ID, beast_cry_move, vec![Intent::Debuff]);
+            let stomp = b.mv("STOMP_MOVE", stomp_move, vec![Intent::SingleAttack(STOMP_DAMAGE.into())]);
+            let crush = b.mv("CRUSH_MOVE", crush_move, vec![Intent::SingleAttack(CRUSH_DAMAGE.into()), Intent::Buff]);
+            b.follow(stamp, plow);
+            b.follow(plow, plow);
+            b.follow(stun, beast_cry);
+            b.follow(beast_cry, stomp);
+            b.follow(stomp, crush);
+            b.follow(crush, beast_cry);
+            b.initial(stamp);
+        })
+    }
+
+    fn should_disappear_from_doom(&self) -> bool {
         false
     }
-    fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
-    }
+}
+
+fn stamp_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    PowerCmd::apply(cx, PowerId::PlowPower, me, Dec::from_i32(cx.asc(PLOW_AMOUNT)), Some(me), None)?;
+    Ok(())
+}
+
+fn plow_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(PLOW_DAMAGE))?;
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(PLOW_STRENGTH), Some(me), None)?;
+    Ok(())
+}
+
+/// `StunnedMove`: clears `IsStunnedByPlowRemoval` (animation state only).
+pub fn stunned_move(_cx: &mut Cx, _me: CreatureId, _targets: &[CreatureId]) -> R {
+    Ok(())
+}
+
+fn beast_cry_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    PowerCmd::apply_all(cx, PowerId::RingingPower, targets, Dec::ONE, Some(me), None)?;
+    Ok(())
+}
+
+fn stomp_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(STOMP_DAMAGE))
+}
+
+fn crush_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(CRUSH_DAMAGE))?;
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(cx.asc(CRUSH_STRENGTH)), Some(me), None)?;
+    Ok(())
 }

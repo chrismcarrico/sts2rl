@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: blocked
 //! `FakeMerchantEventEncounter` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/FakeMerchantEventEncounter.cs`
 //
 // Other overrides: RoomType, HasScene, HasCustomBackground, Slots, AllPossibleMonsters, MinGoldReward, MaxGoldReward, GenerateMonsters
@@ -25,11 +25,15 @@ use sts2_core::prelude::*;
 
 pub struct FakeMerchantEventEncounter;
 
+// BLOCKED(core): encounter-gold-reward. `MinGoldReward => 300` / `MaxGoldReward => 300` override the room-type
+// default (10..20 for a Monster room, x0.75 at Poverty); `rewards::encounter_gold_range` only knows the room type.
+
 impl EncounterBehavior for FakeMerchantEventEncounter {
     fn ported(&self) -> bool {
         false
     }
+
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::at(MonsterId::FakeMerchantMonster, "merchant")]
     }
 }

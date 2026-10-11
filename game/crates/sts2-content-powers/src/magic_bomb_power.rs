@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MagicBombPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/MagicBombPower.cs`
 //
 // Hooks overridden in C#: AfterSideTurnEnd, AfterDeath
@@ -34,10 +34,22 @@ use sts2_core::prelude::*;
 
 pub struct MagicBombPower;
 
-impl Hooks<PowerRef> for MagicBombPower {}
-
-impl PowerBehavior for MagicBombPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for MagicBombPower {
+    fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) && cx.power(me).applier.is_some_and(|a| !cx.is_dead(a)) {
+            let amount = cx.power(me).amount;
+            CreatureCmd::damage_one(cx, me.owner, Dec::from_i32(amount), ValueProp::UNPOWERED, Some(me.owner), None)?;
+            PowerCmd::remove(cx, me)?;
+        }
+        Ok(())
     }
-}
+
+    fn after_death(&self, cx: &mut Cx, me: PowerRef, creature: CreatureId, was_removal_prevented: bool) -> R {
+        if !was_removal_prevented && Some(creature) == cx.power(me).applier {
+            PowerCmd::remove(cx, me)?;
+        }
+        Ok(())
+    }
+}}
+
+impl PowerBehavior for MagicBombPower {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CeremonialBeastBoss` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/CeremonialBeastBoss.cs`
 //
 // Other overrides: RoomType, CustomBgm, HasCustomBackground, AllPossibleMonsters, ExtraAssetPaths, GetCameraScaling, GetCameraOffset, GenerateMonsters
@@ -31,10 +31,7 @@ use sts2_core::prelude::*;
 pub struct CeremonialBeastBoss;
 
 impl EncounterBehavior for CeremonialBeastBoss {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::new(MonsterId::CeremonialBeast)]
     }
 }

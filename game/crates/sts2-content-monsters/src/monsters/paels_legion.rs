@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PaelsLegion` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/PaelsLegion.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, IsHealthBarVisible, SetupSkins, GenerateMoveStateMachine, GenerateAnimator
@@ -53,10 +53,15 @@ pub struct PaelsLegion;
 impl Hooks<CreatureId> for PaelsLegion {}
 
 impl MonsterBehavior for PaelsLegion {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let nothing = b.mv("NOTHING_MOVE", nothing_move, vec![]);
+            b.follow(nothing, nothing);
+            b.initial(nothing);
+        })
     }
+}
+
+fn nothing_move(_cx: &mut Cx, _me: CreatureId, _targets: &[CreatureId]) -> R {
+    Ok(())
 }

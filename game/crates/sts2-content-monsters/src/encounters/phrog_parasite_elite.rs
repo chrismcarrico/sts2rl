@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PhrogParasiteElite` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/PhrogParasiteElite.cs`
 //
 // Other overrides: RoomType, Slots, HasScene, AllPossibleMonsters, ExtraAssetPaths, GenerateMonsters
@@ -32,11 +32,10 @@ use sts2_core::prelude::*;
 
 pub struct PhrogParasiteElite;
 
+// `GetWrigglerSlotName(index)` = "wriggler{index + 1}" is used by `InfestedPower` (inlined there: content crates do not depend on each other).
+
 impl EncounterBehavior for PhrogParasiteElite {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::at(MonsterId::PhrogParasite, "phrog")]
     }
 }

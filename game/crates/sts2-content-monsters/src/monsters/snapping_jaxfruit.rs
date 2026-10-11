@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SnappingJaxfruit` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/SnappingJaxfruit.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, AfterAddedToRoom, BeforeRemovedFromRoom, GenerateMoveStateMachine, GenerateAnimator
@@ -62,15 +62,28 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_overgrowth::attack;
+
 pub struct SnappingJaxfruit;
 
+const ENERGY_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 4, 3);
+
+// DROPPED: AfterAddedToRoom / BeforeRemovedFromRoom: only start and stop a looping SFX.
 impl Hooks<CreatureId> for SnappingJaxfruit {}
 
 impl MonsterBehavior for SnappingJaxfruit {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let energy_orb = b.mv("ENERGY_ORB_MOVE", energy_orb_move, vec![Intent::SingleAttack(ENERGY_DAMAGE.into()), Intent::Buff]);
+            b.follow(energy_orb, energy_orb);
+            b.initial(energy_orb);
+        })
     }
+}
+
+/// `EnergyOrb`
+fn energy_orb_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(ENERGY_DAMAGE))?;
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(2), Some(me), None)?;
+    Ok(())
 }

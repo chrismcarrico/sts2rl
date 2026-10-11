@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `LeafSlimeS` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/LeafSlimeS.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, GenerateMoveStateMachine
@@ -43,15 +43,36 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_overgrowth::attack;
+
 pub struct LeafSlimeS;
+
+const TACKLE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 4, 3);
+/// `_goopAmount`
+const GOOP_AMOUNT: i32 = 1;
 
 impl Hooks<CreatureId> for LeafSlimeS {}
 
 impl MonsterBehavior for LeafSlimeS {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let tackle = b.mv("TACKLE_MOVE", tackle_move, vec![Intent::SingleAttack(TACKLE_DAMAGE.into())]);
+            let goop = b.mv("GOOP_MOVE", goop_move, vec![Intent::Status(GOOP_AMOUNT)]);
+            let rand = b.random("RAND");
+            b.follow(tackle, rand);
+            b.follow(goop, rand);
+            b.branch(rand, tackle, MoveRepeatType::CannotRepeat, 1.0);
+            b.branch(rand, goop, MoveRepeatType::CannotRepeat, 1.0);
+            b.initial(rand);
+        })
     }
+}
+
+fn tackle_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(TACKLE_DAMAGE))
+}
+
+fn goop_move(cx: &mut Cx, _me: CreatureId, _targets: &[CreatureId]) -> R {
+    CardPileCmd::add_to_combat_and_preview(cx, CardId::Slimed, PileType::Discard, GOOP_AMOUNT, false, CardPilePosition::Bottom)?;
+    Ok(())
 }

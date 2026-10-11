@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SnappingJaxfruitNormal` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/SnappingJaxfruitNormal.cs`
 //
 // Other overrides: RoomType, Tags, AllPossibleMonsters, GenerateMonsters
@@ -29,10 +29,7 @@ use sts2_core::prelude::*;
 pub struct SnappingJaxfruitNormal;
 
 impl EncounterBehavior for SnappingJaxfruitNormal {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::new(MonsterId::SnappingJaxfruit), Spawn::new(MonsterId::Flyconid)]
     }
 }

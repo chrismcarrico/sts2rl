@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SlitheringStrangler` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/SlitheringStrangler.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, GenerateMoveStateMachine, GenerateAnimator
@@ -78,15 +78,43 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_overgrowth::attack;
+
 pub struct SlitheringStrangler;
+
+const THWACK_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 8, 7);
+const LASH_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 13, 12);
 
 impl Hooks<CreatureId> for SlitheringStrangler {}
 
 impl MonsterBehavior for SlitheringStrangler {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let constrict = b.mv("CONSTRICT", constrict_move, vec![Intent::Debuff]);
+            let thwack = b.mv("THWACK", thwack_move, vec![Intent::SingleAttack(THWACK_DAMAGE.into()), Intent::Defend]);
+            let lash = b.mv("LASH", lash_move, vec![Intent::SingleAttack(LASH_DAMAGE.into())]);
+            let rand = b.random("rand");
+            b.follow(constrict, rand);
+            b.follow(thwack, constrict);
+            b.follow(lash, constrict);
+            b.branch(rand, thwack, MoveRepeatType::CanRepeatForever, 1.0);
+            b.branch(rand, lash, MoveRepeatType::CanRepeatForever, 1.0);
+            b.initial(constrict);
+        })
     }
+}
+
+fn constrict_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    PowerCmd::apply_all(cx, PowerId::ConstrictPower, targets, Dec::from_i32(3), Some(me), None)?;
+    Ok(())
+}
+
+fn thwack_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(THWACK_DAMAGE))?;
+    CreatureCmd::gain_block(cx, me, Dec::from_i32(5), ValueProp::MOVE, None)?;
+    Ok(())
+}
+
+fn lash_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(LASH_DAMAGE))
 }

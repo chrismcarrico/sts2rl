@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DieForYouPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/DieForYouPower.cs`
 //
 // Hooks overridden in C#: ModifyUnblockedDamageTarget, ShouldAllowHitting, ShouldCreatureBeRemovedFromCombatAfterDeath
@@ -49,10 +49,36 @@ use sts2_core::prelude::*;
 
 pub struct DieForYouPower;
 
-impl Hooks<PowerRef> for DieForYouPower {}
+hooks! { impl Hooks<PowerRef> for DieForYouPower {
+    fn modify_unblocked_damage_target(&self, g: &Game, me: PowerRef, target: CreatureId, _amount: Dec, props: ValueProp, _dealer: Option<CreatureId>) -> CreatureId {
+        // Owner.PetOwner?.Creature
+        let pet_owner = if g.creature(me.owner).is_pet { Some(CreatureId::PLAYER) } else { None };
+        if Some(target) != pet_owner {
+            return target;
+        }
+        if g.is_dead(me.owner) {
+            return target;
+        }
+        if !props.is_powered_attack() {
+            return target;
+        }
+        me.owner
+    }
+
+    fn should_allow_hitting(&self, g: &Game, _me: PowerRef, creature: CreatureId) -> bool {
+        g.is_alive(creature)
+    }
+
+    fn should_creature_be_removed_from_combat_after_death(&self, _g: &Game, me: PowerRef, creature: CreatureId) -> bool {
+        if creature != me.owner {
+            return true;
+        }
+        false
+    }
+}}
 
 impl PowerBehavior for DieForYouPower {
-    fn ported(&self) -> bool {
+    fn should_power_be_removed_after_owner_death(&self, _g: &Game, _me: PowerRef) -> bool {
         false
     }
 }

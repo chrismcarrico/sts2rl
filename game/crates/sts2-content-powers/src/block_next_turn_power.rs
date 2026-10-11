@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BlockNextTurnPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/BlockNextTurnPower.cs`
 //
 // Hooks overridden in C#: AfterBlockCleared
@@ -26,10 +26,15 @@ use sts2_core::prelude::*;
 
 pub struct BlockNextTurnPower;
 
-impl Hooks<PowerRef> for BlockNextTurnPower {}
-
-impl PowerBehavior for BlockNextTurnPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for BlockNextTurnPower {
+    fn after_block_cleared(&self, cx: &mut Cx, me: PowerRef, creature: CreatureId) -> R {
+        if creature == me.owner {
+            let amount = cx.power(me).amount;
+            CreatureCmd::gain_block(cx, me.owner, Dec::from_i32(amount), ValueProp::UNPOWERED, None)?;
+            PowerCmd::remove(cx, me)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for BlockNextTurnPower {}

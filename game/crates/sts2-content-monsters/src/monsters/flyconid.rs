@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Flyconid` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/Flyconid.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, GenerateMoveStateMachine
@@ -68,15 +68,48 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_overgrowth::attack;
+
 pub struct Flyconid;
+
+const SMASH_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 12, 11);
+const SPORE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 9, 8);
 
 impl Hooks<CreatureId> for Flyconid {}
 
 impl MonsterBehavior for Flyconid {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let vulnerable = b.mv("VULNERABLE_SPORES_MOVE", vulnerable_spores_move, vec![Intent::Debuff]);
+            let frail = b.mv("FRAIL_SPORES_MOVE", frail_spores_move, vec![Intent::SingleAttack(SPORE_DAMAGE.into()), Intent::Debuff]);
+            let smash = b.mv("SMASH_MOVE", smash_move, vec![Intent::SingleAttack(SMASH_DAMAGE.into())]);
+            let rand = b.random("RAND");
+            let initial = b.random("INITIAL");
+            b.follow(vulnerable, rand);
+            b.follow(frail, rand);
+            b.follow(smash, rand);
+            // AddBranch(state, cooldown, MoveRepeatType.CannotRepeat)
+            b.branch_cooldown(rand, vulnerable, 3, MoveRepeatType::CannotRepeat, 1.0);
+            b.branch_cooldown(rand, frail, 2, MoveRepeatType::CannotRepeat, 1.0);
+            b.branch(rand, smash, MoveRepeatType::CannotRepeat, 1.0);
+            b.branch_cooldown(initial, frail, 2, MoveRepeatType::CannotRepeat, 1.0);
+            b.branch(initial, smash, MoveRepeatType::CannotRepeat, 1.0);
+            b.initial(initial);
+        })
     }
+}
+
+fn vulnerable_spores_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    PowerCmd::apply_all(cx, PowerId::VulnerablePower, targets, Dec::from_i32(2), Some(me), None)?;
+    Ok(())
+}
+
+fn frail_spores_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(SPORE_DAMAGE))?;
+    PowerCmd::apply_all(cx, PowerId::FrailPower, targets, Dec::from_i32(2), Some(me), None)?;
+    Ok(())
+}
+
+fn smash_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(SMASH_DAMAGE))
 }

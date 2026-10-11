@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PunchOffEventEncounter` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/PunchOffEventEncounter.cs`
 //
 // Other overrides: RoomType, AllPossibleMonsters, GenerateMonsters
@@ -28,11 +28,17 @@ use sts2_core::prelude::*;
 
 pub struct PunchOffEventEncounter;
 
+// `PunchConstruct` belongs to another package and exports no slot constants yet; these follow the order in which
+// the C# class declares the two fields (`_startsWithFastPunch`, `_startingHpReduction`).
+/// `PunchConstruct.StartsWithFastPunch`
+const PUNCH_CONSTRUCT_STARTS_WITH_FAST_PUNCH: usize = 0;
+/// `PunchConstruct.StartingHpReduction`
+const PUNCH_CONSTRUCT_STARTING_HP_REDUCTION: usize = 1;
+
 impl EncounterBehavior for PunchOffEventEncounter {
-    fn ported(&self) -> bool {
-        false
-    }
-    fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+    fn generate_monsters(&self, _g: &Game, rng: &mut Rng) -> Vec<Spawn> {
+        let first = Spawn::new(MonsterId::PunchConstruct).with(PUNCH_CONSTRUCT_STARTS_WITH_FAST_PUNCH, 1).with(PUNCH_CONSTRUCT_STARTING_HP_REDUCTION, rng.next_int_range(2, 10));
+        let second = Spawn::new(MonsterId::PunchConstruct).with(PUNCH_CONSTRUCT_STARTING_HP_REDUCTION, rng.next_int_range(2, 10));
+        vec![first, second]
     }
 }

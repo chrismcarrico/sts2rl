@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ThornsPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/ThornsPower.cs`
 //
 // Hooks overridden in C#: BeforeDamageReceived
@@ -24,10 +24,18 @@ use sts2_core::prelude::*;
 
 pub struct ThornsPower;
 
-impl Hooks<PowerRef> for ThornsPower {}
-
-impl PowerBehavior for ThornsPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for ThornsPower {
+    fn before_damage_received(&self, cx: &mut Cx, me: PowerRef, target: CreatureId, _amount: Dec, props: ValueProp, dealer: Option<CreatureId>, card_source: Option<CardUid>) -> R {
+        if target != me.owner {
+            return Ok(());
+        }
+        let Some(dealer) = dealer else { return Ok(()) };
+        if props.is_powered_attack() || card_source.is_some_and(|c| cx.card(c).id == CardId::Omnislice) {
+            let amount = cx.power(me).amount;
+            CreatureCmd::damage_one(cx, dealer, Dec::from_i32(amount), ValueProp::UNPOWERED | ValueProp::SKIP_HURT_ANIM, Some(me.owner), None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for ThornsPower {}

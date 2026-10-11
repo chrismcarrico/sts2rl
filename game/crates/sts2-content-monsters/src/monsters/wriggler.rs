@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Wriggler` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/Wriggler.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, GenerateMoveStateMachine, ShouldShowMoveInBestiary
@@ -88,15 +88,67 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_overgrowth::{attack, slot_name};
+
 pub struct Wriggler;
+
+/// `_startStunned` (set by the spawner: `InfestedPower` sets it, `DenseVegetationEventEncounter` clears it).
+pub const START_STUNNED: usize = 0;
+
+const BITE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 7, 6);
+/// `_wriggleStrength`
+const WRIGGLE_STRENGTH: i32 = 2;
 
 impl Hooks<CreatureId> for Wriggler {}
 
+fn in_slot_1(g: &Game, me: CreatureId) -> bool {
+    slot_name(g, me) == Some("wriggler1")
+}
+fn in_slot_2(g: &Game, me: CreatureId) -> bool {
+    slot_name(g, me) == Some("wriggler2")
+}
+fn in_slot_3(g: &Game, me: CreatureId) -> bool {
+    slot_name(g, me) == Some("wriggler3")
+}
+fn in_slot_4(g: &Game, me: CreatureId) -> bool {
+    slot_name(g, me) == Some("wriggler4")
+}
+
+fn build(b: &mut GraphBuilder, start_stunned: bool) {
+    let bite = b.mv("NASTY_BITE_MOVE", bite_move, vec![Intent::SingleAttack(BITE_DAMAGE.into())]);
+    let wriggle = b.mv("WRIGGLE_MOVE", wriggle_move, vec![Intent::Buff, Intent::Status(1)]);
+    let spawned = b.mv("SPAWNED_MOVE", spawned_move, vec![Intent::Stun]);
+    let init = b.conditional("INIT_MOVE");
+    b.cond(init, bite, in_slot_1);
+    b.cond(init, wriggle, in_slot_2);
+    b.cond(init, bite, in_slot_3);
+    b.cond(init, wriggle, in_slot_4);
+    b.follow(spawned, init);
+    b.follow(bite, wriggle);
+    b.follow(wriggle, bite);
+    b.initial(if start_stunned { spawned } else { init });
+}
+
 impl MonsterBehavior for Wriggler {
-    fn ported(&self) -> bool {
-        false
+    fn graph(&self, g: &Game, me: CreatureId) -> &'static MoveGraph {
+        if g.monster(me).state[START_STUNNED] != 0 {
+            graph!(|b| { build(b, true) })
+        } else {
+            graph!(|b| { build(b, false) })
+        }
     }
-    fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
-    }
+}
+
+fn spawned_move(_cx: &mut Cx, _me: CreatureId, _targets: &[CreatureId]) -> R {
+    Ok(())
+}
+
+fn bite_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(BITE_DAMAGE))
+}
+
+fn wriggle_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    CardPileCmd::add_to_combat_and_preview(cx, CardId::Infection, PileType::Discard, 1, false, CardPilePosition::Bottom)?;
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(WRIGGLE_STRENGTH), Some(me), None)?;
+    Ok(())
 }

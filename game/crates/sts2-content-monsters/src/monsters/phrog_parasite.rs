@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PhrogParasite` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/PhrogParasite.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, AfterAddedToRoom, GenerateMoveStateMachine
@@ -60,15 +60,44 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_overgrowth::multi_attack;
+
 pub struct PhrogParasite;
+
+const LASH_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 5, 4);
+/// `_lashRepeat`
+const LASH_REPEAT: i32 = 4;
+/// `_infestAmt`
+const INFEST_AMT: i32 = 3;
 
 impl Hooks<CreatureId> for PhrogParasite {}
 
 impl MonsterBehavior for PhrogParasite {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let infect = b.mv("INFECT_MOVE", infect_move, vec![Intent::Status(INFEST_AMT)]);
+            let lash = b.mv("LASH_MOVE", lash_move, vec![Intent::MultiAttack(LASH_DAMAGE.into(), LASH_REPEAT.into())]);
+            // The C# also builds a "RAND" state (both moves, CannotRepeat) that nothing leads to.
+            let rand = b.random("RAND");
+            b.follow(infect, lash);
+            b.follow(lash, infect);
+            b.branch(rand, infect, MoveRepeatType::CannotRepeat, 1.0);
+            b.branch(rand, lash, MoveRepeatType::CannotRepeat, 1.0);
+            b.initial(infect);
+        })
     }
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        PowerCmd::apply(cx, PowerId::InfestedPower, me, Dec::from_i32(4), Some(me), None)?;
+        Ok(())
+    }
+}
+
+fn lash_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    multi_attack(cx, me, cx.asc(LASH_DAMAGE), LASH_REPEAT)
+}
+
+fn infect_move(cx: &mut Cx, _me: CreatureId, _targets: &[CreatureId]) -> R {
+    CardPileCmd::add_to_combat_and_preview(cx, CardId::Infection, PileType::Discard, INFEST_AMT, false, CardPilePosition::Bottom)?;
+    Ok(())
 }

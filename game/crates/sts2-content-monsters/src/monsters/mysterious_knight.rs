@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MysteriousKnight` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/MysteriousKnight.cs`
 //
 // Other overrides: AfterAddedToRoom
@@ -17,15 +17,23 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::monsters::flail_knight::FlailKnight;
+
 pub struct MysteriousKnight;
 
+// `MysteriousKnight : FlailKnight`: the move graph is FlailKnight's (FlailKnight overrides no hooks).
 impl Hooks<CreatureId> for MysteriousKnight {}
 
 impl MonsterBehavior for MysteriousKnight {
-    fn ported(&self) -> bool {
-        false
+    fn graph(&self, g: &Game, me: CreatureId) -> &'static MoveGraph {
+        MonsterBehavior::graph(&FlailKnight, g, me)
     }
-    fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        // base.AfterAddedToRoom()
+        MonsterBehavior::after_added_to_room(&FlailKnight, cx, me)?;
+        PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(6), Some(me), None)?;
+        PowerCmd::apply(cx, PowerId::PlatingPower, me, Dec::from_i32(6), Some(me), None)?;
+        Ok(())
     }
 }

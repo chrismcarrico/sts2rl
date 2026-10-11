@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SlimesWeak` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/SlimesWeak.cs`
 //
 // Other overrides: RoomType, Tags, IsWeak, AllPossibleMonsters, GenerateMonsters
@@ -55,11 +55,23 @@ use sts2_core::prelude::*;
 
 pub struct SlimesWeak;
 
+/// `_smallSlimes`
+const SMALL_SLIMES: [MonsterId; 2] = [MonsterId::LeafSlimeS, MonsterId::TwigSlimeS];
+/// `_mediumSlimes`
+const MEDIUM_SLIMES: [MonsterId; 2] = [MonsterId::LeafSlimeM, MonsterId::TwigSlimeM];
+
 impl EncounterBehavior for SlimesWeak {
-    fn ported(&self) -> bool {
-        false
-    }
-    fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+    fn generate_monsters(&self, _g: &Game, rng: &mut Rng) -> Vec<Spawn> {
+        let mut list = Vec::new();
+        let mut list2: Vec<MonsterId> = SMALL_SLIMES.to_vec();
+        let monster = rng.next_item(&list2).expect("small slime");
+        let i = list2.iter().position(|m| *m == monster).expect("picked slime");
+        list2.remove(i);
+        // One element left: `NextItem` still draws.
+        let monster2 = rng.next_item(&list2).expect("small slime");
+        list.push(Spawn::new(monster));
+        list.push(Spawn::new(rng.next_item(&MEDIUM_SLIMES).expect("medium slime")));
+        list.push(Spawn::new(monster2));
+        list
     }
 }

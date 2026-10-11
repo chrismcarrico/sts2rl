@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PlatingPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/PlatingPower.cs`
 //
 // Hooks overridden in C#: BeforeSideTurnStart, BeforeSideTurnEndEarly, AfterSideTurnStart
@@ -70,10 +70,46 @@ use sts2_core::prelude::*;
 
 pub struct PlatingPower;
 
-impl Hooks<PowerRef> for PlatingPower {}
-
-impl PowerBehavior for PlatingPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for PlatingPower {
+    fn before_side_turn_start(&self, cx: &mut Cx, me: PowerRef, side: CombatSide, _participants: &[CreatureId]) -> R {
+        if side != CombatSide::Player {
+            return Ok(());
+        }
+        if cx.creature(me.owner).is_player {
+            return Ok(());
+        }
+        if cx.combat().round > 1 {
+            return Ok(());
+        }
+        let amount = cx.power(me).amount;
+        CreatureCmd::gain_block(cx, me.owner, Dec::from_i32(amount), ValueProp::UNPOWERED, None)?;
+        Ok(())
     }
-}
+
+    fn before_side_turn_end_early(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) {
+            let amount = cx.power(me).amount;
+            CreatureCmd::gain_block(cx, me.owner, Dec::from_i32(amount), ValueProp::UNPOWERED, None)?;
+        }
+        Ok(())
+    }
+
+    fn after_side_turn_start(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        let owner = cx.creature(me.owner);
+        let (is_player, owner_side) = (owner.is_player, owner.side);
+        if participants.contains(&me.owner) && (!is_player || cx.combat().turn_number != 1) && (owner_side != CombatSide::Enemy || cx.combat().round != 1) {
+            if owner_side == CombatSide::Enemy {
+                // `DynamicVars["Decrement"]` is set to `Players.Count` in AfterApplied: 1, the canonical value.
+                let decrement = cx.power_var(PowerId::PlatingPower, Var::Decrement);
+                PowerCmd::modify_amount(cx, me, -decrement, None, None)?;
+            } else {
+                PowerCmd::decrement(cx, me)?;
+            }
+        }
+        Ok(())
+    }
+}}
+
+// DROPPED: AfterApplied: sets `Decrement` to the player count (1 = canonical value) for enemy owners.
+// DROPPED: GetScaledAmountForMultiplayer / ShouldScaleInMultiplayer: one player, the amount is unchanged.
+impl PowerBehavior for PlatingPower {}

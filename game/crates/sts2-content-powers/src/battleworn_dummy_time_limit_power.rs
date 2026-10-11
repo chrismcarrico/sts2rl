@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BattlewornDummyTimeLimitPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/BattlewornDummyTimeLimitPower.cs`
 //
 // Hooks overridden in C#: AfterSideTurnEnd
@@ -33,10 +33,25 @@ use sts2_core::prelude::*;
 
 pub struct BattlewornDummyTimeLimitPower;
 
-impl Hooks<PowerRef> for BattlewornDummyTimeLimitPower {}
+/// `BattlewornDummyEventEncounter.RanOutOfTime`: slot of `Combat::encounter_state`
+/// (the encounter's file exports the same index as `RAN_OUT_OF_TIME`).
+const RAN_OUT_OF_TIME: usize = 1;
 
-impl PowerBehavior for BattlewornDummyTimeLimitPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for BattlewornDummyTimeLimitPower {
+    fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if !participants.contains(&me.owner) {
+            return Ok(());
+        }
+        if cx.power(me).amount > 1 {
+            PowerCmd::decrement(cx, me)?;
+            return Ok(());
+        }
+        if cx.combat().encounter == Some(EncounterId::BattlewornDummyEventEncounter) {
+            cx.combat_mut().encounter_state[RAN_OUT_OF_TIME] = 1;
+        }
+        CreatureCmd::escape(cx, me.owner)?;
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for BattlewornDummyTimeLimitPower {}

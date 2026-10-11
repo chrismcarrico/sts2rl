@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BygoneEffigy` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/BygoneEffigy.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, TakeDamageSfxType, AfterAddedToRoom, GenerateMoveStateMachine, GenerateAnimator
@@ -104,15 +104,49 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_overgrowth::attack;
+
 pub struct BygoneEffigy;
+
+const SLASH_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 15, 13);
 
 impl Hooks<CreatureId> for BygoneEffigy {}
 
 impl MonsterBehavior for BygoneEffigy {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let sleep = b.mv("SLEEP_MOVE", initial_sleep_move, vec![Intent::Sleep]);
+            let wake = b.mv("WAKE_MOVE", wake_move, vec![Intent::Buff]);
+            let sleep2 = b.mv("SLEEP_MOVE_2", sleep_move, vec![Intent::Sleep]);
+            let slashes = b.mv("SLASHES_MOVE", slash_move, vec![Intent::SingleAttack(SLASH_DAMAGE.into())]);
+            b.follow(sleep, wake);
+            b.follow(wake, slashes);
+            b.follow(sleep2, slashes);
+            b.follow(slashes, slashes);
+            b.initial(sleep);
+        })
     }
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        PowerCmd::apply(cx, PowerId::SlowPower, me, Dec::ONE, Some(me), None)?;
+        Ok(())
+    }
+}
+
+/// `InitialSleepMove`: only a thought bubble.
+fn initial_sleep_move(_cx: &mut Cx, _me: CreatureId, _targets: &[CreatureId]) -> R {
+    Ok(())
+}
+
+fn sleep_move(_cx: &mut Cx, _me: CreatureId, _targets: &[CreatureId]) -> R {
+    Ok(())
+}
+
+fn wake_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(10), Some(me), None)?;
+    Ok(())
+}
+
+fn slash_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(SLASH_DAMAGE))
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `OvergrowthCrawlers` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/OvergrowthCrawlers.cs`
 //
 // Other overrides: RoomType, Tags, AllPossibleMonsters, GenerateMonsters
@@ -33,10 +33,7 @@ use sts2_core::prelude::*;
 pub struct OvergrowthCrawlers;
 
 impl EncounterBehavior for OvergrowthCrawlers {
-    fn ported(&self) -> bool {
-        false
-    }
     fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+        vec![Spawn::new(MonsterId::ShrinkerBeetle), Spawn::new(MonsterId::FuzzyWurmCrawler)]
     }
 }

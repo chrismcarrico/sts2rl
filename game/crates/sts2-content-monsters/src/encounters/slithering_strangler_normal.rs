@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SlitheringStranglerNormal` (encounter). C# source: `src/MegaCrit.Sts2.Core.Models.Encounters/SlitheringStranglerNormal.cs`
 //
 // Other overrides: RoomType, AllPossibleMonsters, GenerateMonsters
@@ -97,11 +97,33 @@ use sts2_core::prelude::*;
 
 pub struct SlitheringStranglerNormal;
 
+/// `SecondaryEnemyType`
+#[derive(Clone, Copy)]
+enum SecondaryEnemyType {
+    SnappingJaxfruit,
+    MediumSlime,
+    SmallSlimes,
+}
+
+/// `_smallSlimes`
+const SMALL_SLIMES: [MonsterId; 2] = [MonsterId::LeafSlimeS, MonsterId::TwigSlimeS];
+/// `_mediumSlimes`
+const MEDIUM_SLIMES: [MonsterId; 2] = [MonsterId::LeafSlimeM, MonsterId::TwigSlimeM];
+
 impl EncounterBehavior for SlitheringStranglerNormal {
-    fn ported(&self) -> bool {
-        false
-    }
-    fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {
-        Vec::new()
+    fn generate_monsters(&self, _g: &Game, rng: &mut Rng) -> Vec<Spawn> {
+        // Enum.GetValues<SecondaryEnemyType>()
+        let values = [SecondaryEnemyType::SnappingJaxfruit, SecondaryEnemyType::MediumSlime, SecondaryEnemyType::SmallSlimes];
+        let mut list: Vec<MonsterId> = match rng.next_item(&values).expect("secondary enemy type") {
+            SecondaryEnemyType::SnappingJaxfruit => vec![MonsterId::SnappingJaxfruit],
+            SecondaryEnemyType::MediumSlime => vec![rng.next_item(&MEDIUM_SLIMES).expect("medium slime")],
+            SecondaryEnemyType::SmallSlimes => {
+                let a = rng.next_item(&SMALL_SLIMES).expect("small slime");
+                let b = rng.next_item(&SMALL_SLIMES).expect("small slime");
+                vec![a, b]
+            }
+        };
+        list.push(MonsterId::SlitheringStrangler);
+        list.into_iter().map(Spawn::new).collect()
     }
 }

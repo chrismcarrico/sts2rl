@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BattleFriendV3` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/BattleFriendV3.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, SetupSkins, GenerateMoveStateMachine, AfterAddedToRoom, GenerateAnimator
@@ -48,10 +48,20 @@ pub struct BattleFriendV3;
 impl Hooks<CreatureId> for BattleFriendV3 {}
 
 impl MonsterBehavior for BattleFriendV3 {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let nothing = b.mv("NOTHING_MOVE", nothing_move, vec![]);
+            b.follow(nothing, nothing);
+            b.initial(nothing);
+        })
     }
+
+    fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
+        PowerCmd::apply(cx, PowerId::BattlewornDummyTimeLimitPower, me, Dec::from_i32(3), None, None)?;
+        Ok(())
+    }
+}
+
+fn nothing_move(_cx: &mut Cx, _me: CreatureId, _targets: &[CreatureId]) -> R {
+    Ok(())
 }

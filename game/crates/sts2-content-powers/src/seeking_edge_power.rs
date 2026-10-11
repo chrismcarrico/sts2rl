@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SeekingEdgePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/SeekingEdgePower.cs`
 //
 // Other overrides: Type, StackType
@@ -16,10 +16,7 @@ use sts2_core::prelude::*;
 
 pub struct SeekingEdgePower;
 
+// No behaviour of its own: other classes only test for its presence / amount.
 impl Hooks<PowerRef> for SeekingEdgePower {}
 
-impl PowerBehavior for SeekingEdgePower {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+impl PowerBehavior for SeekingEdgePower {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Mawler` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/Mawler.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, GenerateMoveStateMachine, GenerateAnimator
@@ -71,15 +71,44 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_overgrowth::{attack, multi_attack};
+
 pub struct Mawler;
+
+const RIP_AND_TEAR_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 16, 14);
+const CLAW_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 5, 4);
+/// `_clawRepeat`
+const CLAW_REPEAT: i32 = 2;
 
 impl Hooks<CreatureId> for Mawler {}
 
 impl MonsterBehavior for Mawler {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let rip_and_tear = b.mv("RIP_AND_TEAR_MOVE", rip_and_tear_move, vec![Intent::SingleAttack(RIP_AND_TEAR_DAMAGE.into())]);
+            let roar = b.mv("ROAR_MOVE", roar_move, vec![Intent::Debuff]);
+            let claw = b.mv("CLAW_MOVE", claw_move, vec![Intent::MultiAttack(CLAW_DAMAGE.into(), CLAW_REPEAT.into())]);
+            let rand = b.random("RAND");
+            b.follow(rip_and_tear, rand);
+            b.follow(roar, rand);
+            b.follow(claw, rand);
+            b.branch(rand, rip_and_tear, MoveRepeatType::CannotRepeat, 1.0);
+            b.branch(rand, roar, MoveRepeatType::UseOnlyOnce, 1.0);
+            b.branch(rand, claw, MoveRepeatType::CannotRepeat, 1.0);
+            b.initial(claw);
+        })
     }
+}
+
+fn rip_and_tear_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(RIP_AND_TEAR_DAMAGE))
+}
+
+fn roar_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    PowerCmd::apply_all(cx, PowerId::VulnerablePower, targets, Dec::from_i32(3), Some(me), None)?;
+    Ok(())
+}
+
+fn claw_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    multi_attack(cx, me, cx.asc(CLAW_DAMAGE), CLAW_REPEAT)
 }

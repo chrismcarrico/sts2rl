@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SandpitPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/SandpitPower.cs`
 //
 // Hooks overridden in C#: AfterSideTurnStartLate, AfterPowerAmountChanged, AfterCreatureAddedToCombat, AfterOstyRevived, BeforeSideTurnEnd
@@ -177,10 +177,39 @@ use sts2_core::prelude::*;
 
 pub struct SandpitPower;
 
-impl Hooks<PowerRef> for SandpitPower {}
+// `Target` (set by the applying monster) is `PowerInst::target`.
+// TestMode: this class is listed in `port/testmode_decisions.md` (test branch): `AfterApplied`,
+// `AfterPowerAmountChanged`, `AfterCreatureAddedToCombat`, `AfterOstyRevived`, `BeforeSideTurnEnd` and
+// `UpdateCreaturePositions` only move creature nodes / update music and are no-ops.
+// DROPPED: `_initialAmount`, `_initialTargetPosition`: only read by `UpdateCreaturePositions`.
+// DROPPED(AfterPowerAmountChanged): test branch is a no-op (node positions, music parameter).
+// DROPPED(AfterCreatureAddedToCombat): test branch is a no-op (`UpdateCreaturePositions`).
+// DROPPED(AfterOstyRevived): test branch is a no-op (`UpdateCreaturePositions`).
+// DROPPED(BeforeSideTurnEnd): test branch is a no-op (`UpdateCreaturePositions`).
+
+hooks! { impl Hooks<PowerRef> for SandpitPower {
+    fn after_side_turn_start_late(&self, cx: &mut Cx, me: PowerRef, side: CombatSide, _participants: &[CreatureId]) -> R {
+        if side == CombatSide::Enemy {
+            PowerCmd::decrement(cx, me)?;
+        }
+        Ok(())
+    }
+}}
 
 impl PowerBehavior for SandpitPower {
-    fn ported(&self) -> bool {
-        false
+    fn after_removed(&self, cx: &mut Cx, me: PowerRef, old_owner: CreatureId) -> R {
+        let target = cx.power(me).target.expect("SandpitPower.Target");
+        if cx.is_dead(old_owner) || cx.is_dead(target) {
+            return Ok(());
+        }
+        // AllAffectedCreatures: `Target.Player.Creature`, then `Target.Pets`.
+        let mut all: Vec<CreatureId> = vec![cx.player_creature()];
+        all.extend(cx.combat().pets.iter().copied());
+        for c in all {
+            if cx.creature(c).is_player || cx.creature(c).monster_id() == Some(MonsterId::Osty) {
+                CreatureCmd::kill(cx, c, true)?;
+            }
+        }
+        Ok(())
     }
 }

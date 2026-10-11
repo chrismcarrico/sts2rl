@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `EnergyNextTurnPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/EnergyNextTurnPower.cs`
 //
 // Hooks overridden in C#: AfterEnergyReset
@@ -25,10 +25,16 @@ use sts2_core::prelude::*;
 
 pub struct EnergyNextTurnPower;
 
-impl Hooks<PowerRef> for EnergyNextTurnPower {}
-
-impl PowerBehavior for EnergyNextTurnPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for EnergyNextTurnPower {
+    fn after_energy_reset(&self, cx: &mut Cx, me: PowerRef) -> R {
+        // player == Owner.Player
+        if cx.creature(me.owner).is_player {
+            let amount = cx.power(me).amount;
+            PlayerCmd::gain_energy(cx, Dec::from_i32(amount))?;
+            PowerCmd::remove(cx, me)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for EnergyNextTurnPower {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FuzzyWurmCrawler` (monster). C# source: `src/MegaCrit.Sts2.Core.Models.Monsters/FuzzyWurmCrawler.cs`
 //
 // Other overrides: MinInitialHp, MaxInitialHp, GenerateMoveStateMachine, GenerateAnimator, ShouldShowMoveInBestiary
@@ -96,15 +96,35 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_overgrowth::attack;
+
 pub struct FuzzyWurmCrawler;
+
+const ACID_GOOP_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 6, 4);
+
+// DROPPED: `_isPuffed`: written by the moves, read only by the animator.
 
 impl Hooks<CreatureId> for FuzzyWurmCrawler {}
 
 impl MonsterBehavior for FuzzyWurmCrawler {
-    fn ported(&self) -> bool {
-        false
-    }
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        sts2_core::monster::unported_graph()
+        graph!(|b| {
+            let first_acid_goop = b.mv("FIRST_ACID_GOOP", acid_goop, vec![Intent::SingleAttack(ACID_GOOP_DAMAGE.into())]);
+            let acid_goop_state = b.mv("ACID_GOOP", acid_goop, vec![Intent::SingleAttack(ACID_GOOP_DAMAGE.into())]);
+            let inhale_state = b.mv("INHALE", inhale, vec![Intent::Buff]);
+            b.follow(first_acid_goop, inhale_state);
+            b.follow(inhale_state, acid_goop_state);
+            b.follow(acid_goop_state, first_acid_goop);
+            b.initial(first_acid_goop);
+        })
     }
+}
+
+fn acid_goop(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    attack(cx, me, cx.asc(ACID_GOOP_DAMAGE))
+}
+
+fn inhale(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(7), Some(me), None)?;
+    Ok(())
 }

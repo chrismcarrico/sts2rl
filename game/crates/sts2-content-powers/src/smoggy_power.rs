@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SmoggyPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/SmoggyPower.cs`
 //
 // Hooks overridden in C#: AfterCardPlayed, AfterCardEnteredCombat, AfterSideTurnEnd, ShouldPlay
@@ -61,12 +61,53 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_powers_shared::{all_cards, clear_afflictions, has_affliction};
+
 pub struct SmoggyPower;
 
-impl Hooks<PowerRef> for SmoggyPower {}
-
-impl PowerBehavior for SmoggyPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for SmoggyPower {
+    fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        if cx.player_creature() != me.owner || cx.card(play.card).ty() != CardType::Skill {
+            return Ok(());
+        }
+        for c in all_cards(cx.g) {
+            if cx.card(c).ty() == CardType::Skill && cx.card(c).afflict.is_none() {
+                CardCmd::afflict(cx, AfflictionId::Smog, c, Dec::ONE)?;
+            }
+        }
+        Ok(())
     }
-}
+
+    fn after_card_entered_combat(&self, cx: &mut Cx, me: PowerRef, card: CardUid) -> R {
+        // card.Owner == Owner.Player; e.CardPlay.Card.Owner.Creature == Owner
+        if cx.creature(me.owner).is_player
+            && cx.card(card).afflict.is_none()
+            && cx.card(card).ty() == CardType::Skill
+            && cx.card_plays_started().any(|(e, p)| e.happened_this_turn(cx.g) && cx.card(p.card).ty() == CardType::Skill)
+        {
+            CardCmd::afflict(cx, AfflictionId::Smog, card, Dec::ONE)?;
+        }
+        Ok(())
+    }
+
+    fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if !participants.contains(&me.owner) {
+            return Ok(());
+        }
+        // Owner.Player?.PlayerCombatState?.AllCards ?? empty
+        if cx.creature(me.owner).is_player {
+            clear_afflictions(cx.g, AfflictionId::Smog);
+        }
+        Ok(())
+    }
+
+    fn should_play(&self, g: &Game, me: PowerRef, card: CardUid, _auto_play_type: AutoPlayType) -> bool {
+        // card.Owner != Owner.Player
+        if !g.creature(me.owner).is_player {
+            return true;
+        }
+        !has_affliction(g, card, AfflictionId::Smog)
+    }
+}}
+
+impl PowerBehavior for SmoggyPower {}
