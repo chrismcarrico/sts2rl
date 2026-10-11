@@ -76,7 +76,7 @@
 - `Voltaic` counts every Lightning channeled this combat, including ones channeled by the Voltaic plays before it.
 - `EchoFormPower` counts first-in-series plays this turn, so an Echo Form played as the first card of a turn does
   not double anything that turn. `Ftl` counts *finished* plays, so its own replay counts itself.
-- `FeralPower` looks at `resources.EnergyValue` (what was paid), so an attack made free by a discount counts.
+- `FeralPower` tests `resources.EnergyValue > 0` of the play (not the card's printed cost); I did not test discounted or X-cost attacks.
 - `StormPower` / `SubroutinePower` record their amount at `BeforeCardPlayed`: a second Storm triggers the first
   with its old amount, and the power does not trigger on the card that created it.
 - `Chill` channels one Frost per *hittable* enemy. `Hyperbeam` loses 3 Focus even when upgraded.
