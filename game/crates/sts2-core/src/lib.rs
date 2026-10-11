@@ -49,6 +49,9 @@ pub mod prelude {
     pub use crate::exec::{ChoiceRequest, Prompt, SelectKind};
     pub use crate::registry::*;
     pub use crate::shared;
+    pub use crate::run::{self, event, event::EventOption, odds, relic_bag, rest, rest::RestOption, rewards, shop, shop::ShopEntryInfo};
+    pub use crate::run::types::{CardCreationFlags, CardCreationOptions, CardCreationSource, CardFilter, CardRarityOddsType, CardReward, CardRewardAlt, Reward, RngSel};
+    pub use crate::exec::ChoiceItem;
     pub use crate::state::*;
     pub use crate::types::*;
     pub use crate::vars;

@@ -56,6 +56,15 @@ for k in D["afflictions"]:
 for k in D["orbs"]:
     own[("orb", k)] = "defect"
 
+# events: ancients and the bespoke ones together, the rest split alphabetically
+EV = json.load(open(os.path.join(ROOT, "port", "events.json")))
+BESPOKE = {"TheArchitect", "CrystalSphere", "FakeMerchant", "Trial", "TinkerTime", "EndlessConveyor"}
+for k, v in EV.items():
+    if v["base"] != "EventModel" or k in BESPOKE:
+        own[("event", k)] = "events-ancient"
+    else:
+        own[("event", k)] = "events-a" if k[0].upper() < "M" else "events-b"
+
 # encounters by act; monsters by the first act that uses them
 enc_pkg = {}
 for k, v in D["encounters"].items():

@@ -662,3 +662,17 @@ pub fn event_seed(g: &Game, id: EventId) -> u32 {
 pub fn treasure_extra_gold(_cx: &mut Cx) -> R {
     Ok(())
 }
+
+/// Enters `id` as an event room without travelling (tests and tools).
+pub fn debug_enter_event(cx: &mut Cx, id: EventId) -> R {
+    exit_current_rooms(cx.g);
+    cx.run_mut().room_type = RoomType::Event;
+    cx.run_mut().phase = Phase::Room;
+    let info = room_info_for(RoomType::Event);
+    hook::before_room_entered(cx, &info)?;
+    event::visit(cx, id)?;
+    if cx.run().phase == Phase::Room {
+        proceed_from_room(cx)?;
+    }
+    Ok(())
+}

@@ -70,6 +70,9 @@ for k in D["afflictions"]:
     add("sts2-content-misc", "afflictions", "affliction", k)
 for k in D["orbs"]:
     add("sts2-content-misc", "orbs", "orb", k)
+D["events"] = json.load(open(os.path.join(ROOT, "port", "events.json")))
+for k in D["events"]:
+    add("sts2-content-events", "", "event", k)
 
 KIND = {
     # kind: (defs category, id enum, me type, behaviour trait, registry method, extra impl body)
@@ -83,6 +86,8 @@ KIND = {
             "    fn passive_val(&self, _g: &Game, _orb: &OrbInst) -> Dec {\n        Dec::ZERO\n    }\n    fn evoke_val(&self, _g: &Game, _orb: &OrbInst) -> Dec {\n        Dec::ZERO\n    }\n"),
     "monster": ("monsters", "MonsterId", "CreatureId", "MonsterBehavior", "monster",
                 "    fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {\n        sts2_core::monster::unported_graph()\n    }\n"),
+    "event": ("events", "EventId", None, "EventBehavior", "event",
+              "    fn run(&self, cx: &mut Cx) -> R {\n        event::finish(cx, \"UNPORTED\")\n    }\n"),
     "encounter": ("encounters", "EncounterId", None, "EncounterBehavior", "encounter",
                   "    fn generate_monsters(&self, _g: &Game, _rng: &mut Rng) -> Vec<Spawn> {\n        Vec::new()\n    }\n"),
 }

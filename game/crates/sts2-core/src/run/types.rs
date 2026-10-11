@@ -208,7 +208,8 @@ pub struct EventState {
     /// The event's own Rng (`seed + hash(id)`), recreated on each visit.
     pub rng: crate::dotnet::Rng,
     /// Dynamic vars rolled in `CalculateVars`, by var key.
-    pub vars: Vec<(Var, crate::dotnet::Dec)>,
+    /// `DynamicVars` by name (events define keys no other model has).
+    pub vars: Vec<(String, crate::dotnet::Dec)>,
     /// Instance fields, named by the porting class.
     pub state: [i32; 8],
     pub cards: Vec<CardUid>,

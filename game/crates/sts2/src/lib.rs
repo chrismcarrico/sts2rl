@@ -32,6 +32,7 @@ pub fn init() {
         sts2_content_relics::register(&mut r);
         sts2_content_monsters::register(&mut r);
         sts2_content_misc::register(&mut r);
+        sts2_content_events::register(&mut r);
         sts2_core::registry::install(r);
     });
 }

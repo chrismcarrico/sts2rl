@@ -15,3 +15,4 @@ sts2-content-cards-shared = { path = "../sts2-content-cards-shared" }
 sts2-content-relics = { path = "../sts2-content-relics" }
 sts2-content-monsters = { path = "../sts2-content-monsters" }
 sts2-content-misc = { path = "../sts2-content-misc" }
+sts2-content-events = { path = "../sts2-content-events" }

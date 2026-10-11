@@ -310,6 +310,84 @@
    "SymbioticVirus"
   ]
  },
+ "events-a": {
+  "event": [
+   "AbyssalBaths",
+   "Amalgamator",
+   "AromaOfChaos",
+   "BattlewornDummy",
+   "BrainLeech",
+   "Bugslayer",
+   "ByrdonisNest",
+   "ColorfulPhilosophers",
+   "ColossalFlower",
+   "DenseVegetation",
+   "DollRoom",
+   "DoorsOfLightAndDark",
+   "DrowningBeacon",
+   "FieldOfManSizedHoles",
+   "GraveOfTheForgotten",
+   "HungryForMushrooms",
+   "InfestedAutomaton",
+   "JungleMazeAdventure",
+   "LostWisp",
+   "LuminousChoir"
+  ]
+ },
+ "events-ancient": {
+  "event": [
+   "CrystalSphere",
+   "Darv",
+   "EndlessConveyor",
+   "FakeMerchant",
+   "Neow",
+   "Nonupeipe",
+   "Orobas",
+   "Pael",
+   "Tanx",
+   "Tezcatara",
+   "TheArchitect",
+   "TinkerTime",
+   "Trial",
+   "Vakuu"
+  ]
+ },
+ "events-b": {
+  "event": [
+   "MorphicGrove",
+   "PotionCourier",
+   "PunchOff",
+   "RanwidTheElder",
+   "Reflections",
+   "RelicTrader",
+   "RoomFullOfCheese",
+   "RoundTeaParty",
+   "SapphireSeed",
+   "SelfHelpBook",
+   "SlipperyBridge",
+   "SpiralingWhirlpool",
+   "SpiritGrafter",
+   "StoneOfAllTime",
+   "SunkenStatue",
+   "SunkenTreasury",
+   "Symbiote",
+   "TabletOfTruth",
+   "TeaMaster",
+   "TheFutureOfPotions",
+   "TheLanternKey",
+   "TheLegendsWereTrue",
+   "ThisOrThat",
+   "TrashHeap",
+   "UnrestSite",
+   "WarHistorianRepy",
+   "WaterloggedScriptorium",
+   "WelcomeToWongos",
+   "Wellspring",
+   "WhisperingHollow",
+   "WoodCarvings",
+   "ZenWeaver"
+  ]
+ },
  "ironclad": {
   "card": [
    "Aggression",

@@ -51,18 +51,51 @@ pub fn state_mut(g: &mut Game) -> &mut EventState {
 }
 
 /// `DynamicVars[key].BaseValue` of the current event.
-pub fn var(g: &Game, key: Var) -> Dec {
-    state(g).vars.iter().find(|(k, _)| *k == key).map(|(_, v)| *v).unwrap_or_else(|| panic!("event has no var {key:?}"))
+pub fn var(g: &Game, key: &str) -> Dec {
+    state(g).vars.iter().find(|(k, _)| k == key).map(|(_, v)| *v).unwrap_or_else(|| panic!("event has no var {key:?}"))
 }
-pub fn var_int(g: &Game, key: Var) -> i32 {
+/// `DynamicVars[key].IntValue`
+pub fn var_int(g: &Game, key: &str) -> i32 {
     var(g, key).trunc_i32()
 }
-pub fn set_var(g: &mut Game, key: Var, v: Dec) {
+/// `DynamicVars[key].BaseValue = v` (also how `CanonicalVars` are declared, from `calculate_vars`).
+pub fn set_var(g: &mut Game, key: &str, v: Dec) {
     let s = state_mut(g);
-    match s.vars.iter_mut().find(|(k, _)| *k == key) {
+    match s.vars.iter_mut().find(|(k, _)| k == key) {
         Some(e) => e.1 = v,
-        None => s.vars.push((key, v)),
+        None => s.vars.push((key.to_string(), v)),
     }
+}
+
+/// `Rng` of the current event (`EventModel.Rng`): `event::with_rng(cx, |r| r.next_int_range(61, 100))`.
+pub fn with_rng<T>(cx: &mut Cx, f: impl FnOnce(&mut Rng) -> T) -> T {
+    super::with_rng(cx.g, RngSel::Event, |_, r| f(r))
+}
+
+/// `OptionKey(pageName, optionName)`: `"<EVENT>.pages.<PAGE>.options.<OPTION>"`.
+pub fn option_key(id: EventId, page: &str, option: &str) -> String {
+    format!("{}.pages.{}.options.{}", id.slug(), page, option)
+}
+
+/// `RelicOption<T>(pageName)`: an option that shows `relic`; its key is the relic's id entry.
+pub fn relic_option(id: EventId, relic: RelicId, page: &str) -> EventOption {
+    EventOption::new(option_key(id, page, relic.slug())).with_relic(relic)
+}
+
+/// An ancient's page of relic options (`AncientEventModel.RelicOption` handlers): the player picks
+/// one, obtains its relic, and the event is `Done()`. Returns the relic that was chosen.
+pub fn choose_ancient_relic(cx: &mut Cx, options: &[EventOption]) -> R<RelicId> {
+    let id = state(cx.g).id;
+    if options.is_empty() {
+        // `SetInitialEventState`: no options means the ancient starts pre-finished.
+        finish(cx, &format!("{}.pages.DONE.description", id.slug()))?;
+        return Ok(RelicId::Circlet);
+    }
+    let pick = choose_option(cx, &format!("{}.pages.INITIAL.description", id.slug()), options)?;
+    let relic = options[pick].relic.expect("ancient option without a relic");
+    crate::cmd::relic::obtain(cx, relic)?;
+    finish(cx, &format!("{}.pages.DONE.description", id.slug()))?;
+    Ok(relic)
 }
 
 /// The room-entered hook and `AfterEventStarted` run once the first page exists, before the first click.

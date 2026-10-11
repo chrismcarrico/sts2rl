@@ -344,6 +344,7 @@ dependencies = [
  "sts2-content-cards-regent",
  "sts2-content-cards-shared",
  "sts2-content-cards-silent",
+ "sts2-content-events",
  "sts2-content-misc",
  "sts2-content-monsters",
  "sts2-content-powers",
@@ -388,6 +389,13 @@ dependencies = [
 
 [[package]]
 name = "sts2-content-cards-silent"
+version = "0.1.0"
+dependencies = [
+ "sts2-core",
+]
+
+[[package]]
+name = "sts2-content-events"
 version = "0.1.0"
 dependencies = [
  "sts2-core",

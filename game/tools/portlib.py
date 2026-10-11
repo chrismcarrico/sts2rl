@@ -44,6 +44,8 @@ def path_of(kind, cls):
         return f"crates/sts2-content-relics/src/{m}.rs"
     if kind == "monster":
         return f"crates/sts2-content-monsters/src/monsters/{m}.rs"
+    if kind == "event":
+        return f"crates/sts2-content-events/src/{m}.rs"
     if kind == "encounter":
         return f"crates/sts2-content-monsters/src/encounters/{m}.rs"
     sub = {"potion": "potions", "enchantment": "enchantments", "affliction": "afflictions", "orb": "orbs"}[kind]

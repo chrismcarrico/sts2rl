@@ -61,6 +61,8 @@ pub enum Root {
     EndTurn,
     StartRun,
     Travel(crate::map::MapCoord),
+    /// Enter an event room directly (tests and tools).
+    DebugEvent(EventId),
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
@@ -252,6 +254,12 @@ impl Sim {
         sim
     }
 
+    /// Enters `id` as an event room from the map, bypassing the map (tests and tools).
+    pub fn debug_enter_event(&mut self, id: EventId) {
+        assert!(self.pending.is_none(), "a choice is pending");
+        self.run_root(Root::DebugEvent(id));
+    }
+
     // ---- observation
 
     pub fn context(&self) -> Context {
@@ -424,6 +432,7 @@ impl Sim {
             Root::EndTurn => combat::end_player_turn(cx),
             Root::StartRun => run::start_run(cx),
             Root::Travel(c) => run::enter_map_coord(cx, *c),
+            Root::DebugEvent(id) => run::debug_enter_event(cx, *id),
         }
     }
 
