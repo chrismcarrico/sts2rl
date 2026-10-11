@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: blocked
 //! `Ashwater` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/Ashwater.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -31,5 +31,17 @@ impl Hooks<PotionRef> for Ashwater {}
 impl PotionBehavior for Ashwater {
     fn ported(&self) -> bool {
         false
+    }
+
+    fn on_use(&self, cx: &mut Cx, _id: PotionId, _target: Option<CreatureId>) -> R {
+        // BLOCKED(core): potion-on-use-ref. `CardSelectCmd.FromHand(..., source: this)` needs the potion's
+        // `ModelRef::Potion(PotionRef)`, but `PotionBehavior::on_use` only receives the `PotionId` (the potion
+        // has already left its slot). `PotionRef(u16::MAX)` is a placeholder so the rest can run.
+        let source = ModelRef::Potion(PotionRef(u16::MAX));
+        let sel = CardSelectCmd::from_hand(cx, Prefs::range(Prompt::Source, 0, 999_999_999), None, source)?;
+        for item in sel {
+            CardCmd::exhaust(cx, item, false)?;
+        }
+        Ok(())
     }
 }

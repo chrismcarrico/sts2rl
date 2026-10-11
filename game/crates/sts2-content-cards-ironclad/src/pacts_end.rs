@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PactsEnd` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/PactsEnd.cs`
 //
 // Other overrides: ShouldGlowGoldInternal, OnPlay, OnUpgrade
@@ -42,7 +42,11 @@ pub struct PactsEnd;
 impl Hooks<CardUid> for PactsEnd {}
 
 impl CardBehavior for PactsEnd {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        // `CanDealDamage`
+        if cx.combat().exhaust.len() as i32 >= cx.card(me).var_int(Var::Cards) {
+            DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting_all_opponents(cx.g).execute(cx)?;
+        }
+        Ok(())
     }
 }

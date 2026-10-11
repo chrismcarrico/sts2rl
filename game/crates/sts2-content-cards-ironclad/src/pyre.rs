@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Pyre` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Pyre.cs`
 //
 // Other overrides: OnPlay, OnEnqueuePlayVfx, OnUpgrade
@@ -36,7 +36,8 @@ pub struct Pyre;
 impl Hooks<CardUid> for Pyre {}
 
 impl CardBehavior for Pyre {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        PowerCmd::apply(cx, PowerId::PyrePower, cx.player_creature(), cx.card(me).var(Var::Energy), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DemonicShield` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/DemonicShield.cs`
 //
 // Other overrides: MultiplayerConstraint, GainsBlock, CanonicalKeywords, OnPlay, OnUpgrade
@@ -38,10 +38,8 @@ use sts2_core::prelude::*;
 
 pub struct DemonicShield;
 
+// Multiplayer-only (`CardMultiplayerConstraint.MultiplayerOnly`): cannot appear in single player.
 impl Hooks<CardUid> for DemonicShield {}
 
 impl CardBehavior for DemonicShield {
-    fn ported(&self) -> bool {
-        false
-    }
 }

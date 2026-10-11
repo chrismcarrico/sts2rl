@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FeelNoPain` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/FeelNoPain.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -35,7 +35,8 @@ pub struct FeelNoPain;
 impl Hooks<CardUid> for FeelNoPain {}
 
 impl CardBehavior for FeelNoPain {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        PowerCmd::apply(cx, PowerId::FeelNoPainPower, cx.player_creature(), cx.card(me).var(Var::Power), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

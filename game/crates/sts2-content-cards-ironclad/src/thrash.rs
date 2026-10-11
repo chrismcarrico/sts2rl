@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: blocked
 //! `Thrash` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Thrash.cs`
 //
 // Other overrides: OnPlay, AfterDowngraded, OnUpgrade
@@ -78,6 +78,30 @@ pub struct Thrash;
 impl Hooks<CardUid> for Thrash {}
 
 impl CardBehavior for Thrash {
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(2).from_card(me).targeting(cx.g, target).execute(cx)?;
+        let attacks: Vec<CardUid> = cx.combat().hand.iter().copied().filter(|c| cx.card(*c).ty() == CardType::Attack).collect();
+        let card_model = cx.rng(Stream::CombatCardSelection).next_item(&attacks);
+        if let Some(c) = card_model {
+            let mut damage = Dec::ZERO;
+            if cx.card(c).var_index(Var::CalculatedDamage).is_some() {
+                damage = vars::calculate(cx.g, c, Var::CalculatedDamage, None);
+            } else if cx.card(c).var_index(Var::Damage).is_some() {
+                damage = cx.card(c).var(Var::Damage);
+            } else if cx.card(c).var_index(Var::OstyDamage).is_some() {
+                damage = cx.card(c).var(Var::OstyDamage);
+            }
+            damage = hook::modify_damage(cx.g, None, Some(cx.player_creature()), damage, ValueProp::MOVE, Some(c), hook::DamageHooks::ALL, hook::CardPreviewMode::None).0;
+            cx.card_mut(me).add_var(Var::Damage, damage);
+            // BLOCKED(core): card-decimal-state. `ExtraDamage += damage`: `damage` can be fractional (e.g. Weak
+            // gives x0.75), which a card's `i32` state slots cannot hold. Nothing is recorded, so
+            // `AfterDowngraded` (which re-adds `ExtraDamage` to `Damage`) is not ported either.
+            CardCmd::exhaust(cx, c, false)?;
+        }
+        Ok(())
+    }
+
     fn ported(&self) -> bool {
         false
     }

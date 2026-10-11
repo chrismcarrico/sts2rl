@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Stomp` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Stomp.cs`
 //
 // Hooks overridden in C#: AfterCardEnteredCombat, BeforeCardPlayed
@@ -67,10 +67,38 @@ use sts2_core::prelude::*;
 
 pub struct Stomp;
 
-impl Hooks<CardUid> for Stomp {}
+/// `ReduceCostBy(amount)`
+fn reduce_cost_by(g: &mut Game, me: CardUid, amount: i32) {
+    g.card_mut(me).cost.add_this_turn(-amount);
+}
+
+hooks! { impl Hooks<CardUid> for Stomp {
+    fn after_card_entered_combat(&self, cx: &mut Cx, me: CardUid, card: CardUid) -> R {
+        if card != me {
+            return Ok(());
+        }
+        if cx.card(me).is_clone() {
+            return Ok(());
+        }
+        let g: &Game = cx.g;
+        let amount = g.card_plays_finished().filter(|(e, play)| g.card(play.card).ty() == CardType::Attack && e.happened_this_turn(g)).count() as i32;
+        reduce_cost_by(cx.g, me, amount);
+        Ok(())
+    }
+
+    fn before_card_played(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        if cx.card(play.card).ty() != CardType::Attack {
+            return Ok(());
+        }
+        reduce_cost_by(cx.g, me, 1);
+        Ok(())
+    }
+}}
 
 impl CardBehavior for Stomp {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        // `CombatState.HittableEnemies` is only read to spawn VFX.
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting_all_opponents(cx.g).execute(cx)?;
+        Ok(())
     }
 }

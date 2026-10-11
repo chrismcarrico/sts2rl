@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SecondWind` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/SecondWind.cs`
 //
 // Other overrides: GainsBlock, OnPlay, OnUpgrade
@@ -41,7 +41,13 @@ pub struct SecondWind;
 impl Hooks<CardUid> for SecondWind {}
 
 impl CardBehavior for SecondWind {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        // `GetCards().ToList()`
+        let list: Vec<CardUid> = cx.combat().hand.iter().copied().filter(|c| cx.card(*c).ty() != CardType::Attack).collect();
+        for item in list {
+            CardCmd::exhaust(cx, item, false)?;
+            CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        }
+        Ok(())
     }
 }

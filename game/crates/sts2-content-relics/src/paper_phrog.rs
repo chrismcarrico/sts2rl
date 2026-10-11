@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PaperPhrog` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/PaperPhrog.cs`
 //
 // Other overrides: Rarity
@@ -27,10 +27,8 @@ use sts2_core::prelude::*;
 
 pub struct PaperPhrog;
 
+// No hooks. `ModifyVulnerableMultiplier` is called by `VulnerablePower` and lives in
+// `sts2_core::shared::multipliers::paper_phrog_vulnerable`.
 impl Hooks<RelicRef> for PaperPhrog {}
 
-impl RelicBehavior for PaperPhrog {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+impl RelicBehavior for PaperPhrog {}

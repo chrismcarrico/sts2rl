@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FiendFire` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/FiendFire.cs`
 //
 // Other overrides: CanonicalKeywords, ExtraRunAssetPaths, OnPlay, OnUpgrade
@@ -54,7 +54,14 @@ pub struct FiendFire;
 impl Hooks<CardUid> for FiendFire {}
 
 impl CardBehavior for FiendFire {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        let list = cx.combat().hand.clone();
+        let card_count = list.len() as i32;
+        for item in list {
+            CardCmd::exhaust(cx, item, false)?;
+        }
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(card_count).from_card(me).targeting(cx.g, target).execute(cx)?;
+        Ok(())
     }
 }

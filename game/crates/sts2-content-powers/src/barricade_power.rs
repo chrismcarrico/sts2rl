@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BarricadePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/BarricadePower.cs`
 //
 // Hooks overridden in C#: ShouldClearBlock
@@ -36,10 +36,14 @@ use sts2_core::prelude::*;
 
 pub struct BarricadePower;
 
-impl Hooks<PowerRef> for BarricadePower {}
-
-impl PowerBehavior for BarricadePower {
-    fn ported(&self) -> bool {
+hooks! { impl Hooks<PowerRef> for BarricadePower {
+    fn should_clear_block(&self, _g: &Game, me: PowerRef, creature: CreatureId) -> bool {
+        if me.owner != creature {
+            return true;
+        }
         false
     }
-}
+}}
+
+// `AfterApplied` only fills the "ApplierName" string var (hover text): presentation, dropped.
+impl PowerBehavior for BarricadePower {}

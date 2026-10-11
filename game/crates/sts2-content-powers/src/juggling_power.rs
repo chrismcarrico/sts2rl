@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `JugglingPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/JugglingPower.cs`
 //
 // Hooks overridden in C#: AfterCardPlayed, AfterSideTurnEnd
@@ -55,10 +55,44 @@ use sts2_core::prelude::*;
 
 pub struct JugglingPower;
 
-impl Hooks<PowerRef> for JugglingPower {}
+/// `Data.attacksPlayedThisTurn`
+const ATTACKS_PLAYED_THIS_TURN: usize = 0;
+
+hooks! { impl Hooks<PowerRef> for JugglingPower {
+    fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        // cardPlay.Card.Owner != Owner.Player
+        if !cx.creature(me.owner).is_player || cx.card(play.card).ty() != CardType::Attack {
+            return Ok(());
+        }
+        cx.power_mut(me).data[ATTACKS_PLAYED_THIS_TURN] += 1;
+        if cx.power(me).data[ATTACKS_PLAYED_THIS_TURN] == 3 {
+            let mut i = 0;
+            while i < cx.power(me).amount {
+                let card = card::create_clone(cx.g, play.card);
+                CardPileCmd::add_generated_card_to_combat(cx, card, PileType::Hand, true, CardPilePosition::Bottom)?;
+                i += 1;
+            }
+        }
+        Ok(())
+    }
+
+    fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if !participants.contains(&me.owner) {
+            return Ok(());
+        }
+        cx.power_mut(me).data[ATTACKS_PLAYED_THIS_TURN] = 0;
+        Ok(())
+    }
+}}
 
 impl PowerBehavior for JugglingPower {
-    fn ported(&self) -> bool {
-        false
+    fn after_applied(&self, cx: &mut Cx, me: PowerRef, _applier: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
+        let g: &Game = cx.g;
+        let count = g
+            .card_plays_started()
+            .filter(|(e, play)| g.card(play.card).ty() == CardType::Attack && g.player_creature() == me.owner && e.happened_this_turn(g))
+            .count() as i32;
+        cx.power_mut(me).data[ATTACKS_PLAYED_THIS_TURN] = count;
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `EvilEye` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/EvilEye.cs`
 //
 // Other overrides: GainsBlock, ShouldGlowGoldInternal, OnPlay, OnUpgrade
@@ -36,10 +36,19 @@ use sts2_core::prelude::*;
 
 pub struct EvilEye;
 
+/// `WasCardExhaustedThisTurn`
+fn was_card_exhausted_this_turn(g: &Game) -> bool {
+    g.history().iter().any(|e| matches!(e.kind, HistoryKind::CardExhausted { .. }) && e.happened_this_turn(g))
+}
+
 impl Hooks<CardUid> for EvilEye {}
 
 impl CardBehavior for EvilEye {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let block_gains = if !was_card_exhausted_this_turn(cx.g) { 1 } else { 2 };
+        for _ in 0..block_gains {
+            CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        }
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BloodPotion` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/BloodPotion.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -27,7 +27,11 @@ pub struct BloodPotion;
 impl Hooks<PotionRef> for BloodPotion {}
 
 impl PotionBehavior for BloodPotion {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _id: PotionId, target: Option<CreatureId>) -> R {
+        // PotionModel.AssertValidForTargetedPotion(target)
+        let target = target.expect("target");
+        let amount = Dec::from_i32(cx.creature(target).max_hp) * cx.potion_var(PotionId::BloodPotion, Var::HealPercent) / dec!(100);
+        CreatureCmd::heal(cx, target, amount)?;
+        Ok(())
     }
 }

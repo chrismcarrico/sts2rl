@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Stampede` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Stampede.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -30,7 +30,8 @@ pub struct Stampede;
 impl Hooks<CardUid> for Stampede {}
 
 impl CardBehavior for Stampede {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        PowerCmd::apply(cx, PowerId::StampedePower, cx.player_creature(), cx.card(me).var(Var::Power), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

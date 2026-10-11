@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `AggressionPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/AggressionPower.cs`
 //
 // Hooks overridden in C#: BeforeSideTurnStart
@@ -34,10 +34,23 @@ use sts2_core::prelude::*;
 
 pub struct AggressionPower;
 
-impl Hooks<PowerRef> for AggressionPower {}
-
-impl PowerBehavior for AggressionPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for AggressionPower {
+    fn before_side_turn_start(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if !participants.contains(&me.owner) {
+            return Ok(());
+        }
+        // `source.ToList().UnstableShuffle(rng).Take(Amount)`: the snapshot and the shuffle are eager.
+        let mut source: Vec<CardUid> = cx.combat().discard.iter().copied().filter(|c| cx.card(*c).ty() == CardType::Attack).collect();
+        cx.rng(Stream::CombatCardSelection).shuffle(&mut source);
+        let amount = cx.power(me).amount.max(0) as usize;
+        for card in source.into_iter().take(amount) {
+            CardPileCmd::add_to(cx, card, PileType::Hand)?;
+            if cx.card(card).is_upgradable() {
+                CardCmd::upgrade(cx.g, card);
+            }
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for AggressionPower {}

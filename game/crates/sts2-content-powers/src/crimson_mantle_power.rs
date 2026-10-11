@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CrimsonMantlePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/CrimsonMantlePower.cs`
 //
 // Hooks overridden in C#: AfterPlayerTurnStart
@@ -34,10 +34,22 @@ use sts2_core::prelude::*;
 
 pub struct CrimsonMantlePower;
 
-impl Hooks<PowerRef> for CrimsonMantlePower {}
+/// `DynamicVars["SelfDamage"].BaseValue` (canonical 0; `IncrementSelfDamage()` adds 1 per application).
+/// The engine has no per-instance power vars, so the instance value lives in a data slot.
+pub const SELF_DAMAGE: usize = 0;
 
-impl PowerBehavior for CrimsonMantlePower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for CrimsonMantlePower {
+    fn after_player_turn_start(&self, cx: &mut Cx, me: PowerRef) -> R {
+        // player == Owner.Player
+        if cx.creature(me.owner).is_player {
+            let def = PowerId::CrimsonMantlePower.def().vars.iter().find(|v| v.key == Var::SelfDamage).expect("SelfDamage");
+            let self_damage = def.base + Dec::from_i32(cx.power(me).data[SELF_DAMAGE]);
+            CreatureCmd::damage_one(cx, me.owner, self_damage, def.props, Some(me.owner), None)?;
+            let amount = Dec::from_i32(cx.power(me).amount);
+            CreatureCmd::gain_block(cx, me.owner, amount, ValueProp::UNPOWERED, None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for CrimsonMantlePower {}

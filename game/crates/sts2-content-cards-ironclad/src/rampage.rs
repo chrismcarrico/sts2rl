@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Rampage` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Rampage.cs`
 //
 // Other overrides: OnPlay, AfterDowngraded, OnUpgrade
@@ -54,10 +54,24 @@ use sts2_core::prelude::*;
 
 pub struct Rampage;
 
+/// `_extraDamageFromPlays`
+const EXTRA_DAMAGE_FROM_PLAYS: usize = 0;
+
 impl Hooks<CardUid> for Rampage {}
 
 impl CardBehavior for Rampage {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        let increase = cx.card(me).var(Var::Increase);
+        cx.card_mut(me).add_var(Var::Damage, increase);
+        // `Increase` is always a whole number (5, upgraded 9), so the decimal field fits the i32 slot exactly.
+        cx.card_mut(me).state[EXTRA_DAMAGE_FROM_PLAYS] += increase.trunc_i32();
+        Ok(())
+    }
+
+    fn after_downgraded(&self, g: &mut Game, me: CardUid) {
+        let extra = Dec::from_i32(g.card(me).state[EXTRA_DAMAGE_FROM_PLAYS]);
+        g.card_mut(me).add_var(Var::Damage, extra);
     }
 }

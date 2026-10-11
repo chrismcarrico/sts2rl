@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Tremble` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Tremble.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -33,7 +33,9 @@ pub struct Tremble;
 impl Hooks<CardUid> for Tremble {}
 
 impl CardBehavior for Tremble {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        PowerCmd::apply(cx, PowerId::VulnerablePower, target, cx.card(me).var(Var::VulnerablePower), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

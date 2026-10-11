@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Cascade` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Cascade.cs`
 //
 // Other overrides: HasEnergyCostX, OnPlay
@@ -30,7 +30,12 @@ pub struct Cascade;
 impl Hooks<CardUid> for Cascade {}
 
 impl CardBehavior for Cascade {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let mut num = card::resolve_energy_x_value(cx.g, me);
+        if cx.card(me).is_upgraded() {
+            num += 1;
+        }
+        CardPileCmd::auto_play_from_draw_pile(cx, num, CardPilePosition::Top, false)?;
+        Ok(())
     }
 }

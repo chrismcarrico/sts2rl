@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `RagePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/RagePower.cs`
 //
 // Hooks overridden in C#: AfterCardPlayed, AfterSideTurnEnd
@@ -31,10 +31,22 @@ use sts2_core::prelude::*;
 
 pub struct RagePower;
 
-impl Hooks<PowerRef> for RagePower {}
-
-impl PowerBehavior for RagePower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for RagePower {
+    fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        // cardPlay.Card.Owner == Owner.Player
+        if cx.creature(me.owner).is_player && cx.card(play.card).ty() == CardType::Attack {
+            let amount = Dec::from_i32(cx.power(me).amount);
+            CreatureCmd::gain_block(cx, me.owner, amount, ValueProp::UNPOWERED, None)?;
+        }
+        Ok(())
     }
-}
+
+    fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) {
+            PowerCmd::remove(cx, me)?;
+        }
+        Ok(())
+    }
+}}
+
+impl PowerBehavior for RagePower {}

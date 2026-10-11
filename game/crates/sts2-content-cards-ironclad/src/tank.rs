@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Tank` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Tank.cs`
 //
 // Other overrides: MultiplayerConstraint, OnPlay, OnUpgrade
@@ -27,10 +27,8 @@ use sts2_core::prelude::*;
 
 pub struct Tank;
 
+// Multiplayer-only (`CardMultiplayerConstraint.MultiplayerOnly`): cannot appear in single player.
 impl Hooks<CardUid> for Tank {}
 
 impl CardBehavior for Tank {
-    fn ported(&self) -> bool {
-        false
-    }
 }

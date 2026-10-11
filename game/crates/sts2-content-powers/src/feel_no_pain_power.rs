@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FeelNoPainPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/FeelNoPainPower.cs`
 //
 // Hooks overridden in C#: AfterCardExhausted
@@ -24,10 +24,15 @@ use sts2_core::prelude::*;
 
 pub struct FeelNoPainPower;
 
-impl Hooks<PowerRef> for FeelNoPainPower {}
-
-impl PowerBehavior for FeelNoPainPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for FeelNoPainPower {
+    fn after_card_exhausted(&self, cx: &mut Cx, me: PowerRef, _card: CardUid, _caused_by_ethereal: bool) -> R {
+        // card.Owner.Creature == Owner
+        if cx.player_creature() == me.owner {
+            let amount = Dec::from_i32(cx.power(me).amount);
+            CreatureCmd::gain_block(cx, me.owner, amount, ValueProp::UNPOWERED, None)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for FeelNoPainPower {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PrimalForce` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/PrimalForce.cs`
 //
 // Other overrides: OnPlay
@@ -35,7 +35,15 @@ pub struct PrimalForce;
 impl Hooks<CardUid> for PrimalForce {}
 
 impl CardBehavior for PrimalForce {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let list: Vec<CardUid> = cx.combat().hand.iter().copied().filter(|c| card::is_transformable(cx.g, *c) && cx.card(*c).ty() == CardType::Attack).collect();
+        for item in list {
+            let card_model = combat::create_card(cx.g, CardId::GiantRock);
+            if cx.card(me).is_upgraded() {
+                CardCmd::upgrade(cx.g, card_model);
+            }
+            CardCmd::transform(cx, item, card_model)?;
+        }
+        Ok(())
     }
 }

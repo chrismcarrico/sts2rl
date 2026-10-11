@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `StampedePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/StampedePower.cs`
 //
 // Hooks overridden in C#: AfterAutoPostPlayPhaseEntered
@@ -33,10 +33,29 @@ use sts2_core::prelude::*;
 
 pub struct StampedePower;
 
-impl Hooks<PowerRef> for StampedePower {}
-
-impl PowerBehavior for StampedePower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for StampedePower {
+    fn after_auto_post_play_phase_entered(&self, cx: &mut Cx, me: PowerRef) -> R {
+        // player != Owner.Player
+        if !cx.creature(me.owner).is_player {
+            return Ok(());
+        }
+        let mut i = 0;
+        while i < cx.power(me).amount {
+            let items: Vec<CardUid> = cx
+                .combat()
+                .hand
+                .iter()
+                .copied()
+                .filter(|c| cx.card(*c).ty() == CardType::Attack && !card::has_keyword(cx.g, *c, Keywords::UNPLAYABLE))
+                .collect();
+            let card_model = cx.rng(Stream::Shuffle).next_item(&items);
+            if let Some(c) = card_model {
+                CardCmd::auto_play(cx, c, None, AutoPlayType::Default, false)?;
+            }
+            i += 1;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for StampedePower {}

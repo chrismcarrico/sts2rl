@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Juggernaut` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Juggernaut.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -31,7 +31,8 @@ pub struct Juggernaut;
 impl Hooks<CardUid> for Juggernaut {}
 
 impl CardBehavior for Juggernaut {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        PowerCmd::apply(cx, PowerId::JuggernautPower, cx.player_creature(), cx.card(me).var(Var::JuggernautPower), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

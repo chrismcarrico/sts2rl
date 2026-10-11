@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BloodWall` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/BloodWall.cs`
 //
 // Other overrides: ExtraRunAssetPaths, GainsBlock, OnPlay, OnUpgrade
@@ -42,7 +42,10 @@ pub struct BloodWall;
 impl Hooks<CardUid> for BloodWall {}
 
 impl CardBehavior for BloodWall {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let hp_loss = cx.card(me).var(Var::HpLoss);
+        CreatureCmd::damage_one(cx, cx.player_creature(), hp_loss, ValueProp::UNBLOCKABLE | ValueProp::UNPOWERED | ValueProp::MOVE, Some(cx.player_creature()), Some(me))?;
+        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        Ok(())
     }
 }

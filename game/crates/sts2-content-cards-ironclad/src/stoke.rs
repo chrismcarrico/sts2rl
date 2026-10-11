@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Stoke` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Stoke.cs`
 //
 // Other overrides: OnPlay
@@ -36,7 +36,18 @@ pub struct Stoke;
 impl Hooks<CardUid> for Stoke {}
 
 impl CardBehavior for Stoke {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let list = cx.combat().hand.clone();
+        let exhaust_count = list.len();
+        for item in list {
+            CardCmd::exhaust(cx, item, false)?;
+        }
+        let pool = CardFactory::character_cards(cx.g);
+        let cards = CardFactory::get_for_combat(cx.g, &pool, exhaust_count, Stream::CombatCardGeneration);
+        if cx.card(me).is_upgraded() {
+            CardCmd::upgrade_many(cx.g, &cards);
+        }
+        CardPileCmd::add_generated_cards_to_combat(cx, &cards, PileType::Hand, true, CardPilePosition::Bottom)?;
+        Ok(())
     }
 }

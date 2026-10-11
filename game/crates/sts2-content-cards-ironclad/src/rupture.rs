@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Rupture` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Rupture.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -30,7 +30,8 @@ pub struct Rupture;
 impl Hooks<CardUid> for Rupture {}
 
 impl CardBehavior for Rupture {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        PowerCmd::apply(cx, PowerId::RupturePower, cx.player_creature(), cx.card(me).var(Var::StrengthPower), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

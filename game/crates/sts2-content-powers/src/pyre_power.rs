@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PyrePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/PyrePower.cs`
 //
 // Hooks overridden in C#: ModifyMaxEnergy
@@ -25,10 +25,14 @@ use sts2_core::prelude::*;
 
 pub struct PyrePower;
 
-impl Hooks<PowerRef> for PyrePower {}
-
-impl PowerBehavior for PyrePower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for PyrePower {
+    fn modify_max_energy(&self, g: &Game, me: PowerRef, amount: Dec) -> Dec {
+        // player != Owner.Player
+        if !g.creature(me.owner).is_player {
+            return amount;
+        }
+        amount + Dec::from_i32(g.power(me).amount)
     }
-}
+}}
+
+impl PowerBehavior for PyrePower {}

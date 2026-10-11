@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TwinStrike` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/TwinStrike.cs`
 //
 // Other overrides: CanonicalTags, OnPlay, OnUpgrade
@@ -34,7 +34,9 @@ pub struct TwinStrike;
 impl Hooks<CardUid> for TwinStrike {}
 
 impl CardBehavior for TwinStrike {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(2).from_card(me).targeting(cx.g, target).execute(cx)?;
+        Ok(())
     }
 }

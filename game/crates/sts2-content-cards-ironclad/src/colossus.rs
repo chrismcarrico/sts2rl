@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Colossus` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Colossus.cs`
 //
 // Other overrides: GainsBlock, OnPlay, OnUpgrade
@@ -38,7 +38,9 @@ pub struct Colossus;
 impl Hooks<CardUid> for Colossus {}
 
 impl CardBehavior for Colossus {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        PowerCmd::apply(cx, PowerId::ColossusPower, cx.player_creature(), cx.card(me).var(Var::Colossus), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SwordBoomerang` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/SwordBoomerang.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -36,7 +36,9 @@ pub struct SwordBoomerang;
 impl Hooks<CardUid> for SwordBoomerang {}
 
 impl CardBehavior for SwordBoomerang {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let hits = cx.card(me).var_int(Var::Repeat);
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(hits).from_card(me).targeting_random_opponents(true).execute(cx)?;
+        Ok(())
     }
 }

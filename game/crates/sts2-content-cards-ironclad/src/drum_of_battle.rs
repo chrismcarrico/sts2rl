@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DrumOfBattle` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/DrumOfBattle.cs`
 //
 // Hooks overridden in C#: AfterCardExhausted
@@ -43,10 +43,23 @@ use sts2_core::prelude::*;
 
 pub struct DrumOfBattle;
 
-impl Hooks<CardUid> for DrumOfBattle {}
+hooks! { impl Hooks<CardUid> for DrumOfBattle {
+    fn after_card_exhausted(&self, cx: &mut Cx, me: CardUid, card: CardUid, _caused_by_ethereal: bool) -> R {
+        if card == me && cx.in_combat() {
+            // `GeneratePlayCount(CombatState, null)`
+            let (play_count, mods) = hook::modify_card_play_count(cx.g, me, card::enchanted_replay_count(cx.g, me) + 1, None);
+            hook::after_modifying_card_play_count(cx, me, &mods)?;
+            for _ in 0..play_count {
+                PlayerCmd::gain_energy(cx, cx.card(me).var(Var::Energy))?;
+            }
+        }
+        Ok(())
+    }
+}}
 
 impl CardBehavior for DrumOfBattle {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        Ok(())
     }
 }

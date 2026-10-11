@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `RuinedHelmet` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/RuinedHelmet.cs`
 //
 // Hooks overridden in C#: TryModifyPowerAmountReceived, AfterModifyingPowerAmountReceived, AfterCombatEnd
@@ -62,10 +62,35 @@ use sts2_core::prelude::*;
 
 pub struct RuinedHelmet;
 
-impl Hooks<RelicRef> for RuinedHelmet {}
+/// `_usedThisCombat`
+const USED_THIS_COMBAT: usize = 0;
 
-impl RelicBehavior for RuinedHelmet {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for RuinedHelmet {
+    fn try_modify_power_amount_received(&self, g: &Game, me: RelicRef, power: PowerId, target: CreatureId, amount: Dec, _applier: Option<CreatureId>) -> Option<Dec> {
+        if power != PowerId::StrengthPower {
+            return None;
+        }
+        if target != g.player_creature() {
+            return None;
+        }
+        if amount <= Dec::ZERO {
+            return None;
+        }
+        if g.relic(me).unwrap().state[USED_THIS_COMBAT] != 0 {
+            return None;
+        }
+        Some(amount * dec!(2))
     }
-}
+
+    fn after_modifying_power_amount_received(&self, cx: &mut Cx, me: RelicRef, _power: PowerRef) -> R {
+        cx.relic_mut(me).unwrap().state[USED_THIS_COMBAT] = 1;
+        Ok(())
+    }
+
+    fn after_combat_end(&self, cx: &mut Cx, me: RelicRef, _room: &RoomInfo) -> R {
+        cx.relic_mut(me).unwrap().state[USED_THIS_COMBAT] = 0;
+        Ok(())
+    }
+}}
+
+impl RelicBehavior for RuinedHelmet {}

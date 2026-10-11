@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `GuardedPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/GuardedPower.cs`
 //
 // Hooks overridden in C#: AfterDeath, ModifyDamageMultiplicative
@@ -43,10 +43,24 @@ use sts2_core::prelude::*;
 
 pub struct GuardedPower;
 
-impl Hooks<PowerRef> for GuardedPower {}
-
-impl PowerBehavior for GuardedPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for GuardedPower {
+    fn after_death(&self, cx: &mut Cx, me: PowerRef, creature: CreatureId, was_removal_prevented: bool) -> R {
+        if !was_removal_prevented && Some(creature) == cx.power(me).applier {
+            PowerCmd::remove(cx, me)?;
+        }
+        Ok(())
     }
-}
+
+    fn modify_damage_multiplicative(&self, _g: &Game, me: PowerRef, target: Option<CreatureId>, _amount: Dec, props: ValueProp, _dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> Dec {
+        if target != Some(me.owner) {
+            return Dec::ONE;
+        }
+        if !props.is_powered_attack() {
+            return Dec::ONE;
+        }
+        dec!(0.5)
+    }
+}}
+
+// `AfterApplied` only fills the "Applier" string var with the applier's player name: presentation, dropped.
+impl PowerBehavior for GuardedPower {}

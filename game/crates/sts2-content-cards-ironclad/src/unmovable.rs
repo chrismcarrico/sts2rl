@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Unmovable` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Unmovable.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -31,7 +31,8 @@ pub struct Unmovable;
 impl Hooks<CardUid> for Unmovable {}
 
 impl CardBehavior for Unmovable {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        PowerCmd::apply(cx, PowerId::UnmovablePower, cx.player_creature(), Dec::ONE, Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

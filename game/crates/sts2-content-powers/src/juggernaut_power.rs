@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `JuggernautPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/JuggernautPower.cs`
 //
 // Hooks overridden in C#: AfterBlockGained
@@ -29,10 +29,18 @@ use sts2_core::prelude::*;
 
 pub struct JuggernautPower;
 
-impl Hooks<PowerRef> for JuggernautPower {}
-
-impl PowerBehavior for JuggernautPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for JuggernautPower {
+    fn after_block_gained(&self, cx: &mut Cx, me: PowerRef, creature: CreatureId, amount: Dec, _props: ValueProp, _card_source: Option<CardUid>) -> R {
+        if !(amount <= Dec::ZERO) && creature == me.owner {
+            let hittable_enemies = cx.hittable_enemies();
+            if !hittable_enemies.is_empty() {
+                let target = cx.rng(Stream::CombatTargets).next_item(&hittable_enemies).expect("non-empty");
+                let amount = Dec::from_i32(cx.power(me).amount);
+                CreatureCmd::damage_one(cx, target, amount, ValueProp::UNPOWERED, Some(me.owner), None)?;
+            }
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for JuggernautPower {}

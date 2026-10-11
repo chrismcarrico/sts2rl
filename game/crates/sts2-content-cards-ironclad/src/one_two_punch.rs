@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `OneTwoPunch` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/OneTwoPunch.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -30,7 +30,8 @@ pub struct OneTwoPunch;
 impl Hooks<CardUid> for OneTwoPunch {}
 
 impl CardBehavior for OneTwoPunch {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        PowerCmd::apply(cx, PowerId::OneTwoPunchPower, cx.player_creature(), cx.card(me).var(Var::Attacks), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

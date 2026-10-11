@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Vicious` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Vicious.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -31,7 +31,8 @@ pub struct Vicious;
 impl Hooks<CardUid> for Vicious {}
 
 impl CardBehavior for Vicious {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        PowerCmd::apply(cx, PowerId::ViciousPower, cx.player_creature(), cx.card(me).var(Var::Cards), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

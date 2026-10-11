@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DarkEmbracePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/DarkEmbracePower.cs`
 //
 // Hooks overridden in C#: AfterCardExhausted, AfterSideTurnEnd
@@ -48,10 +48,32 @@ use sts2_core::prelude::*;
 
 pub struct DarkEmbracePower;
 
-impl Hooks<PowerRef> for DarkEmbracePower {}
+/// `Data.etherealCount`
+const ETHEREAL_COUNT: usize = 0;
 
-impl PowerBehavior for DarkEmbracePower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for DarkEmbracePower {
+    fn after_card_exhausted(&self, cx: &mut Cx, me: PowerRef, _card: CardUid, caused_by_ethereal: bool) -> R {
+        // card.Owner.Creature == Owner
+        if cx.player_creature() == me.owner {
+            if caused_by_ethereal {
+                cx.power_mut(me).data[ETHEREAL_COUNT] += 1;
+            } else {
+                let amount = Dec::from_i32(cx.power(me).amount);
+                CardPileCmd::draw(cx, amount, false)?;
+            }
+        }
+        Ok(())
     }
-}
+
+    fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) {
+            let p = cx.power(me);
+            let count = Dec::from_i32(p.amount * p.data[ETHEREAL_COUNT]);
+            CardPileCmd::draw(cx, count, false)?;
+            cx.power_mut(me).data[ETHEREAL_COUNT] = 0;
+        }
+        Ok(())
+    }
+}}
+
+impl PowerBehavior for DarkEmbracePower {}

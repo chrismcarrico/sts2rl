@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PerfectedStrike` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/PerfectedStrike.cs`
 //
 // Other overrides: CanonicalTags, OnPlay, OnUpgrade
@@ -44,7 +44,17 @@ pub struct PerfectedStrike;
 impl Hooks<CardUid> for PerfectedStrike {}
 
 impl CardBehavior for PerfectedStrike {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        // The `Calculate(target) > 12m` check only picks the hit VFX.
+        DamageCmd::attack_calculated(me, Var::CalculatedDamage).from_card(me).targeting(cx.g, target).execute(cx)?;
+        Ok(())
+    }
+
+    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        // `PlayerCombatState.AllCards`: every card in the five combat piles.
+        let c = g.combat();
+        let n = ALL_PILES.iter().flat_map(|p| c.pile(*p).iter()).filter(|u| g.card(**u).tags().contains(Tags::STRIKE)).count();
+        Dec::from_i32(n as i32)
     }
 }

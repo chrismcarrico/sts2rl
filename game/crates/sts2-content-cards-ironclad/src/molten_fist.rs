@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MoltenFist` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/MoltenFist.cs`
 //
 // Other overrides: ExtraRunAssetPaths, CanonicalKeywords, OnPlay, OnUpgrade
@@ -41,7 +41,13 @@ pub struct MoltenFist;
 impl Hooks<CardUid> for MoltenFist {}
 
 impl CardBehavior for MoltenFist {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        let num = if cx.is_alive(target) { cx.power_amount(target, PowerId::VulnerablePower) } else { 0 };
+        if num > 0 {
+            PowerCmd::apply(cx, PowerId::VulnerablePower, target, Dec::from_i32(num), Some(cx.player_creature()), Some(me))?;
+        }
+        Ok(())
     }
 }

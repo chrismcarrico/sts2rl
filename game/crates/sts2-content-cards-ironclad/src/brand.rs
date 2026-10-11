@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Brand` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Brand.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -48,7 +48,14 @@ pub struct Brand;
 impl Hooks<CardUid> for Brand {}
 
 impl CardBehavior for Brand {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let hp_loss = cx.card(me).var(Var::HpLoss);
+        CreatureCmd::damage_one(cx, cx.player_creature(), hp_loss, ValueProp::UNBLOCKABLE | ValueProp::UNPOWERED | ValueProp::MOVE, Some(cx.player_creature()), Some(me))?;
+        let sel = CardSelectCmd::from_hand(cx, Prefs::exhaust(1), None, ModelRef::Card(me))?;
+        if let Some(&c) = sel.first() {
+            CardCmd::exhaust(cx, c, false)?;
+        }
+        PowerCmd::apply(cx, PowerId::StrengthPower, cx.player_creature(), cx.card(me).var(Var::StrengthPower), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }
