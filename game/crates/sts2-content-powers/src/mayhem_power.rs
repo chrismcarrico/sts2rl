@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MayhemPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/MayhemPower.cs`
 //
 // Hooks overridden in C#: AfterAutoPrePlayPhaseEntered
@@ -23,10 +23,15 @@ use sts2_core::prelude::*;
 
 pub struct MayhemPower;
 
-impl Hooks<PowerRef> for MayhemPower {}
-
-impl PowerBehavior for MayhemPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for MayhemPower {
+    fn after_auto_pre_play_phase_entered(&self, cx: &mut Cx, me: PowerRef) -> R {
+        // player == Owner.Player
+        if cx.creature(me.owner).is_player {
+            let amount = cx.power(me).amount;
+            CardPileCmd::auto_play_from_draw_pile(cx, amount, CardPilePosition::Top, false)?;
+        }
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for MayhemPower {}

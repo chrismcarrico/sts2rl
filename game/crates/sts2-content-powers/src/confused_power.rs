@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ConfusedPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/ConfusedPower.cs`
 //
 // Hooks overridden in C#: AfterCardDrawn
@@ -53,10 +53,20 @@ use sts2_core::prelude::*;
 
 pub struct ConfusedPower;
 
-impl Hooks<PowerRef> for ConfusedPower {}
-
-impl PowerBehavior for ConfusedPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for ConfusedPower {
+    fn after_card_drawn(&self, cx: &mut Cx, me: PowerRef, card: CardUid, _from_hand_draw: bool) -> R {
+        // card.Owner != Owner.Player
+        if !cx.creature(me.owner).is_player {
+            return Ok(());
+        }
+        if cx.card(card).cost.canonical < 0 {
+            return Ok(());
+        }
+        // NextEnergyCost(): `TestEnergyCostOverride` is test-only (default -1).
+        let cost = cx.rng(Stream::CombatEnergyCosts).next_int(4);
+        cx.card_mut(card).cost.set_this_combat(cost, false);
+        Ok(())
     }
-}
+}}
+
+impl PowerBehavior for ConfusedPower {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `StranglePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/StranglePower.cs`
 //
 // Hooks overridden in C#: BeforeCardPlayed, AfterCardPlayed, AfterSideTurnEnd
@@ -53,10 +53,35 @@ use sts2_core::prelude::*;
 
 pub struct StranglePower;
 
-impl Hooks<PowerRef> for StranglePower {}
+// `Data.amountsForPlayedCards` lives in `PowerInst::cards` (card -> Amount when the play started).
 
-impl PowerBehavior for StranglePower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for StranglePower {
+    fn before_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        // Applier?.Player == null; cardPlay.Card.Owner != Applier.Player
+        if !cx.power(me).applier.is_some_and(|a| cx.creature(a).is_player) {
+            return Ok(());
+        }
+        // `Dictionary.Add` throws on a duplicate key.
+        assert!(!cx.power(me).cards.iter().any(|(c, _)| *c == play.card), "An item with the same key has already been added.");
+        let amount = cx.power(me).amount;
+        cx.power_mut(me).cards.push((play.card, amount));
+        Ok(())
     }
-}
+
+    fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        if let Some(i) = cx.power(me).cards.iter().position(|(k, _)| *k == play.card) {
+            let (_, value) = cx.power_mut(me).cards.remove(i);
+            CreatureCmd::damage_one(cx, me.owner, Dec::from_i32(value), ValueProp::UNBLOCKABLE | ValueProp::UNPOWERED, None, None)?;
+        }
+        Ok(())
+    }
+
+    fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) {
+            PowerCmd::remove(cx, me)?;
+        }
+        Ok(())
+    }
+}}
+
+impl PowerBehavior for StranglePower {}

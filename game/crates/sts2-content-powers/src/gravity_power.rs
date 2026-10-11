@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `GravityPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/GravityPower.cs`
 //
 // Hooks overridden in C#: BeforeCardPlayed, AfterCardPlayed, AfterSideTurnEnd
@@ -49,10 +49,39 @@ use sts2_core::prelude::*;
 
 pub struct GravityPower;
 
-impl Hooks<PowerRef> for GravityPower {}
+// `Data.amountsForPlayedCards` lives in `PowerInst::cards` (card -> Amount when the play started).
 
-impl PowerBehavior for GravityPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for GravityPower {
+    fn before_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        // cardPlay.Card.Owner != Owner.Player
+        if !cx.creature(me.owner).is_player {
+            return Ok(());
+        }
+        // `Dictionary.Add` throws on a duplicate key.
+        assert!(!cx.power(me).cards.iter().any(|(c, _)| *c == play.card), "An item with the same key has already been added.");
+        let amount = cx.power(me).amount;
+        cx.power_mut(me).cards.push((play.card, amount));
+        Ok(())
     }
-}
+
+    fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        let value = match cx.power(me).cards.iter().position(|(k, _)| *k == play.card) {
+            Some(i) => cx.power_mut(me).cards.remove(i).1,
+            None => 0,
+        };
+        if value > 0 {
+            let targets = cx.hittable_enemies();
+            CreatureCmd::damage(cx, &targets, Dec::from_i32(value), ValueProp::UNPOWERED, Some(me.owner), None)?;
+        }
+        Ok(())
+    }
+
+    fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) {
+            PowerCmd::remove(cx, me)?;
+        }
+        Ok(())
+    }
+}}
+
+impl PowerBehavior for GravityPower {}

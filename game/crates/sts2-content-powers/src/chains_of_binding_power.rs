@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ChainsOfBindingPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/ChainsOfBindingPower.cs`
 //
 // Hooks overridden in C#: AfterCardDrawn, BeforeCardPlayed, ShouldPlay, BeforeSideTurnEnd
@@ -81,12 +81,66 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_powers_shared::{clear_afflictions, has_affliction};
+
 pub struct ChainsOfBindingPower;
 
-impl Hooks<PowerRef> for ChainsOfBindingPower {}
+/// `Data.boundCardPlayed`
+const BOUND_CARD_PLAYED: usize = 0;
 
-impl PowerBehavior for ChainsOfBindingPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for ChainsOfBindingPower {
+    fn after_card_drawn(&self, cx: &mut Cx, me: PowerRef, card: CardUid, _from_hand_draw: bool) -> R {
+        // card.Owner == Owner.Player
+        if cx.creature(me.owner).is_player && cx.combat().side == cx.creature(me.owner).side && CardCmd::can_afflict(cx.g, AfflictionId::Bound, card) {
+            let amount = cx.power(me).amount;
+            let num = cx
+                .history()
+                .iter()
+                .filter(|e| e.happened_this_turn(cx.g) && e.actor == Some(me.owner) && matches!(e.kind, HistoryKind::CardAfflicted { affliction: AfflictionId::Bound, .. }))
+                .count() as i32;
+            if num < amount {
+                CardCmd::afflict_and_preview(cx, AfflictionId::Bound, &[card], Dec::from_i32(amount))?;
+            }
+        }
+        Ok(())
     }
-}
+
+    fn before_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        let card = play.card;
+        if cx.card(card).is_dupe {
+            return Ok(());
+        }
+        if cx.player_creature() != me.owner {
+            return Ok(());
+        }
+        if !has_affliction(cx.g, card, AfflictionId::Bound) {
+            return Ok(());
+        }
+        cx.power_mut(me).data[BOUND_CARD_PLAYED] = 1;
+        Ok(())
+    }
+
+    fn should_play(&self, g: &Game, me: PowerRef, card: CardUid, _auto_play_type: AutoPlayType) -> bool {
+        if g.player_creature() != me.owner {
+            return true;
+        }
+        if !has_affliction(g, card, AfflictionId::Bound) {
+            return true;
+        }
+        g.power(me).data[BOUND_CARD_PLAYED] == 0
+    }
+
+    fn before_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if !participants.contains(&me.owner) {
+            return Ok(());
+        }
+        cx.power_mut(me).data[BOUND_CARD_PLAYED] = 0;
+        // Owner.Player?.PlayerCombatState?.AllCards ?? empty
+        if cx.creature(me.owner).is_player {
+            clear_afflictions(cx.g, AfflictionId::Bound);
+        }
+        Ok(())
+    }
+}}
+
+impl PowerBehavior for ChainsOfBindingPower {}

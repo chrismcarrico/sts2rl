@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BufferPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/BufferPower.cs`
 //
 // Hooks overridden in C#: ModifyHpLostAfterOstyLate, AfterModifyingHpLostAfterOsty
@@ -32,10 +32,18 @@ use sts2_core::prelude::*;
 
 pub struct BufferPower;
 
-impl Hooks<PowerRef> for BufferPower {}
-
-impl PowerBehavior for BufferPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for BufferPower {
+    fn modify_hp_lost_after_osty_late(&self, _g: &Game, me: PowerRef, target: CreatureId, amount: Dec, _props: ValueProp, _dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> Dec {
+        if target != me.owner {
+            return amount;
+        }
+        Dec::ZERO
     }
-}
+
+    fn after_modifying_hp_lost_after_osty(&self, cx: &mut Cx, me: PowerRef) -> R {
+        PowerCmd::decrement(cx, me)
+    }
+}}
+
+// DROPPED: GetScaledAmountForMultiplayer: one player, the amount is unchanged.
+impl PowerBehavior for BufferPower {}

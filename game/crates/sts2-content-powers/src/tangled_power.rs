@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TangledPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/TangledPower.cs`
 //
 // Hooks overridden in C#: AfterCardEnteredCombat, AfterSideTurnEnd, TryModifyEnergyCostInCombat
@@ -57,12 +57,50 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_powers_shared::{all_cards, clear_afflictions, has_affliction};
+
 pub struct TangledPower;
 
-impl Hooks<PowerRef> for TangledPower {}
+hooks! { impl Hooks<PowerRef> for TangledPower {
+    fn after_card_entered_combat(&self, cx: &mut Cx, me: PowerRef, card: CardUid) -> R {
+        if cx.creature(me.owner).is_player && cx.card(card).afflict.is_none() && cx.card(card).ty() == CardType::Attack {
+            CardCmd::afflict(cx, AfflictionId::Entangled, card, Dec::ONE)?;
+        }
+        Ok(())
+    }
+
+    fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) {
+            PowerCmd::remove(cx, me)?;
+        }
+        Ok(())
+    }
+
+    fn try_modify_energy_cost_in_combat(&self, g: &Game, me: PowerRef, card: CardUid, original_cost: Dec) -> Option<Dec> {
+        if !has_affliction(g, card, AfflictionId::Entangled) || !g.creature(me.owner).is_player {
+            return None;
+        }
+        Some(original_cost + Dec::from_i32(g.power(me).amount))
+    }
+}}
 
 impl PowerBehavior for TangledPower {
-    fn ported(&self) -> bool {
-        false
+    fn after_applied(&self, cx: &mut Cx, me: PowerRef, _applier: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
+        // `Owner.Player.PlayerCombatState.AllCards` (throws in C# when the owner is not a player).
+        if cx.creature(me.owner).is_player {
+            for c in all_cards(cx.g) {
+                if cx.card(c).ty() == CardType::Attack {
+                    CardCmd::afflict(cx, AfflictionId::Entangled, c, Dec::ONE)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn after_removed(&self, cx: &mut Cx, _me: PowerRef, old_owner: CreatureId) -> R {
+        if cx.creature(old_owner).is_player {
+            clear_afflictions(cx.g, AfflictionId::Entangled);
+        }
+        Ok(())
     }
 }

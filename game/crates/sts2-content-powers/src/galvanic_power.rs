@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `GalvanicPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/GalvanicPower.cs`
 //
 // Hooks overridden in C#: BeforeCombatStart, AfterCardEnteredCombat, AfterCardPlayed
@@ -46,12 +46,45 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_powers_shared::{all_cards, has_affliction};
+
 pub struct GalvanicPower;
 
-impl Hooks<PowerRef> for GalvanicPower {}
-
-impl PowerBehavior for GalvanicPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for GalvanicPower {
+    fn before_combat_start(&self, cx: &mut Cx, me: PowerRef) -> R {
+        let allies: Vec<CreatureId> = cx.combat().allies.clone();
+        for item in allies {
+            if !cx.creature(item).is_player {
+                continue;
+            }
+            // LAZY: `AllCards.Where(Type == Power)` is enumerated while afflicting; afflicting moves no card.
+            for c in all_cards(cx.g) {
+                if cx.card(c).ty() != CardType::Power {
+                    continue;
+                }
+                let amount = cx.power(me).amount;
+                CardCmd::afflict(cx, AfflictionId::Galvanized, c, Dec::from_i32(amount))?;
+            }
+        }
+        Ok(())
     }
-}
+
+    fn after_card_entered_combat(&self, cx: &mut Cx, me: PowerRef, card: CardUid) -> R {
+        if cx.card(card).afflict.is_none() && cx.card(card).ty() == CardType::Power {
+            let amount = cx.power(me).amount;
+            CardCmd::afflict(cx, AfflictionId::Galvanized, card, Dec::from_i32(amount))?;
+        }
+        Ok(())
+    }
+
+    fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        if has_affliction(cx.g, play.card, AfflictionId::Galvanized) {
+            let amount = cx.power(me).amount;
+            let target = cx.player_creature();
+            CreatureCmd::damage_one(cx, target, Dec::from_i32(amount), ValueProp::UNPOWERED | ValueProp::MOVE, None, None)?;
+        }
+        Ok(())
+    }
+}}
+
+impl PowerBehavior for GalvanicPower {}
