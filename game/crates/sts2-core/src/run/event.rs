@@ -114,12 +114,11 @@ fn flush_enter_hooks(cx: &mut Cx) -> R {
 pub fn choose_option(cx: &mut Cx, page_key: &str, options: &[EventOption]) -> R<usize> {
     flush_enter_hooks(cx)?;
     assert!(!options.is_empty(), "an event page needs at least one option");
-    let selectable: Vec<usize> = (0..options.len()).filter(|i| !options[*i].locked).collect();
-    assert!(!selectable.is_empty(), "event page {page_key} has only locked options");
+    assert!(options.iter().any(|o| !o.locked), "event page {page_key} has only locked options");
     let req = ChoiceRequest {
         kind: SelectKind::Event,
         cards: Vec::new(),
-        option_count: selectable.len() as u16,
+        option_count: options.len() as u16,
         min: 1,
         max: 1,
         can_skip: false,
@@ -127,11 +126,12 @@ pub fn choose_option(cx: &mut Cx, page_key: &str, options: &[EventOption]) -> R<
         prompt: Prompt::None,
         pile: PileType::None,
         groups: Vec::new(),
-        items: options.iter().filter(|o| !o.locked).map(|o| ChoiceItem::EventOption { key: o.key.clone(), locked: o.locked, relic: o.relic }).collect(),
+        items: options.iter().map(|o| ChoiceItem::EventOption { key: o.key.clone(), locked: o.locked, relic: o.relic }).collect(),
         page: Some(page_key.to_string()),
     };
     let pick = cx.choose(req)?[0] as usize;
-    Ok(selectable[pick])
+    assert!(!options[pick].locked, "locked event option chosen");
+    Ok(pick)
 }
 
 /// `SetEventFinished(description)`

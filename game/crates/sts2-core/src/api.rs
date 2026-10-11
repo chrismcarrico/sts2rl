@@ -371,11 +371,13 @@ impl Sim {
 
     fn compute_legal(&mut self) {
         if let Some(p) = &self.pending {
-            let n = if p.request.cards.is_empty() { p.request.option_count as usize } else { p.request.cards.len() };
+            let n = p.request.option_count as usize;
             let picked = p.partial.len();
             if picked < p.request.max as usize {
                 for i in 0..n as u16 {
-                    if !p.partial.contains(&i) {
+                    // Locked event options are listed but cannot be picked.
+                    let locked = matches!(p.request.items.get(i as usize), Some(crate::exec::ChoiceItem::EventOption { locked: true, .. }));
+                    if !p.partial.contains(&i) && !locked {
                         self.legal.push(Action::Select { idx: i });
                     }
                 }
@@ -396,6 +398,8 @@ impl Sim {
                     for c in run::travelable_coords(g) {
                         self.legal.push(Action::Travel { col: c.col as i8, row: c.row as i8 });
                     }
+                    // The potion belt works on the map: drink anytime-potions, discard any.
+                    crate::potion::legal_potion_actions(g, &mut self.legal);
                     return;
                 }
                 _ => {}
