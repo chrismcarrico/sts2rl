@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `AfterimagePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/AfterimagePower.cs`
 //
 // Hooks overridden in C#: BeforeCardPlayed, AfterCardPlayed
@@ -39,12 +39,34 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+// `Data.amountsForPlayedCards` (`Dictionary<CardModel, int>`) lives in `PowerInst::cards`.
+
 pub struct AfterimagePower;
 
-impl Hooks<PowerRef> for AfterimagePower {}
-
-impl PowerBehavior for AfterimagePower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for AfterimagePower {
+    fn before_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        if cx.player_creature() != me.owner {
+            return Ok(());
+        }
+        // `Dictionary.Add` throws on a duplicate key.
+        assert!(!cx.power(me).cards.iter().any(|(c, _)| *c == play.card), "An item with the same key has already been added.");
+        let amount = cx.power(me).amount;
+        cx.power_mut(me).cards.push((play.card, amount));
+        Ok(())
     }
-}
+
+    fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        if cx.player_creature() == me.owner {
+            if let Some(i) = cx.power(me).cards.iter().position(|(k, _)| *k == play.card) {
+                let (_, value) = cx.power_mut(me).cards.remove(i);
+                if value > 0 {
+                    CreatureCmd::gain_block(cx, me.owner, Dec::from_i32(value), ValueProp::UNPOWERED, None)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+}}
+
+impl PowerBehavior for AfterimagePower {}

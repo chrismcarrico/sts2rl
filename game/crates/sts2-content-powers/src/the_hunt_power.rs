@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TheHuntPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/TheHuntPower.cs`
 //
 // Other overrides: Type, StackType
@@ -13,12 +13,10 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+// No hooks: a marker applied by `TheHunt`.
+
 pub struct TheHuntPower;
 
 impl Hooks<PowerRef> for TheHuntPower {}
 
-impl PowerBehavior for TheHuntPower {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+impl PowerBehavior for TheHuntPower {}

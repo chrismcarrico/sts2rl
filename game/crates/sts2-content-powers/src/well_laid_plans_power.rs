@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `WellLaidPlansPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/WellLaidPlansPower.cs`
 //
 // Hooks overridden in C#: BeforeFlushLate
@@ -34,12 +34,31 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+/// `RetainFilter`
+fn retain_filter(g: &Game, card: CardUid) -> bool {
+    !card::should_retain_this_turn(g, card)
+}
+
 pub struct WellLaidPlansPower;
 
-impl Hooks<PowerRef> for WellLaidPlansPower {}
-
-impl PowerBehavior for WellLaidPlansPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for WellLaidPlansPower {
+    fn before_flush_late(&self, cx: &mut Cx, me: PowerRef) -> R {
+        // player != Owner.Player
+        if !cx.creature(me.owner).is_player || !hook::should_flush(cx.g) {
+            return Ok(());
+        }
+        let amount = cx.power(me).amount;
+        let list = CardSelectCmd::from_hand(cx, Prefs::range(Prompt::Source, 0, amount), Some(&retain_filter), ModelRef::Power(me))?;
+        if list.is_empty() {
+            return Ok(());
+        }
+        for item in list {
+            // item.GiveSingleTurnRetain()
+            cx.card_mut(item).single_turn_retain = true;
+        }
+        Ok(())
     }
-}
+
+}}
+
+impl PowerBehavior for WellLaidPlansPower {}

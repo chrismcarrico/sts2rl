@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `AccelerantPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/AccelerantPower.cs`
 //
 // Other overrides: Type, StackType
@@ -14,12 +14,10 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+// No hooks: `PoisonPower.TriggerCount` reads this power's amount.
+
 pub struct AccelerantPower;
 
 impl Hooks<PowerRef> for AccelerantPower {}
 
-impl PowerBehavior for AccelerantPower {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+impl PowerBehavior for AccelerantPower {}

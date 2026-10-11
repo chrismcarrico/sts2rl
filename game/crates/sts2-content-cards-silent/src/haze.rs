@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Haze` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Haze.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -51,7 +51,10 @@ pub struct Haze;
 impl Hooks<CardUid> for Haze {}
 
 impl CardBehavior for Haze {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        for enemy in cx.hittable_enemies() {
+            PowerCmd::apply(cx, PowerId::PoisonPower, enemy, cx.card(me).var(Var::PoisonPower), Some(cx.player_creature()), Some(me))?;
+        }
+        Ok(())
     }
 }

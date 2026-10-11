@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Survivor` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Survivor.cs`
 //
 // Other overrides: GainsBlock, OnPlay, OnUpgrade
@@ -35,7 +35,12 @@ pub struct Survivor;
 impl Hooks<CardUid> for Survivor {}
 
 impl CardBehavior for Survivor {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        let sel = CardSelectCmd::from_hand_for_discard(cx, Prefs::discard(1), None, ModelRef::Card(me))?;
+        if let Some(&c) = sel.first() {
+            CardCmd::discard(cx, c)?;
+        }
+        Ok(())
     }
 }

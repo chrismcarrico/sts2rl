@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Burst` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Burst.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -31,7 +31,9 @@ pub struct Burst;
 impl Hooks<CardUid> for Burst {}
 
 impl CardBehavior for Burst {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let p = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::BurstPower, p, cx.card(me).var(Var::Skills), Some(p), Some(me))?;
+        Ok(())
     }
 }

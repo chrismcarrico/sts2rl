@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BubbleBubble` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/BubbleBubble.cs`
 //
 // Other overrides: ShouldGlowGoldInternal, ExtraRunAssetPaths, OnPlay, OnUpgrade
@@ -43,7 +43,11 @@ pub struct BubbleBubble;
 impl Hooks<CardUid> for BubbleBubble {}
 
 impl CardBehavior for BubbleBubble {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        if cx.has_power(target, PowerId::PoisonPower) {
+            PowerCmd::apply(cx, PowerId::PoisonPower, target, cx.card(me).var(Var::PoisonPower), Some(cx.player_creature()), Some(me))?;
+        }
+        Ok(())
     }
 }

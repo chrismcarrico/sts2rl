@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `NinjaScroll` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/NinjaScroll.cs`
 //
 // Hooks overridden in C#: BeforeHandDraw
@@ -26,10 +26,15 @@ use sts2_core::prelude::*;
 
 pub struct NinjaScroll;
 
-impl Hooks<RelicRef> for NinjaScroll {}
-
-impl RelicBehavior for NinjaScroll {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for NinjaScroll {
+    fn before_hand_draw(&self, cx: &mut Cx, _me: RelicRef) -> R {
+        if cx.combat().turn_number <= 1 {
+            let count = cx.relic_var(RelicId::NinjaScroll, Var::Shivs).trunc_i32();
+            crate::helpers_silent::create_shivs_in_hand(cx, count)?;
+        }
+        Ok(())
     }
-}
+
+}}
+
+impl RelicBehavior for NinjaScroll {}

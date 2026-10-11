@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PreciseCut` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/PreciseCut.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -46,7 +46,19 @@ pub struct PreciseCut;
 impl Hooks<CardUid> for PreciseCut {}
 
 impl CardBehavior for PreciseCut {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack_calculated(me, Var::CalculatedDamage).from_card(me).targeting(cx.g, target).execute(cx)?;
+        Ok(())
     }
+
+    /// Minus the number of *other* cards in hand.
+    fn calc_multiplier(&self, g: &Game, me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        let mut num = g.combat().hand.len() as i32;
+        if g.card(me).pile == PileType::Hand {
+            num -= 1;
+        }
+        Dec::from_i32(-num)
+    }
+
 }

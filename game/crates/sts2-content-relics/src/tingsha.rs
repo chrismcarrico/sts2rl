@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Tingsha` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/Tingsha.cs`
 //
 // Hooks overridden in C#: AfterCardDiscarded
@@ -27,12 +27,26 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+/// `DynamicVars.Damage.Props`
+fn damage_props() -> ValueProp {
+    RelicId::Tingsha.def().vars.iter().find(|v| v.key == Var::Damage).expect("Damage var").props
+}
+
 pub struct Tingsha;
 
-impl Hooks<RelicRef> for Tingsha {}
-
-impl RelicBehavior for Tingsha {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for Tingsha {
+    fn after_card_discarded(&self, cx: &mut Cx, _me: RelicRef, _card: CardUid) -> R {
+        let p = cx.player_creature();
+        if cx.creature(p).side == cx.combat().side {
+            let enemies = cx.hittable_enemies();
+            if let Some(creature) = cx.rng(Stream::CombatTargets).next_item(&enemies) {
+                let damage = cx.relic_var(RelicId::Tingsha, Var::Damage);
+                CreatureCmd::damage_one(cx, creature, damage, damage_props(), Some(p), None)?;
+            }
+        }
+        Ok(())
     }
-}
+
+}}
+
+impl RelicBehavior for Tingsha {}

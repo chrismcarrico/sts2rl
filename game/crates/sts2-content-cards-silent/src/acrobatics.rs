@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Acrobatics` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Acrobatics.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -34,7 +34,12 @@ pub struct Acrobatics;
 impl Hooks<CardUid> for Acrobatics {}
 
 impl CardBehavior for Acrobatics {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        let sel = CardSelectCmd::from_hand_for_discard(cx, Prefs::discard(1), None, ModelRef::Card(me))?;
+        if let Some(&c) = sel.first() {
+            CardCmd::discard(cx, c)?;
+        }
+        Ok(())
     }
 }

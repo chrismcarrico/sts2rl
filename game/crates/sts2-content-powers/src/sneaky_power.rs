@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SneakyPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/SneakyPower.cs`
 //
 // Hooks overridden in C#: AfterCardPlayed
@@ -23,12 +23,19 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+// Applied only by the multiplayer-only card `Sneaky`; ported literally (it reacts to *other* players' attacks).
+
 pub struct SneakyPower;
 
-impl Hooks<PowerRef> for SneakyPower {}
-
-impl PowerBehavior for SneakyPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for SneakyPower {
+    fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        if cx.player_creature() != me.owner && cx.card(play.card).ty() == CardType::Attack {
+            let amount = Dec::from_i32(cx.power(me).amount);
+            CreatureCmd::gain_block(cx, me.owner, amount, ValueProp::UNPOWERED, None)?;
+        }
+        Ok(())
     }
-}
+
+}}
+
+impl PowerBehavior for SneakyPower {}

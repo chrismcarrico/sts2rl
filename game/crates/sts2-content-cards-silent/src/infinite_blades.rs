@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `InfiniteBlades` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/InfiniteBlades.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -30,7 +30,9 @@ pub struct InfiniteBlades;
 impl Hooks<CardUid> for InfiniteBlades {}
 
 impl CardBehavior for InfiniteBlades {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let p = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::InfiniteBladesPower, p, Dec::from_i32(1), Some(p), Some(me))?;
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BladeDance` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/BladeDance.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -36,7 +36,10 @@ pub struct BladeDance;
 impl Hooks<CardUid> for BladeDance {}
 
 impl CardBehavior for BladeDance {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        for _ in 0..cx.card(me).var_int(Var::Cards) {
+            crate::helpers_silent::create_shiv_in_hand(cx)?;
+        }
+        Ok(())
     }
 }

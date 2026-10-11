@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Tracking` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Tracking.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -37,7 +37,14 @@ pub struct Tracking;
 impl Hooks<CardUid> for Tracking {}
 
 impl CardBehavior for Tracking {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let p = cx.player_creature();
+        if cx.has_power(p, PowerId::TrackingPower) {
+            PowerCmd::apply(cx, PowerId::TrackingPower, p, Dec::from_i32(1), Some(p), Some(me))?;
+        } else {
+            PowerCmd::apply(cx, PowerId::TrackingPower, p, Dec::from_i32(2), Some(p), Some(me))?;
+        }
+
+        Ok(())
     }
 }

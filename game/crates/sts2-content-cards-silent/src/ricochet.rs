@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Ricochet` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Ricochet.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -37,7 +37,9 @@ pub struct Ricochet;
 impl Hooks<CardUid> for Ricochet {}
 
 impl CardBehavior for Ricochet {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let hits = cx.card(me).var_int(Var::Repeat);
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(hits).from_card(me).targeting_random_opponents(true /*allowDuplicates*/).execute(cx)?;
+        Ok(())
     }
 }

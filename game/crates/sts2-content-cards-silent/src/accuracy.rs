@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Accuracy` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Accuracy.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -31,7 +31,9 @@ pub struct Accuracy;
 impl Hooks<CardUid> for Accuracy {}
 
 impl CardBehavior for Accuracy {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let p = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::AccuracyPower, p, cx.card(me).var(Var::AccuracyPower), Some(p), Some(me))?;
+        Ok(())
     }
 }

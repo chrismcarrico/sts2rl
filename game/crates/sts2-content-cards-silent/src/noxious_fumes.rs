@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `NoxiousFumes` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/NoxiousFumes.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -32,7 +32,9 @@ pub struct NoxiousFumes;
 impl Hooks<CardUid> for NoxiousFumes {}
 
 impl CardBehavior for NoxiousFumes {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let p = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::NoxiousFumesPower, p, cx.card(me).var(Var::PoisonPerTurn), Some(p), Some(me))?;
+        Ok(())
     }
 }

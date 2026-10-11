@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `KnifeTrap` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/KnifeTrap.cs`
 //
 // Other overrides: OnPlay
@@ -43,7 +43,24 @@ pub struct KnifeTrap;
 impl Hooks<CardUid> for KnifeTrap {}
 
 impl CardBehavior for KnifeTrap {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+
+        let shivs: Vec<CardUid> = cx.combat().exhaust.iter().copied().filter(|c| cx.card(*c).tags().contains(Tags::SHIV)).collect();
+        for item in shivs {
+            if cx.card(me).is_upgraded() {
+                CardCmd::upgrade(cx.g, item);
+            }
+            // The last argument of the C# call (`skipCardPileVisuals`) is presentation.
+            CardCmd::auto_play(cx, item, Some(target), AutoPlayType::Default, false)?;
+        }
+        Ok(())
     }
+
+    /// Shivs in the exhaust pile (`CalculatedShivs`, shown on the card).
+    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        let n = g.combat().exhaust.iter().filter(|c| g.card(**c).tags().contains(Tags::SHIV)).count();
+        Dec::from_i32(n as i32)
+    }
+
 }

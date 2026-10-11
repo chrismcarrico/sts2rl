@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `NightmarePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/NightmarePower.cs`
 //
 // Hooks overridden in C#: BeforeHandDraw
@@ -45,12 +45,28 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+// `Data.selectedCard` lives in `PowerInst::card`. `SetSelectedCard(card)` is called by the
+// `Nightmare` card, which stores `card.CreateClone()` (affliction cleared) in that slot.
+// DROPPED: the `Card` StringVar (card title for hover text).
+
 pub struct NightmarePower;
 
-impl Hooks<PowerRef> for NightmarePower {}
-
-impl PowerBehavior for NightmarePower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for NightmarePower {
+    fn before_hand_draw(&self, cx: &mut Cx, me: PowerRef) -> R {
+        // player == Owner.Player
+        if cx.creature(me.owner).is_player {
+            let card = cx.power(me).card.expect("NightmarePower.selectedCard");
+            let mut i = 0;
+            while i < cx.power(me).amount {
+                let card2 = card::create_clone(cx.g, card);
+                CardPileCmd::add_generated_card_to_combat(cx, card2, PileType::Hand, true, CardPilePosition::Bottom)?;
+                i += 1;
+            }
+            PowerCmd::remove(cx, me)?;
+        }
+        Ok(())
     }
-}
+
+}}
+
+impl PowerBehavior for NightmarePower {}

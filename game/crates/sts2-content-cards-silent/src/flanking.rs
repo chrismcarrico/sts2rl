@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Flanking` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Flanking.cs`
 //
 // Other overrides: MultiplayerConstraint, OnPlay, OnUpgrade
@@ -31,7 +31,10 @@ pub struct Flanking;
 impl Hooks<CardUid> for Flanking {}
 
 impl CardBehavior for Flanking {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        // Multiplayer only (`MultiplayerConstraint`); ported literally.
+        let target = play.target.expect("cardPlay.Target");
+        PowerCmd::apply(cx, PowerId::FlankingPower, target, Dec::from_i32(2), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

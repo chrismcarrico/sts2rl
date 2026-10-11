@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BurstPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/BurstPower.cs`
 //
 // Hooks overridden in C#: ModifyCardPlayCount, AfterModifyingCardPlayCount, AfterSideTurnEnd
@@ -39,10 +39,27 @@ use sts2_core::prelude::*;
 
 pub struct BurstPower;
 
-impl Hooks<PowerRef> for BurstPower {}
-
-impl PowerBehavior for BurstPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for BurstPower {
+    fn modify_card_play_count(&self, g: &Game, me: PowerRef, card: CardUid, _target: Option<CreatureId>, play_count: i32) -> i32 {
+        if g.player_creature() != me.owner {
+            return play_count;
+        }
+        if g.card(card).ty() != CardType::Skill {
+            return play_count;
+        }
+        play_count + 1
     }
-}
+
+    fn after_modifying_card_play_count(&self, cx: &mut Cx, me: PowerRef, _card: CardUid) -> R {
+        PowerCmd::decrement(cx, me)
+    }
+
+    fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) {
+            PowerCmd::remove(cx, me)?;
+        }
+        Ok(())
+    }
+}}
+
+impl PowerBehavior for BurstPower {}

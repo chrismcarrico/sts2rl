@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Flechettes` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Flechettes.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -40,7 +40,17 @@ pub struct Flechettes;
 impl Hooks<CardUid> for Flechettes {}
 
 impl CardBehavior for Flechettes {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        let hits = vars::calculate_int(cx.g, me, Var::CalculatedHits, Some(target));
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(hits).from_card(me).targeting(cx.g, target).execute(cx)?;
+        Ok(())
     }
+
+    /// Skills in the owner's hand.
+    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        let n = g.combat().hand.iter().filter(|c| g.card(**c).ty() == CardType::Skill).count();
+        Dec::from_i32(n as i32)
+    }
+
 }

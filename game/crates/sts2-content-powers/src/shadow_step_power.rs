@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ShadowStepPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/ShadowStepPower.cs`
 //
 // Hooks overridden in C#: AfterSideTurnStart
@@ -24,10 +24,16 @@ use sts2_core::prelude::*;
 
 pub struct ShadowStepPower;
 
-impl Hooks<PowerRef> for ShadowStepPower {}
-
-impl PowerBehavior for ShadowStepPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for ShadowStepPower {
+    fn after_side_turn_start(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) {
+            let amount = Dec::from_i32(cx.power(me).amount);
+            PowerCmd::apply(cx, PowerId::DoubleDamagePower, me.owner, amount, Some(me.owner), None)?;
+            PowerCmd::remove(cx, me)?;
+        }
+        Ok(())
     }
-}
+
+}}
+
+impl PowerBehavior for ShadowStepPower {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ToolsOfTheTrade` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/ToolsOfTheTrade.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -29,7 +29,9 @@ pub struct ToolsOfTheTrade;
 impl Hooks<CardUid> for ToolsOfTheTrade {}
 
 impl CardBehavior for ToolsOfTheTrade {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let p = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::ToolsOfTheTradePower, p, Dec::from_i32(1), Some(p), Some(me))?;
+        Ok(())
     }
 }

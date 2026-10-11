@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Murder` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Murder.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -37,7 +37,17 @@ pub struct Murder;
 impl Hooks<CardUid> for Murder {}
 
 impl CardBehavior for Murder {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack_calculated(me, Var::CalculatedDamage).from_card(me).targeting(cx.g, target).execute(cx)?;
+        Ok(())
     }
+
+    /// Cards drawn this combat (`CardDrawnEntry` with `Actor == card.Owner.Creature`).
+    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        let owner = Some(g.player_creature());
+        let n = g.history().iter().filter(|e| matches!(e.kind, HistoryKind::CardDrawn { .. }) && e.actor == owner).count();
+        Dec::from_i32(n as i32)
+    }
+
 }

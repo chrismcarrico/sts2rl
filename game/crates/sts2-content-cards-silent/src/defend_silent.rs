@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DefendSilent` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/DefendSilent.cs`
 //
 // Other overrides: GainsBlock, CanonicalTags, OnPlay, OnUpgrade
@@ -31,7 +31,8 @@ pub struct DefendSilent;
 impl Hooks<CardUid> for DefendSilent {}
 
 impl CardBehavior for DefendSilent {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `WraithFormPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/WraithFormPower.cs`
 //
 // Hooks overridden in C#: AfterSideTurnStart
@@ -25,10 +25,15 @@ use sts2_core::prelude::*;
 
 pub struct WraithFormPower;
 
-impl Hooks<PowerRef> for WraithFormPower {}
-
-impl PowerBehavior for WraithFormPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for WraithFormPower {
+    fn after_side_turn_start(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) {
+            let amount = Dec::from_i32(-cx.power(me).amount);
+            PowerCmd::apply(cx, PowerId::DexterityPower, me.owner, amount, Some(me.owner), None)?;
+        }
+        Ok(())
     }
-}
+
+}}
+
+impl PowerBehavior for WraithFormPower {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DoubleDamagePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/DoubleDamagePower.cs`
 //
 // Hooks overridden in C#: ModifyDamageMultiplicative, AfterSideTurnEnd
@@ -39,10 +39,27 @@ use sts2_core::prelude::*;
 
 pub struct DoubleDamagePower;
 
-impl Hooks<PowerRef> for DoubleDamagePower {}
-
-impl PowerBehavior for DoubleDamagePower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for DoubleDamagePower {
+    fn modify_damage_multiplicative(&self, g: &Game, me: PowerRef, _target: Option<CreatureId>, _amount: Dec, props: ValueProp, dealer: Option<CreatureId>, card_source: Option<CardUid>) -> Dec {
+        if !crate::helpers_silent::is_owner_or_pet(g, me.owner, dealer) {
+            return Dec::ONE;
+        }
+        if !props.is_powered_attack() {
+            return Dec::ONE;
+        }
+        if card_source.is_none() {
+            return Dec::ONE;
+        }
+        Dec::from_i32(2)
     }
-}
+
+    fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) {
+            PowerCmd::decrement(cx, me)?;
+        }
+        Ok(())
+    }
+
+}}
+
+impl PowerBehavior for DoubleDamagePower {}

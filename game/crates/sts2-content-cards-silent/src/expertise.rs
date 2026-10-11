@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Expertise` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Expertise.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -32,7 +32,12 @@ pub struct Expertise;
 impl Hooks<CardUid> for Expertise {}
 
 impl CardBehavior for Expertise {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let base_value = cx.card(me).var(Var::Cards);
+        let count = cx.combat().hand.len() as i32;
+        let count2 = Dec::ZERO.max(base_value - Dec::from_i32(count));
+        CardPileCmd::draw(cx, count2, false)?;
+
+        Ok(())
     }
 }

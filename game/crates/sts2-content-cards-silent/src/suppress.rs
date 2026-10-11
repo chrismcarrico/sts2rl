@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Suppress` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Suppress.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -46,7 +46,10 @@ pub struct Suppress;
 impl Hooks<CardUid> for Suppress {}
 
 impl CardBehavior for Suppress {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        PowerCmd::apply(cx, PowerId::WeakPower, target, cx.card(me).var(Var::WeakPower), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

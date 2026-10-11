@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Skewer` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Skewer.cs`
 //
 // Other overrides: HasEnergyCostX, OnPlay, OnUpgrade
@@ -34,7 +34,10 @@ pub struct Skewer;
 impl Hooks<CardUid> for Skewer {}
 
 impl CardBehavior for Skewer {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        let x = card::resolve_energy_x_value(cx.g, me);
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(x).from_card(me).targeting(cx.g, target).execute(cx)?;
+        Ok(())
     }
 }

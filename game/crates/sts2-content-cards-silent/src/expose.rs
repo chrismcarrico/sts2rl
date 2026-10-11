@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Expose` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Expose.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -46,7 +46,16 @@ pub struct Expose;
 impl Hooks<CardUid> for Expose {}
 
 impl CardBehavior for Expose {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+
+        let amount = cx.card(me).var_int(Var::Power);
+        let block = Dec::from_i32(cx.creature(target).block);
+        CreatureCmd::lose_block(cx, target, block)?;
+        if cx.has_power(target, PowerId::ArtifactPower) {
+            PowerCmd::remove_by_id(cx, target, PowerId::ArtifactPower)?;
+        }
+        PowerCmd::apply(cx, PowerId::VulnerablePower, target, Dec::from_i32(amount), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

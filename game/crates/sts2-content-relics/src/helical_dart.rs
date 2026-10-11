@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `HelicalDart` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/HelicalDart.cs`
 //
 // Hooks overridden in C#: AfterCardPlayed
@@ -25,10 +25,16 @@ use sts2_core::prelude::*;
 
 pub struct HelicalDart;
 
-impl Hooks<RelicRef> for HelicalDart {}
-
-impl RelicBehavior for HelicalDart {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for HelicalDart {
+    fn after_card_played(&self, cx: &mut Cx, _me: RelicRef, play: &CardPlay) -> R {
+        if cx.card(play.card).tags().contains(Tags::SHIV) {
+            let p = cx.player_creature();
+            let amount = Dec::from_i32(cx.relic_var(RelicId::HelicalDart, Var::DexterityPower).trunc_i32());
+            PowerCmd::apply(cx, PowerId::HelicalDartPower, p, amount, Some(p), None)?;
+        }
+        Ok(())
     }
-}
+
+}}
+
+impl RelicBehavior for HelicalDart {}

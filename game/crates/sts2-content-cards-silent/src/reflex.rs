@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Reflex` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Reflex.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -31,7 +31,8 @@ pub struct Reflex;
 impl Hooks<CardUid> for Reflex {}
 
 impl CardBehavior for Reflex {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        Ok(())
     }
 }

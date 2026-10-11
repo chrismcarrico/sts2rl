@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FlickFlack` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/FlickFlack.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -33,7 +33,8 @@ pub struct FlickFlack;
 impl Hooks<CardUid> for FlickFlack {}
 
 impl CardBehavior for FlickFlack {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting_all_opponents(cx.g).execute(cx)?;
+        Ok(())
     }
 }

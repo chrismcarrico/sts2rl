@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `DaggerThrow` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/DaggerThrow.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -39,7 +39,14 @@ pub struct DaggerThrow;
 impl Hooks<CardUid> for DaggerThrow {}
 
 impl CardBehavior for DaggerThrow {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        CardPileCmd::draw(cx, Dec::from_i32(1), false)?;
+        let sel = CardSelectCmd::from_hand_for_discard(cx, Prefs::discard(1), None, ModelRef::Card(me))?;
+        if let Some(&c) = sel.first() {
+            CardCmd::discard(cx, c)?;
+        }
+        Ok(())
     }
 }

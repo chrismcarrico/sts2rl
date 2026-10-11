@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TwistedFunnel` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/TwistedFunnel.cs`
 //
 // Hooks overridden in C#: BeforeSideTurnStart
@@ -34,10 +34,19 @@ use sts2_core::prelude::*;
 
 pub struct TwistedFunnel;
 
-impl Hooks<RelicRef> for TwistedFunnel {}
-
-impl RelicBehavior for TwistedFunnel {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<RelicRef> for TwistedFunnel {
+    fn before_side_turn_start(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        let p = cx.player_creature();
+        if !participants.contains(&p) || cx.combat().turn_number > 1 {
+            return Ok(());
+        }
+        for enemy in cx.hittable_enemies() {
+            let amount = Dec::from_i32(cx.relic_var(RelicId::TwistedFunnel, Var::PoisonPower).trunc_i32());
+            PowerCmd::apply(cx, PowerId::PoisonPower, enemy, amount, Some(p), None)?;
+        }
+        Ok(())
     }
-}
+
+}}
+
+impl RelicBehavior for TwistedFunnel {}

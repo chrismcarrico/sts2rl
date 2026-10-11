@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SerpentFormPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/SerpentFormPower.cs`
 //
 // Hooks overridden in C#: BeforeCardPlayed, AfterCardPlayed
@@ -44,12 +44,38 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+// `Data.amountsForPlayedCards` (`Dictionary<CardModel, int>`) lives in `PowerInst::cards`.
+
 pub struct SerpentFormPower;
 
-impl Hooks<PowerRef> for SerpentFormPower {}
-
-impl PowerBehavior for SerpentFormPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for SerpentFormPower {
+    fn before_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        // cardPlay.Card.Owner != Owner.Player
+        if !cx.creature(me.owner).is_player {
+            return Ok(());
+        }
+        // `Dictionary.Add` throws on a duplicate key.
+        assert!(!cx.power(me).cards.iter().any(|(c, _)| *c == play.card), "An item with the same key has already been added.");
+        let amount = cx.power(me).amount;
+        cx.power_mut(me).cards.push((play.card, amount));
+        Ok(())
     }
-}
+
+    fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        if cx.creature(me.owner).is_player {
+            if let Some(i) = cx.power(me).cards.iter().position(|(k, _)| *k == play.card) {
+                let (_, damage) = cx.power_mut(me).cards.remove(i);
+                if damage > 0 {
+                    let enemies = cx.hittable_enemies();
+                    if let Some(creature) = cx.rng(Stream::CombatTargets).next_item(&enemies) {
+                        CreatureCmd::damage_one(cx, creature, Dec::from_i32(damage), ValueProp::UNPOWERED, Some(me.owner), None)?;
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+}}
+
+impl PowerBehavior for SerpentFormPower {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Slice` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Slice.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -39,7 +39,9 @@ pub struct Slice;
 impl Hooks<CardUid> for Slice {}
 
 impl CardBehavior for Slice {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BladeOfInk` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/BladeOfInk.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -42,7 +42,12 @@ pub struct BladeOfInk;
 impl Hooks<CardUid> for BladeOfInk {}
 
 impl CardBehavior for BladeOfInk {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let count = cx.card(me).var_int(Var::Cards);
+        for item in crate::helpers_silent::create_shivs_in_hand(cx, count)? {
+            CardCmd::enchant(cx.g, EnchantmentId::Inky, item, Dec::from_i32(1));
+        }
+
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `CunningPotion` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/CunningPotion.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, OnUse
@@ -28,7 +28,12 @@ pub struct CunningPotion;
 impl Hooks<PotionRef> for CunningPotion {}
 
 impl PotionBehavior for CunningPotion {
-    fn ported(&self) -> bool {
-        false
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
+        let count = cx.potion_var(PotionId::CunningPotion, Var::Cards).trunc_i32();
+        for item in crate::helpers_silent::create_shivs_in_hand(cx, count)? {
+            CardCmd::upgrade(cx.g, item);
+        }
+        Ok(())
     }
+
 }

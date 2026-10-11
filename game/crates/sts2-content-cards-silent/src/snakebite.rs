@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Snakebite` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Snakebite.cs`
 //
 // Other overrides: CanonicalKeywords, OnPlay, OnUpgrade
@@ -34,7 +34,9 @@ pub struct Snakebite;
 impl Hooks<CardUid> for Snakebite {}
 
 impl CardBehavior for Snakebite {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        PowerCmd::apply(cx, PowerId::PoisonPower, target, cx.card(me).var(Var::PoisonPower), Some(cx.player_creature()), Some(me))?;
+        Ok(())
     }
 }

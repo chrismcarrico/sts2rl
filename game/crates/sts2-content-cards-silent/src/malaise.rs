@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Malaise` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Malaise.cs`
 //
 // Other overrides: TargetType, HasEnergyCostX, CanonicalKeywords, OnPlay
@@ -40,7 +40,16 @@ pub struct Malaise;
 impl Hooks<CardUid> for Malaise {}
 
 impl CardBehavior for Malaise {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+
+        let mut power_amount = card::resolve_energy_x_value(cx.g, me);
+        if cx.card(me).is_upgraded() {
+            power_amount += 1;
+        }
+        let p = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::StrengthPower, target, Dec::from_i32(-power_amount), Some(p), Some(me))?;
+        PowerCmd::apply(cx, PowerId::WeakPower, target, Dec::from_i32(power_amount), Some(p), Some(me))?;
+        Ok(())
     }
 }

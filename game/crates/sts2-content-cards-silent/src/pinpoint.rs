@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Pinpoint` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Pinpoint.cs`
 //
 // Hooks overridden in C#: AfterCardEnteredCombat, AfterCardPlayed
@@ -59,12 +59,40 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+/// `ReduceCostBy(amount)`
+fn reduce_cost_by(g: &mut Game, me: CardUid, amount: i32) {
+    g.card_mut(me).cost.add_this_turn(-amount);
+}
+
 pub struct Pinpoint;
 
-impl Hooks<CardUid> for Pinpoint {}
+hooks! { impl Hooks<CardUid> for Pinpoint {
+    fn after_card_entered_combat(&self, cx: &mut Cx, me: CardUid, card: CardUid) -> R {
+        if card != me {
+            return Ok(());
+        }
+        if cx.card(me).is_clone() {
+            return Ok(());
+        }
+        let amount = cx.card_plays_finished().filter(|(e, p)| cx.card(p.card).ty() == CardType::Skill && e.happened_this_turn(cx.g)).count() as i32;
+        reduce_cost_by(cx.g, me, amount);
+        Ok(())
+    }
+
+    fn after_card_played(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        if cx.card(play.card).ty() != CardType::Skill {
+            return Ok(());
+        }
+        reduce_cost_by(cx.g, me, 1);
+        Ok(())
+    }
+
+}}
 
 impl CardBehavior for Pinpoint {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        Ok(())
     }
 }

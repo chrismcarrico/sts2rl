@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `BlurPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/BlurPower.cs`
 //
 // Hooks overridden in C#: ShouldClearBlock, AfterPreventingBlockClear, AfterSideTurnStart
@@ -39,12 +39,25 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+// DROPPED(AfterPreventingBlockClear): only `Flash()`.
+
 pub struct BlurPower;
 
-impl Hooks<PowerRef> for BlurPower {}
-
-impl PowerBehavior for BlurPower {
-    fn ported(&self) -> bool {
+hooks! { impl Hooks<PowerRef> for BlurPower {
+    fn should_clear_block(&self, _g: &Game, me: PowerRef, creature: CreatureId) -> bool {
+        if me.owner != creature {
+            return true;
+        }
         false
     }
-}
+
+    fn after_side_turn_start(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) {
+            PowerCmd::decrement(cx, me)?;
+        }
+        Ok(())
+    }
+
+}}
+
+impl PowerBehavior for BlurPower {}

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Finisher` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Finisher.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -41,7 +41,17 @@ pub struct Finisher;
 impl Hooks<CardUid> for Finisher {}
 
 impl CardBehavior for Finisher {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        let hits = vars::calculate_int(cx.g, me, Var::CalculatedHits, Some(target));
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(hits).from_card(me).targeting(cx.g, target).execute(cx)?;
+        Ok(())
     }
+
+    /// Attacks the owner finished playing this turn.
+    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        let n = g.card_plays_finished().filter(|(e, p)| e.happened_this_turn(g) && g.card(p.card).ty() == CardType::Attack).count();
+        Dec::from_i32(n as i32)
+    }
+
 }

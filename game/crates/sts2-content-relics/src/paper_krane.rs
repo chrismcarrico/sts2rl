@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PaperKrane` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/PaperKrane.cs`
 //
 // Other overrides: Rarity
@@ -25,12 +25,11 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+// No hooks: `ModifyWeakMultiplier` lives in `sts2_core::shared::multipliers::paper_krane_weak`
+// and is consulted directly by `WeakPower`.
+
 pub struct PaperKrane;
 
 impl Hooks<RelicRef> for PaperKrane {}
 
-impl RelicBehavior for PaperKrane {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+impl RelicBehavior for PaperKrane {}

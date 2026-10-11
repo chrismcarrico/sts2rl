@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SpeedsterPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/SpeedsterPower.cs`
 //
 // Hooks overridden in C#: AfterCardDrawn
@@ -25,10 +25,17 @@ use sts2_core::prelude::*;
 
 pub struct SpeedsterPower;
 
-impl Hooks<PowerRef> for SpeedsterPower {}
-
-impl PowerBehavior for SpeedsterPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for SpeedsterPower {
+    fn after_card_drawn(&self, cx: &mut Cx, me: PowerRef, _card: CardUid, from_hand_draw: bool) -> R {
+        let p = cx.player_creature();
+        if !from_hand_draw && p == me.owner && cx.combat().side == cx.creature(p).side {
+            let enemies = cx.hittable_enemies();
+            let amount = Dec::from_i32(cx.power(me).amount);
+            CreatureCmd::damage(cx, &enemies, amount, ValueProp::UNPOWERED, Some(me.owner), None)?;
+        }
+        Ok(())
     }
-}
+
+}}
+
+impl PowerBehavior for SpeedsterPower {}

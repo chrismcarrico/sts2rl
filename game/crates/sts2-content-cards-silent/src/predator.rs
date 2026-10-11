@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Predator` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Predator.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -33,7 +33,11 @@ pub struct Predator;
 impl Hooks<CardUid> for Predator {}
 
 impl CardBehavior for Predator {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
+        let p = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::DrawCardsNextTurnPower, p, Dec::from_i32(2), Some(p), Some(me))?;
+        Ok(())
     }
 }

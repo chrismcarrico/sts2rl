@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Nightmare` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Nightmare.cs`
 //
 // Other overrides: CanonicalKeywords, ExtraRunAssetPaths, OnPlay, OnUpgrade
@@ -43,7 +43,20 @@ pub struct Nightmare;
 impl Hooks<CardUid> for Nightmare {}
 
 impl CardBehavior for Nightmare {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let cards = CardSelectCmd::from_hand(cx, Prefs::source(1), None, ModelRef::Card(me))?;
+        if let Some(&selected_card) = cards.first() {
+            let p = cx.player_creature();
+            // C# dereferences the result unconditionally; `Apply` only returns null when the combat is
+            // ending or the owner cannot receive powers, where the C# would throw.
+            if let Some(power) = PowerCmd::apply(cx, PowerId::NightmarePower, p, Dec::from_i32(3), Some(p), Some(me))? {
+                // NightmarePower.SetSelectedCard(card): stores a clone without its affliction in `Data.selectedCard`.
+                let card_model = card::create_clone(cx.g, selected_card);
+                CardCmd::clear_affliction(cx.g, card_model);
+                cx.power_mut(power).card = Some(card_model);
+            }
+        }
+
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PhantomBlades` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/PhantomBlades.cs`
 //
 // Other overrides: CanonicalTags, OnPlay, OnUpgrade
@@ -36,7 +36,9 @@ pub struct PhantomBlades;
 impl Hooks<CardUid> for PhantomBlades {}
 
 impl CardBehavior for PhantomBlades {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let p = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::PhantomBladesPower, p, cx.card(me).var(Var::PhantomBladesPower), Some(p), Some(me))?;
+        Ok(())
     }
 }

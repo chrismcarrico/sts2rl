@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Envenom` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Envenom.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -31,7 +31,9 @@ pub struct Envenom;
 impl Hooks<CardUid> for Envenom {}
 
 impl CardBehavior for Envenom {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let p = cx.player_creature();
+        PowerCmd::apply(cx, PowerId::EnvenomPower, p, cx.card(me).var(Var::EnvenomPower), Some(p), Some(me))?;
+        Ok(())
     }
 }

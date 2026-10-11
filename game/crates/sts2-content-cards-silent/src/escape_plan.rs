@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `EscapePlan` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/EscapePlan.cs`
 //
 // Other overrides: GainsBlock, OnPlay, OnUpgrade
@@ -34,7 +34,14 @@ pub struct EscapePlan;
 impl Hooks<CardUid> for EscapePlan {}
 
 impl CardBehavior for EscapePlan {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let drawn = CardPileCmd::draw(cx, Dec::from_i32(1), false)?;
+        if let Some(&c) = drawn.first() {
+            if cx.card(c).ty() == CardType::Skill {
+                CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+            }
+        }
+
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Mirage` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Mirage.cs`
 //
 // Other overrides: GainsBlock, CanonicalKeywords, OnPlay, OnUpgrade
@@ -37,7 +37,18 @@ pub struct Mirage;
 impl Hooks<CardUid> for Mirage {}
 
 impl CardBehavior for Mirage {
-    fn ported(&self) -> bool {
-        false
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let amount = vars::calculate(cx.g, me, Var::CalculatedBlock, play.target);
+        let props = cx.card(me).var_def(Var::CalculatedBlock).props;
+        CreatureCmd::gain_block(cx, cx.player_creature(), amount, props, Some(play))?;
+
+        Ok(())
     }
+
+    /// Total Poison on living enemies.
+    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        let n: i32 = g.enemies().into_iter().filter(|c| g.is_alive(*c)).map(|c| g.power_amount(c, PowerId::PoisonPower)).sum();
+        Dec::from_i32(n)
+    }
+
 }

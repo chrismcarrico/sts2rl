@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `FlankingPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/FlankingPower.cs`
 //
 // Hooks overridden in C#: ModifyDamageMultiplicative, AfterSideTurnEnd
@@ -45,12 +45,31 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+// Applied only by the multiplayer-only card `Flanking`; ported literally.
+// DROPPED: AfterApplied: only fills the `Applier` StringVar (player name) for hover text.
+
 pub struct FlankingPower;
 
-impl Hooks<PowerRef> for FlankingPower {}
-
-impl PowerBehavior for FlankingPower {
-    fn ported(&self) -> bool {
-        false
+hooks! { impl Hooks<PowerRef> for FlankingPower {
+    fn modify_damage_multiplicative(&self, g: &Game, me: PowerRef, target: Option<CreatureId>, _amount: Dec, props: ValueProp, dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> Dec {
+        if target != Some(me.owner) {
+            return Dec::ONE;
+        }
+        if !props.is_powered_attack() {
+            return Dec::ONE;
+        }
+        if dealer == g.power(me).applier {
+            return Dec::ONE;
+        }
+        Dec::from_i32(g.power(me).amount)
     }
-}
+
+    fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
+        if participants.contains(&me.owner) {
+            PowerCmd::remove(cx, me)?;
+        }
+        Ok(())
+    }
+}}
+
+impl PowerBehavior for FlankingPower {}
