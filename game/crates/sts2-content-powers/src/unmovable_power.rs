@@ -1,4 +1,4 @@
-// PORT-STATUS: blocked
+// PORT-STATUS: done
 //! `UnmovablePower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/UnmovablePower.cs`
 //
 // Hooks overridden in C#: ModifyBlockMultiplicative
@@ -50,16 +50,13 @@ hooks! { impl Hooks<PowerRef> for UnmovablePower {
         if card_source.is_some() && g.player_creature() != me.owner {
             return Dec::ONE;
         }
-        // BLOCKED(core): block-gained-entry-card-play. C# filters on `e.CardPlay != cardPlay` (reference identity
-        // of the CardPlay object); `HistoryKind::BlockGained` only records the card, so the 2nd play of a
-        // replayed card (or a later play of the same card this turn) is wrongly treated as the same play.
-        let play_card = play.map(|p| p.card);
+        let play_serial = play.map(|p| p.serial);
         let num = g
             .history()
             .iter()
             .filter(|e| match &e.kind {
-                HistoryKind::BlockGained { props: p, card, .. } => {
-                    e.happened_this_turn(g) && e.actor == Some(target) && p.is_card_or_monster_move() && *card != play_card
+                HistoryKind::BlockGained { props: p, play: entry_play, .. } => {
+                    e.happened_this_turn(g) && e.actor == Some(target) && p.is_card_or_monster_move() && *entry_play != play_serial
                 }
                 _ => false,
             })
@@ -71,8 +68,4 @@ hooks! { impl Hooks<PowerRef> for UnmovablePower {
     }
 }}
 
-impl PowerBehavior for UnmovablePower {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+impl PowerBehavior for UnmovablePower {}

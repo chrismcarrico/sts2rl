@@ -316,7 +316,7 @@ pub fn gain_block(cx: &mut Cx, creature: CreatureId, amount: Dec, props: ValuePr
     hook::after_modifying_block_amount(cx, modified, card, play, &mods)?;
     if modified > Dec::ZERO {
         gain_block_internal(cx.g, creature, modified);
-        cx.history_add(Some(creature), HistoryKind::BlockGained { receiver: creature, amount: modified.trunc_i32(), props, card });
+        cx.history_add(Some(creature), HistoryKind::BlockGained { receiver: creature, amount: modified.trunc_i32(), props, card, play: play.map(|p| p.serial) });
         cx.log(LogEvent::BlockGained { target: creature, amount: modified.trunc_i32() });
     }
     hook::after_block_gained(cx, creature, modified, props, card)?;

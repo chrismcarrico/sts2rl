@@ -1,4 +1,4 @@
-// PORT-STATUS: blocked
+// PORT-STATUS: done
 //! `Inferno` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Inferno.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -31,14 +31,11 @@ impl Hooks<CardUid> for Inferno {}
 
 impl CardBehavior for Inferno {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let _power = PowerCmd::apply(cx, PowerId::InfernoPower, cx.player_creature(), cx.card(me).var(Var::InfernoPower), Some(cx.player_creature()), Some(me))?;
-        // BLOCKED(core): power-increment-self-damage. C#: `power?.IncrementSelfDamage()`
-        // (`InfernoPower.DynamicVars["SelfDamage"].BaseValue++`); a method on another content class.
-        // Until then the power's self-damage stays 0.
+        let power = PowerCmd::apply(cx, PowerId::InfernoPower, cx.player_creature(), cx.card(me).var(Var::InfernoPower), Some(cx.player_creature()), Some(me))?;
+        if let Some(p) = power {
+            // `InfernoPower.IncrementSelfDamage()`: `DynamicVars["SelfDamage"].BaseValue++`, kept in the power's data[0].
+            cx.power_mut(p).data[0] += 1;
+        }
         Ok(())
-    }
-
-    fn ported(&self) -> bool {
-        false
     }
 }

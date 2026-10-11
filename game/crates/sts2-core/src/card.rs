@@ -472,7 +472,9 @@ fn play_loop(cx: &mut Cx, card: CardUid, target: Option<CreatureId>, is_auto_pla
     let id = cx.card(card).id;
     for i in 0..play_count {
         cx.card_mut(card).current_play_index = i;
-        let play = CardPlay { card, target, result_pile, resources, is_auto_play, play_index: i, play_count };
+        let serial = cx.combat().next_play_serial;
+        cx.combat_mut().next_play_serial += 1;
+        let play = CardPlay { card, target, result_pile, resources, is_auto_play, play_index: i, play_count, serial };
         hook::before_card_played(cx, &play)?;
         cx.history_add(Some(CreatureId::PLAYER), HistoryKind::CardPlayStarted { play });
         card_b(id).on_play(cx, card, &play)?;

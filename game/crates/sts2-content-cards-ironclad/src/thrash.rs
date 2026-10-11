@@ -1,4 +1,4 @@
-// PORT-STATUS: blocked
+// PORT-STATUS: done
 //! `Thrash` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/Thrash.cs`
 //
 // Other overrides: OnPlay, AfterDowngraded, OnUpgrade
@@ -94,15 +94,15 @@ impl CardBehavior for Thrash {
             }
             damage = hook::modify_damage(cx.g, None, Some(cx.player_creature()), damage, ValueProp::MOVE, Some(c), hook::DamageHooks::ALL, hook::CardPreviewMode::None).0;
             cx.card_mut(me).add_var(Var::Damage, damage);
-            // BLOCKED(core): card-decimal-state. `ExtraDamage += damage`: `damage` can be fractional (e.g. Weak
-            // gives x0.75), which a card's `i32` state slots cannot hold. Nothing is recorded, so
-            // `AfterDowngraded` (which re-adds `ExtraDamage` to `Damage`) is not ported either.
+            // `ExtraDamage += damage`
+            cx.card_mut(me).dec_state += damage;
             CardCmd::exhaust(cx, c, false)?;
         }
         Ok(())
     }
 
-    fn ported(&self) -> bool {
-        false
+    fn after_downgraded(&self, g: &mut Game, me: CardUid) {
+        let extra = g.card(me).dec_state;
+        g.card_mut(me).add_var(Var::Damage, extra);
     }
 }

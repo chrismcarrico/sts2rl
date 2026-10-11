@@ -31,7 +31,7 @@ pub struct SoldiersStew;
 impl Hooks<PotionRef> for SoldiersStew {}
 
 impl PotionBehavior for SoldiersStew {
-    fn on_use(&self, cx: &mut Cx, _id: PotionId, target: Option<CreatureId>) -> R {
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
         // PotionModel.AssertValidForTargetedPotion(target)
         let _target = target.expect("target");
         // `target.Player.PlayerCombatState.AllCards`: every card in the five combat piles.

@@ -170,6 +170,7 @@ pub fn new_game(seed: &str, character: CharacterId, ascension: u8) -> Game {
             is_pet: false,
             powers: Default::default(),
             monster_max_hp_before_modification: 0,
+            hp_display: HpDisplay::Normal,
         }],
         cards: Vec::new(),
         free_cards: Vec::new(),

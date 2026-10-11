@@ -85,7 +85,7 @@ pub fn use_potion_action(cx: &mut Cx, slot: u8, target: Option<CreatureId>) -> R
     if in_combat {
         combat::begin_card_or_potion_effect(cx.g);
     }
-    let r = potion_b(p.id).on_use(cx, p.id, target);
+    let r = potion_b(p.id).on_use(cx, p.uid, p.id, target);
     if !matches!(r, Err(crate::exec::Interrupt::Suspend)) && cx.in_combat() {
         combat::end_card_or_potion_effect(cx.g);
     }

@@ -199,14 +199,21 @@ cx.relic_mut(me).unwrap().state[ATTACKS] += 1;
 
 | Kind | Slots |
 |---|---|
-| Card | `cx.card_mut(me).state: [i32; 4]` (copied when the card is cloned, like C# fields) |
-| Power | `cx.power_mut(me).data: [i32; 4]`, plus `.card: Option<CardUid>` for a remembered card |
+| Card | `cx.card_mut(me).state: [i32; 4]` (copied when the card is cloned, like C# fields), plus `.dec_state: Dec` for one `decimal` field that can be fractional |
+| Power | `cx.power_mut(me).data: [i32; 4]`, `.card: Option<CardUid>` for a remembered card, `.cards: Vec<(CardUid, i32)>` for a `Dictionary<CardModel,int>`/`HashSet<CardModel>` in insertion order |
 | Relic | `cx.relic_mut(me).unwrap().state: [i32; 6]` (persists across combats, like `[SavedProperty]`) |
 | Monster | `cx.monster_mut(me).state: [i32; 8]`; slots 0 and 1 are also what `Spawn::with(i, v)` sets from an encounter |
 | Enchantment | `cx.card_mut(c).enchant.as_mut().unwrap().state: [i32; 2]` |
 
 Booleans are 0/1. A creature handle fits in a slot as `c.0 as i32`. If a class needs more or
 richer state than this, file a core request.
+
+**Per-instance `DynamicVars` of a power** (`DynamicVars["X"].BaseValue++` on a power instance):
+keep the *delta* in a `data` slot and read `PowerId::X.def()` base + delta.
+
+**Calling a method of another class** (`power.IncrementSelfDamage()`, `girya.TimesLifted++`): you may
+read *and write* another class's documented slot directly when the C# calls a public member of that
+class; add a comment naming the C# member. Do not call into another content crate.
 
 For a card whose combat copy writes through to its deck copy (`DeckVersion`), use
 `cx.card(me).deck_version` (an `Option<CardUid>`).
@@ -259,6 +266,65 @@ For a card whose combat copy writes through to its deck copy (`DeckVersion`), us
 uses the encounter's `Rng`. Fields the encounter sets on a monster go through `Spawn::with(slot, value)`
 using constants exported by the monster's file.
 
+### Potions
+
+```rust
+impl Hooks<PotionRef> for X {}          // or hooks! { ... } if the potion overrides hooks
+impl PotionBehavior for X {
+    fn on_use(&self, cx: &mut Cx, me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R { ... }
+}
+```
+
+`me` has already left its slot but is the right `source: this` (`ModelRef::Potion(me)`).
+`AssertValidForTargetedPotion(target)` -> `target.expect("target")`. Test with `spec.potions` /
+`add_potion_silently` and `Action::UsePotion { slot, target }` (`Some(CreatureId::PLAYER)` for
+`Self`/`AnyPlayer` potions).
+
+### More mappings (found by the pilot)
+
+| C# | Rust |
+|---|---|
+| `CreatureCmd.Damage(ctx, target, amount, props, this)` in a card | `CreatureCmd::damage_one(cx, t, amt, props, Some(cx.player_creature()), Some(me))` (dealer is the card's owner) |
+| `DynamicVars.Strength` / `.Vulnerable` / `.Weak` / `["Power"]` | `Var::StrengthPower` / `Var::VulnerablePower` / `Var::WeakPower` / `Var::Power`; `PowerVar<T>("Name")` -> `Var::Name` |
+| in a power: `player == Owner.Player`, `card.Owner.Creature == Owner` | `cx.creature(me.owner).is_player`, `cx.player_creature() == me.owner` (keep the check in powers: monsters can own powers) |
+| `PlayerCombatState.AllCards` | iterate `ALL_PILES` (not `Combat::all_cards`) |
+| `PlayerCmd.GainEnergy(x, Owner)` | `PlayerCmd::gain_energy(cx, Dec)` |
+| `CardPileCmd.Draw(ctx, Owner)` | `CardPileCmd::draw_one(cx)?` |
+| `CardCmd.AutoPlay(ctx, card, null)` | `CardCmd::auto_play(cx, c, None, AutoPlayType::Default, false)` |
+| `CardCmd.Exhaust(ctx, c)` | `CardCmd::exhaust(cx, c, false)` |
+| `CardCmd.Upgrade(c)` / `Upgrade(cards, style)` | `CardCmd::upgrade(cx.g, c)` / `CardCmd::upgrade_many(cx.g, &cards)` (take `&mut Game`) |
+| `CardCmd.Transform(a, b)` | `CardCmd::transform(cx, a, b)` |
+| `Hook.ModifyDamage(run, combat, target, dealer, dmg, props, card, All, None, out _)` | `hook::modify_damage(cx.g, target, dealer, dmg, props, card, hook::DamageHooks::ALL, hook::CardPreviewMode::None).0` |
+| `DynamicVars.ContainsKey("X")` | `cx.card(c).var_index(Var::X).is_some()` |
+| `p.ShouldOwnerDeathTriggerFatal()` | `power_b(id).should_owner_death_trigger_fatal(g, p)` |
+| `CombatState.CurrentSide`, `c.Side`, `room is CombatRoom`, `power.Applier` | `cx.combat().side`, `cx.creature(c).side`, `room.is_combat`, `cx.power(me).applier` |
+| relic state in a query hook | `g.relic(me).unwrap().state[..]` |
+| `History.Entries.OfType<DamageReceivedEntry>()` | match `HistoryKind::DamageReceived { result, .. }`; `e.Actor` -> `e.actor`; `CardPlaysStarted` -> `g.card_plays_started()` |
+| `BlockGainedEntry.CardPlay != cardPlay` | compare `HistoryKind::BlockGained { play, .. }` with `cardPlay.map(|p| p.serial)` |
+| `creature.HpDisplay.IsInfinite()` / `HpDisplay = X` | `cx.creature(c).hp_display.is_infinite()` / `cx.creature_mut(c).hp_display = HpDisplay::X` |
+| `Rng.NextItem(HittableEnemies)` | bind the list first: `let e = cx.hittable_enemies(); cx.rng(S).next_item(&e)` |
+
+`PowerCmd::apply` returns `R<Option<PowerRef>>`. `CardFactory::get_for_combat` /
+`get_distinct_for_combat` / `add_generated_card(s)_to_combat` all exist; check `factory.rs`.
+
+The full decompiled C# is at `.reference/src/<Namespace>/<Class>.cs` (repo root of your worktree;
+`tools/cs <path-under-src>` prints it compactly). Read it whenever an engine member's exact
+behaviour matters, and report any place where `sts2-core` disagrees with it.
+`tools/setport.py <file> [status] < body.rs` replaces a stub's Rust body while keeping its C# header.
+
+### Conventions for the unclear cases
+
+- **Blocked classes**: port everything else, leave the partial behaviour live, keep
+  `fn ported(&self) -> bool { false }`, and still test what works.
+- **Dropped non-hook members** (presentation-only `AfterApplied`, VFX-only `Data` fields): a plain
+  `// DROPPED: <member>: reason` comment.
+- **Multiplayer-only classes** (cards with `MultiplayerOnly`, powers only they apply): port
+  literally if it is cheap, otherwise an empty impl with `// DROPPED: multiplayer only`. One
+  test asserting the card is not in the unlocked pool is enough.
+- **Truncation**: damage/block stay `Dec` until the engine commits them (`trunc_i32` inside the
+  commands). Do include a fractional case (e.g. Weak or Vulnerable) in tests for anything multiplicative.
+- Every `fn <hook>` must sit **inside** the `hooks! { ... }` block, or it is never called.
+
 ## When the engine is missing something
 
 Do not work around it and do not edit `sts2-core`. Instead:
@@ -292,7 +358,7 @@ Build and test only what you need, with limited parallelism (this machine has no
 export CARGO_BUILD_JOBS=3
 cargo test -p sts2 --test pkg_<pkg> -- --test-threads=3
 cargo xtask gate <pkg> --no-build      # fast lint pass
-cargo xtask gate <pkg>                 # full gate (must pass before you finish)
+cargo xtask gate <pkg> --base master   # full gate incl. ownership check (must pass before you finish)
 ```
 
 ## Finishing
@@ -300,6 +366,6 @@ cargo xtask gate <pkg>                 # full gate (must pass before you finish)
 - `cargo xtask gate <pkg>` passes (blocked files are allowed if they carry the marker and a core request).
 - `port/notes/<pkg>.md` lists: anything you deliberately dropped and why (`// DROPPED(HookName): reason`
   in the file for dropped hooks), every place you were unsure, and anything in the C# that looked like a bug.
-- Commit your work on your branch (`git add -A && git commit`). Do not push, merge, or rebase.
+- Commit your work on your branch from the `game/` directory (`git add -A . && git commit`), in batches with their tests. Do not push, merge, or rebase.
 - Report: counts of done/blocked, the core requests you filed, and your uncertainties. Do not
   describe a class as done unless its tests pass.

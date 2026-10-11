@@ -1,4 +1,4 @@
-// PORT-STATUS: blocked
+// PORT-STATUS: done
 //! `HellraiserPower` (power). C# source: `src/MegaCrit.Sts2.Core.Models.Powers/HellraiserPower.cs`
 //
 // Hooks overridden in C#: AfterCardDrawnEarly, AfterSideTurnEnd, BeforeAttack
@@ -102,11 +102,8 @@ hooks! { impl Hooks<PowerRef> for HellraiserPower {
             return Ok(());
         }
         let mut flag = true;
-        // BLOCKED(core): hp-display-is-infinite. C#: `HittableEnemies.All(c => c.HpDisplay.IsInfinite())`
-        // (true as well when there are no hittable enemies). The engine has no `Creature.HpDisplay`,
-        // so this is evaluated as "no enemy has infinite HP", which is wrong for an empty enemy list
-        // and for infinite-HP monsters.
-        let all_infinite = false;
+        // Vacuously true with no hittable enemies, as in C#.
+        let all_infinite = cx.hittable_enemies().iter().all(|c| cx.creature(*c).hp_display.is_infinite());
         if all_infinite {
             if cx.power(me).data[INFINITE_AUTO_PLAYS] >= INFINITE_AUTO_PLAY_CAP {
                 flag = false;
@@ -132,8 +129,4 @@ hooks! { impl Hooks<PowerRef> for HellraiserPower {
     // DROPPED(BeforeAttack): only swaps hit VFX / attacker animation for auto-played strikes.
 }}
 
-impl PowerBehavior for HellraiserPower {
-    fn ported(&self) -> bool {
-        false
-    }
-}
+impl PowerBehavior for HellraiserPower {}

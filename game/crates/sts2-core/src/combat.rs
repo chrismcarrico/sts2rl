@@ -183,6 +183,7 @@ pub fn create_creature(g: &mut Game, id: MonsterId, side: CombatSide, slot: Opti
         is_pet: false,
         powers: Default::default(),
         monster_max_hp_before_modification: hp,
+        hp_display: HpDisplay::Normal,
     });
     let cid = CreatureId((g.creatures.len() - 1) as u8);
     if let Some(e) = g.combat().encounter {
@@ -297,6 +298,7 @@ fn new_combat(encounter: Option<EncounterId>, room_type: RoomType) -> Combat {
         enemies: Vec::new(),
         escaped: Vec::new(),
         next_combat_id: 0,
+        next_play_serial: 0,
         round: 1,
         side: CombatSide::Player,
         powers: Vec::new(),

@@ -174,6 +174,8 @@ pub struct CardInst {
     pub floor_added: i32,
     /// Subclass fields (`[SavedProperty]` and private state), named by the porting class.
     pub state: [i32; 4],
+    /// A `decimal` subclass field (Thrash's `_extraDamage`, ...).
+    pub dec_state: Dec,
 }
 
 impl CardInst {
@@ -211,6 +213,7 @@ impl CardInst {
             deck_version: None,
             floor_added: 0,
             state: [0; 4],
+            dec_state: Dec::ZERO,
         }
     }
 
@@ -303,6 +306,8 @@ pub struct PowerInst {
     pub data: [i32; 4],
     /// A card remembered by the power (Nightmare, etc.).
     pub card: Option<CardUid>,
+    /// `Dictionary<CardModel, int>`-style per-card state in insertion order (Rupture's in-flight plays, ...).
+    pub cards: Vec<(CardUid, i32)>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
@@ -377,6 +382,8 @@ pub struct Creature {
     /// Power uids in application order.
     pub powers: SmallVec<[PowerUid; 6]>,
     pub monster_max_hp_before_modification: i32,
+    /// `Creature.HpDisplay`
+    pub hp_display: HpDisplay,
 }
 
 impl Creature {
@@ -413,6 +420,8 @@ pub struct CardPlay {
     pub is_auto_play: bool,
     pub play_index: i32,
     pub play_count: i32,
+    /// Identity of this `CardPlay` object within the combat (C# compares plays by reference).
+    pub serial: u32,
 }
 impl CardPlay {
     pub fn is_first_in_series(&self) -> bool {
@@ -459,7 +468,8 @@ pub enum HistoryKind {
     CardGenerated { card: CardUid, by_player: bool },
     CardAfflicted { card: CardUid, affliction: AfflictionId },
     DamageReceived { result: DamageResult, dealer: Option<CreatureId>, card: Option<CardUid> },
-    BlockGained { receiver: CreatureId, amount: i32, props: ValueProp, card: Option<CardUid> },
+    /// `play` is the serial of the `CardPlay` the block came from (`BlockGainedEntry.CardPlay`).
+    BlockGained { receiver: CreatureId, amount: i32, props: ValueProp, card: Option<CardUid>, play: Option<u32> },
     PowerReceived { power: PowerId, power_uid: PowerUid, owner: CreatureId, amount: Dec, applier: Option<CreatureId> },
     CreatureAttacked { attacker: Option<CreatureId>, results: Vec<DamageResult> },
     EnergySpent { amount: i32 },
@@ -508,6 +518,7 @@ pub struct Combat {
     pub enemies: Vec<CreatureId>,
     pub escaped: Vec<CreatureId>,
     pub next_combat_id: u32,
+    pub next_play_serial: u32,
     pub round: i32,
     pub side: CombatSide,
     pub powers: Vec<PowerInst>,

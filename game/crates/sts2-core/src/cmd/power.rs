@@ -24,6 +24,7 @@ pub fn new_instance(g: &mut Game, id: PowerId, target: CreatureId) -> PowerRef {
         attached: false,
         data: [0; 4],
         card: None,
+        cards: Vec::new(),
     });
     PowerRef { owner: target, uid }
 }

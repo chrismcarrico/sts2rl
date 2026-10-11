@@ -27,7 +27,7 @@ pub struct BloodPotion;
 impl Hooks<PotionRef> for BloodPotion {}
 
 impl PotionBehavior for BloodPotion {
-    fn on_use(&self, cx: &mut Cx, _id: PotionId, target: Option<CreatureId>) -> R {
+    fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
         // PotionModel.AssertValidForTargetedPotion(target)
         let target = target.expect("target");
         let amount = Dec::from_i32(cx.creature(target).max_hp) * cx.potion_var(PotionId::BloodPotion, Var::HealPercent) / dec!(100);

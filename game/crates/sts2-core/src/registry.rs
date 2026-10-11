@@ -164,8 +164,9 @@ pub trait PotionBehavior: Hooks<PotionRef> {
     fn ported(&self) -> bool {
         true
     }
-    /// `OnUse`. The potion has already been removed from its slot; `id` identifies it.
-    fn on_use(&self, cx: &mut Cx, id: PotionId, target: Option<CreatureId>) -> R {
+    /// `OnUse`. The potion has already been removed from its slot; `me` is still a valid
+    /// selection source (`source: this`) and `id` identifies its class.
+    fn on_use(&self, cx: &mut Cx, me: PotionRef, id: PotionId, target: Option<CreatureId>) -> R {
         Ok(())
     }
     fn passes_custom_usability_check(&self, g: &Game, me: PotionRef) -> bool {

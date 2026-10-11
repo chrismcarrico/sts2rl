@@ -317,3 +317,18 @@ impl CharacterId {
         &CHARACTERS[self as usize]
     }
 }
+
+/// `HpDisplay`
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default, Serialize, Deserialize)]
+pub enum HpDisplay {
+    #[default]
+    Normal,
+    InfiniteWithNumbers,
+    InfiniteWithoutNumbers,
+}
+impl HpDisplay {
+    /// `HpDisplayExtensions.IsInfinite`
+    pub fn is_infinite(self) -> bool {
+        self != HpDisplay::Normal
+    }
+}

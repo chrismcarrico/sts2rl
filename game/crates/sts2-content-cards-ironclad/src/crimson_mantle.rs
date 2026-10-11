@@ -1,4 +1,4 @@
-// PORT-STATUS: blocked
+// PORT-STATUS: done
 //! `CrimsonMantle` (card). C# source: `src/MegaCrit.Sts2.Core.Models.Cards/CrimsonMantle.cs`
 //
 // Other overrides: OnPlay, OnUpgrade
@@ -33,14 +33,11 @@ impl Hooks<CardUid> for CrimsonMantle {}
 
 impl CardBehavior for CrimsonMantle {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let _power = PowerCmd::apply(cx, PowerId::CrimsonMantlePower, cx.player_creature(), cx.card(me).var(Var::CrimsonMantlePower), Some(cx.player_creature()), Some(me))?;
-        // BLOCKED(core): power-increment-self-damage. C#: `power?.IncrementSelfDamage()`
-        // (`CrimsonMantlePower.DynamicVars["SelfDamage"].BaseValue++`); a method on another content class.
-        // Until then the power's self-damage stays 0.
+        let power = PowerCmd::apply(cx, PowerId::CrimsonMantlePower, cx.player_creature(), cx.card(me).var(Var::CrimsonMantlePower), Some(cx.player_creature()), Some(me))?;
+        if let Some(p) = power {
+            // `CrimsonMantlePower.IncrementSelfDamage()`: `DynamicVars["SelfDamage"].BaseValue++`, kept in the power's data[0].
+            cx.power_mut(p).data[0] += 1;
+        }
         Ok(())
-    }
-
-    fn ported(&self) -> bool {
-        false
     }
 }
