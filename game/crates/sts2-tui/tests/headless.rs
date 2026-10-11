@@ -484,3 +484,65 @@ fn agent_mode_plays_a_run_to_the_end() {
     assert!(frame.contains("AGENT"));
     assert!(frame.contains("Floors Climbed") && frame.contains("Seed: "), "{frame}");
 }
+
+/// Plays with the first legal action until `pred` holds (or the run ends).
+fn advance_until(app: &mut App, pred: impl Fn(&App) -> bool) -> bool {
+    for _ in 0..5000 {
+        if pred(app) {
+            return true;
+        }
+        let Some(a) = app.ui.legal.first().copied() else { return false };
+        app.apply(a);
+    }
+    false
+}
+
+#[test]
+fn potions_have_a_menu_on_the_map() {
+    sts2::init();
+    let mut found = false;
+    for i in 0..30 {
+        let mut app = App::new(Sim::new_run(&format!("MAPPOT{i}"), CharacterId::Ironclad, 0), "unused.save".into());
+        let hit = advance_until(&mut app, |a| a.ui.screen.kind == ScreenKind::Map && a.ui.legal.iter().any(|x| matches!(x, Action::DiscardPotion { .. })));
+        if !hit {
+            continue;
+        }
+        found = true;
+        assert!(app.ui.screen.region(sts2_tui::model::RegionKind::Other).is_none(), "raw action buttons on the map");
+        let frame = app.frame_text(120, 40);
+        assert!(frame.contains("Potions ["), "{frame}");
+        let slot = app.sim.g.player.potions.iter().position(|p| p.is_some()).unwrap() as u8;
+        assert_eq!(app.ui.handle_key(&app.sim, Key::Char('p')), None);
+        assert_eq!(app.ui.handle_key(&app.sim, Key::Enter), None);
+        assert!(matches!(app.ui.nav.mode, Mode::Menu { .. }));
+        assert!(app.frame_text(120, 40).contains("Discard"));
+        assert_eq!(app.ui.handle_key(&app.sim, Key::Up), None);
+        assert_eq!(app.ui.handle_key(&app.sim, Key::Enter), Some(Action::DiscardPotion { slot }));
+        break;
+    }
+    assert!(found, "no run reached the map holding a potion");
+}
+
+#[test]
+fn card_reward_alternatives_are_selectable() {
+    sts2::init();
+    let mut app = App::new(Sim::new_run("ALT1", CharacterId::Silent, 0), "unused.save".into());
+    // Prefer opening card rewards over proceeding.
+    let mut ok = false;
+    for _ in 0..3000 {
+        if app.ui.screen.kind == ScreenKind::Choice(sts2::core::exec::SelectKind::CardReward) {
+            ok = true;
+            break;
+        }
+        let pick = app.ui.legal.iter().copied().rfind(|a| matches!(a, Action::Select { .. })).or(app.ui.legal.first().copied());
+        let Some(a) = pick else { break };
+        app.apply(a);
+    }
+    assert!(ok, "no card reward reached");
+    let (req, _) = app.sim.pending_choice().unwrap();
+    let skip = req.items.iter().position(|i| matches!(i, sts2::core::exec::ChoiceItem::CardRewardAlt(_))).expect("an alternative") as u16;
+    assert!(app.ui.legal.contains(&Action::Select { idx: skip }));
+    let (_, region) = app.ui.screen.region(sts2_tui::model::RegionKind::Options).unwrap();
+    assert_eq!(region.entries[skip as usize].act, sts2_tui::model::Act::Do(Action::Select { idx: skip }));
+    assert!(app.frame_text(100, 30).contains("Skip"));
+}

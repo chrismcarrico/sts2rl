@@ -1,5 +1,9 @@
 # Core requests: tui
 
+Update: requests 1-4 were fixed in the engine (Select indices range over `option_count`, locked
+event options are listed, potion actions are legal on the map); the UI now relies on that.
+Requests 5-9 are still open.
+
 Engine gaps met while building `crates/sts2-tui`. None of them blocks the UI: each entry says
 what the UI does today. Nothing outside `sts2-core/src/view.rs` (new, read-only) was changed.
 

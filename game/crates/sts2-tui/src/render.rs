@@ -153,7 +153,7 @@ fn hint_line(ui: &UiState, width: u16) -> Line<'static> {
             (Mode::Menu { .. }, _, _) => "up/down: choose   enter: confirm   esc: cancel",
             (_, ScreenKind::Combat, true) => "? help  arrows/hjkl move  enter play  1-0 card  e end turn  tab region  p potions  w/g/x piles  d deck  r relics  i info  q quit",
             (_, ScreenKind::Combat, false) => "? help  1-0/enter play  e end turn  tab region  i info  p potions  d deck",
-            (_, ScreenKind::Map, _) => "? help  left/right choose  enter travel  i info  d deck  r relics  q quit",
+            (_, ScreenKind::Map, _) => "? help  left/right choose  enter travel  p potions  i info  d deck  r relics  q quit",
             (_, ScreenKind::Choice(_), true) => "? help  up/down move  enter choose  1-0 pick  c confirm  n skip/leave/proceed  tab buttons  i info  d deck  r relics  m map",
             (_, ScreenKind::Choice(_), false) => "? help  enter/1-0 choose  c confirm  n skip/leave  i info  d deck  m map",
             (_, ScreenKind::Over { .. }, _) => "d deck  r relics  o log  S save  L load  q quit",
@@ -427,9 +427,8 @@ fn player_lines(sim: &Sim, ui: &UiState, width: u16) -> Vec<Line<'static>> {
     out
 }
 
-fn action_bar(sim: &Sim, ui: &UiState) -> Line<'static> {
-    let g = &sim.g;
-    let cb = g.combat();
+/// `Potions [Fire Potion] [Block Potion]` with the focused one highlighted.
+fn potion_spans(ui: &UiState) -> Vec<Span<'static>> {
     let mut s = vec![Span::styled(" Potions ", dim())];
     let pf = region_focus(ui, RegionKind::Potions);
     let mut any = false;
@@ -449,6 +448,30 @@ fn action_bar(sim: &Sim, ui: &UiState) -> Line<'static> {
     if !any {
         s.push(Span::styled("none ", dim()));
     }
+    s
+}
+
+fn other_spans(ui: &UiState) -> Vec<Span<'static>> {
+    let mut s = Vec::new();
+    let of = region_focus(ui, RegionKind::Other);
+    if let Some((_, r)) = ui.screen.region(RegionKind::Other) {
+        for (i, e) in r.entries.iter().enumerate() {
+            let Thing::Button(label) = &e.thing else { continue };
+            let mut st = Style::default().fg(Color::Gray);
+            if of == Some(i) {
+                st = st.add_modifier(Modifier::REVERSED);
+            }
+            s.push(Span::styled(format!("[{label}]"), st));
+            s.push(Span::raw(" "));
+        }
+    }
+    s
+}
+
+fn action_bar(sim: &Sim, ui: &UiState) -> Line<'static> {
+    let g = &sim.g;
+    let cb = g.combat();
+    let mut s = potion_spans(ui);
     s.push(Span::styled(format!(" | Draw {} (w)  Discard {} (g)  Exhaust {} (x) | ", cb.draw.len(), cb.discard.len(), cb.exhaust.len()), Style::default().fg(Color::Gray)));
     let bf = region_focus(ui, RegionKind::Buttons);
     if let Some((_, r)) = ui.screen.region(RegionKind::Buttons) {
@@ -459,9 +482,11 @@ fn action_bar(sim: &Sim, ui: &UiState) -> Line<'static> {
             }
             if let Thing::Button(label) = &e.thing {
                 s.push(Span::styled(format!("[{label} (e)]"), st));
+                s.push(Span::raw(" "));
             }
         }
     }
+    s.extend(other_spans(ui));
     Line::from(s)
 }
 
@@ -686,18 +711,7 @@ fn button_line(ui: &UiState) -> Line<'static> {
             s.push(Span::raw("  "));
         }
     }
-    let of = region_focus(ui, RegionKind::Other);
-    if let Some((_, r)) = ui.screen.region(RegionKind::Other) {
-        for (i, e) in r.entries.iter().enumerate() {
-            let Thing::Button(label) = &e.thing else { continue };
-            let mut st = Style::default().fg(Color::Gray);
-            if of == Some(i) {
-                st = st.add_modifier(Modifier::REVERSED);
-            }
-            s.push(Span::styled(format!("[{label}]"), st));
-            s.push(Span::raw(" "));
-        }
-    }
+    s.extend(other_spans(ui));
     Line::from(s)
 }
 
@@ -880,7 +894,16 @@ pub fn draw_buf(buf: &mut Buffer, area: Rect, sim: &Sim, ui: &UiState) {
     lines(buf, bottom, vec![hint_line(ui, area.width)]);
     let in_combat = sim.g.combat.as_deref().is_some_and(|c| !c.allies.is_empty());
     match ui.screen.kind {
-        ScreenKind::Map => draw_map(buf, body, sim, ui, true, 0),
+        ScreenKind::Map => {
+            let has_bar = ui.screen.region(RegionKind::Potions).is_some() || ui.screen.region(RegionKind::Other).is_some();
+            let (map_area, bar) = split_bottom(body, if has_bar && body.height > 6 { 1 } else { 0 });
+            draw_map(buf, map_area, sim, ui, true, 0);
+            let mut s = potion_spans(ui);
+            s.push(Span::styled(" (p, enter: use / discard)  ", dim()));
+            s.extend(other_spans(ui));
+            lines(buf, bar, vec![Line::from(s)]);
+            draw_menu(buf, body, sim, ui);
+        }
         ScreenKind::Combat if in_combat => {
             draw_combat(buf, body, sim, ui);
             draw_menu(buf, body, sim, ui);
