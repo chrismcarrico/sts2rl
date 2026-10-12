@@ -149,3 +149,32 @@ fn listener_snapshot_does_not_revive_a_reused_card_slot() {
     other.g.card_serial.0 += 7;
     assert_eq!(other.state_hash(), sim.state_hash());
 }
+
+/// `RelicGrabBag.GetAvailableDeque`: for a rarity that has no deque at all, `GetDeque` hands out
+/// a detached empty list; `RefreshRarity` then creates the real deque, but the pull still looks
+/// at the detached list and falls through to the next rarity.
+#[test]
+fn grab_bag_refresh_of_a_rarity_without_a_deque_falls_through() {
+    use sts2::core::run::relic_bag::{self, Bag};
+    use sts2::core::types::RelicRarity;
+    sts2::init();
+    let mut sim = Sim::new_run("GRABBAG", CharacterId::Ironclad, 0);
+    let commons = |sim: &Sim| sim.g.run().shared_bag.deques.iter().find(|(r, _)| *r == RelicRarity::Common).map(|(_, d)| d.len());
+    assert!(sim.g.run().shared_bag.refresh_allowed);
+    let original_commons = sim.g.run().shared_bag.original.iter().filter(|r| r.def().rarity == RelicRarity::Common).count();
+    assert!(original_commons > 0);
+
+    // The deque exists but is empty: the refresh fills the very list the pull is looking at.
+    sim.g.run_mut().shared_bag.deques.iter_mut().find(|(r, _)| *r == RelicRarity::Common).unwrap().1.clear();
+    let pulled = relic_bag::pull_from_front(&mut sim.g, Bag::Shared, RelicRarity::Common, &|_, _| true).unwrap();
+    assert_eq!(pulled.def().rarity, RelicRarity::Common);
+
+    // No deque for the rarity: the refresh creates one, this pull moves on to Uncommon.
+    sim.g.run_mut().shared_bag.deques.retain(|(r, _)| *r != RelicRarity::Common);
+    let pulled = relic_bag::pull_from_front(&mut sim.g, Bag::Shared, RelicRarity::Common, &|_, _| true).unwrap();
+    assert_eq!(pulled.def().rarity, RelicRarity::Uncommon);
+    assert_eq!(commons(&sim), Some(original_commons), "RefreshRarity did run");
+    // The next pull finds the refreshed deque.
+    let pulled = relic_bag::pull_from_front(&mut sim.g, Bag::Shared, RelicRarity::Common, &|_, _| true).unwrap();
+    assert_eq!(pulled.def().rarity, RelicRarity::Common);
+}
