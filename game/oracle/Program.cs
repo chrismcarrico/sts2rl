@@ -29,6 +29,7 @@ public static class Program
     {
         string outDir = args.Length > 0 ? args[0] : ".";
         Directory.CreateDirectory(outDir);
+        MegaCrit.Sts2.Core.Models.ModelDb.EnsureLoaded();
         var opts = new JsonSerializerOptions { WriteIndented = false };
         File.WriteAllText(Path.Combine(outDir, "rng.json"), JsonSerializer.Serialize(RngGolden(), opts));
         File.WriteAllText(Path.Combine(outDir, "strings.json"), JsonSerializer.Serialize(StringGolden(), opts));
