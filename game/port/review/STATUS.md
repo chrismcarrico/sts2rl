@@ -33,3 +33,7 @@
 | content-defect | no reachable findings (127 files) | - | - |
 | content-necrobinder | 2 LOW, unreachable (Misery clone of stateful debuffs, Spur null Osty) | LOW | open |
 | content-regent | RoyaltiesPower (and HeistPower) pushed extra rewards past event combats | MEDIUM | fixed (`run::add_extra_reward`) |
+| oracle | run setup, unknown-room odds, room rewards, card factory, relic pulls, treasure, potions, merchant inventories: Rust matches original code on 800 + 320 scripted cases | - | verified (`golden_run` tests) |
+| oracle | Courier card restock, Courier potion restock price, last-act boss extras | MEDIUM | fixed (same as core-run findings); goldens now pass |
+| oracle | restock of a potion slot when another slot holds the same potion | MEDIUM | fixed (`shop::purchase_listed`) |
+| content-cards-shared | Nimble read the static `gains_block`, ignoring Mad Science's dynamic value | MEDIUM | fixed |

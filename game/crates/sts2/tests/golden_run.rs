@@ -692,17 +692,18 @@ fn restock_script(key: &str, script_key: &str) {
                 exp[d[0].i() as usize] = d[1].i();
             }
             let listed = shop::entries(&g);
-            let (info, cost) = match row {
-                0 => listed[*slot],
-                1 => listed[5 + slot],
-                _ => listed[10 + slot],
+            let index = match row {
+                0 => *slot,
+                1 => 5 + slot,
+                _ => 10 + slot,
             };
+            let (info, cost) = listed[index];
             // The belt never fills up (the oracle's `PotionCmd.TryToProcure` always succeeds).
             for p in g.player.potions.iter_mut() {
                 *p = None;
             }
             let mut x = Exec::default();
-            let ok = shop::purchase(&mut Cx::new(&mut g, &mut x), info, cost, true, true).expect("no choice");
+            let ok = shop::purchase_listed(&mut Cx::new(&mut g, &mut x), info, cost, Some(index), true, true).expect("no choice");
             assert!(ok, "purchase failed: {ctx}");
             assert_eq!(inventory_dump_golden(&cards_t, &relics_t, &potions_t, &exp), inventory_dump(&g), "inventory after the purchase: {ctx}");
         }
@@ -722,7 +723,6 @@ fn restock_script(key: &str, script_key: &str) {
 //         expected restock SETUP_STRIKE, got POMMEL_STRIKE. Rng consumption is the same (Rewards +2 / Shops +2 per
 //         character-card restock), only the pool differs.
 #[test]
-#[ignore = "divergence: the bought card is not excluded when its merchant slot restocks (MerchantCardEntry.RestockAfterPurchase)"]
 fn merchant_card_restock_with_the_courier_matches_oracle() {
     restock_script("shop_restock_cards", "restock_cards_script");
 }
@@ -741,7 +741,6 @@ fn merchant_card_restock_with_the_courier_matches_oracle() {
 //         blacklist). `ShopEntryInfo::Potion(id)` identifies the entry by potion id, so buying the second of two equal
 //         potions would restock the first slot in Rust; this cannot be exercised until the draw count is fixed.
 #[test]
-#[ignore = "divergence: a restocked merchant potion rolls its price twice (MerchantPotionEntry.RestockAfterPurchase / FillSlot)"]
 fn merchant_potion_restock_with_the_courier_matches_oracle() {
     restock_script("shop_restock_potions", "restock_potions_script");
 }
@@ -859,7 +858,6 @@ fn combat_card_generation_matches_oracle() {
 //         populated (consuming the Rewards rng) and offered.
 //   Expected: an empty rewards set (nothing to choose). Actual: the extra reward is offered.
 #[test]
-#[ignore = "divergence: extra rewards of a last-act boss room are offered (RewardsSet.WithRewardsFromRoom returns before adding them)"]
 fn last_act_boss_room_offers_no_rewards_at_all() {
     let mut g = fresh("ABCDEFGHJK", CharacterId::Ironclad, 0);
     g.act_index = g.run().acts.len() as i32 - 1;

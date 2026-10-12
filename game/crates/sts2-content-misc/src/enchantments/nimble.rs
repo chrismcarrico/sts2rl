@@ -32,8 +32,8 @@ impl Hooks<CardUid> for Nimble {}
 
 impl EnchantmentBehavior for Nimble {
     fn can_enchant(&self, g: &Game, card: CardUid) -> bool {
-        // `card.GainsBlock`
-        g.card(card).def().gains_block
+        // `card.GainsBlock` (dynamic for a few cards, e.g. Mad Science)
+        card_b(g.card(card).id).gains_block(g, card)
     }
 
     fn enchant_block_additive(&self, g: &Game, card: CardUid, _original: Dec) -> Dec {

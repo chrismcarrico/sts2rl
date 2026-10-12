@@ -242,14 +242,20 @@ pub fn entries(g: &Game) -> Vec<(ShopEntryInfo, i32)> {
     out
 }
 
-/// `MerchantEntry.OnTryPurchaseWrapper(inventory)`
-fn try_purchase(cx: &mut Cx, info: ShopEntryInfo, cost: i32) -> R<bool> {
-    purchase(cx, info, cost, false, true)
-}
-
 /// `MerchantEntry.OnTryPurchaseWrapper(inventory, ignoreCost, cancelable)` for an entry of the open
 /// shop; `cost` is its current price (see [`entries`]).
 pub fn purchase(cx: &mut Cx, info: ShopEntryInfo, cost: i32, ignore_cost: bool, cancelable: bool) -> R<bool> {
+    purchase_listed(cx, info, cost, None, ignore_cost, cancelable)
+}
+
+/// [`purchase`] for the entry at index `listed` of [`entries`]. Two potion slots can hold the same
+/// potion; the listing index says which one was bought.
+pub fn purchase_listed(cx: &mut Cx, info: ShopEntryInfo, cost: i32, listed: Option<usize>, ignore_cost: bool, cancelable: bool) -> R<bool> {
+    // Which of the stocked potion slots (in order) the listing index refers to.
+    let potion_slot: Option<usize> = listed.and_then(|l| {
+        let before = entries(cx.g).iter().take(l).filter(|(i, _)| matches!(i, ShopEntryInfo::Potion(_))).count();
+        shop(cx.g).potions.iter().enumerate().filter(|(_, (p, _))| p.is_some()).map(|(i, _)| i).nth(before)
+    });
     if cost > cx.player.gold && !ignore_cost {
         return Ok(false);
     }
@@ -309,7 +315,10 @@ pub fn purchase(cx: &mut Cx, info: ShopEntryInfo, cost: i32, ignore_cost: bool, 
             if !ignore_cost {
                 player_cmd::lose_gold(cx, Dec::from_i32(cost))?;
             }
-            let idx = shop(cx.g).potions.iter().position(|(x, _)| *x == Some(p)).expect("entry");
+            let idx = potion_slot
+                .filter(|i| shop(cx.g).potions[*i].0 == Some(p))
+                .or_else(|| shop(cx.g).potions.iter().position(|(x, _)| *x == Some(p)))
+                .expect("entry");
             if hook::should_refill_merchant_entry(cx.g, &info) {
                 let np = with_rng(cx.g, RngSel::Player(PStream::Shops), |g, r| relic_bag::create_random_potion_out_of_combat(g, r, &[]));
                 match np {
@@ -399,7 +408,7 @@ pub fn browse(cx: &mut Cx) -> R {
         };
         let Some(&pick) = cx.choose(req)?.first() else { break };
         let (info, cost) = list[pick as usize];
-        try_purchase(cx, info, cost)?;
+        purchase_listed(cx, info, cost, Some(pick as usize), false, true)?;
         if cx.lost {
             break;
         }
