@@ -841,3 +841,32 @@ fn combat_card_generation_matches_oracle() {
     }
     assert!(ran > 0);
 }
+
+// DIVERGENCE (found by reading the original while writing the oracle's room script; `sts2-core` not changed, and not
+// golden-driven because RewardsSet itself is UI-bound and is not compiled into the oracle):
+//   C#:   Rewards/RewardsSet.cs `WithRewardsFromRoom`:
+//             Room = room;
+//             if (room.RoomType == RoomType.Boss && Player.RunState.CurrentActIndex >= Player.RunState.Acts.Count - 1)
+//             {
+//                 return this;
+//             }
+//             ... Rewards.AddRange(GenerateRewardsFor(Player, room));
+//             if (Room is CombatRoom combatRoom && combatRoom.ExtraRewards.TryGetValue(Player, out List<Reward> value))
+//                 Rewards.AddRange(value);
+//         The early return for a boss of the last act also skips `CombatRoom.ExtraRewards`.
+//   Rust: `run::rewards::offer_for_combat_room_end` skips only `generate_rewards_for_combat` for that room and still does
+//         `rewards.extend(extra)`, so rewards queued with `run::add_extra_reward` during a final-act boss fight are
+//         populated (consuming the Rewards rng) and offered.
+//   Expected: an empty rewards set (nothing to choose). Actual: the extra reward is offered.
+#[test]
+#[ignore = "divergence: extra rewards of a last-act boss room are offered (RewardsSet.WithRewardsFromRoom returns before adding them)"]
+fn last_act_boss_room_offers_no_rewards_at_all() {
+    let mut g = fresh("ABCDEFGHJK", CharacterId::Ironclad, 0);
+    g.act_index = g.run().acts.len() as i32 - 1;
+    let before = counters(&g);
+    let room = RoomInfo { room_type: RoomType::Boss, encounter: None, is_combat: true };
+    let mut x = Exec::default();
+    let r = rewards::offer_for_combat_room_end(&mut Cx::new(&mut g, &mut x), &room, true, 1.0, vec![Reward::gold_range(10, 20), Reward::random_potion()]);
+    assert!(r.is_ok(), "nothing should be offered, but a rewards choice was raised: {:?}", g.run().offered_rewards);
+    assert_eq!(before, counters(&g), "no reward may be populated");
+}
