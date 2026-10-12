@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Tanx` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/Tanx.cs`
 //
 //
@@ -129,13 +129,38 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_events_ancient::{count_enchantable, relic_options};
+
 pub struct Tanx;
 
+// DROPPED: dialogue sets, colours, audio, `AllPossibleOptions`.
+
+/// `BaseOptionPool`
+const BASE_OPTION_POOL: [RelicId; 9] = [
+    RelicId::Claws,
+    RelicId::Crossbow,
+    RelicId::IronClub,
+    RelicId::MeatCleaver,
+    RelicId::Sai,
+    RelicId::SpikedGauntlets,
+    RelicId::TanxsWhistle,
+    RelicId::ThrowingAxe,
+    RelicId::WarHammer,
+];
+/// `_triBoomerangCount`
+const TRI_BOOMERANG_COUNT: usize = 3;
+
 impl EventBehavior for Tanx {
-    fn ported(&self) -> bool {
-        false
-    }
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        // GenerateInitialOptions
+        let mut list: Vec<RelicId> = BASE_OPTION_POOL.to_vec();
+        if count_enchantable(cx.g, EnchantmentId::Instinct) >= TRI_BOOMERANG_COUNT {
+            list.push(RelicId::TriBoomerang);
+        }
+        event::with_rng(cx, |r| r.shuffle(&mut list));
+        list.truncate(3);
+        let options = relic_options(EventId::Tanx, &list);
+        event::choose_ancient_relic(cx, &options)?;
+        Ok(())
     }
 }

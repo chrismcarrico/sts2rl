@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Darv` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/Darv.cs`
 //
 //
@@ -182,13 +182,62 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_events_ancient::{dusty_tome_setup_for_player, relic_options};
+
 pub struct Darv;
 
+// DROPPED: dialogue sets, colours, audio, `AllPossibleOptions`.
+
+/// `ValidRelicSet.filter`
+#[derive(Clone, Copy)]
+enum Filter {
+    /// `_ => true`
+    Always,
+    /// `!owner.RunState.Modifiers.Any(m => m.ClearsPlayerDeck)`: a run never has modifiers.
+    NoDeckClearingModifier,
+    /// `owner.RunState.CurrentActIndex == n`
+    ActIndex(i32),
+}
+
+/// `_validRelicSets`
+const VALID_RELIC_SETS: [(Filter, &[RelicId]); 9] = [
+    (Filter::Always, &[RelicId::Astrolabe]),
+    (Filter::Always, &[RelicId::BlackStar]),
+    (Filter::Always, &[RelicId::CallingBell]),
+    (Filter::Always, &[RelicId::EmptyCage]),
+    (Filter::NoDeckClearingModifier, &[RelicId::PandorasBox]),
+    (Filter::Always, &[RelicId::RunicPyramid]),
+    (Filter::Always, &[RelicId::SneckoEye]),
+    (Filter::ActIndex(1), &[RelicId::Ectoplasm, RelicId::Sozu]),
+    (Filter::ActIndex(2), &[RelicId::PhilosophersStone, RelicId::VelvetChoker]),
+];
+
 impl EventBehavior for Darv {
-    fn ported(&self) -> bool {
-        false
-    }
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        // GenerateInitialOptions
+        let act_index = cx.act_index as i32;
+        let mut source: Vec<RelicId> = Vec::new();
+        for (filter, relics) in VALID_RELIC_SETS {
+            let pass = match filter {
+                Filter::Always | Filter::NoDeckClearingModifier => true,
+                Filter::ActIndex(n) => act_index == n,
+            };
+            if pass {
+                // One draw per passing set, also for the one-element sets.
+                source.push(event::with_rng(cx, |r| r.next_item(relics)).expect("relic set"));
+            }
+        }
+        event::with_rng(cx, |r| r.shuffle(&mut source));
+        let options = if event::with_rng(cx, |r| r.next_bool()) {
+            let mut list = relic_options(EventId::Darv, &source[..2]);
+            // `dustyTome.SetupForPlayer(Owner)` draws from `PlayerRng.Rewards` here, when the options are built.
+            let state = dusty_tome_setup_for_player(cx);
+            list.push(event::relic_option(EventId::Darv, RelicId::DustyTome, "INITIAL").with_relic_state(state));
+            list
+        } else {
+            relic_options(EventId::Darv, &source[..3])
+        };
+        event::choose_ancient_relic(cx, &options)?;
+        Ok(())
     }
 }

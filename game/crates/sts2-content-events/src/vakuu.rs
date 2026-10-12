@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Vakuu` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/Vakuu.cs`
 //
 //
@@ -149,13 +149,40 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_events_ancient::relic_options;
+
 pub struct Vakuu;
 
+// DROPPED: dialogue sets, colours, `AllPossibleOptions`.
+// DROPPED: `.ThatDecreasesMaxHp(9m)` on the Distinguished Cape option (`ThatWillKillPlayerIf`: the
+// button flashes red; the max-HP loss itself is the relic's `AfterObtained`).
+
+/// `Pool1`
+const POOL_1: [RelicId; 3] = [RelicId::BloodSoakedRose, RelicId::WhisperingEarring, RelicId::Fiddle];
+/// `Pool2`
+const POOL_2: [RelicId; 3] = [RelicId::PreservedFog, RelicId::SereTalon, RelicId::DistinguishedCape];
+/// `Pool3`
+const POOL_3: [RelicId; 4] = [RelicId::ChoicesParadox, RelicId::MusicBox, RelicId::LordsParasol, RelicId::JeweledMask];
+
 impl EventBehavior for Vakuu {
-    fn ported(&self) -> bool {
-        false
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        // CanonicalVars
+        event::set_var(cx.g, "Visits", dec!(0));
+        // CalculateVars(): `AncientStats[Id].GetVisitsAs(character) + 1` from the progress save. The
+        // simulator keeps no progress save, so the visit count is 0. The var is only read by text.
+        event::set_var(cx.g, "Visits", dec!(1));
+        Ok(())
     }
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        // GenerateInitialOptions
+        let mut list: Vec<RelicId> = POOL_1.to_vec();
+        let mut list2: Vec<RelicId> = POOL_2.to_vec();
+        let mut list3: Vec<RelicId> = POOL_3.to_vec();
+        event::with_rng(cx, |r| r.shuffle(&mut list));
+        event::with_rng(cx, |r| r.shuffle(&mut list2));
+        event::with_rng(cx, |r| r.shuffle(&mut list3));
+        let options = relic_options(EventId::Vakuu, &[list[0], list2[0], list3[0]]);
+        event::choose_ancient_relic(cx, &options)?;
+        Ok(())
     }
 }
