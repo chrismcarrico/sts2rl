@@ -11,14 +11,24 @@ pub const MAX_CAPACITY: i32 = 10;
 
 impl Game {
     pub fn orb(&self, o: OrbRef) -> Option<&OrbInst> {
-        let cb = self.combat.as_deref()?;
-        cb.orbs.iter().find(|x| x.uid == o).or_else(|| cb.detached_orb.as_ref().filter(|x| x.uid == o))
+        self.combat.as_deref()?.orbs.iter().find(|x| x.uid == o)
     }
     pub fn orb_mut(&mut self, o: OrbRef) -> Option<&mut OrbInst> {
-        let cb = self.combat.as_deref_mut()?;
-        match cb.orbs.iter().position(|x| x.uid == o) {
-            Some(i) => Some(&mut cb.orbs[i]),
-            None => cb.detached_orb.as_mut().filter(|x| x.uid == o),
+        self.combat.as_deref_mut()?.orbs.iter_mut().find(|x| x.uid == o)
+    }
+}
+
+/// The orb an `OrbRef` names during execution: a queued orb, or the one whose loop trigger is
+/// running after it left the queue (`Exec::detached_orb`).
+impl Cx<'_> {
+    pub fn orb(&self, o: OrbRef) -> Option<&OrbInst> {
+        self.g.orb(o).or_else(|| self.x.detached_orb.as_ref().filter(|x| x.uid == o))
+    }
+    pub fn orb_mut(&mut self, o: OrbRef) -> Option<&mut OrbInst> {
+        if self.g.orb(o).is_some() {
+            self.g.orb_mut(o)
+        } else {
+            self.x.detached_orb.as_mut().filter(|x| x.uid == o)
         }
     }
 }
@@ -145,7 +155,7 @@ fn trigger_all(cx: &mut Cx, turn_start: bool) -> R {
 
 /// The body of `OrbQueue.BeforeTurnEnd` / `AfterTurnStart` over the `Orbs.ToList()` snapshot. An
 /// orb that an earlier trigger removed from the queue still gets its own trigger (C# calls it on
-/// the object): it is held in `Combat::detached_orb` meanwhile so the behaviour can find it.
+/// the object): it is held in `Exec::detached_orb` meanwhile so the behaviour can find it.
 #[doc(hidden)]
 pub fn trigger_snapshot(cx: &mut Cx, orbs: &[OrbInst], turn_start: bool) -> R {
     for snap in orbs {
@@ -160,18 +170,15 @@ pub fn trigger_snapshot(cx: &mut Cx, orbs: &[OrbInst], turn_start: bool) -> R {
         }
         let mut r = Ok(());
         for _ in 0..count {
-            let Some(cb) = cx.combat.as_deref_mut() else { break };
-            if cb.detached_orb.is_none() && !cb.orbs.iter().any(|o| o.uid == orb) {
-                cb.detached_orb = Some(snap.clone());
+            if cx.x.detached_orb.is_none() && cx.g.orb(orb).is_none() {
+                cx.x.detached_orb = Some(snap.clone());
             }
             r = if turn_start { orb_b(id).after_turn_start_orb_trigger(cx, orb) } else { orb_b(id).before_turn_end_orb_trigger(cx, orb) };
             if r.is_err() {
                 break;
             }
         }
-        if let Some(cb) = cx.combat.as_deref_mut() {
-            cb.detached_orb = None;
-        }
+        cx.x.detached_orb = None;
         r?;
     }
     Ok(())

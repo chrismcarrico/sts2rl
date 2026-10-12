@@ -38,7 +38,6 @@ fn orb_removed_during_the_orb_loop_still_fires_its_passive() {
     assert_eq!(sim.g.creature(CreatureId::PLAYER).block, 2, "Frost passive");
     assert_eq!(sim.g.creature(enemy).hp, hp - 4, "Glass passive");
     assert!(sim.g.combat().orbs.is_empty());
-    assert!(sim.g.combat().detached_orb.is_none());
 }
 
 /// `CombatManager.StartTurn` passes the `creaturesStartingTurn` list it captured at its top to

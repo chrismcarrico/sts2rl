@@ -546,9 +546,6 @@ pub struct Combat {
     pub phase: TurnPhase,
     pub pets: Vec<CreatureId>,
     pub orbs: Vec<OrbInst>,
-    /// An orb that left the queue while the turn-start / turn-end orb loop still holds it
-    /// (`OrbQueue.BeforeTurnEnd` iterates `Orbs.ToList()`): set only while its triggers run.
-    pub detached_orb: Option<OrbInst>,
     pub orb_capacity: i32,
     pub next_orb_uid: u32,
     // CombatManager
@@ -813,7 +810,7 @@ macro_rules! clone_reusing {
 }
 pub(crate) use clone_reusing;
 clone_reusing!(Game { seed_string, seed, ascension, rngs, player_rngs, player, creatures, cards, card_hooks, other_hooks, free_cards, combat, act_index, total_floor, lost, removed_relic, run });
-clone_reusing!(Combat { encounter, room_type, allies, enemies, escaped, next_combat_id, next_play_serial, round, side, powers, hand, draw, discard, exhaust, play, all_cards, shuffle_scratch, energy, stars, turn_number, phase, pets, orbs, detached_orb, orb_capacity, next_orb_uid, in_progress, is_starting, pending_loss, ready_to_end_turn, is_enemy_turn_started, taking_extra_turn, effect_depth, history, encounter_state, spawned_enemy_count, spawned_enemy_types, gold_proportion, ended, victory });
+clone_reusing!(Combat { encounter, room_type, allies, enemies, escaped, next_combat_id, next_play_serial, round, side, powers, hand, draw, discard, exhaust, play, all_cards, shuffle_scratch, energy, stars, turn_number, phase, pets, orbs, orb_capacity, next_orb_uid, in_progress, is_starting, pending_loss, ready_to_end_turn, is_enemy_turn_started, taking_extra_turn, effect_depth, history, encounter_state, spawned_enemy_count, spawned_enemy_types, gold_proportion, ended, victory });
 
 impl Clone for History {
     fn clone(&self) -> Self {

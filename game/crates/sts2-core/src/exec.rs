@@ -198,6 +198,9 @@ pub struct Exec {
     /// Log entries to drop because they were already delivered before a replay.
     pub log_skip: usize,
     pub log_enabled: bool,
+    /// An orb that left the queue while the turn-start / turn-end orb loop still holds it
+    /// (`OrbQueue.BeforeTurnEnd` iterates `Orbs.ToList()`): set only while its triggers run.
+    pub detached_orb: Option<OrbInst>,
 }
 
 pub struct Cx<'a> {
