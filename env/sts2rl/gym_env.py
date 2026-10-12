@@ -1,0 +1,134 @@
+"""A Gymnasium environment over `Sts2Sim`: tensor observations, one masked `Discrete` action."""
+
+from __future__ import annotations
+
+from typing import Any, Optional
+
+import gymnasium as gym
+import numpy as np
+from gymnasium import spaces
+
+from . import rewards, scenarios
+from .sim import CHARACTERS, Sts2Sim, layout
+
+_LAYOUT = layout()
+
+
+def observation_space() -> spaces.Dict:
+    """`action_mask`, `counts` and, per group `g` of `layout()["groups"]`, `{g}_ids` and
+    `{g}_feats`."""
+    groups = _LAYOUT["groups"]
+    d: dict[str, spaces.Space] = {
+        "action_mask": spaces.Box(0, 1, (_LAYOUT["actions"]["n"],), np.int8),
+        "counts": spaces.Box(0, max(g["rows"] for g in groups), (len(groups),), np.int32),
+    }
+    for g in groups:
+        rows = g["rows"]
+        high = np.tile(np.array([c["vocab"] - 1 for c in g["ids"]], np.int32), (rows, 1))
+        d[f"{g['name']}_ids"] = spaces.Box(np.zeros_like(high), high, dtype=np.int32)
+        d[f"{g['name']}_feats"] = spaces.Box(-np.inf, np.inf, (rows, len(g["feats"])), np.float32)
+    return spaces.Dict(d)
+
+
+class Sts2Env(gym.Env):
+    """Slay the Spire 2 as a single-agent environment.
+
+    Config (a dict, as RLlib's `env_config`; all optional):
+
+    - `mode`: `"run"` (default; an episode is a whole run) or `"combat"` (one fight).
+    - `characters`: names to sample from each episode (default: all five).
+    - `ascension`: an int, or `(low, high)` to sample from inclusively (default 0).
+    - `scenario`: combat mode only; a dict, or a function of a `numpy` generator returning one
+      (default: `scenarios.starter_vs_act_encounters()`).
+    - `reward_fn`: see `sts2rl.rewards` (default: `rewards.sparse`).
+    - `max_steps`: agent decisions per episode before it is truncated (default 10,000).
+    - `auto_single_action`: when only one action is legal, take it without asking (default true).
+
+    The action is an index into the fixed layout `layout()["actions"]`; `obs["action_mask"]`
+    marks the legal ones. An illegal index raises `ValueError`.
+    """
+
+    metadata = {"render_modes": []}
+
+    def __init__(self, config: Optional[dict] = None):
+        config = dict(config or {})
+        self.mode: str = config.get("mode", "run")
+        if self.mode not in ("run", "combat"):
+            raise ValueError(f"mode is 'run' or 'combat', not {self.mode!r}")
+        self.characters = tuple(config.get("characters", CHARACTERS))
+        asc = config.get("ascension", 0)
+        self.ascension = (asc, asc) if isinstance(asc, int) else tuple(asc)
+        scenario = config.get("scenario")
+        if scenario is None and self.mode == "combat":
+            scenario = scenarios.starter_vs_act_encounters(characters=self.characters, ascension=self.ascension[0])
+        self.scenario = scenario
+        self.reward_fn = config.get("reward_fn", rewards.sparse)
+        self.max_steps: int = config.get("max_steps", 10_000)
+        self.auto_single_action: bool = config.get("auto_single_action", True)
+        self._needs_events = bool(getattr(self.reward_fn, "needs_events", False))
+
+        self.observation_space = observation_space()
+        self.action_space = spaces.Discrete(_LAYOUT["actions"]["n"])
+        self.sim = Sts2Sim()
+        self._steps = 0
+        self._overflow = 0
+
+    # ---- gym API
+
+    def reset(self, *, seed: Optional[int] = None, options: Optional[dict] = None):
+        super().reset(seed=seed)
+        rng = self.np_random
+        game_seed = f"{int(rng.integers(0, 2**62)):X}"
+        if self.mode == "run":
+            character = self.characters[int(rng.integers(len(self.characters)))]
+            ascension = int(rng.integers(self.ascension[0], self.ascension[1] + 1))
+            self.sim.reset(game_seed, character, ascension)
+        else:
+            scenario = self.scenario(rng) if callable(self.scenario) else self.scenario
+            self.sim.reset(game_seed, mode="combat", scenario=scenario)
+        self.sim.log_enabled = self._needs_events
+        self._steps = 0
+        self._overflow = 0
+        self._advance()
+        obs = self._observe()
+        return obs, self._info()
+
+    def step(self, action):
+        before = self.sim.stats()
+        self.sim.step_index(int(action))
+        self._steps += 1
+        self._advance()
+        terminated = self.sim.done
+        truncated = not terminated and self._steps >= self.max_steps
+        after = self.sim.stats()
+        info = rewards.StepInfo(before, after, terminated, truncated, self.sim.victory, self.sim.events() if self._needs_events else None)
+        reward = float(self.reward_fn(info))
+        return self._observe(), reward, terminated, truncated, self._info(after)
+
+    # ---- internals
+
+    def _advance(self) -> None:
+        """Takes the decisions that are not decisions: a single legal action, or (a state the
+        action layout cannot express, which its caps make all but unreachable) none numbered."""
+        while not self.sim.done:
+            legal = self.sim.legal_action_indices()
+            if len(legal) == 1 and self.auto_single_action:
+                self.sim.step_index(legal[0])
+            elif not legal:
+                self.sim.step(self.sim.legal_actions()[0])
+            else:
+                return
+
+    def _observe(self) -> dict:
+        arrays, overflow = self.sim.encode()
+        self._overflow += overflow
+        arrays["action_mask"] = self.sim.action_mask()
+        return arrays
+
+    def _info(self, stats: Optional[dict] = None) -> dict[str, Any]:
+        info = dict(stats if stats is not None else self.sim.stats())
+        info["context"] = self.sim.context
+        info["steps"] = self._steps
+        #: Entities that did not fit the tensors so far this episode (0 unless a cap is exceeded).
+        info["overflow"] = self._overflow
+        return info

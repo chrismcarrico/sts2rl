@@ -1,0 +1,26 @@
+[build-system]
+requires = ["maturin>=1.7,<2"]
+build-backend = "maturin"
+
+[project]
+name = "sts2rl"
+version = "0.1.0"
+description = "Python environments for the Slay the Spire 2 simulator"
+requires-python = ">=3.10"
+dependencies = ["numpy"]
+
+[project.optional-dependencies]
+gym = ["gymnasium"]
+rllib = ["gymnasium", "ray[rllib]==2.59.*", "torch"]
+dev = ["gymnasium", "ray[rllib]==2.59.*", "torch", "pytest", "maturin>=1.7,<2"]
+
+[tool.maturin]
+manifest-path = "../game/crates/sts2-py/Cargo.toml"
+module-name = "sts2rl._native"
+python-source = "."
+features = ["pyo3/extension-module"]
+profile = "release"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: trains for a few iterations (deselect with -m 'not slow')"]

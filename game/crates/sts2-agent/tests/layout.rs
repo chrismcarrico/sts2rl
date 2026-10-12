@@ -95,3 +95,24 @@ fn layout_is_consistent() {
     }
     assert_eq!(next, actions::N);
 }
+
+/// The state hash after a fixed script, shared with the Python tests (`env/tests/test_sim.py`),
+/// which must reach the same state through the binding. `WRITE_REFERENCE=1` rewrites the file
+/// (needed whenever the game state changes shape).
+#[test]
+fn reference_hash() {
+    sts2::init();
+    let mut sim = Sim::new_run("REFERENCE", CharacterId::Ironclad, 0);
+    // As the binding runs it: the hash of a pending choice counts the log entries delivered.
+    sim.log_enabled = false;
+    for _ in 0..300 {
+        let Some(a) = sim.legal_actions().first().copied() else { break };
+        sim.step(a);
+    }
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/reference_hash.txt");
+    let hash = format!("{}\n", sim.state_hash());
+    if std::env::var("WRITE_REFERENCE").is_ok() {
+        std::fs::write(path, &hash).unwrap();
+    }
+    assert_eq!(std::fs::read_to_string(path).unwrap(), hash, "rerun with WRITE_REFERENCE=1 if the state changed shape");
+}
