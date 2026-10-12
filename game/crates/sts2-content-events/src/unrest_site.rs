@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `UnrestSite` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/UnrestSite.cs`
 //
 //
@@ -48,10 +48,39 @@ use sts2_core::prelude::*;
 pub struct UnrestSite;
 
 impl EventBehavior for UnrestSite {
-    fn ported(&self) -> bool {
-        false
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        event::set_var(cx.g, "Heal", dec!(0));
+        event::set_var(cx.g, "MaxHpLoss", dec!(8));
+        // CalculateVars
+        let c = cx.creature(cx.player_creature());
+        let heal = Dec::from_i32(c.max_hp - c.hp);
+        event::set_var(cx.g, "Heal", heal);
+        Ok(())
     }
+
+    fn is_allowed(&self, g: &Game) -> bool {
+        let c = g.creature(CreatureId::PLAYER);
+        Dec::from_i32(c.hp) <= Dec::from_i32(c.max_hp) * dec!(0.70)
+    }
+
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        let options = [EventOption::new("UNREST_SITE.pages.INITIAL.options.REST"), EventOption::new("UNREST_SITE.pages.INITIAL.options.KILL")];
+        match event::choose_option(cx, "UNREST_SITE.pages.INITIAL.description", &options)? {
+            0 => {
+                // Rest
+                let heal = event::var(cx.g, "Heal");
+                CreatureCmd::heal(cx, cx.player_creature(), heal)?;
+                CardPileCmd::add_curses_to_deck(cx, &[CardId::PoorSleep])?;
+                event::finish(cx, "UNREST_SITE.pages.REST.description")
+            }
+            _ => {
+                // Kill
+                let loss = event::var(cx.g, "MaxHpLoss");
+                CreatureCmd::lose_max_hp(cx, cx.player_creature(), loss, false)?;
+                let relic = relic_bag::pull_next_relic_from_front(cx.g);
+                RelicCmd::obtain(cx, relic)?;
+                event::finish(cx, "UNREST_SITE.pages.KILL.description")
+            }
+        }
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `RanwidTheElder` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/RanwidTheElder.cs`
 //
 //
@@ -112,13 +112,92 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_events_b::{potions, valid_relics};
+
 pub struct RanwidTheElder;
 
+// Vars `Potion` and `Relic` are StringVars (titles): presentation only.
+
+/// `OnEventFinished`
+fn on_event_finished(cx: &mut Cx) {
+    cx.player.can_remove_potions = true;
+}
+
 impl EventBehavior for RanwidTheElder {
-    fn ported(&self) -> bool {
-        false
+    fn before_event_started(&self, cx: &mut Cx) -> R {
+        cx.player.can_remove_potions = false;
+        Ok(())
     }
+
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        event::set_var(cx.g, "Gold", dec!(100));
+        Ok(())
+    }
+
+    fn is_allowed(&self, g: &Game) -> bool {
+        if g.act_index == 0 {
+            return false;
+        }
+        if valid_relics(g).is_empty() {
+            return false;
+        }
+        if g.player.gold < 100 {
+            return false;
+        }
+        if potions(g).is_empty() {
+            return false;
+        }
+        true
+    }
+
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        // GenerateInitialOptions
+        let mut list = Vec::new();
+        let owned = potions(cx.g);
+        let potion = event::with_rng(cx, |r| r.next_item(&owned));
+        if potion.is_some() {
+            list.push(EventOption::new("RANWID_THE_ELDER.pages.INITIAL.options.POTION"));
+        } else {
+            list.push(EventOption::locked("RANWID_THE_ELDER.pages.INITIAL.options.POTION_LOCKED"));
+        }
+        list.push(EventOption::new("RANWID_THE_ELDER.pages.INITIAL.options.GOLD"));
+        let tradable = valid_relics(cx.g);
+        let relic = event::with_rng(cx, |r| r.next_item(&tradable));
+        if let Some((_, id)) = relic {
+            list.push(EventOption::new("RANWID_THE_ELDER.pages.INITIAL.options.RELIC").with_relic(id));
+        } else {
+            list.push(EventOption::locked("RANWID_THE_ELDER.pages.INITIAL.options.RELIC_LOCKED"));
+        }
+        match event::choose_option(cx, "RANWID_THE_ELDER.pages.INITIAL.description", &list)? {
+            0 => {
+                // GivePotion
+                let (slot, _) = potion.expect("potion option was not locked");
+                PotionCmd::discard(cx, slot)?;
+                let relic = relic_bag::pull_next_relic_from_front(cx.g);
+                RelicCmd::obtain(cx, relic)?;
+                on_event_finished(cx);
+                event::finish(cx, "RANWID_THE_ELDER.pages.POTION.description")
+            }
+            1 => {
+                // GiveGold
+                let gold = event::var_int(cx.g, "Gold");
+                PlayerCmd::lose_gold(cx, Dec::from_i32(gold))?;
+                let relic = relic_bag::pull_next_relic_from_front(cx.g);
+                RelicCmd::obtain(cx, relic)?;
+                on_event_finished(cx);
+                event::finish(cx, "RANWID_THE_ELDER.pages.GOLD.description")
+            }
+            _ => {
+                // GiveRelic
+                let (relic, _) = relic.expect("relic option was not locked");
+                RelicCmd::remove(cx, relic)?;
+                for _ in 0..2 {
+                    let relic = relic_bag::pull_next_relic_from_front(cx.g);
+                    RelicCmd::obtain(cx, relic)?;
+                }
+                on_event_finished(cx);
+                event::finish(cx, "RANWID_THE_ELDER.pages.RELIC.description")
+            }
+        }
     }
 }

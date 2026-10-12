@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TrashHeap` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/TrashHeap.cs`
 //
 //
@@ -62,13 +62,58 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_events_b::hp_loss;
+
 pub struct TrashHeap;
 
+/// `Relics`
+const RELICS: [RelicId; 5] = [RelicId::DarkstonePeriapt, RelicId::DreamCatcher, RelicId::HandDrill, RelicId::MawBank, RelicId::TheBoot];
+
+/// `Cards`
+const CARDS: [CardId; 10] = [
+    CardId::Caltrops,
+    CardId::Clash,
+    CardId::Distraction,
+    CardId::DualWield,
+    CardId::Entrench,
+    CardId::HelloWorld,
+    CardId::Outmaneuver,
+    CardId::Rebound,
+    CardId::RipAndTear,
+    CardId::Stack,
+];
+
 impl EventBehavior for TrashHeap {
-    fn ported(&self) -> bool {
-        false
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        event::set_var(cx.g, "HpLoss", dec!(8));
+        event::set_var(cx.g, "Gold", dec!(100));
+        Ok(())
     }
+
+    fn is_allowed(&self, g: &Game) -> bool {
+        g.creature(CreatureId::PLAYER).hp > 5
+    }
+
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        let options = [EventOption::new("TRASH_HEAP.pages.INITIAL.options.DIVE_IN"), EventOption::new("TRASH_HEAP.pages.INITIAL.options.GRAB")];
+        match event::choose_option(cx, "TRASH_HEAP.pages.INITIAL.description", &options)? {
+            0 => {
+                // DiveIn
+                let loss = event::var_int(cx.g, "HpLoss");
+                hp_loss(cx, Dec::from_i32(loss))?;
+                let relic_model = event::with_rng(cx, |r| r.next_item(&RELICS)).expect("relics");
+                RelicCmd::obtain(cx, relic_model)?;
+                event::finish(cx, "TRASH_HEAP.pages.DIVE_IN.description")
+            }
+            _ => {
+                // Grab
+                let gold = event::var(cx.g, "Gold");
+                PlayerCmd::gain_gold(cx, gold)?;
+                let id = event::with_rng(cx, |r| r.next_item(&CARDS)).expect("cards");
+                let card = run::create_card(cx.g, id);
+                CardPileCmd::add_to(cx, card, PileType::Deck)?;
+                event::finish(cx, "TRASH_HEAP.pages.GRAB.description")
+            }
+        }
     }
 }

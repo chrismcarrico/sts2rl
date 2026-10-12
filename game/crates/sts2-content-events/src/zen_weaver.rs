@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ZenWeaver` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/ZenWeaver.cs`
 //
 //
@@ -63,11 +63,69 @@ use sts2_core::prelude::*;
 
 pub struct ZenWeaver;
 
+/// `RemoveCardsAndProceed(cost, count)`
+fn remove_cards_and_proceed(cx: &mut Cx, cost: i32, count: i32) -> R {
+    let cards = CardSelectCmd::from_deck_for_removal(cx, Prefs::remove(count), None)?;
+    CardPileCmd::remove_from_deck(cx, &cards)?;
+    PlayerCmd::lose_gold(cx, Dec::from_i32(cost))
+}
+
+/// `CreateLockedOption()`
+fn create_locked_option() -> EventOption {
+    EventOption::locked("ZEN_WEAVER.pages.INITIAL.options.LOCKED")
+}
+
 impl EventBehavior for ZenWeaver {
-    fn ported(&self) -> bool {
-        false
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        event::set_var(cx.g, "BreathingTechniquesCost", dec!(50));
+        event::set_var(cx.g, "EmotionalAwarenessCost", dec!(125));
+        event::set_var(cx.g, "ArachnidAcupunctureCost", dec!(250));
+        Ok(())
     }
+
+    fn is_allowed(&self, g: &Game) -> bool {
+        // `DynamicVars["EmotionalAwarenessCost"]` of the canonical event: 125.
+        g.player.gold >= 125
+    }
+
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        let gold = cx.player.gold;
+        let event_option = EventOption::new("ZEN_WEAVER.pages.INITIAL.options.BREATHING_TECHNIQUES");
+        let event_option2 = if gold < event::var_int(cx.g, "EmotionalAwarenessCost") {
+            create_locked_option()
+        } else {
+            EventOption::new("ZEN_WEAVER.pages.INITIAL.options.EMOTIONAL_AWARENESS")
+        };
+        let event_option3 = if gold < event::var_int(cx.g, "ArachnidAcupunctureCost") {
+            create_locked_option()
+        } else {
+            EventOption::new("ZEN_WEAVER.pages.INITIAL.options.ARACHNID_ACUPUNCTURE")
+        };
+        let options = [event_option, event_option2, event_option3];
+        match event::choose_option(cx, "ZEN_WEAVER.pages.INITIAL.description", &options)? {
+            0 => {
+                // BreathingTechniques
+                let cost = event::var_int(cx.g, "BreathingTechniquesCost");
+                PlayerCmd::lose_gold(cx, Dec::from_i32(cost))?;
+                let mut array = Vec::new();
+                for _ in 0..2 {
+                    array.push(run::create_card(cx.g, CardId::Enlightenment));
+                }
+                CardPileCmd::add_many(cx, &array, PileType::Deck, CardPilePosition::Bottom, None)?;
+                event::finish(cx, "ZEN_WEAVER.pages.BREATHING_TECHNIQUES.description")
+            }
+            1 => {
+                // EmotionalAwareness
+                let cost = event::var_int(cx.g, "EmotionalAwarenessCost");
+                remove_cards_and_proceed(cx, cost, 1)?;
+                event::finish(cx, "ZEN_WEAVER.pages.EMOTIONAL_AWARENESS.description")
+            }
+            _ => {
+                // ArachnidAcupuncture
+                let cost = event::var_int(cx.g, "ArachnidAcupunctureCost");
+                remove_cards_and_proceed(cx, cost, 2)?;
+                event::finish(cx, "ZEN_WEAVER.pages.ARACHNID_ACUPUNCTURE.description")
+            }
+        }
     }
 }

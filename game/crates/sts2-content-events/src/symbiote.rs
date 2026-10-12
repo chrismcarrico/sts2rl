@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Symbiote` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/Symbiote.cs`
 //
 //
@@ -62,13 +62,52 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_events_b::transform_to_random;
+
 pub struct Symbiote;
 
+/// `CanEnchant(card)`
+fn can_enchant(g: &Game, card: CardUid) -> bool {
+    CardCmd::can_enchant(g, EnchantmentId::Corrupted, card)
+}
+
 impl EventBehavior for Symbiote {
-    fn ported(&self) -> bool {
-        false
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        // `Enchantment` is a StringVar (title): presentation only.
+        event::set_var(cx.g, "Cards", dec!(1));
+        Ok(())
     }
+
+    fn is_allowed(&self, g: &Game) -> bool {
+        g.act_index > 0
+    }
+
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        let event_option = if !cx.player.deck.iter().any(|c| can_enchant(cx.g, *c)) {
+            EventOption::locked("SYMBIOTE.pages.INITIAL.options.APPROACH_LOCKED")
+        } else {
+            EventOption::new("SYMBIOTE.pages.INITIAL.options.APPROACH")
+        };
+        let event_option2 = EventOption::new("SYMBIOTE.pages.INITIAL.options.KILL_WITH_FIRE");
+        let list = [event_option, event_option2];
+        match event::choose_option(cx, "SYMBIOTE.pages.INITIAL.description", &list)? {
+            0 => {
+                // Approach
+                let card_model = CardSelectCmd::from_deck_for_enchantment(cx, EnchantmentId::Corrupted, None, Prefs::enchant(1))?.first().copied();
+                if let Some(c) = card_model {
+                    CardCmd::enchant(cx.g, EnchantmentId::Corrupted, c, dec!(1));
+                }
+                event::finish(cx, "SYMBIOTE.pages.APPROACH.description")
+            }
+            _ => {
+                // KillWithFire
+                let count = event::var_int(cx.g, "Cards");
+                let list = CardSelectCmd::from_deck_for_transformation(cx, Prefs::transform(count))?;
+                for item in list {
+                    transform_to_random(cx, item)?;
+                }
+                event::finish(cx, "SYMBIOTE.pages.KILL_WITH_FIRE.description")
+            }
+        }
     }
 }

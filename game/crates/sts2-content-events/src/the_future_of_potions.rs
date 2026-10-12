@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: blocked
 //! `TheFutureOfPotions` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/TheFutureOfPotions.cs`
 //
 //
@@ -138,13 +138,86 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_events_b::potions;
+
 pub struct TheFutureOfPotions;
 
-impl EventBehavior for TheFutureOfPotions {
-    fn ported(&self) -> bool {
-        false
+// DROPPED: `GameInfoOptions` (text), `ChoiceTitle` / `ChoiceDescription` and their `Rarity` / `Potion` /
+// `Type` variables (option text).
+
+/// `OnEventFinished`
+fn on_event_finished(cx: &mut Cx) {
+    cx.player.can_remove_potions = true;
+}
+
+/// `GetCardRarity(potion)`
+fn get_card_rarity(potion: PotionId) -> CardRarity {
+    match potion.def().rarity {
+        PotionRarity::Rare | PotionRarity::Event => CardRarity::Rare,
+        PotionRarity::Uncommon => CardRarity::Uncommon,
+        PotionRarity::Common | PotionRarity::Token => CardRarity::Common,
+        #[allow(unreachable_patterns)]
+        other => panic!("Potion {potion:?} has invalid rarity {other:?}"),
     }
+}
+
+/// `PotionToCardType` (built on first access): one `Rng.NextItem` per potion in the belt, in slot order.
+fn potion_to_card_type(cx: &mut Cx, owned: &[(u8, PotionId)]) -> Vec<CardType> {
+    let mut card_types = Vec::new();
+    for &(_, potion) in owned {
+        let mut list2 = vec![CardType::Attack, CardType::Skill, CardType::Power];
+        if matches!(potion.def().rarity, PotionRarity::Common | PotionRarity::Token) {
+            list2.retain(|t| *t != CardType::Power);
+        }
+        card_types.push(event::with_rng(cx, |r| r.next_item(&list2)).expect("non-empty"));
+    }
+    card_types
+}
+
+impl EventBehavior for TheFutureOfPotions {
+    fn before_event_started(&self, cx: &mut Cx) -> R {
+        cx.player.can_remove_potions = false;
+        Ok(())
+    }
+
+    fn is_allowed(&self, g: &Game) -> bool {
+        potions(g).len() >= 2
+    }
+
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        // GenerateInitialOptions
+        let list2 = potions(cx.g);
+        let num = list2.len().min(3);
+        if num == 0 {
+            // `SetEventState` with no options: the event is finished (`PotionToCardType` is never built).
+            on_event_finished(cx);
+            return event::finish(cx, "THE_FUTURE_OF_POTIONS.pages.INITIAL.description");
+        }
+        // The first option's description reads `PotionToCardType[potion]`, which rolls a type for every potion.
+        let card_types = potion_to_card_type(cx, &list2);
+        let list: Vec<EventOption> = (0..num).map(|_| EventOption::new("THE_FUTURE_OF_POTIONS.pages.INITIAL.options.POTION")).collect();
+        let pick = event::choose_option(cx, "THE_FUTURE_OF_POTIONS.pages.INITIAL.description", &list)?;
+        // Trade(potion)
+        let (slot, potion) = list2[pick];
+        let target_rarity = get_card_rarity(potion);
+        PotionCmd::discard(cx, slot)?;
+        let pool = cx.player.character.def().card_pool.expect("character has a card pool");
+        let options = CardCreationOptions::for_non_combat_with_uniform_odds(vec![pool], CardFilter::TypeAndRarity(card_types[pick], target_rarity))
+            .with_flags(CardCreationFlags::NO_RARITY_MODIFICATION | CardCreationFlags::NO_CARD_POOL_MODIFICATIONS);
+        let mut reward = Reward::cards(options, 3);
+        // BLOCKED(core): card-reward-after-generated
+        // `reward.AfterGenerated += UpgradeCardsInReward` fires inside every `CardReward.Populate()` that
+        // generates cards. The first generation is reproduced by populating the reward here (`OfferCustom`
+        // populates first as well, and leaves a populated card reward alone) and upgrading its cards; a
+        // reroll of the reward (Driftwood) regenerates the cards without upgrading them.
+        rewards::populate(cx, &mut reward)?;
+        // UpgradeCardsInReward
+        for card in rewards::reward_cards(&reward).to_vec() {
+            CardCmd::upgrade(cx.g, card);
+        }
+        rewards::offer_custom(cx, vec![reward])?;
+        // Done
+        on_event_finished(cx);
+        event::finish(cx, "THE_FUTURE_OF_POTIONS.pages.DONE.description")
     }
 }

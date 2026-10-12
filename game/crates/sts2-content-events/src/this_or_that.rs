@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `ThisOrThat` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/ThisOrThat.cs`
 //
 //
@@ -41,13 +41,39 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_events_b::hp_loss;
+
 pub struct ThisOrThat;
 
 impl EventBehavior for ThisOrThat {
-    fn ported(&self) -> bool {
-        false
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        event::set_var(cx.g, "HpLoss", dec!(6));
+        event::set_var(cx.g, "Gold", dec!(0));
+        // `Curse` is a StringVar (title): presentation only.
+        // CalculateVars
+        let gold = event::with_rng(cx, |r| r.next_int_range(41, 69));
+        event::set_var(cx.g, "Gold", Dec::from_i32(gold));
+        Ok(())
     }
+
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        let options = [EventOption::new("THIS_OR_THAT.pages.INITIAL.options.PLAIN"), EventOption::new("THIS_OR_THAT.pages.INITIAL.options.ORNATE")];
+        match event::choose_option(cx, "THIS_OR_THAT.pages.INITIAL.description", &options)? {
+            0 => {
+                // Plain
+                let loss = event::var_int(cx.g, "HpLoss");
+                hp_loss(cx, Dec::from_i32(loss))?;
+                let gold = event::var_int(cx.g, "Gold");
+                PlayerCmd::gain_gold(cx, Dec::from_i32(gold))?;
+                event::finish(cx, "THIS_OR_THAT.pages.PLAIN.description")
+            }
+            _ => {
+                // Ornate
+                let relic = relic_bag::pull_next_relic_from_front(cx.g);
+                RelicCmd::obtain(cx, relic)?;
+                CardPileCmd::add_curse_to_deck(cx, CardId::Clumsy)?;
+                event::finish(cx, "THIS_OR_THAT.pages.ORNATE.description")
+            }
+        }
     }
 }

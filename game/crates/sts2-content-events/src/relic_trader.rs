@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `RelicTrader` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/RelicTrader.cs`
 //
 //
@@ -142,13 +142,92 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_events_b::valid_relics;
+
 pub struct RelicTrader;
 
-impl EventBehavior for RelicTrader {
-    fn ported(&self) -> bool {
-        false
+// The six vars are StringVars (relic titles): presentation only.
+
+/// `_ownedRelics.Count`
+const OWNED_COUNT: usize = 0;
+/// `_ownedRelics[i]` as `RelicRef.0` (slots 1..=3)
+const OWNED: usize = 1;
+/// `_newRelics[i]` as the `RelicId` index (slots 4..=6)
+const NEW: usize = 4;
+/// Whether `_newRelics` has been generated.
+const NEW_GENERATED: usize = 7;
+
+/// `OwnedRelics`: `GetValidRelics(Owner).ToList().StableShuffle(Rng).Take(3).ToList()`.
+/// `StableShuffle` is `List.Sort()` by `AbstractModel.CompareTo` (model id), then `UnstableShuffle`.
+fn owned_relics(cx: &mut Cx) -> Vec<RelicRef> {
+    let mut list = valid_relics(cx.g);
+    sts2_core::dotnet::introsort::sort_by(&mut list, |a, b| if a.0 == b.0 { std::cmp::Ordering::Equal } else { a.1.sort_rank().cmp(&b.1.sort_rank()) });
+    event::with_rng(cx, |r| r.shuffle(&mut list));
+    list.truncate(3);
+    list.into_iter().map(|(r, _)| r).collect()
+}
+
+/// `NewRelics` (lazy): three `RelicFactory.PullNextRelicFromFront(Owner)`.
+fn ensure_new_relics(cx: &mut Cx) {
+    if event::state(cx.g).state[NEW_GENERATED] != 0 {
+        return;
     }
+    for i in 0..3 {
+        let relic = relic_bag::pull_next_relic_from_front(cx.g);
+        event::state_mut(cx.g).state[NEW + i] = relic as i32;
+    }
+    event::state_mut(cx.g).state[NEW_GENERATED] = 1;
+}
+
+impl EventBehavior for RelicTrader {
+    fn is_allowed(&self, g: &Game) -> bool {
+        if g.act_index == 0 {
+            return false;
+        }
+        valid_relics(g).len() >= 5
+    }
+
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        // CalculateVars: the first access of `OwnedRelics`, and of `NewRelics` if anything is owned
+        // (`OwnedRelics.Count > 0 && NewRelics.Count > 0`).
+        let owned = owned_relics(cx);
+        let s = event::state_mut(cx.g);
+        s.state[OWNED_COUNT] = owned.len() as i32;
+        for (i, r) in owned.iter().enumerate() {
+            s.state[OWNED + i] = r.0 as i32;
+        }
+        if !owned.is_empty() {
+            ensure_new_relics(cx);
+        }
+        Ok(())
+    }
+
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        // GenerateInitialOptions
+        let owned_count = event::state(cx.g).state[OWNED_COUNT];
+        let mut list = Vec::new();
+        if owned_count >= 1 {
+            list.push(EventOption::new("RELIC_TRADER.pages.INITIAL.options.TOP"));
+        }
+        if owned_count >= 2 {
+            list.push(EventOption::new("RELIC_TRADER.pages.INITIAL.options.MIDDLE"));
+        }
+        if owned_count >= 3 {
+            list.push(EventOption::new("RELIC_TRADER.pages.INITIAL.options.BOTTOM"));
+        }
+        if list.is_empty() {
+            list.push(EventOption::new("PROCEED"));
+        }
+        let index = event::choose_option(cx, "RELIC_TRADER.pages.INITIAL.description", &list)?;
+        if owned_count > 0 {
+            // Trade(index)
+            let owned = RelicRef(event::state(cx.g).state[OWNED + index] as _);
+            RelicCmd::remove(cx, owned)?;
+            ensure_new_relics(cx);
+            let new = RelicId::from_idx(event::state(cx.g).state[NEW + index] as usize);
+            RelicCmd::obtain(cx, new)?;
+        }
+        // Done
+        event::finish(cx, "RELIC_TRADER.pages.DONE.description")
     }
 }
