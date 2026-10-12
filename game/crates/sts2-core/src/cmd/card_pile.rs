@@ -301,6 +301,7 @@ pub fn draw(cx: &mut Cx, count: Dec, from_hand_draw: bool) -> R<Vec<CardUid>> {
             break;
         }
         result.push(card);
+        crate::coverage::passive_card(cx.card(card).id);
         add_to(cx, card, PileType::Hand)?;
         cx.history_add(Some(CreatureId::PLAYER), HistoryKind::CardDrawn { card, from_hand_draw });
         cx.log(LogEvent::CardDrawn { card });

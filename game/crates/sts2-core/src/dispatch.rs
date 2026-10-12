@@ -146,7 +146,7 @@ macro_rules! call_hook {
             ModelRef::Relic(r) => { let id = $g.relic(r).expect("relic").id; $crate::registry::relic_b(id).$hook($g, r $(, $a)*) }
             ModelRef::Potion(p) => { let id = $g.player.potions.iter().flatten().find(|x| x.uid == p).expect("potion").id; $crate::registry::potion_b(id).$hook($g, p $(, $a)*) }
             ModelRef::Orb(o) => { let id = $g.combat().orbs.iter().find(|x| x.uid == o).expect("orb").id; $crate::registry::orb_b(id).$hook($g, o $(, $a)*) }
-            ModelRef::Card(c) => { let id = $g.card(c).id; $crate::registry::card_b(id).$hook($g, c $(, $a)*) }
+            ModelRef::Card(c) => { let id = $g.card(c).id; $crate::coverage::passive_card(id); $crate::registry::card_b(id).$hook($g, c $(, $a)*) }
             ModelRef::Affliction(c) => { let id = $g.card(c).afflict.as_ref().expect("affliction").id; $crate::registry::affliction_b(id).$hook($g, c $(, $a)*) }
             ModelRef::Enchantment(c) => { let id = $g.card(c).enchant.as_ref().expect("enchantment").id; $crate::registry::enchantment_b(id).$hook($g, c $(, $a)*) }
         }

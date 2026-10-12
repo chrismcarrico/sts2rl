@@ -929,6 +929,7 @@ pub fn end_turn_if_requested(cx: &mut Cx) -> R {
 pub fn preroll_encounter_hp(g: &mut Game, e: EncounterId) -> Vec<i32> {
     let seed = (g.seed as i32).wrapping_add(g.total_floor).wrapping_add(crate::dotnet::hash::deterministic_hash_code(e.slug())) as u32;
     let mut rng = crate::dotnet::Rng::new(seed);
+    crate::coverage::hit(crate::coverage::Kind::Encounter, e as usize);
     let spawns = encounter_b(e).generate_monsters(g, &mut rng);
     let mut rolled: Vec<i32> = Vec::new();
     for s in &spawns {

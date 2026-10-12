@@ -2,6 +2,10 @@
 //!
 //! Plays whole runs with uniformly random legal actions for every character and ascension,
 //! checking state invariants after each step and that clone/save copies stay in lockstep.
+//!
+//! With `--features coverage` it also prints which classes the batch never exercised and compares
+//! the exercised set with the recorded baseline that `tests/coverage_sweep.rs` relies on
+//! (`tests/data/coverage_fuzz_baseline.txt`); `COVERAGE_WRITE_BASELINE=1` rewrites that file.
 
 use sts2::core::api::{Action, Context, Sim};
 use sts2::core::dotnet::Rng;
@@ -126,6 +130,7 @@ fn main() {
         report!(Kind::Monster, MonsterId, "monsters");
         report!(Kind::Encounter, EncounterId, "encounters");
         report!(Kind::Event, EventId, "events");
+        baseline(runs, first);
     }
     let secs = start.elapsed().as_secs_f64();
     println!(
@@ -133,5 +138,35 @@ fn main() {
         floors as f64 / runs as f64,
         runs as f64 / secs,
         secs * 1e6 / steps.max(1) as f64
+    );
+}
+
+/// Compares the classes this batch exercised with the recorded baseline of the coverage sweep, or
+/// rewrites the baseline when `COVERAGE_WRITE_BASELINE` is set. Only called with `--features coverage`.
+fn baseline(runs: u64, first: u64) {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/coverage_fuzz_baseline.txt");
+    let now = sts2::core::coverage::exercised_lines();
+    if std::env::var("COVERAGE_WRITE_BASELINE").is_ok() {
+        let header = format!(
+            "# Classes exercised by `cargo run --release -p sts2 --example fuzz --features coverage -- {runs} {first}`.\n\
+             # One `<kind> <Class>` per line. Read by tests/coverage_sweep.rs; rewrite with COVERAGE_WRITE_BASELINE=1.\n"
+        );
+        std::fs::write(path, header + &now.join("\n") + "\n").expect("write the coverage baseline");
+        println!("coverage baseline written: {} classes", now.len());
+        return;
+    }
+    let Ok(text) = std::fs::read_to_string(path) else {
+        println!("coverage baseline: {path} not found");
+        return;
+    };
+    let recorded: Vec<&str> = text.lines().filter(|l| !l.starts_with('#') && !l.is_empty()).collect();
+    let lost: Vec<&str> = recorded.iter().copied().filter(|l| !now.iter().any(|n| n == l)).collect();
+    let gained = now.iter().filter(|n| !recorded.contains(&n.as_str())).count();
+    println!(
+        "coverage baseline: {} recorded, {} of them not exercised by this batch, {gained} exercised but not recorded{}{}",
+        recorded.len(),
+        lost.len(),
+        if lost.is_empty() { "" } else { "; not exercised: " },
+        lost.join(", ")
     );
 }
