@@ -1,4 +1,4 @@
-// PORT-STATUS: blocked
+// PORT-STATUS: done
 //! `DustyTome` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/DustyTome.cs`
 //
 // Other overrides: Rarity, AfterObtained
@@ -68,14 +68,10 @@ fn setup_for_player(g: &mut Game) -> CardId {
 impl Hooks<RelicRef> for DustyTome {}
 
 impl RelicBehavior for DustyTome {
-    fn ported(&self) -> bool {
-        false
-    }
     fn after_obtained(&self, cx: &mut Cx, me: RelicRef) -> R {
-        // BLOCKED(core): relic-setup-before-obtain. In C# the Darv event calls `SetupForPlayer` on the
-        // relic instance when it builds its options (drawing from `PlayerRng.Rewards` even if the tome
-        // is not picked). The engine creates the instance inside `RelicCmd::obtain`, so there is no
-        // instance to configure earlier; until there is, the setup runs here, at pickup.
+        // In C# the Darv event calls `SetupForPlayer` when it builds its options and offers the
+        // configured instance (`EventOption::with_relic_state`, slot `ANCIENT_CARD` = card id + 1).
+        // Obtained any other way the tome has not been set up, so it is set up here.
         if cx.relic(me).expect("relic").state[ANCIENT_CARD] == 0 {
             let id = setup_for_player(cx.g);
             cx.relic_mut(me).expect("relic").state[ANCIENT_CARD] = id as i32 + 1;

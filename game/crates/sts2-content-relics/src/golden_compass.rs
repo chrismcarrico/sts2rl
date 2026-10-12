@@ -1,4 +1,4 @@
-// PORT-STATUS: blocked
+// PORT-STATUS: done
 //! `GoldenCompass` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/GoldenCompass.cs`
 //
 // Hooks overridden in C#: ModifyGeneratedMap, ModifyUnknownMapPointRoomTypes
@@ -63,8 +63,8 @@ hooks! { impl Hooks<RelicRef> for GoldenCompass {
         if golden_path_act(cx.g, me) != act_index {
             return Ok(());
         }
-        // BLOCKED(core): golden-path-map. `return new GoldenPathActMap(runState)` needs a constructor
-        // for that fixed single-column map (`ActMap`'s point builders are private).
+        // `return new GoldenPathActMap(runState)`
+        cx.run_mut().map = Some(sts2_core::map::golden_path());
         Ok(())
     }
     fn modify_unknown_map_point_room_types(&self, g: &Game, me: RelicRef, types: Vec<RoomType>) -> Vec<RoomType> {
@@ -76,12 +76,12 @@ hooks! { impl Hooks<RelicRef> for GoldenCompass {
 }}
 
 impl RelicBehavior for GoldenCompass {
-    fn ported(&self) -> bool {
-        false
-    }
     fn after_obtained(&self, cx: &mut Cx, me: RelicRef) -> R {
         cx.relic_mut(me).expect("relic").state[GOLDEN_PATH_ACT_PLUS_ONE] = cx.act_index + 1;
-        // BLOCKED(core): golden-path-map. `await RunManager.Instance.GenerateMap()` (`run::generate_map` is private).
+        // `await RunManager.Instance.GenerateMap()`
+        if cx.in_run() {
+            run::generate_map(cx)?;
+        }
         Ok(())
     }
 }

@@ -205,10 +205,10 @@ fn neows_torment_adds_neows_fury() {
 #[test]
 fn neows_bones_offers_two_neow_relics_then_adds_a_curse() {
     let mut sim = run_with_deck("BONES", &of(STRIKE, 5));
-    assert!(!ported(RelicId::NeowsBones), "blocked on rewards-skipping-disallowed");
     obtain_via_reward(&mut sim, RelicId::NeowsBones);
-    // The pickup opens its own rewards screen with exactly 2 (`Relics`) Neow relics.
+    // The pickup opens its own rewards screen with exactly 2 (`Relics`) Neow relics, which cannot be skipped.
     assert_eq!(kind(&sim), SelectKind::Rewards);
+    assert!(!sim.legal_actions().contains(&Action::Skip));
     let (req, _) = sim.pending_choice().unwrap();
     let offered: Vec<RelicId> = req.items.iter().map(|i| match i {
         ChoiceItem::Relic(r) => *r,
@@ -1151,12 +1151,15 @@ fn touch_of_orobas_upgrades_the_starter_relic_in_place() {
 #[test]
 fn toy_box_offers_4_relics_and_melts_a_wax_relic_every_3_combats() {
     let mut sim = new_run("TOYBOX");
-    assert!(!ported(RelicId::ToyBox), "blocked on wax-relic-reward");
     obtain_via_reward(&mut sim, RelicId::ToyBox);
     assert_eq!(kind(&sim), SelectKind::Rewards);
     let (req, _) = sim.pending_choice().unwrap();
     assert_eq!(req.items.len(), 4);
     assert!(req.items.iter().all(|i| matches!(i, ChoiceItem::Relic(_))));
+    // The relics it hands out are wax.
+    let ChoiceItem::Relic(first) = req.items[0].clone() else { unreachable!() };
+    select(&mut sim, 0);
+    assert!(sim.g.player.relics.iter().find(|r| r.id == first).unwrap().is_wax);
     let mut guard = 0;
     while sim.context() != Context::Map {
         let a = if sim.legal_actions().contains(&Action::Skip) { Action::Skip } else { sim.legal_actions()[0] };
@@ -1172,11 +1175,12 @@ fn toy_box_offers_4_relics_and_melts_a_wax_relic_every_3_combats() {
     fight_to_rewards(&mut sim, EASY, vec![]);
     skip_to_map(&mut sim);
     assert_eq!(relic_b(RelicId::ToyBox).display_amount(&sim.g, r), Some(2));
-    assert!(!sim.g.player.relics.iter().find(|r| r.id == RelicId::SignetRing).unwrap().is_melted);
+    assert_eq!(sim.g.player.relics.iter().filter(|r| r.is_melted).count(), 0);
     fight_to_rewards(&mut sim, EASY, vec![]);
     skip_to_map(&mut sim);
     assert_eq!(state(&sim, RelicId::ToyBox)[0], 3);
-    assert!(sim.g.player.relics.iter().find(|r| r.id == RelicId::SignetRing).unwrap().is_melted);
+    // Exactly one wax relic melts (the one taken from the box comes first).
+    assert_eq!(sim.g.player.relics.iter().filter(|r| r.is_wax && r.is_melted).count(), 1);
     // Used up after Combats (3) * Relics (4) combats.
     assert!(!relic_b(RelicId::ToyBox).is_used_up(&sim.g, r));
     set_state(&mut sim, RelicId::ToyBox, 0, 12);

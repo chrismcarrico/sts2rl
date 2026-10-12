@@ -1,4 +1,4 @@
-// PORT-STATUS: blocked
+// PORT-STATUS: done
 //! `ToyBox` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/ToyBox.cs`
 //
 // Hooks overridden in C#: AfterCombatEnd
@@ -122,16 +122,12 @@ hooks! { impl Hooks<RelicRef> for ToyBox {
 }}
 
 impl RelicBehavior for ToyBox {
-    fn ported(&self) -> bool {
-        false
-    }
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         let mut list: Vec<Reward> = Vec::new();
         for _ in 0..cx.relic_var(RelicId::ToyBox, Var::Relics).trunc_i32() {
             let relic_model = relic_bag::pull_next_relic_from_front(cx.g);
-            // BLOCKED(core): wax-relic-reward. C#: `relicModel.IsWax = true; list.Add(new RelicReward(relicModel, Owner))`;
-            // `Reward::Relic` cannot carry the wax flag, so these relics are obtained as ordinary (never melting) relics.
-            list.push(Reward::relic(relic_model));
+            // `relicModel.IsWax = true; list.Add(new RelicReward(relicModel, Owner))`
+            list.push(rewards::wax_relic_reward(cx.g, relic_model));
         }
         rewards::offer_custom(cx, list)
     }

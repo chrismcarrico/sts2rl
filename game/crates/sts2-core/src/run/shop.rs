@@ -244,15 +244,25 @@ pub fn entries(g: &Game) -> Vec<(ShopEntryInfo, i32)> {
 
 /// `MerchantEntry.OnTryPurchaseWrapper(inventory)`
 fn try_purchase(cx: &mut Cx, info: ShopEntryInfo, cost: i32) -> R<bool> {
-    if cost > cx.player.gold {
+    purchase(cx, info, cost, false, true)
+}
+
+/// `MerchantEntry.OnTryPurchaseWrapper(inventory, ignoreCost, cancelable)` for an entry of the open
+/// shop; `cost` is its current price (see [`entries`]).
+pub fn purchase(cx: &mut Cx, info: ShopEntryInfo, cost: i32, ignore_cost: bool, cancelable: bool) -> R<bool> {
+    if cost > cx.player.gold && !ignore_cost {
         return Ok(false);
     }
+    // `goldToSpend = ignoreCost ? 0 : Cost`
+    let cost = if ignore_cost { 0 } else { cost };
     match info {
         ShopEntryInfo::Card { card, colorless, .. } => {
             if !card_pile::add_to(cx, card, PileType::Deck)?.success {
                 return Ok(false);
             }
-            player_cmd::lose_gold(cx, Dec::from_i32(cost))?;
+            if !ignore_cost {
+                player_cmd::lose_gold(cx, Dec::from_i32(cost))?;
+            }
             let (row_colorless, idx) = {
                 let s = shop(cx.g);
                 let row = if colorless { &s.colorless_cards } else { &s.character_cards };
@@ -274,7 +284,9 @@ fn try_purchase(cx: &mut Cx, info: ShopEntryInfo, cost: i32) -> R<bool> {
             }
         }
         ShopEntryInfo::Relic(r) => {
-            player_cmd::lose_gold(cx, Dec::from_i32(cost))?;
+            if !ignore_cost {
+                player_cmd::lose_gold(cx, Dec::from_i32(cost))?;
+            }
             relic_cmd::obtain(cx, r)?;
             let idx = shop(cx.g).relics.iter().position(|(x, _)| *x == Some(r)).expect("entry");
             if hook::should_refill_merchant_entry(cx.g, &info) {
@@ -293,7 +305,9 @@ fn try_purchase(cx: &mut Cx, info: ShopEntryInfo, cost: i32) -> R<bool> {
             if !potion::try_to_procure(cx, p)? {
                 return Ok(false);
             }
-            player_cmd::lose_gold(cx, Dec::from_i32(cost))?;
+            if !ignore_cost {
+                player_cmd::lose_gold(cx, Dec::from_i32(cost))?;
+            }
             let idx = shop(cx.g).potions.iter().position(|(x, _)| *x == Some(p)).expect("entry");
             if hook::should_refill_merchant_entry(cx.g, &info) {
                 let np = with_rng(cx.g, RngSel::Player(PStream::Shops), |g, r| relic_bag::create_random_potion_out_of_combat(g, r, &[]));
@@ -312,10 +326,12 @@ fn try_purchase(cx: &mut Cx, info: ShopEntryInfo, cost: i32) -> R<bool> {
         }
         ShopEntryInfo::CardRemoval => {
             // OneOffSynchronizer.DoMerchantCardRemoval
-            let prefs = card_select::Prefs::remove(1).cancelable().with_manual_confirmation();
+            let prefs = if cancelable { card_select::Prefs::remove(1).cancelable().with_manual_confirmation() } else { card_select::Prefs::remove(1) };
             let sel = card_select::from_deck_for_removal(cx, prefs, None)?;
             let Some(&card) = sel.first() else { return Ok(false) };
-            player_cmd::lose_gold(cx, Dec::from_i32(cost))?;
+            if !ignore_cost {
+                player_cmd::lose_gold(cx, Dec::from_i32(cost))?;
+            }
             card_pile::remove_from_deck(cx, &[card])?;
             cx.run_mut().card_shop_removals_used += 1;
             shop_mut(cx.g).removal_used = true;
@@ -336,6 +352,22 @@ fn try_purchase(cx: &mut Cx, info: ShopEntryInfo, cost: i32) -> R<bool> {
         }
     }
     Ok(true)
+}
+
+/// `LordsParasol.PurchaseEverything(inventory)`: every stocked card, relic and potion entry is
+/// bought at no cost, then the card removal (not cancelable).
+pub fn purchase_everything(cx: &mut Cx) -> R {
+    if cx.run().shop.is_none() {
+        return Ok(());
+    }
+    let list = entries(cx.g);
+    for (info, cost) in list.iter().filter(|(i, _)| !matches!(i, ShopEntryInfo::CardRemoval)) {
+        purchase(cx, *info, *cost, true, true)?;
+    }
+    if let Some((info, cost)) = entries(cx.g).into_iter().find(|(i, _)| matches!(i, ShopEntryInfo::CardRemoval)) {
+        purchase(cx, info, cost, true, false)?;
+    }
+    Ok(())
 }
 
 pub fn visit(cx: &mut Cx) -> R {

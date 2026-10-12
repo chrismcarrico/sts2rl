@@ -1181,12 +1181,20 @@ fn golden_compass_records_its_act_and_turns_unknown_rooms_into_events() {
     assert_eq!(hook::modify_unknown_map_point_room_types(&s.g, types.clone()), types);
     obtain(&mut s, RelicId::GoldenCompass);
     assert_eq!(relic_state(&s, RelicId::GoldenCompass)[0], 1);
+    // Picking it up regenerates the map as the golden path: one column of sixteen rooms.
+    {
+        let map = s.g.run().map.as_ref().unwrap();
+        let pts = map.all_map_points();
+        assert_eq!(pts.len(), 16);
+        assert!(pts.iter().all(|p| map.p(*p).coord.col == 3));
+        let types: Vec<sts2::core::map::MapPointType> = (1..=16).map(|r| map.p(map.get_point(3, r).unwrap()).ty).collect();
+        use sts2::core::map::MapPointType as T;
+        assert_eq!(types, vec![T::Monster, T::Unknown, T::Monster, T::RestSite, T::Monster, T::RestSite, T::Unknown, T::Treasure, T::Unknown, T::Treasure, T::Unknown, T::Shop, T::Elite, T::RestSite, T::Elite, T::RestSite]);
+    }
     assert_eq!(hook::modify_unknown_map_point_room_types(&s.g, types.clone()), vec![RoomType::Event]);
     // Only in the act it was picked up in.
     s.g.act_index = 1;
     assert_eq!(hook::modify_unknown_map_point_room_types(&s.g, types.clone()), types);
-    // The golden-path map itself is blocked on the engine.
-    assert!(!relic_b(RelicId::GoldenCompass).ported());
 }
 
 #[test]
@@ -1430,13 +1438,40 @@ fn looming_fruit_gains_31_max_hp() {
 }
 
 #[test]
-fn lords_parasol_is_blocked_on_the_merchant_api() {
+fn lords_parasol_buys_the_whole_shop_for_free() {
+    use sts2::core::map::MapPointType;
     let mut s = at_map(IC);
     obtain(&mut s, RelicId::LordsParasol);
-    assert!(!relic_b(RelicId::LordsParasol).ported());
+    // Other room types: nothing happens.
     let gold = s.g.player.gold;
     s.with_cx(|cx| hook::after_room_entered(cx, &RoomInfo { room_type: RoomType::RestSite, encounter: None, is_combat: false }));
     assert_eq!(s.g.player.gold, gold);
+    // Make every next point a shop and walk in.
+    let next = run::travelable_coords(&s.g);
+    {
+        let map = s.g.run_mut().map.as_mut().unwrap();
+        for c in &next {
+            let p = map.get_point(c.col, c.row).unwrap();
+            map.points[p as usize].ty = MapPointType::Shop;
+        }
+    }
+    let (deck, relics) = (s.g.player.deck.len(), s.g.player.relics.len());
+    s.step(Action::Travel { col: next[0].col as i8, row: next[0].row as i8 });
+    // Everything was bought without paying; what is pending is the forced card removal (or a pickup choice).
+    let mut guard = 0;
+    while s.context() != Context::Choice(SelectKind::Shop) {
+        let a = s.legal_actions()[0];
+        assert!(a != Action::Skip, "the removal is not cancelable");
+        s.step(a);
+        guard += 1;
+        assert!(guard < 50);
+    }
+    assert_eq!(s.g.player.gold, gold);
+    assert!(s.g.player.relics.len() >= relics + 3);
+    // 5 character cards + 2 colorless cards bought, 1 card removed (pickup effects may add more).
+    assert!(s.g.player.deck.len() >= deck + 7 - 1);
+    let (req, _) = s.pending_choice().unwrap();
+    assert!(req.items.is_empty(), "the shop is empty: {:?}", req.items);
 }
 
 #[test]

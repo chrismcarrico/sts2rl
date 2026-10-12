@@ -1,4 +1,4 @@
-// PORT-STATUS: blocked
+// PORT-STATUS: done
 //! `NeowsBones` (relic). C# source: `src/MegaCrit.Sts2.Core.Models.Relics/NeowsBones.cs`
 //
 // Other overrides: Rarity, AfterObtained
@@ -91,17 +91,13 @@ fn get_valid_relics(g: &Game) -> Vec<RelicId> {
 impl Hooks<RelicRef> for NeowsBones {}
 
 impl RelicBehavior for NeowsBones {
-    fn ported(&self) -> bool {
-        false
-    }
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         let mut list = get_valid_relics(cx.g);
         cx.player_rng(PStream::Rewards).shuffle(&mut list);
         let n = cx.relic_var(RelicId::NeowsBones, Var::Relics).trunc_i32().max(0) as usize;
         let rewards: Vec<Reward> = list.into_iter().take(n).map(Reward::relic).collect();
-        // BLOCKED(core): rewards-skipping-disallowed. C#: `new RewardsSet(Owner).WithCustomRewards(rewards)
-        // .WithSkippingDisallowed().Offer()`; `offer_custom` lets the player proceed without taking the relics.
-        rewards::offer_custom(cx, rewards)?;
+        // `new RewardsSet(Owner).WithCustomRewards(rewards).WithSkippingDisallowed().Offer()`
+        rewards::offer_custom_unskippable(cx, rewards)?;
         let curses = cx.relic_var(RelicId::NeowsBones, Var::Curses).trunc_i32();
         add_random_curses(cx, curses)
     }

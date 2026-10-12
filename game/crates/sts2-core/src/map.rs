@@ -444,6 +444,53 @@ fn assign_point_types_with(m: &mut ActMap, rng: &mut Rng, counts: &MapPointTypeC
     }
 }
 
+// ------------------------------------------------------------------ GoldenPathActMap
+
+/// `new GoldenPathActMap(runState)`: one fixed column of sixteen rooms.
+pub fn golden_path() -> ActMap {
+    const TYPES: [MapPointType; 16] = [
+        MapPointType::Monster,
+        MapPointType::Unknown,
+        MapPointType::Monster,
+        MapPointType::RestSite,
+        MapPointType::Monster,
+        MapPointType::RestSite,
+        MapPointType::Unknown,
+        MapPointType::Treasure,
+        MapPointType::Unknown,
+        MapPointType::Treasure,
+        MapPointType::Unknown,
+        MapPointType::Shop,
+        MapPointType::Elite,
+        MapPointType::RestSite,
+        MapPointType::Elite,
+        MapPointType::RestSite,
+    ];
+    let rows = TYPES.len() + 1;
+    let mut m = ActMap { points: Vec::new(), grid: vec![None; MAP_WIDTH * rows], cols: MAP_WIDTH, rows, boss: 0, start: 0, second_boss: None, start_points: SlotSet::new() };
+    let mid = (MAP_WIDTH / 2) as i32;
+    m.boss = m.new_point(mid, rows as i32);
+    m.start = m.new_point(mid, 0);
+    let (boss, start) = (m.boss, m.start);
+    m.pm(boss).ty = MapPointType::Boss;
+    m.pm(start).ty = MapPointType::Ancient;
+    let mut prev: Option<PointId> = None;
+    let mut first = 0;
+    for (i, ty) in TYPES.iter().enumerate() {
+        let p = m.get_or_create_point(3, i as i32 + 1);
+        m.pm(p).ty = *ty;
+        match prev {
+            Some(q) => m.add_child(q, p),
+            None => first = p,
+        }
+        prev = Some(p);
+    }
+    m.start_points.insert(first);
+    m.add_child(prev.expect("points"), boss);
+    m.add_child(start, first);
+    m
+}
+
 // ------------------------------------------------------------------ SpoilsActMap
 
 /// `new SpoilsActMap(runState)`: the hourglass map that funnels every path through one treasure

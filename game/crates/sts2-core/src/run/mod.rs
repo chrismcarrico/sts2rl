@@ -303,7 +303,7 @@ fn cur_act_mut(g: &mut Game) -> &mut ActState {
 }
 
 /// `RunManager.GenerateMap()`
-fn generate_map(cx: &mut Cx) -> R {
+pub fn generate_map(cx: &mut Cx) -> R {
     let act = cur_act(cx.g);
     let params = MapParams {
         act: act.id,
@@ -712,4 +712,15 @@ pub fn add_extra_reward(g: &mut Game, reward: Reward) {
         Some(AfterCombat::Event { extra_rewards, .. }) => extra_rewards.push(reward),
         _ => run.extra_rewards.push(reward),
     }
+}
+
+/// `Player.HasEventPet()`: a relic with `AddsPet` (Byrdpip, Pael's Legion) is owned.
+pub fn has_event_pet(g: &Game) -> bool {
+    g.player.relics.iter().any(|r| matches!(r.id, RelicId::Byrdpip | RelicId::PaelsLegion))
+}
+
+/// `RelicModel.IsBeforeAct3TreasureChest(runState)`
+pub fn is_before_act3_treasure_chest(g: &Game) -> bool {
+    let floor = if g.in_run() { total_floor_of(g) } else { g.total_floor };
+    floor < 41
 }

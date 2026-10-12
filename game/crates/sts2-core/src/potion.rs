@@ -120,10 +120,26 @@ pub fn discard(cx: &mut Cx, slot: u8) -> R {
 
 /// `PotionCmd.TryToProcure<T>(player)`: returns whether the potion was obtained.
 pub fn try_to_procure(cx: &mut Cx, id: PotionId) -> R<bool> {
+    try_to_procure_at(cx, id, None)
+}
+
+/// `PotionCmd.TryToProcure(potion, player, slotIndex)`: `None` is the first free slot.
+pub fn try_to_procure_at(cx: &mut Cx, id: PotionId, slot: Option<usize>) -> R<bool> {
     if !hook::should_procure_potion(cx.g, id) {
         return Ok(false);
     }
-    let Some(i) = cx.player.potions.iter().position(|p| p.is_none()) else { return Ok(false) };
+    let i = match slot {
+        Some(i) => {
+            if !matches!(cx.player.potions.get(i), Some(None)) {
+                return Ok(false);
+            }
+            i
+        }
+        None => {
+            let Some(i) = cx.player.potions.iter().position(|p| p.is_none()) else { return Ok(false) };
+            i
+        }
+    };
     let uid = PotionRef(cx.player.next_potion_uid);
     cx.player.next_potion_uid += 1;
     cx.player.potions[i] = Some(PotionInst { id, uid, queued: false });
