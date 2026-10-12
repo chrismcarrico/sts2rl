@@ -18,6 +18,7 @@ fn main() {
     let start = std::time::Instant::now();
     let (mut steps, mut wins, mut floors) = (0u64, 0u64, 0u64);
     let mut truncated = 0u64;
+    let mut rolling = 0u64;
     let mut max_floor = 0i32;
     for i in first..first + runs {
         let seed = format!("FUZZ{i}");
@@ -81,12 +82,15 @@ fn main() {
             assert!(n < 5_000_000, "run does not terminate: seed={seed} context={:?}", sim.context());
         }
         steps += n;
+        // Rolling fingerprint of every run's final state: equal across processes for equal inputs.
+        rolling = rolling.rotate_left(7) ^ sim.state_hash() ^ n;
         floors += sim.g.total_floor as u64;
         max_floor = max_floor.max(sim.g.total_floor);
         if sim.context() == (Context::RunOver { victory: true }) {
             wins += 1;
         }
     }
+    println!("fingerprint {rolling:016x}");
     let secs = start.elapsed().as_secs_f64();
     println!(
         "{runs} runs, {steps} steps, {wins} wins, {truncated} truncated, max floor {max_floor}, avg floor {:.1}, {:.0} runs/s, {:.2} us/step",
