@@ -66,11 +66,24 @@ question, an event option) is answered like any other action; internally the eng
 interrupted operation from a snapshot with the answer supplied, so state you observe while a
 choice is pending is the partially executed state.
 
+## How faithful is it
+
+- RNG, .NET collection/decimal behaviour and both act-map generators are checked against the
+  original code compiled as an oracle (`oracle/`), as are run setup, room-type odds, combat
+  rewards, card rolls, relic pulls, potion rolls and merchant inventories (`golden_run` tests).
+- Every engine area and every content class has had an independent line-by-line review against
+  the decompiled C#; findings and their status are in `port/review/STATUS.md`.
+- Combat itself has no oracle: it rests on the literal port, that review, ~1,600 tests and fuzzing.
+- Known open difference: a player choice raised from inside a death hook (e.g. a draw that
+  triggers a pick while an enemy is dying) is resolved immediately, where the original defers it.
+- Things that depend on a profile are fixed: everything unlocked, no cross-run progress.
+
 ## Verify
 
 ```
 cargo test --workspace                                   # unit, package and golden tests
-cargo run --release -p sts2 --example fuzz -- 2000       # random runs with invariant checks
+cargo run --release -p sts2 --example fuzz -- 2000       # random/greedy/high-HP runs with invariant, replay and save checks
+cargo run --release -p sts2 --example fuzz --features coverage -- 2000   # plus a per-class coverage report
 cargo run --release -p sts2 --example bench              # combat steps, clone cost, runs/s
 cargo run -p sts2 --example coverage                     # content still unported (should be 0)
 ```
