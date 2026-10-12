@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SelfHelpBook` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/SelfHelpBook.cs`
 //
 //
@@ -117,11 +117,82 @@ use sts2_core::prelude::*;
 
 pub struct SelfHelpBook;
 
-impl EventBehavior for SelfHelpBook {
-    fn ported(&self) -> bool {
-        false
+/// `_sharpAmount`
+const SHARP_AMOUNT: i32 = 2;
+/// `_nimbleAmount`
+const NIMBLE_AMOUNT: i32 = 2;
+/// `_swiftAmount`
+const SWIFT_AMOUNT: i32 = 2;
+
+/// `DeckFilter(card, enchantment, type)`
+fn deck_filter(g: &Game, card: CardUid, enchantment: EnchantmentId, ty: CardType) -> bool {
+    if g.card(card).pile == PileType::Deck && g.card(card).ty() == ty {
+        return CardCmd::can_enchant(g, enchantment, card);
     }
+    false
+}
+
+/// `PlayerHasCardsAvailable<T>(player, typeRestriction)`
+fn player_has_cards_available(g: &Game, enchantment: EnchantmentId, type_restriction: CardType) -> bool {
+    g.player.deck.iter().any(|c| deck_filter(g, *c, enchantment, type_restriction))
+}
+
+/// `SelectAndEnchant<T>(amount, typeRestriction, finalDescription)`
+fn select_and_enchant(cx: &mut Cx, enchantment: EnchantmentId, amount: i32, type_restriction: CardType, final_description: &str) -> R {
+    let filter = |g: &Game, c: CardUid| g.card(c).ty() == type_restriction;
+    let card_model = CardSelectCmd::from_deck_for_enchantment(cx, enchantment, Some(&filter), Prefs::enchant(1))?.first().copied();
+    if let Some(c) = card_model {
+        // ApplyEnchantment
+        CardCmd::enchant(cx.g, enchantment, c, Dec::from_i32(amount));
+    }
+    event::finish(cx, final_description)
+}
+
+impl EventBehavior for SelfHelpBook {
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        // `Enchantment1..3` are StringVars (titles): presentation only.
+        event::set_var(cx.g, "Enchantment1Amount", Dec::from_i32(SHARP_AMOUNT));
+        event::set_var(cx.g, "Enchantment2Amount", Dec::from_i32(NIMBLE_AMOUNT));
+        event::set_var(cx.g, "Enchantment3Amount", Dec::from_i32(SWIFT_AMOUNT));
+        Ok(())
+    }
+
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        let mut list = Vec::new();
+        let flag = player_has_cards_available(cx.g, EnchantmentId::Sharp, CardType::Attack);
+        let flag2 = player_has_cards_available(cx.g, EnchantmentId::Nimble, CardType::Skill);
+        let flag3 = player_has_cards_available(cx.g, EnchantmentId::Swift, CardType::Power);
+        if flag | flag2 | flag3 {
+            if flag {
+                list.push(EventOption::new("SELF_HELP_BOOK.pages.INITIAL.options.READ_THE_BACK"));
+            } else {
+                list.push(EventOption::locked("SELF_HELP_BOOK.pages.INITIAL.options.READ_THE_BACK_LOCKED"));
+            }
+            if flag2 {
+                list.push(EventOption::new("SELF_HELP_BOOK.pages.INITIAL.options.READ_PASSAGE"));
+            } else {
+                list.push(EventOption::locked("SELF_HELP_BOOK.pages.INITIAL.options.READ_PASSAGE_LOCKED"));
+            }
+            if flag3 {
+                list.push(EventOption::new("SELF_HELP_BOOK.pages.INITIAL.options.READ_ENTIRE_BOOK"));
+            } else {
+                list.push(EventOption::locked("SELF_HELP_BOOK.pages.INITIAL.options.READ_ENTIRE_BOOK_LOCKED"));
+            }
+        } else {
+            list.push(EventOption::new("SELF_HELP_BOOK.pages.INITIAL.options.NO_OPTIONS"));
+        }
+        let pick = event::choose_option(cx, "SELF_HELP_BOOK.pages.INITIAL.description", &list)?;
+        if list.len() == 1 {
+            // SkipBook
+            return event::finish(cx, "SELF_HELP_BOOK.pages.NO_OPTIONS.description");
+        }
+        match pick {
+            // ReadTheBack
+            0 => select_and_enchant(cx, EnchantmentId::Sharp, SHARP_AMOUNT, CardType::Attack, "SELF_HELP_BOOK.pages.READ_THE_BACK.description"),
+            // ReadPassage
+            1 => select_and_enchant(cx, EnchantmentId::Nimble, NIMBLE_AMOUNT, CardType::Skill, "SELF_HELP_BOOK.pages.READ_PASSAGE.description"),
+            // ReadEntireBook
+            _ => select_and_enchant(cx, EnchantmentId::Swift, SWIFT_AMOUNT, CardType::Power, "SELF_HELP_BOOK.pages.READ_ENTIRE_BOOK.description"),
+        }
     }
 }

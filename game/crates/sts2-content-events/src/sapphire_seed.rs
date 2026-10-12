@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SapphireSeed` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/SapphireSeed.cs`
 //
 //
@@ -53,10 +53,34 @@ use sts2_core::prelude::*;
 pub struct SapphireSeed;
 
 impl EventBehavior for SapphireSeed {
-    fn ported(&self) -> bool {
-        false
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        // `Enchantment` is a StringVar (title): presentation only.
+        event::set_var(cx.g, "Heal", dec!(9));
+        Ok(())
     }
+
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        let options = [EventOption::new("SAPPHIRE_SEED.pages.INITIAL.options.EAT"), EventOption::new("SAPPHIRE_SEED.pages.INITIAL.options.PLANT")];
+        match event::choose_option(cx, "SAPPHIRE_SEED.pages.INITIAL.description", &options)? {
+            0 => {
+                // Eat
+                let heal = event::var_int(cx.g, "Heal");
+                CreatureCmd::heal(cx, cx.player_creature(), Dec::from_i32(heal))?;
+                let card_model = CardSelectCmd::from_deck_for_upgrade(cx, Prefs::upgrade(1))?.first().copied();
+                if let Some(c) = card_model {
+                    CardCmd::upgrade(cx.g, c);
+                }
+                event::finish(cx, "SAPPHIRE_SEED.pages.EAT.description")
+            }
+            _ => {
+                // Plant
+                let cards: Vec<CardUid> = cx.player.deck.iter().copied().filter(|c| CardCmd::can_enchant(cx.g, EnchantmentId::Sown, *c)).collect();
+                let card_model = CardSelectCmd::from_deck_for_enchantment_cards(cx, &cards, EnchantmentId::Sown, Prefs::enchant(1))?.first().copied();
+                if let Some(c) = card_model {
+                    CardCmd::enchant(cx.g, EnchantmentId::Sown, c, dec!(1));
+                }
+                event::finish(cx, "SAPPHIRE_SEED.pages.PLANT.description")
+            }
+        }
     }
 }

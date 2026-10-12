@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SunkenTreasury` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/SunkenTreasury.cs`
 //
 //
@@ -46,10 +46,36 @@ use sts2_core::prelude::*;
 pub struct SunkenTreasury;
 
 impl EventBehavior for SunkenTreasury {
-    fn ported(&self) -> bool {
-        false
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        event::set_var(cx.g, "SmallChestGold", dec!(60));
+        event::set_var(cx.g, "LargeChestGold", dec!(333));
+        // CalculateVars
+        let small = event::with_rng(cx, |r| r.next_int(16)) - 8;
+        let v = event::var(cx.g, "SmallChestGold") + Dec::from_i32(small);
+        event::set_var(cx.g, "SmallChestGold", v);
+        let large = event::with_rng(cx, |r| r.next_int(61)) - 30;
+        let v = event::var(cx.g, "LargeChestGold") + Dec::from_i32(large);
+        event::set_var(cx.g, "LargeChestGold", v);
+        Ok(())
     }
+
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        let options =
+            [EventOption::new("SUNKEN_TREASURY.pages.INITIAL.options.FIRST_CHEST"), EventOption::new("SUNKEN_TREASURY.pages.INITIAL.options.SECOND_CHEST")];
+        match event::choose_option(cx, "SUNKEN_TREASURY.pages.INITIAL.description", &options)? {
+            0 => {
+                // FirstChest
+                let gold = event::var(cx.g, "SmallChestGold");
+                PlayerCmd::gain_gold(cx, gold)?;
+                event::finish(cx, "SUNKEN_TREASURY.pages.FIRST_CHEST.description")
+            }
+            _ => {
+                // SecondChest
+                let gold = event::var(cx.g, "LargeChestGold");
+                PlayerCmd::gain_gold(cx, gold)?;
+                CardPileCmd::add_curse_to_deck(cx, CardId::Greed)?;
+                event::finish(cx, "SUNKEN_TREASURY.pages.SECOND_CHEST.description")
+            }
+        }
     }
 }

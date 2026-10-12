@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SpiralingWhirlpool` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/SpiralingWhirlpool.cs`
 //
 //
@@ -49,10 +49,37 @@ use sts2_core::prelude::*;
 pub struct SpiralingWhirlpool;
 
 impl EventBehavior for SpiralingWhirlpool {
-    fn ported(&self) -> bool {
-        false
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        event::set_var(cx.g, "Heal", dec!(0));
+        // CalculateVars
+        let max_hp = cx.creature(cx.player_creature()).max_hp;
+        event::set_var(cx.g, "Heal", Dec::from_i32(max_hp) * dec!(0.33));
+        Ok(())
     }
+
+    fn is_allowed(&self, g: &Game) -> bool {
+        g.player.deck.iter().any(|c| CardCmd::can_enchant(g, EnchantmentId::Spiral, *c))
+    }
+
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        let options =
+            [EventOption::new("SPIRALING_WHIRLPOOL.pages.INITIAL.options.OBSERVE"), EventOption::new("SPIRALING_WHIRLPOOL.pages.INITIAL.options.DRINK")];
+        match event::choose_option(cx, "SPIRALING_WHIRLPOOL.pages.INITIAL.description", &options)? {
+            0 => {
+                // ObserveTheSpiral
+                let filter = |g: &Game, c: CardUid| CardCmd::can_enchant(g, EnchantmentId::Spiral, c);
+                let card_model = CardSelectCmd::from_deck_for_enchantment(cx, EnchantmentId::Spiral, Some(&filter), Prefs::enchant(1))?.first().copied();
+                if let Some(c) = card_model {
+                    CardCmd::enchant(cx.g, EnchantmentId::Spiral, c, dec!(1));
+                }
+                event::finish(cx, "SPIRALING_WHIRLPOOL.pages.OBSERVE.description")
+            }
+            _ => {
+                // Drink
+                let heal = event::var_int(cx.g, "Heal");
+                CreatureCmd::heal(cx, cx.player_creature(), Dec::from_i32(heal))?;
+                event::finish(cx, "SPIRALING_WHIRLPOOL.pages.DRINK.description")
+            }
+        }
     }
 }

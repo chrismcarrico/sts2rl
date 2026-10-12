@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `SunkenStatue` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/SunkenStatue.cs`
 //
 //
@@ -42,13 +42,42 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_events_b::hp_loss;
+
 pub struct SunkenStatue;
 
+/// `_goldVariance`
+const GOLD_VARIANCE: i32 = 10;
+
 impl EventBehavior for SunkenStatue {
-    fn ported(&self) -> bool {
-        false
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        // `Relic` is a StringVar (title): presentation only.
+        event::set_var(cx.g, "Gold", dec!(111));
+        event::set_var(cx.g, "HpLoss", dec!(7));
+        // CalculateVars
+        let d = event::with_rng(cx, |r| r.next_int_range(-GOLD_VARIANCE, GOLD_VARIANCE + 1));
+        let gold = event::var(cx.g, "Gold") + Dec::from_i32(d);
+        event::set_var(cx.g, "Gold", gold);
+        Ok(())
     }
+
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        let options =
+            [EventOption::new("SUNKEN_STATUE.pages.INITIAL.options.GRAB_SWORD"), EventOption::new("SUNKEN_STATUE.pages.INITIAL.options.DIVE_INTO_WATER")];
+        match event::choose_option(cx, "SUNKEN_STATUE.pages.INITIAL.description", &options)? {
+            0 => {
+                // GrabSword
+                RelicCmd::obtain(cx, RelicId::SwordOfStone)?;
+                event::finish(cx, "SUNKEN_STATUE.pages.GRAB_SWORD.description")
+            }
+            _ => {
+                // DiveIntoWater
+                let gold = event::var(cx.g, "Gold");
+                PlayerCmd::gain_gold(cx, gold)?;
+                let loss = event::var(cx.g, "HpLoss");
+                hp_loss(cx, loss)?;
+                event::finish(cx, "SUNKEN_STATUE.pages.DIVE_INTO_WATER.description")
+            }
+        }
     }
 }
