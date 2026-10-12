@@ -2,7 +2,7 @@
 
 use ratatui::style::{Color, Modifier, Style};
 use sts2::core::dotnet::Dec;
-use sts2::core::exec::{ChoiceItem, ChoiceRequest, LogEvent, Prompt, SelectKind};
+use sts2::core::exec::{Board, BoardCell, BoardItem, ChoiceItem, ChoiceRequest, LogEvent, OptionText, Prompt, SelectKind, VarValue};
 use sts2::core::map::MapPointType;
 use sts2::core::monster::Intent;
 use sts2::core::run::rest::RestOption;
@@ -52,6 +52,7 @@ fn text_vars(vars: &mut Vars, g: &Game, list: Vec<(&'static str, TextVar)>) {
             TextVar::Affliction(a) => Val::Str(affliction_name(a)),
             TextVar::Character(c) => Val::Str(character_name(c)),
             TextVar::Creature(c) => Val::Str(if c.idx() < g.creatures.len() { creature_name(g, c) } else { String::new() }),
+            TextVar::Int(n) => Val::int(n as i64),
             TextVar::Empty => Val::Str(String::new()),
         };
         vars.set(key, val);
@@ -293,6 +294,26 @@ fn relic_vars(g: &Game, id: RelicId) -> Vars {
     def_vars(&mut vars, id.def().vars);
     text_vars(&mut vars, g, view::relic_text_vars(g, id));
     vars
+}
+
+/// The vars of a relic on offer whose instance was configured beforehand (an ancient's option).
+fn offered_relic_vars(g: &Game, id: RelicId, state: Option<[i32; 6]>) -> Vars {
+    let Some(state) = state else { return relic_vars(g, id) };
+    let mut vars = base_vars(g.player.character);
+    def_vars(&mut vars, id.def().vars);
+    text_vars(&mut vars, g, view::offered_relic_text_vars(g, id, state));
+    vars
+}
+
+/// A relic's description as an offer shows it (`eventDescription` when there is one).
+pub fn offered_relic_desc(g: &Game, id: RelicId, state: Option<[i32; 6]>) -> Vec<Seg> {
+    let tpl = loc::get("relics", &format!("{}.eventDescription", id.slug())).or_else(|| loc::get("relics", &format!("{}.description", id.slug()))).unwrap_or("");
+    fmt::format(tpl, &offered_relic_vars(g, id, state), Style::default())
+}
+
+/// A relic's description with the slots of a configured instance that is not held yet.
+pub fn relic_desc_with(g: &Game, id: RelicId, state: Option<[i32; 6]>) -> Vec<Seg> {
+    fmt::format(loc::raw("relics", &format!("{}.description", id.slug())), &offered_relic_vars(g, id, state), Style::default())
 }
 
 pub fn relic_desc(g: &Game, id: RelicId) -> Vec<Seg> {
@@ -678,47 +699,68 @@ pub fn event_page_for(g: &Game, req: &ChoiceRequest) -> Vec<Seg> {
     fmt::format(&parts.join("\n"), &event_vars(g), Style::default())
 }
 
-/// Title and description of an event option.
-pub fn event_option(g: &Game, key: &str, relic: Option<RelicId>) -> (String, Vec<Seg>) {
-    let mut vars = event_vars(g);
-    // Options that hand out a relic name it in their own text (the Doll Room).
-    if let (Some(r), None) = (relic, vars.get("RelicName")) {
-        vars.set("RelicName", Val::Str(relic_name(r)));
+/// The event's vars plus one option's own (`OptionText::title_vars` / `description_vars`).
+fn option_vars(g: &Game, base: &Vars, own: &[(String, VarValue)]) -> Vars {
+    let mut vars = base.clone();
+    for (k, v) in own {
+        let val = match v {
+            VarValue::Num(d) => Val::num(dec(*d)),
+            VarValue::Str(t) => Val::Str(str_var_text(g, t, base)),
+        };
+        vars.set(k, val);
     }
+    vars
+}
+
+/// Title and description of an event option.
+pub fn event_option(g: &Game, key: &str, relic: Option<RelicId>, text: &OptionText) -> (String, Vec<Seg>) {
+    let base = event_vars(g);
+    let (title_vars, desc_vars) = (option_vars(g, &base, &text.title_vars), option_vars(g, &base, &text.description_vars));
     // A dialogue button is labelled by the line it follows.
     if let (Some(n), Some(ev)) = (dialogue_line(key), g.run.as_deref().and_then(|r| r.event.as_ref())) {
         let label = ancient_dialogue(ev.id, g.player.character).get(n).and_then(|l| l.next).unwrap_or_else(|| loc::raw("ancients", "THE_ARCHITECT.CONTINUE"));
-        return (if label.is_empty() { "Continue".to_string() } else { fmt::format_plain(label, &vars) }, Vec::new());
+        return (if label.is_empty() { "Continue".to_string() } else { fmt::format_plain(label, &title_vars) }, Vec::new());
     }
-    let title = event_lookup(&format!("{key}.title")).filter(|s| !s.is_empty()).map(|s| fmt::format_plain(s, &vars));
-    let desc = event_lookup(&format!("{key}.description")).filter(|s| !s.is_empty()).map(|s| fmt::format(s, &vars, Style::default()));
+    let title = event_lookup(&format!("{key}.title")).filter(|s| !s.is_empty()).map(|s| fmt::format_plain(s, &title_vars));
+    let desc = event_lookup(&format!("{key}.description")).filter(|s| !s.is_empty()).map(|s| fmt::format(s, &desc_vars, Style::default()));
     match relic {
-        Some(r) => {
-            let d = desc.unwrap_or_else(|| {
-                let rv = relic_vars(g, r);
-                let tpl = loc::get("relics", &format!("{}.eventDescription", r.slug())).or_else(|| loc::get("relics", &format!("{}.description", r.slug()))).unwrap_or("");
-                fmt::format(tpl, &rv, Style::default())
-            });
-            (title.unwrap_or_else(|| relic_name(r)), d)
-        }
+        Some(r) => (title.unwrap_or_else(|| relic_name(r)), desc.unwrap_or_else(|| offered_relic_desc(g, r, text.relic_state))),
         None => (title.unwrap_or_else(|| loc::humanize(key.rsplit('.').next().unwrap_or(key))), desc.unwrap_or_default()),
     }
 }
 
+/// The closing description of the event that has just finished (`event::closing_page`), with its
+/// title, while the game is back on the map. `None` when there is nothing to say.
+pub fn event_closing(g: &Game) -> Option<(String, Vec<Seg>)> {
+    let (id, key) = sts2::core::run::event::closing_page(g)?;
+    let tpl = event_lookup(key).filter(|s| !s.is_empty() && *s != "Placeholder")?;
+    // The Trial's verdict is shown inside its frame text, like its case pages.
+    let segs = event_page(g, key);
+    let segs = if segs.is_empty() { fmt::format(tpl, &event_vars(g), Style::default()) } else { segs };
+    (!fmt::plain_text(&segs).trim().is_empty()).then(|| (event_title(id), segs))
+}
+
 pub fn rest_option(g: &Game, o: RestOption) -> (String, Vec<Seg>) {
-    let (slug, vars) = match o {
-        RestOption::Heal => ("HEAL", Vars::new().int("Heal", sts2::core::run::rest::heal_amount(g).trunc_i32() as i64).text("ExtraText", "")),
-        RestOption::Smith { count } => ("SMITH", Vars::new().int("Count", count as i64)),
-        RestOption::Lift => {
-            // `3 - Girya.TimesLifted` (the relic's counter).
-            let lifted = g.get_relic(RelicId::Girya).and_then(|r| view::relic_counter(g, r)).unwrap_or(0);
-            ("LIFT", Vars::new().int("LiftsLeft", (3 - lifted).max(0) as i64))
-        }
-        RestOption::Dig => ("DIG", Vars::new()),
-        RestOption::Cook => ("COOK", Vars::new().int("Cards", 2).int("MaxHp", 9)),
-        RestOption::Kindle => ("KINDLE", Vars::new().int("RekindleAmount", 5).text("RelicName", relic_name(RelicId::PumpkinCandle))),
-        RestOption::Clone => ("CLONE", Vars::new().text("EnchantmentName", enchantment_name(EnchantmentId::Clone))),
-        RestOption::Hatch => ("HATCH", Vars::new()),
+    let slug = match o {
+        RestOption::Heal => "HEAL",
+        RestOption::Smith { .. } => "SMITH",
+        RestOption::Lift => "LIFT",
+        RestOption::Dig => "DIG",
+        RestOption::Cook => "COOK",
+        RestOption::Kindle => "KINDLE",
+        RestOption::Clone => "CLONE",
+        RestOption::Hatch => "HATCH",
+    };
+    // The numbers are the engine's (`rest::option_text_vars`); the names are text.
+    let mut vars = Vars::new();
+    for (k, v) in sts2::core::run::rest::option_text_vars(g, o) {
+        vars.set(k, Val::int(v.max(0) as i64));
+    }
+    let vars = match o {
+        RestOption::Heal => vars.text("ExtraText", ""),
+        RestOption::Kindle => vars.text("RelicName", relic_name(RelicId::PumpkinCandle)),
+        RestOption::Clone => vars.text("EnchantmentName", enchantment_name(EnchantmentId::Clone)),
+        _ => vars,
     };
     let name = loc::get("rest_site_ui", &format!("OPTION_{slug}.name")).map(|s| s.to_string()).unwrap_or_else(|| loc::humanize(slug));
     let desc = fmt::format(loc::raw("rest_site_ui", &format!("OPTION_{slug}.description")), &vars, Style::default());
@@ -751,7 +793,7 @@ pub fn item_label(g: &Game, item: &ChoiceItem) -> String {
             ShopEntryInfo::CardRemoval => loc::raw("merchant_room", "MERCHANT.cardRemovalService.title").to_string(),
         },
         ChoiceItem::RestOption(o) => rest_option(g, *o).0,
-        ChoiceItem::EventOption { key, relic, .. } => event_option(g, key, *relic).0,
+        ChoiceItem::EventOption { key, relic, text, .. } => event_option(g, key, *relic, text).0,
         ChoiceItem::Text(s) => text_label(s),
         ChoiceItem::Cell { x, y } => format!("Cell {},{}", x + 1, y + 1),
     }
@@ -870,49 +912,42 @@ pub fn is_fake_merchant(req: &ChoiceRequest) -> bool {
     req.kind == SelectKind::Shop && req.page.as_deref() == Some("FAKE_MERCHANT")
 }
 
-/// The Crystal Sphere's board as its choice request describes it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Sphere {
-    pub divinations: i32,
-    /// The big divination tool (3x3) is selected.
-    pub big: bool,
-    /// `rows[y][x]`: `#` fog, `.` uncovered and empty, otherwise the symbol of the item lying there.
-    pub rows: Vec<Vec<char>>,
+/// The Crystal Sphere's board, when `req` is its minigame screen (`ChoiceRequest::board`).
+pub fn sphere_of(req: &ChoiceRequest) -> Option<&Board> {
+    req.board.as_deref().filter(|b| req.kind == SelectKind::Options && b.width > 0 && b.cells.len() == b.width as usize * b.height as usize)
 }
 
-/// Parses the minigame's page key `CRYSTAL_SPHERE.minigame|<divinations>|<BIG or SMALL>|<rows joined by />`.
-pub fn sphere_of(req: &ChoiceRequest) -> Option<Sphere> {
-    if req.kind != SelectKind::Options {
-        return None;
-    }
-    let mut parts = req.page.as_deref()?.split('|');
-    if parts.next()? != "CRYSTAL_SPHERE.minigame" {
-        return None;
-    }
-    let divinations = parts.next()?.parse().ok()?;
-    let big = parts.next()? == "BIG";
-    let rows: Vec<Vec<char>> = parts.next()?.split('/').map(|r| r.chars().collect()).collect();
-    let w = rows.first()?.len();
-    (w > 0 && rows.iter().all(|r| r.len() == w)).then_some(Sphere { divinations, big, rows })
-}
-
-/// What a symbol of the Crystal Sphere's board stands for.
-pub fn sphere_symbol(c: char) -> (&'static str, Color) {
+/// How a cell of the Crystal Sphere's board is drawn and what it stands for.
+pub fn sphere_symbol(c: BoardCell) -> (char, &'static str, Color) {
     match c {
-        '#' => ("Fog", Color::DarkGray),
-        '.' => ("Nothing", Color::Gray),
-        'R' => ("Relic", Color::Yellow),
-        'O' => ("Rare Potion", Color::LightCyan),
-        'o' => ("Potion", Color::Cyan),
-        '3' => ("Rare card reward", Color::LightYellow),
-        '2' => ("Uncommon card reward", Color::LightBlue),
-        '1' => ("Common card reward", Color::White),
-        'X' => ("Curse", Color::LightRed),
-        'G' => ("Gold (large)", Color::Yellow),
-        'g' => ("Gold", Color::Yellow),
-        _ => ("Unknown", Color::Gray),
+        BoardCell::Hidden => ('#', "Fog", Color::DarkGray),
+        BoardCell::Empty => ('.', "Nothing", Color::Gray),
+        BoardCell::Item(i) => match i {
+            BoardItem::Relic => ('R', "Relic", Color::Yellow),
+            BoardItem::RarePotion => ('O', "Rare Potion", Color::LightCyan),
+            BoardItem::Potion => ('o', "Potion", Color::Cyan),
+            BoardItem::RareCardReward => ('3', "Rare card reward", Color::LightYellow),
+            BoardItem::UncommonCardReward => ('2', "Uncommon card reward", Color::LightBlue),
+            BoardItem::CommonCardReward => ('1', "Common card reward", Color::White),
+            BoardItem::Curse => ('X', "Curse", Color::LightRed),
+            BoardItem::BigGold => ('G', "Gold (large)", Color::Yellow),
+            BoardItem::Gold => ('g', "Gold", Color::Yellow),
+        },
     }
 }
+
+/// Every item kind of the Crystal Sphere, for its legend.
+pub const SPHERE_ITEMS: [BoardItem; 9] = [
+    BoardItem::Relic,
+    BoardItem::RarePotion,
+    BoardItem::Potion,
+    BoardItem::RareCardReward,
+    BoardItem::UncommonCardReward,
+    BoardItem::CommonCardReward,
+    BoardItem::BigGold,
+    BoardItem::Gold,
+    BoardItem::Curse,
+];
 
 pub fn pile_name(p: PileType) -> &'static str {
     match p {
@@ -1006,23 +1041,25 @@ pub fn log_line(g: &Game, names: &mut Names, ev: &LogEvent) -> Option<Vec<Seg>> 
         }
         LogEvent::PowerRemoved { target, power } => s(format!("{}: {} ends", name(*target), power_name(*power)), Color::DarkGray),
         LogEvent::CreatureAdded { creature, .. } => s(format!("{} appears", name(*creature)), Color::Gray),
-        LogEvent::MonsterMove { creature, move_idx } => {
-            let id = names.monster(g, *creature)?;
-            // The move graph needs the live monster; one that is already gone just "acts".
-            let live = g.creatures.get(creature.idx()).is_some_and(|cr| cr.monster_id() == Some(id));
-            let mv = if *move_idx == sts2::core::monster::STUNNED {
-                Some("Stunned".to_string())
-            } else if live {
-                sts2::core::monster::graph_of(g, *creature).states.get(*move_idx as usize).map(|st| move_name(id, st.id))
+        // The event names the monster and its move, so the line does not need the creature alive.
+        LogEvent::MonsterMove { monster, move_id, .. } => {
+            if move_id == "STUNNED" {
+                s(format!("{} is stunned", monster_name(*monster)), Color::LightRed)
             } else {
-                None
-            };
-            match mv {
-                Some(mv) if mv == "Stunned" => s(format!("{} is stunned", monster_name(id)), Color::LightRed),
-                Some(mv) => s(format!("{} uses {mv}", monster_name(id)), Color::LightRed),
-                None => s(format!("{} acts", monster_name(id)), Color::LightRed),
+                s(format!("{} uses {}", monster_name(*monster), move_name(*monster, move_id)), Color::LightRed)
             }
         }
+        LogEvent::MaxHpChanged { target, delta } if *target == CreatureId::PLAYER && *delta != 0 => {
+            s(format!("Max HP {}{delta}", if *delta > 0 { "+" } else { "" }), if *delta > 0 { Color::LightGreen } else { Color::LightRed })
+        }
+        // A card that came from nowhere was created; the card must still be where the event put it
+        // (its slot may have been reused since).
+        LogEvent::CardMoved { card, from, to } if card.idx() < g.cards.len() && g.card(*card).live && g.card(*card).pile == *to => match (from, to) {
+            (PileType::None, PileType::Deck) => s(format!("{} added to your Deck", card_name(g, *card)), Color::White),
+            (PileType::None, to) if !pile_name(*to).is_empty() => s(format!("{} added to {}", card_name(g, *card), pile_name(*to)), Color::Gray),
+            (_, PileType::Exhaust) => s(format!("{} is exhausted", card_name(g, *card)), Color::DarkGray),
+            _ => None,
+        },
         LogEvent::OrbChanneled { orb } => s(format!("You channel {}", orb_name(*orb)), orb_short(*orb).1),
         LogEvent::OrbEvoked { orb } => s(format!("{} is evoked", orb_name(*orb)), orb_short(*orb).1),
         LogEvent::Shuffled => s("Deck shuffled".to_string(), Color::DarkGray),

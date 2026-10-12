@@ -6,7 +6,7 @@ use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Clear, Paragraph, Widget};
 use ratatui::Frame;
-use sts2::core::exec::SelectKind;
+use sts2::core::exec::{Board, BoardCell, BoardTool, SelectKind};
 use sts2::core::map::{MapCoord, MapPointType};
 use sts2::core::view;
 use sts2::*;
@@ -727,7 +727,7 @@ fn button_line(ui: &UiState) -> Line<'static> {
 }
 
 /// The Crystal Sphere: the board on the left, the state of the divination on the right.
-fn draw_sphere(buf: &mut Buffer, area: Rect, sim: &Sim, ui: &UiState, sphere: &text::Sphere, title: &str) {
+fn draw_sphere(buf: &mut Buffer, area: Rect, sim: &Sim, ui: &UiState, sphere: &Board, title: &str) {
     let Some((_, region)) = ui.screen.region(RegionKind::Grid) else { return };
     let cols = region.cols.max(1);
     let focus = region_focus(ui, RegionKind::Grid);
@@ -737,19 +737,21 @@ fn draw_sphere(buf: &mut Buffer, area: Rect, sim: &Sim, ui: &UiState, sphere: &t
     let board_w = (cols * cell_w + 3) as u16;
     let (board, side) = split_left(area, board_w.min(area.width));
     let mut out: Vec<Line<'static>> = Vec::new();
-    for (y, row) in sphere.rows.iter().enumerate() {
+    let big = sphere.tool == BoardTool::Big;
+    for y in 0..sphere.height as usize {
         let mut spans: Vec<Span<'static>> = vec![Span::raw(" ")];
-        for (x, &c) in row.iter().enumerate() {
-            let (_, color) = text::sphere_symbol(c);
+        for x in 0..sphere.width as usize {
+            let c = sphere.cell(x, y).unwrap_or(BoardCell::Hidden);
+            let (symbol, _, color) = text::sphere_symbol(c);
             let (glyph, mut st) = match c {
-                '#' => ("▒".repeat(cell_w - 1), Style::default().fg(Color::Blue)),
-                '.' => ("·".to_string(), dim()),
-                c => (c.to_string(), Style::default().fg(color).add_modifier(Modifier::BOLD)),
+                BoardCell::Hidden => ("▒".repeat(cell_w - 1), Style::default().fg(Color::Blue)),
+                BoardCell::Empty => ("·".to_string(), dim()),
+                BoardCell::Item(_) => (symbol.to_string(), Style::default().fg(color).add_modifier(Modifier::BOLD)),
             };
             let here = (x as i32, y as i32) == (cx, cy);
             // The cells the selected tool would uncover.
-            let in_reach = focus.is_some() && (here || (sphere.big && (x as i32 - cx).abs() <= 1 && (y as i32 - cy).abs() <= 1));
-            if in_reach && c == '#' {
+            let in_reach = focus.is_some() && (here || (big && (x as i32 - cx).abs() <= 1 && (y as i32 - cy).abs() <= 1));
+            if in_reach && c == BoardCell::Hidden {
                 st = Style::default().fg(Color::Yellow);
             }
             if here && focus.is_some() {
@@ -767,17 +769,17 @@ fn draw_sphere(buf: &mut Buffer, area: Rect, sim: &Sim, ui: &UiState, sphere: &t
     }
     let w = side.width.saturating_sub(2) as usize;
     let mut info: Vec<Line<'static>> = Vec::new();
-    info.extend(fmt::wrap(&fmt::format(loc::raw("events", "CRYSTAL_SPHERE.minigame.divinationsRemain"), &fmt::Vars::new().int("Count", sphere.divinations as i64), Style::default()), w));
-    let tool = loc::raw("events", if sphere.big { "CRYSTAL_SPHERE.button.DIVINATION_LABEL_BIG" } else { "CRYSTAL_SPHERE.button.DIVINATION_LABEL_SMALL" });
-    info.push(Line::from(vec![Span::styled("Tool: ", dim()), Span::styled(tool.to_string(), accent().add_modifier(Modifier::BOLD)), Span::styled(if sphere.big { " (3x3)" } else { " (1 cell)" }, dim())]));
+    info.extend(fmt::wrap(&fmt::format(loc::raw("events", "CRYSTAL_SPHERE.minigame.divinationsRemain"), &fmt::Vars::new().int("Count", sphere.divinations_left as i64), Style::default()), w));
+    let tool = loc::raw("events", if big { "CRYSTAL_SPHERE.button.DIVINATION_LABEL_BIG" } else { "CRYSTAL_SPHERE.button.DIVINATION_LABEL_SMALL" });
+    info.push(Line::from(vec![Span::styled("Tool: ", dim()), Span::styled(tool.to_string(), accent().add_modifier(Modifier::BOLD)), Span::styled(if big { " (3x3)" } else { " (1 cell)" }, dim())]));
     info.push(Line::default());
     if let Some(e) = region.entries.get(cur) {
         info.extend(detail::thing_detail(sim, &e.thing, None, w));
         info.push(Line::default());
     }
     let mut legend: Vec<Span<'static>> = Vec::new();
-    for c in ['R', 'O', 'o', '3', '2', '1', 'G', 'g', 'X'] {
-        let (name, color) = text::sphere_symbol(c);
+    for item in text::SPHERE_ITEMS {
+        let (c, name, color) = text::sphere_symbol(BoardCell::Item(item));
         legend.push(Span::styled(format!("{c} "), Style::default().fg(color).add_modifier(Modifier::BOLD)));
         legend.push(Span::styled(format!("{name}   "), dim()));
     }
@@ -835,7 +837,7 @@ fn draw_choice(buf: &mut Buffer, area: Rect, sim: &Sim, ui: &UiState, kind: Sele
     let (body, buttons) = split_bottom(rest, 1);
     lines(buf, buttons, vec![button_line(ui)]);
     if let Some(sphere) = text::sphere_of(req) {
-        draw_sphere(buf, body, sim, ui, &sphere, &title);
+        draw_sphere(buf, body, sim, ui, sphere, &title);
         return;
     }
     let Some((_, region)) = ui.screen.region(RegionKind::Options) else {
@@ -988,6 +990,21 @@ pub fn draw_buf(buf: &mut Buffer, area: Rect, sim: &Sim, ui: &UiState) {
         ScreenKind::Map => {
             let has_bar = ui.screen.region(RegionKind::Potions).is_some() || ui.screen.region(RegionKind::Other).is_some();
             let (map_area, bar) = split_bottom(body, if has_bar && body.height > 6 { 1 } else { 0 });
+            // The event that has just finished says its last words above the map.
+            let map_area = match text::event_closing(&sim.g) {
+                Some((title, segs)) if map_area.height >= 14 && map_area.width >= 30 => {
+                    let mut l = fmt::wrap(&segs, map_area.width.saturating_sub(2) as usize);
+                    let max = (map_area.height as usize / 3).saturating_sub(2).max(1);
+                    if l.len() > max {
+                        l.truncate(max.saturating_sub(1));
+                        l.push(Line::from(Span::styled("... (o for the log)", dim())));
+                    }
+                    let (head, rest) = split_top(map_area, l.len() as u16 + 2);
+                    boxed(buf, head, &title, false, l);
+                    rest
+                }
+                _ => map_area,
+            };
             draw_map(buf, map_area, sim, ui, true, 0);
             let mut s = potion_spans(ui);
             s.push(Span::styled(" (p, enter: use / discard)  ", dim()));

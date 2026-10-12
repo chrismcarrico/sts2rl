@@ -225,9 +225,9 @@ impl Screen {
                 let mut buttons = Vec::new();
                 if let Some(sphere) = crate::text::sphere_of(req) {
                     // The Crystal Sphere: the whole board is a grid; only fogged cells can be divined.
-                    let w = sphere.rows.first().map_or(0, |r| r.len());
-                    let mut cells = Vec::with_capacity(w * sphere.rows.len());
-                    for y in 0..sphere.rows.len() {
+                    let (w, h) = (sphere.width as usize, sphere.height as usize);
+                    let mut cells = Vec::with_capacity(w * h);
+                    for y in 0..h {
                         for x in 0..w {
                             let idx = req.items.iter().position(|i| *i == ChoiceItem::Cell { x: x as u8, y: y as u8 });
                             cells.push(Entry { thing: Thing::Cell { x: x as u8, y: y as u8 }, act: idx.map_or(Act::None, &sel), picked: false });

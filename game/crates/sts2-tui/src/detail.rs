@@ -2,7 +2,7 @@
 
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use sts2::core::exec::{ChoiceItem, SelectKind};
+use sts2::core::exec::{BoardCell, BoardTool, ChoiceItem, SelectKind};
 use sts2::core::map::MapPointType;
 use sts2::core::run::shop::ShopEntryInfo;
 use sts2::core::view;
@@ -141,8 +141,13 @@ pub fn relic_row(g: &Game, id: RelicId) -> Line<'static> {
 }
 
 pub fn relic_detail(g: &Game, id: RelicId, width: usize) -> Vec<Line<'static>> {
+    relic_detail_with(g, id, None, width)
+}
+
+/// [`relic_detail`] of a relic on offer; `state` are the slots of a pre-configured instance.
+pub fn relic_detail_with(g: &Game, id: RelicId, state: Option<[i32; 6]>, width: usize) -> Vec<Line<'static>> {
     let mut out = vec![plain_line(text::relic_name(id), gold().add_modifier(Modifier::BOLD)), plain_line(text::relic_rarity_name(id.def().rarity), dim()), Line::default()];
-    push_wrapped(&mut out, &text::relic_desc(g, id), width);
+    push_wrapped(&mut out, &text::relic_desc_with(g, id, state), width);
     if let Some(r) = g.get_relic(id) {
         if let Some(n) = view::relic_counter(g, r) {
             out.push(plain_line(format!("Counter: {n}"), Style::default().fg(Color::LightCyan)));
@@ -359,8 +364,8 @@ pub fn item_row(sim: &Sim, item: &ChoiceItem) -> Line<'static> {
             spans.extend(desc.into_iter().map(|(t, st)| Span::styled(t.replace('\n', " "), st)));
             Line::from(spans)
         }
-        ChoiceItem::EventOption { key, locked, relic } => {
-            let (title, desc) = text::event_option(g, key, *relic);
+        ChoiceItem::EventOption { key, locked, relic, text: own } => {
+            let (title, desc) = text::event_option(g, key, *relic, own);
             let mut spans = vec![Span::styled(title, if *locked { dim() } else { bold() }), Span::raw("  ")];
             spans.extend(desc.into_iter().map(|(t, st)| Span::styled(t.replace('\n', " "), if *locked { dim() } else { st })));
             if *locked {
@@ -407,8 +412,8 @@ pub fn item_detail(sim: &Sim, item: &ChoiceItem, width: usize) -> Vec<Line<'stat
             push_wrapped(&mut out, &desc, width);
             out
         }
-        ChoiceItem::EventOption { key, locked, relic } => {
-            let (title, desc) = text::event_option(g, key, *relic);
+        ChoiceItem::EventOption { key, locked, relic, text: own } => {
+            let (title, desc) = text::event_option(g, key, *relic, own);
             let mut out = vec![plain_line(title, bold())];
             if *locked {
                 out.push(plain_line("Locked", Style::default().fg(Color::LightRed)));
@@ -417,7 +422,7 @@ pub fn item_detail(sim: &Sim, item: &ChoiceItem, width: usize) -> Vec<Line<'stat
             push_wrapped(&mut out, &desc, width);
             if let Some(r) = relic {
                 out.push(Line::default());
-                out.extend(relic_detail(g, *r, width));
+                out.extend(relic_detail_with(g, *r, own.relic_state, width));
             }
             out
         }
@@ -491,11 +496,11 @@ pub fn thing_detail(sim: &Sim, thing: &Thing, target: Option<CreatureId>, width:
         Thing::Cell { x, y } => {
             let mut out = vec![plain_line(format!("Column {}, row {}", x + 1, y + 1), bold())];
             if let Some(sphere) = sim.pending_choice().and_then(|(req, _)| text::sphere_of(req)) {
-                let c = sphere.rows.get(*y as usize).and_then(|r| r.get(*x as usize)).copied().unwrap_or('#');
-                let (name, color) = text::sphere_symbol(c);
+                let c = sphere.cell(*x as usize, *y as usize).unwrap_or(BoardCell::Hidden);
+                let (_, name, color) = text::sphere_symbol(c);
                 out.push(plain_line(name, Style::default().fg(color)));
-                if c == '#' {
-                    let tool = if sphere.big { "Big Divination uncovers this cell and the 8 around it." } else { "Small Divination uncovers this cell." };
+                if c == BoardCell::Hidden {
+                    let tool = if sphere.tool == BoardTool::Big { "Big Divination uncovers this cell and the 8 around it." } else { "Small Divination uncovers this cell." };
                     out.push(Line::default());
                     push_wrapped(&mut out, &[(tool.to_string(), Style::default())], width);
                 }
