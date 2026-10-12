@@ -61,7 +61,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_powers_shared::{all_cards, clear_afflictions, has_affliction};
+use crate::helpers_powers_shared::{clear_afflictions, has_affliction};
 
 pub struct SmoggyPower;
 
@@ -70,7 +70,7 @@ hooks! { impl Hooks<PowerRef> for SmoggyPower {
         if cx.player_creature() != me.owner || cx.card(play.card).ty() != CardType::Skill {
             return Ok(());
         }
-        for c in all_cards(cx.g) {
+        for c in cx.g.all_combat_cards() {
             if cx.card(c).ty() == CardType::Skill && cx.card(c).afflict.is_none() {
                 CardCmd::afflict(cx, AfflictionId::Smog, c, Dec::ONE)?;
             }

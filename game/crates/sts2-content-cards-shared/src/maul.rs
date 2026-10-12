@@ -75,7 +75,7 @@ impl CardBehavior for Maul {
         DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(2).from_card(me).targeting(cx.g, target).execute(cx)?;
         // LAZY: `AllCards.OfType<Maul>()` is enumerated here, after the attack.
         let enumerable: Vec<CardUid> =
-            crate::helpers_cards_shared::all_cards(cx.g).into_iter().filter(|&c| cx.card(c).id == CardId::Maul).collect();
+            cx.g.all_combat_cards().into_iter().filter(|&c| cx.card(c).id == CardId::Maul).collect();
         let base_value = cx.card(me).var(Var::Increase);
         for item in enumerable {
             // BuffFromMaulPlay(extraDamage)

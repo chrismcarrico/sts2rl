@@ -142,12 +142,12 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_monsters_hive::attack;
+use sts2_core::monster::multi_attack;
 
 pub struct Tunneler;
 
 /// `_isStunned` (set by `BurrowedPower` through `GetStunned()`; only read by the animator).
-pub const IS_STUNNED: usize = 0;
+pub use sts2_core::shared::hive::TUNNELER_IS_STUNNED as IS_STUNNED;
 
 const BITE_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 15, 13);
 const BLOCK_GAIN: AscValue = AscValue::new(Ascension::ToughEnemies, 37, 32);
@@ -172,7 +172,7 @@ impl MonsterBehavior for Tunneler {
 }
 
 fn bite_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(BITE_DAMAGE), 1)
+    multi_attack(cx, me, cx.asc(BITE_DAMAGE), 1)
 }
 
 fn burrow_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
@@ -183,7 +183,7 @@ fn burrow_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
 
 fn below_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
     // The `TestMode.IsOff` block only positions a spine bone.
-    attack(cx, me, cx.asc(BELOW_DAMAGE), 1)
+    multi_attack(cx, me, cx.asc(BELOW_DAMAGE), 1)
 }
 
 /// `StillDizzyMove`: the `DIZZY_MOVE` state and the stun move `BurrowedPower` uses.

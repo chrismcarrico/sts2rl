@@ -35,12 +35,6 @@ pub fn damage_self_var(cx: &mut Cx, me: CardUid, key: Var) -> R {
     damage_self(cx, me, amount, props)
 }
 
-/// `Owner.PlayerCombatState.AllCards` as a snapshot.
-pub fn all_cards(g: &Game) -> Vec<CardUid> {
-    let cb = g.combat();
-    ALL_PILES.iter().flat_map(|p| cb.pile(*p).iter().copied()).collect()
-}
-
 /// `CardPile.MaxCardsInHand - PileType.Hand.GetPile(Owner).Cards.Count`
 pub fn free_hand_slots(g: &Game) -> i32 {
     MAX_CARDS_IN_HAND as i32 - g.combat().hand.len() as i32

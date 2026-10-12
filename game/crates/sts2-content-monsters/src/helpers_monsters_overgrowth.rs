@@ -8,15 +8,3 @@ pub fn register(r: &mut Registry) {
     // `CreatureCmd.Stun(Owner, ceremonialBeast.StunnedMove, ...)` (called by `PlowPower`).
     r.stun_move(crate::monsters::ceremonial_beast::STUNNED_MOVE, crate::monsters::ceremonial_beast::stunned_move);
 }
-
-/// `new DamageCmd.Attack(damage).FromMonster(this).Execute(null)`
-pub fn attack(cx: &mut Cx, me: CreatureId, damage: i32) -> R {
-    DamageCmd::attack(Dec::from_i32(damage)).from_monster(me).execute(cx)?;
-    Ok(())
-}
-
-/// `DamageCmd.Attack(damage).WithHitCount(hits).FromMonster(this).Execute(null)`
-pub fn multi_attack(cx: &mut Cx, me: CreatureId, damage: i32, hits: i32) -> R {
-    DamageCmd::attack(Dec::from_i32(damage)).with_hit_count(hits).from_monster(me).execute(cx)?;
-    Ok(())
-}

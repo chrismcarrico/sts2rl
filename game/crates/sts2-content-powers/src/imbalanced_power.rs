@@ -31,7 +31,7 @@ use sts2_core::prelude::*;
 
 pub struct ImbalancedPower;
 
-use crate::helpers_monsters_hive::BOWLBUG_ROCK_IS_OFF_BALANCE;
+use sts2_core::shared::hive::BOWLBUG_ROCK_IS_OFF_BALANCE;
 
 hooks! { impl Hooks<PowerRef> for ImbalancedPower {
     fn after_damage_given(&self, cx: &mut Cx, me: PowerRef, dealer: Option<CreatureId>, result: &DamageResult, _props: ValueProp, _target: CreatureId, _card_source: Option<CardUid>) -> R {

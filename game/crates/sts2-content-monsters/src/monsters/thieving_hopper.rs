@@ -279,12 +279,12 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_monsters_hive::attack;
+use sts2_core::monster::multi_attack;
 
 pub struct ThievingHopper;
 
 /// `_isHovering` (also cleared by `FlutterPower`).
-pub const IS_HOVERING: usize = 0;
+pub use sts2_core::shared::hive::THIEVING_HOPPER_IS_HOVERING as IS_HOVERING;
 
 const THEFT_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 19, 17);
 const HAT_TRICK_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 23, 21);
@@ -358,15 +358,15 @@ fn thievery_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
         shared::swipe::steal(cx, swipe, item)?;
         PowerCmd::apply_instance(cx, swipe, me, Dec::ONE, Some(me), None)?;
     }
-    attack(cx, me, cx.asc(THEFT_DAMAGE), 1)
+    multi_attack(cx, me, cx.asc(THEFT_DAMAGE), 1)
 }
 
 fn nab_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(NAB_DAMAGE), 1)
+    multi_attack(cx, me, cx.asc(NAB_DAMAGE), 1)
 }
 
 fn hat_trick_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(HAT_TRICK_DAMAGE), 1)
+    multi_attack(cx, me, cx.asc(HAT_TRICK_DAMAGE), 1)
 }
 
 fn flutter_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {

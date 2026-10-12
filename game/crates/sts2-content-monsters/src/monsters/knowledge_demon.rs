@@ -203,7 +203,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_monsters_hive::attack;
+use sts2_core::monster::multi_attack;
 
 pub struct KnowledgeDemon;
 
@@ -302,17 +302,17 @@ fn choose_curse(cx: &mut Cx, me: CreatureId, target: CreatureId) -> R {
 }
 
 fn slap_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(SLAP_DAMAGE), 1)
+    multi_attack(cx, me, cx.asc(SLAP_DAMAGE), 1)
 }
 
 fn knowledge_overwhelming_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
     cx.monster_mut(me).state[IS_BURNT] = 1;
-    attack(cx, me, cx.asc(KNOWLEDGE_OVERWHELMING_DAMAGE), KNOWLEDGE_OVERWHELMING_REPEAT)
+    multi_attack(cx, me, cx.asc(KNOWLEDGE_OVERWHELMING_DAMAGE), KNOWLEDGE_OVERWHELMING_REPEAT)
 }
 
 fn ponder_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
     cx.monster_mut(me).state[IS_BURNT] = 0;
-    attack(cx, me, cx.asc(PONDER_DAMAGE), 1)?;
+    multi_attack(cx, me, cx.asc(PONDER_DAMAGE), 1)?;
     // `30 * Creature.CombatState.Players.Count`
     CreatureCmd::heal(cx, me, Dec::from_i32(PONDER_HEAL))?;
     PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(cx.asc(PONDER_STRENGTH)), Some(me), None)?;

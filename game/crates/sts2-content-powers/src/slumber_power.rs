@@ -45,7 +45,7 @@ use sts2_core::prelude::*;
 
 pub struct SlumberPower;
 
-use crate::helpers_monsters_hive::{slumbering_beetle_wake_up_move, SLUMBERING_BEETLE_WAKE_UP_MOVE};
+use sts2_core::shared::hive::{slumbering_beetle_wake_up_move, SLUMBERING_BEETLE_WAKE_UP_MOVE};
 
 hooks! { impl Hooks<PowerRef> for SlumberPower {
     fn after_damage_received(&self, cx: &mut Cx, me: PowerRef, target: CreatureId, result: &DamageResult, _props: ValueProp, _dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> R {

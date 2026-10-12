@@ -41,7 +41,7 @@ pub struct DoubleDamagePower;
 
 hooks! { impl Hooks<PowerRef> for DoubleDamagePower {
     fn modify_damage_multiplicative(&self, g: &Game, me: PowerRef, _target: Option<CreatureId>, _amount: Dec, props: ValueProp, dealer: Option<CreatureId>, card_source: Option<CardUid>) -> Dec {
-        if !crate::helpers_silent::is_owner_or_pet(g, me.owner, dealer) {
+        if !g.is_owner_or_pet(me.owner, dealer) {
             return Dec::ONE;
         }
         if !props.is_powered_attack() {

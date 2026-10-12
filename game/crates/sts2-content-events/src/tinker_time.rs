@@ -178,27 +178,8 @@ use sts2_core::prelude::*;
 
 pub struct TinkerTime;
 
-// Slots of `MadScience` (`crates/sts2-content-cards-shared/src/mad_science.rs`), repeated here because
-// the events crate cannot import the cards crate: `TINKER_TIME_TYPE`, `TINKER_TIME_RIDER`.
-/// `MadScience.TinkerTimeType`: a `CardType` discriminant.
-const TINKER_TIME_TYPE: usize = 0;
-/// `MadScience.TinkerTimeRider`: a `TinkerTime.RiderEffect` discriminant.
-const TINKER_TIME_RIDER: usize = 1;
-
-/// `TinkerTime.RiderEffect` (same discriminants as `mad_science::RIDER_*`).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum RiderEffect {
-    None = 0,
-    Sapping = 1,
-    Violence = 2,
-    Choking = 3,
-    Energized = 4,
-    Wisdom = 5,
-    Chaos = 6,
-    Expertise = 7,
-    Curious = 8,
-    Improvement = 9,
-}
+pub use sts2_core::shared::mad_science::RiderEffect;
+use sts2_core::shared::mad_science::{TINKER_TIME_RIDER, TINKER_TIME_TYPE};
 
 /// `GetRiderLocKey(rider)`
 fn rider_loc_key(rider: RiderEffect) -> &'static str {

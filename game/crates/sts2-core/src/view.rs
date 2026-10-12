@@ -169,14 +169,14 @@ fn id_slot<T: Copy>(all: &[T], v: i32) -> Option<T> {
 }
 
 /// `CardModel.AddExtraArgsToDescription`. Only Mad Science has one: its rider flags, read from the
-/// instance fields `TinkerTimeType` / `TinkerTimeRider` (slots 0 and 1, see `mad_science.rs`).
+/// instance fields `TinkerTimeType` / `TinkerTimeRider` (`shared::mad_science`).
 pub fn card_text_vars(g: &Game, card: CardUid) -> Vec<(&'static str, TextVar)> {
     let c = g.card(card);
     let mut out = Vec::new();
     if c.id == CardId::MadScience {
         // `TinkerTime.RiderEffect` in declaration order, `None` = 0.
         const RIDERS: [&str; 9] = ["Sapping", "Violence", "Choking", "Energized", "Wisdom", "Chaos", "Expertise", "Curious", "Improvement"];
-        let rider = c.state[1];
+        let rider = c.state[crate::shared::mad_science::TINKER_TIME_RIDER];
         out.push(("HasRider", TextVar::Flag(rider != 0)));
         for (i, name) in RIDERS.iter().enumerate() {
             out.push((*name, TextVar::Flag(rider == i as i32 + 1)));
@@ -189,6 +189,7 @@ pub fn card_text_vars(g: &Game, card: CardUid) -> Vec<(&'static str, TextVar)> {
 /// shows, the cards Pael's Tooth holds, ...) are read from the player's own relic when held.
 /// Archaic Tooth's `StarterCard` / `AncientCard` depend on a content-side table and stay empty.
 pub fn relic_text_vars(g: &Game, id: RelicId) -> Vec<(&'static str, TextVar)> {
+    use crate::shared::relics;
     let state = g.get_relic(id).and_then(|r| g.relic(r)).map(|r| r.state);
     let slot = |i: usize| state.map_or(0, |s| s[i]);
     let or_empty = |v: Option<TextVar>| v.unwrap_or(TextVar::Empty);
@@ -196,16 +197,14 @@ pub fn relic_text_vars(g: &Game, id: RelicId) -> Vec<(&'static str, TextVar)> {
         RelicId::PaelsClaw => vec![("EnchantmentName", TextVar::Enchantment(EnchantmentId::Goopy))],
         RelicId::PaelsGrowth => vec![("EnchantmentName", TextVar::Enchantment(EnchantmentId::Clone))],
         RelicId::RoyalStamp => vec![("Enchantment", TextVar::Enchantment(EnchantmentId::RoyallyApproved))],
-        RelicId::SeaGlass => vec![("Character", or_empty(id_slot(&CharacterId::ALL, slot(0)).map(TextVar::Character)))],
-        RelicId::DustyTome => vec![("AncientCard", or_empty(id_slot(&CardId::ALL, slot(0)).map(TextVar::Card)))],
+        RelicId::SeaGlass => vec![("Character", or_empty(id_slot(&CharacterId::ALL, slot(relics::sea_glass::CHARACTER_ID)).map(TextVar::Character)))],
+        RelicId::DustyTome => vec![("AncientCard", or_empty(id_slot(&CardId::ALL, slot(relics::dusty_tome::ANCIENT_CARD)).map(TextVar::Card)))],
         RelicId::TouchOfOrobas => vec![
-            ("StarterRelic", or_empty(id_slot(&RelicId::ALL, slot(0)).map(TextVar::Relic))),
-            ("UpgradedRelic", or_empty(id_slot(&RelicId::ALL, slot(1)).map(TextVar::Relic))),
+            ("StarterRelic", or_empty(id_slot(&RelicId::ALL, slot(relics::touch_of_orobas::STARTER_RELIC)).map(TextVar::Relic))),
+            ("UpgradedRelic", or_empty(id_slot(&RelicId::ALL, slot(relics::touch_of_orobas::UPGRADED_RELIC)).map(TextVar::Relic))),
         ],
         RelicId::PaelsTooth => {
-            // Slots hold `card uid + 1` of the devoured cards, zero-terminated.
-            let cards: Vec<CardUid> =
-                state.map(|s| s.iter().take_while(|v| **v != 0).map(|v| CardUid((*v - 1) as u32)).filter(|c| c.idx() < g.cards.len()).collect()).unwrap_or_default();
+            let cards: Vec<CardUid> = state.map(|s| relics::paels_tooth::stored(&s).into_iter().filter(|c| c.idx() < g.cards.len()).collect()).unwrap_or_default();
             vec![("CardTitles", if cards.is_empty() { TextVar::Empty } else { TextVar::Cards(cards) })]
         }
         RelicId::ArchaicTooth => vec![("StarterCard", TextVar::Empty), ("AncientCard", TextVar::Empty)],

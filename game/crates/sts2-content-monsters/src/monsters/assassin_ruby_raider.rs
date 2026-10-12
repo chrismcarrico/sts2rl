@@ -30,7 +30,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_monsters_overgrowth::attack;
+use sts2_core::monster::attack;
 
 pub struct AssassinRubyRaider;
 

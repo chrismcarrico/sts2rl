@@ -153,7 +153,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_monsters_hive::attack;
+use sts2_core::monster::multi_attack;
 
 pub struct Crusher;
 
@@ -197,11 +197,11 @@ impl MonsterBehavior for Crusher {
 }
 
 fn thrash_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(THRASH_DAMAGE), 1)
+    multi_attack(cx, me, cx.asc(THRASH_DAMAGE), 1)
 }
 
 fn bug_sting_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(BUG_STING_DAMAGE), BUG_STING_TIMES)?;
+    multi_attack(cx, me, cx.asc(BUG_STING_DAMAGE), BUG_STING_TIMES)?;
     PowerCmd::apply_all(cx, PowerId::WeakPower, targets, dec!(2), Some(me), None)?;
     PowerCmd::apply_all(cx, PowerId::FrailPower, targets, dec!(2), Some(me), None)?;
     Ok(())
@@ -213,11 +213,11 @@ fn adapt_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
 }
 
 fn enlarging_strike_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(ENLARGING_STRIKE_DAMAGE), 1)
+    multi_attack(cx, me, cx.asc(ENLARGING_STRIKE_DAMAGE), 1)
 }
 
 fn guarded_strike_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(GUARDED_STRIKE_DAMAGE), 1)?;
+    multi_attack(cx, me, cx.asc(GUARDED_STRIKE_DAMAGE), 1)?;
     CreatureCmd::gain_block(cx, me, dec!(18), ValueProp::MOVE, None)?;
     Ok(())
 }

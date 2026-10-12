@@ -98,7 +98,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_monsters_hive::attack;
+use sts2_core::monster::multi_attack;
 
 pub struct Exoskeleton;
 
@@ -150,11 +150,11 @@ impl MonsterBehavior for Exoskeleton {
 }
 
 fn skitter_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, SKITTER_DAMAGE, cx.asc(SKITTER_REPEATS))
+    multi_attack(cx, me, SKITTER_DAMAGE, cx.asc(SKITTER_REPEATS))
 }
 
 fn mandibles_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(MANDIBLES_DAMAGE), 1)
+    multi_attack(cx, me, cx.asc(MANDIBLES_DAMAGE), 1)
 }
 
 fn enrage_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {

@@ -89,7 +89,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_monsters_hive::attack;
+use sts2_core::monster::multi_attack;
 
 pub struct Myte;
 
@@ -134,11 +134,11 @@ fn toxic_move(cx: &mut Cx, _me: CreatureId, targets: &[CreatureId]) -> R {
 }
 
 fn bite_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(BITE_DAMAGE), 1)
+    multi_attack(cx, me, cx.asc(BITE_DAMAGE), 1)
 }
 
 fn suck_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(SUCK_DAMAGE), 1)?;
+    multi_attack(cx, me, cx.asc(SUCK_DAMAGE), 1)?;
     PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(cx.asc(SUCK_STRENGTH)), Some(me), None)?;
     Ok(())
 }

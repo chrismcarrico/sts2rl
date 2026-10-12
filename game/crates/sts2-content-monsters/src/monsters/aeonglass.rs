@@ -135,7 +135,8 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_monsters_glory::{attack, multi_attack, wither_fake_upgrade};
+use crate::helpers_monsters_glory::wither_fake_upgrade;
+use sts2_core::monster::{attack, multi_attack};
 
 pub struct Aeonglass;
 

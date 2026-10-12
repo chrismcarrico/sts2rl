@@ -6,18 +6,6 @@ use sts2_core::prelude::*;
 /// Extra registrations (custom stun moves, ...).
 pub fn register(_r: &mut Registry) {}
 
-/// `new DamageCmd.Attack(damage).FromMonster(this).Execute(null)`
-pub fn attack(cx: &mut Cx, me: CreatureId, damage: i32) -> R {
-    DamageCmd::attack(Dec::from_i32(damage)).from_monster(me).execute(cx)?;
-    Ok(())
-}
-
-/// `DamageCmd.Attack(damage).WithHitCount(hits).FromMonster(this).Execute(null)`
-pub fn multi_attack(cx: &mut Cx, me: CreatureId, damage: i32, hits: i32) -> R {
-    DamageCmd::attack(Dec::from_i32(damage)).with_hit_count(hits).from_monster(me).execute(cx)?;
-    Ok(())
-}
-
 /// `Wither._fakeUpgradeLevel` (card `state` slot; only the card's title reads it).
 pub const WITHER_FAKE_UPGRADE_LEVEL: usize = 0;
 

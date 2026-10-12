@@ -51,38 +51,3 @@ pub fn upgrade_random_deck_cards(cx: &mut Cx, count: usize) {
         CardCmd::upgrade(cx.g, c);
     }
 }
-
-/// `player.RelicGrabBag.HasAvailableRelics(runState)`: whether any rarity can still be pulled.
-///
-/// The C# also drops disallowed relics from the deques (and refreshes an empty rarity when the
-/// bag allows it) as a side effect; every pull does the same first, so this read-only form is
-/// observably identical. The multiplayer fallback deque is always empty in single player.
-pub fn has_available_relics(g: &Game) -> bool {
-    let bag = &g.run().player_bag;
-    let allowed = |r: RelicId| relic_b(r).is_allowed(g);
-    let deque_has_any = |rarity: RelicRarity| bag.deques.iter().any(|(r, d)| *r == rarity && d.iter().any(|x| allowed(*x)));
-    // `_rarities`
-    for start in [RelicRarity::Common, RelicRarity::Uncommon, RelicRarity::Rare, RelicRarity::Shop] {
-        // GetAvailableDeque(rarity, runState, _ => true)
-        if !deque_has_any(start) && bag.refresh_allowed {
-            // RefreshRarity only refills a deque that is empty once disallowed relics are removed.
-            let empty = !bag.deques.iter().any(|(r, d)| *r == start && d.iter().any(|x| allowed(*x)));
-            if empty && bag.original.iter().any(|x| x.def().rarity == start && allowed(*x)) {
-                return true;
-            }
-        }
-        let mut rarity = start;
-        loop {
-            if deque_has_any(rarity) {
-                return true;
-            }
-            rarity = match rarity {
-                RelicRarity::Shop => RelicRarity::Common,
-                RelicRarity::Common => RelicRarity::Uncommon,
-                RelicRarity::Uncommon => RelicRarity::Rare,
-                _ => break,
-            };
-        }
-    }
-    false
-}

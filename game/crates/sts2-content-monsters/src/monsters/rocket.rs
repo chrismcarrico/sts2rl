@@ -138,7 +138,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_monsters_hive::attack;
+use sts2_core::monster::multi_attack;
 
 pub struct Rocket;
 
@@ -184,11 +184,11 @@ impl MonsterBehavior for Rocket {
 }
 
 fn targeting_reticle_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(TARGETING_RETICLE_DAMAGE), 1)
+    multi_attack(cx, me, cx.asc(TARGETING_RETICLE_DAMAGE), 1)
 }
 
 fn precision_beam_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(PRECISION_BEAM_DAMAGE), 1)
+    multi_attack(cx, me, cx.asc(PRECISION_BEAM_DAMAGE), 1)
 }
 
 fn charge_up_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
@@ -197,7 +197,7 @@ fn charge_up_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
 }
 
 fn laser_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(LASER_DAMAGE), 1)
+    multi_attack(cx, me, cx.asc(LASER_DAMAGE), 1)
 }
 
 fn recharge_move(_cx: &mut Cx, _me: CreatureId, _targets: &[CreatureId]) -> R {

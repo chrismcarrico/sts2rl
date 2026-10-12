@@ -721,6 +721,11 @@ pub fn has_event_pet(g: &Game) -> bool {
     g.player.relics.iter().any(|r| matches!(r.id, RelicId::Byrdpip | RelicId::PaelsLegion)) || g.player.deck.iter().any(|c| g.card(*c).id == CardId::ByrdonisEgg)
 }
 
+/// `UnlockState.Characters` with every epoch revealed: `ModelDb.AllCharacters`, in its order.
+pub fn unlocked_characters() -> &'static [CharacterId] {
+    CHARACTER_ORDER
+}
+
 /// `RelicModel.IsBeforeAct3TreasureChest(runState)`
 pub fn is_before_act3_treasure_chest(g: &Game) -> bool {
     // `Game::total_floor` mirrors `RunState.TotalFloor` (history length) in a run.

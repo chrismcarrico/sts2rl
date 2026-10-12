@@ -60,18 +60,13 @@ use sts2_core::prelude::*;
 
 pub struct Splash;
 
-/// `ModelDb.AllCharacters` order, which `UnlockState.Characters` keeps (every character is
-/// treated as unlocked).
-const ALL_CHARACTERS: [CharacterId; 5] =
-    [CharacterId::Ironclad, CharacterId::Silent, CharacterId::Regent, CharacterId::Necrobinder, CharacterId::Defect];
-
 impl Hooks<CardUid> for Splash {}
 
 // DROPPED: `_mockGeneratedCard` / `MockGeneratedCard` (test injection only).
 impl CardBehavior for Splash {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         // Owner.UnlockState.CharacterCardPools
-        let mut list: Vec<CardPoolId> = ALL_CHARACTERS.iter().filter_map(|c| c.def().card_pool).collect();
+        let mut list: Vec<CardPoolId> = run::unlocked_characters().iter().filter_map(|c| c.def().card_pool).collect();
         if list.len() > 1 {
             let own = cx.player.character.def().card_pool;
             if let Some(i) = list.iter().position(|p| Some(*p) == own) {

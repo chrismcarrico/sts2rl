@@ -107,7 +107,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_monsters_hive::attack;
+use sts2_core::monster::multi_attack;
 
 pub struct InfestedPrism;
 
@@ -144,21 +144,21 @@ impl MonsterBehavior for InfestedPrism {
 }
 
 fn jab_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(JAB_DAMAGE), 1)
+    multi_attack(cx, me, cx.asc(JAB_DAMAGE), 1)
 }
 
 fn radiate_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(RADIATE_DAMAGE), 1)?;
+    multi_attack(cx, me, cx.asc(RADIATE_DAMAGE), 1)?;
     CreatureCmd::gain_block(cx, me, Dec::from_i32(cx.asc(RADIATE_BLOCK)), ValueProp::MOVE, None)?;
     Ok(())
 }
 
 fn whirlwind_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(WHIRLWIND_DAMAGE), WHIRLWIND_REPEAT)
+    multi_attack(cx, me, cx.asc(WHIRLWIND_DAMAGE), WHIRLWIND_REPEAT)
 }
 
 fn pulsate_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(PULSATE_DAMAGE), 1)?;
+    multi_attack(cx, me, cx.asc(PULSATE_DAMAGE), 1)?;
     CreatureCmd::gain_block(cx, me, Dec::from_i32(cx.asc(PULSATE_BLOCK)), ValueProp::MOVE, None)?;
     PowerCmd::apply(cx, PowerId::VitalSparkPower, me, Dec::from_i32(cx.asc(VITAL_SPARK_AMOUNT)), Some(me), None)?;
     Ok(())

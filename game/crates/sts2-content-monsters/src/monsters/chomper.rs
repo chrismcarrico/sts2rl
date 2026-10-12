@@ -63,7 +63,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_monsters_hive::attack;
+use sts2_core::monster::multi_attack;
 
 pub struct Chomper;
 
@@ -100,7 +100,7 @@ impl MonsterBehavior for Chomper {
 }
 
 fn clamp_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(CLAMP_DAMAGE), CLAMP_REPEAT)
+    multi_attack(cx, me, cx.asc(CLAMP_DAMAGE), CLAMP_REPEAT)
 }
 
 fn screech_move(cx: &mut Cx, _me: CreatureId, targets: &[CreatureId]) -> R {

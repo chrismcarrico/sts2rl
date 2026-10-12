@@ -9,12 +9,6 @@ pub fn register(r: &mut Registry) {
     r.stun_move(crate::illusion_power::REVIVE_MOVE, crate::illusion_power::revive_move);
 }
 
-/// `PlayerCombatState.AllCards` as a snapshot (hand, draw, discard, exhaust, play).
-pub fn all_cards(g: &Game) -> Vec<CardUid> {
-    let Some(cb) = g.combat.as_deref() else { return Vec::new() };
-    ALL_PILES.iter().flat_map(|p| cb.pile(*p).iter().copied()).collect()
-}
-
 /// `card.Affliction is T`
 pub fn has_affliction(g: &Game, card: CardUid, id: AfflictionId) -> bool {
     g.card(card).afflict.as_ref().is_some_and(|a| a.id == id)
@@ -22,7 +16,7 @@ pub fn has_affliction(g: &Game, card: CardUid, id: AfflictionId) -> bool {
 
 /// Clears affliction `id` from every card in the combat piles.
 pub fn clear_afflictions(g: &mut Game, id: AfflictionId) {
-    for c in all_cards(g) {
+    for c in g.all_combat_cards() {
         if has_affliction(g, c, id) {
             CardCmd::clear_affliction(g, c);
         }

@@ -168,7 +168,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_monsters_hive::attack;
+use sts2_core::monster::multi_attack;
 
 pub struct TheInsatiable;
 
@@ -223,11 +223,11 @@ fn liquify_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
 }
 
 fn thrash_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(THRASH_DAMAGE), THRASH_REPEAT)
+    multi_attack(cx, me, cx.asc(THRASH_DAMAGE), THRASH_REPEAT)
 }
 
 fn bite_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(BITE_DAMAGE), 1)
+    multi_attack(cx, me, cx.asc(BITE_DAMAGE), 1)
 }
 
 fn salivate_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {

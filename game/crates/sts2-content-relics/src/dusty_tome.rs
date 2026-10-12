@@ -49,21 +49,9 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_relics_event_a::TRANSCENDENCE_UPGRADES;
+use sts2_core::shared::relics::dusty_tome::{setup_for_player, ANCIENT_CARD};
 
 pub struct DustyTome;
-
-/// `AncientCard` (`[SavedProperty] ModelId?`): `CardId as i32 + 1`, 0 = null.
-pub const ANCIENT_CARD: usize = 0;
-
-/// `SetupForPlayer(player)`: picks the ancient card with one `PlayerRng.Rewards` draw.
-fn setup_for_player(g: &mut Game) -> CardId {
-    let items: Vec<CardId> = CardFactory::character_cards(g)
-        .into_iter()
-        .filter(|c| c.def().rarity == CardRarity::Ancient && !TRANSCENDENCE_UPGRADES.iter().any(|(_, a)| a == c))
-        .collect();
-    g.player_rng(PStream::Rewards).next_item(&items).expect("an ancient card")
-}
 
 impl Hooks<RelicRef> for DustyTome {}
 

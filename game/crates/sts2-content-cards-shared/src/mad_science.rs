@@ -245,28 +245,24 @@ use sts2_core::prelude::*;
 
 pub struct MadScience;
 
-/// `_tinkerTimeType` (`[SavedProperty] TinkerTimeType`): a `CardType` as its discriminant
-/// (`TYPE_ATTACK` / `TYPE_SKILL` / `TYPE_POWER`; 0 = `CardType.None`, the state of a card the
-/// `TinkerTime` event has not configured). The event writes this slot.
-pub const TINKER_TIME_TYPE: usize = 0;
-/// `_tinkerTimeRider` (`[SavedProperty] TinkerTimeRider`): a `TinkerTime.RiderEffect` discriminant.
-pub const TINKER_TIME_RIDER: usize = 1;
+use sts2_core::shared::mad_science::RiderEffect;
+pub use sts2_core::shared::mad_science::{TINKER_TIME_RIDER, TINKER_TIME_TYPE};
 
 pub const TYPE_ATTACK: i32 = CardType::Attack as i32;
 pub const TYPE_SKILL: i32 = CardType::Skill as i32;
 pub const TYPE_POWER: i32 = CardType::Power as i32;
 
 /// `TinkerTime.RiderEffect`
-pub const RIDER_NONE: i32 = 0;
-pub const RIDER_SAPPING: i32 = 1;
-pub const RIDER_VIOLENCE: i32 = 2;
-pub const RIDER_CHOKING: i32 = 3;
-pub const RIDER_ENERGIZED: i32 = 4;
-pub const RIDER_WISDOM: i32 = 5;
-pub const RIDER_CHAOS: i32 = 6;
-pub const RIDER_EXPERTISE: i32 = 7;
-pub const RIDER_CURIOUS: i32 = 8;
-pub const RIDER_IMPROVEMENT: i32 = 9;
+pub const RIDER_NONE: i32 = RiderEffect::None as i32;
+pub const RIDER_SAPPING: i32 = RiderEffect::Sapping as i32;
+pub const RIDER_VIOLENCE: i32 = RiderEffect::Violence as i32;
+pub const RIDER_CHOKING: i32 = RiderEffect::Choking as i32;
+pub const RIDER_ENERGIZED: i32 = RiderEffect::Energized as i32;
+pub const RIDER_WISDOM: i32 = RiderEffect::Wisdom as i32;
+pub const RIDER_CHAOS: i32 = RiderEffect::Chaos as i32;
+pub const RIDER_EXPERTISE: i32 = RiderEffect::Expertise as i32;
+pub const RIDER_CURIOUS: i32 = RiderEffect::Curious as i32;
+pub const RIDER_IMPROVEMENT: i32 = RiderEffect::Improvement as i32;
 
 impl Hooks<CardUid> for MadScience {}
 

@@ -170,7 +170,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_monsters_hive::attack;
+use sts2_core::monster::multi_attack;
 
 pub struct ToughEgg;
 
@@ -236,5 +236,5 @@ fn hatch(cx: &mut Cx, me: CreatureId) -> R {
 }
 
 fn nibble_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(NIBBLE_DAMAGE), 1)
+    multi_attack(cx, me, cx.asc(NIBBLE_DAMAGE), 1)
 }

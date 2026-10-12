@@ -72,7 +72,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_monsters_hive::attack;
+use sts2_core::monster::multi_attack;
 
 pub struct BowlbugEgg;
 
@@ -92,7 +92,7 @@ impl MonsterBehavior for BowlbugEgg {
 }
 
 fn bite_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(BITE_DAMAGE), 1)?;
+    multi_attack(cx, me, cx.asc(BITE_DAMAGE), 1)?;
     CreatureCmd::gain_block(cx, me, Dec::from_i32(cx.asc(PROTECT_BLOCK)), ValueProp::MOVE, None)?;
     Ok(())
 }

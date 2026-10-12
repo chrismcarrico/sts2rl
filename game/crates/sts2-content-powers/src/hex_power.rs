@@ -66,7 +66,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_powers_shared::{all_cards, clear_afflictions, has_affliction};
+use crate::helpers_powers_shared::{clear_afflictions, has_affliction};
 
 pub struct HexPower;
 
@@ -111,7 +111,7 @@ impl PowerBehavior for HexPower {
     fn after_applied(&self, cx: &mut Cx, me: PowerRef, _applier: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
         // `Owner.Player.PlayerCombatState.AllCards` (throws in C# when the owner is not a player).
         if cx.creature(me.owner).is_player {
-            for c in all_cards(cx.g) {
+            for c in cx.g.all_combat_cards() {
                 afflict(cx, me, c)?;
             }
         }

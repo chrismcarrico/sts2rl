@@ -52,7 +52,7 @@ use sts2_core::prelude::*;
 
 pub struct FlutterPower;
 
-use crate::helpers_monsters_hive::THIEVING_HOPPER_IS_HOVERING;
+use sts2_core::shared::hive::THIEVING_HOPPER_IS_HOVERING;
 
 hooks! { impl Hooks<PowerRef> for FlutterPower {
     fn modify_damage_multiplicative(&self, g: &Game, me: PowerRef, target: Option<CreatureId>, _amount: Dec, props: ValueProp, _dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> Dec {

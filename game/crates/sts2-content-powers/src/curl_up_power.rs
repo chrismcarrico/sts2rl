@@ -62,7 +62,7 @@ use sts2_core::prelude::*;
 
 pub struct CurlUpPower;
 
-use crate::helpers_monsters_hive::LOUSE_PROGENITOR_CURLED;
+use sts2_core::shared::hive::LOUSE_PROGENITOR_CURLED;
 
 // `Data.playedCard` is `PowerInst::card`.
 

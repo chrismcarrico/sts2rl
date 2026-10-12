@@ -117,7 +117,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_monsters_hive::attack;
+use sts2_core::monster::multi_attack;
 
 pub struct Ovicopter;
 
@@ -177,11 +177,11 @@ fn nutritional_paste_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) 
 }
 
 fn smash_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(SMASH_DAMAGE), 1)
+    multi_attack(cx, me, cx.asc(SMASH_DAMAGE), 1)
 }
 
 fn tenderizer_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(TENDERIZER_DAMAGE), 1)?;
+    multi_attack(cx, me, cx.asc(TENDERIZER_DAMAGE), 1)?;
     PowerCmd::apply_all(cx, PowerId::VulnerablePower, targets, dec!(2), Some(me), None)?;
     Ok(())
 }

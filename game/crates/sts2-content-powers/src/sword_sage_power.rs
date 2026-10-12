@@ -82,8 +82,7 @@ fn all_cards(g: &Game, owner: CreatureId) -> Vec<CardUid> {
     if !g.creature(owner).is_player {
         return Vec::new();
     }
-    let cb = g.combat();
-    ALL_PILES.iter().flat_map(|p| cb.pile(*p).iter().copied()).collect()
+    g.all_combat_cards()
 }
 
 /// `TryAddReplays(card, amount)`
