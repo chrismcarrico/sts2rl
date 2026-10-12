@@ -991,8 +991,9 @@ namespace MegaCrit.Sts2.Core.Models
 namespace MegaCrit.Sts2.Core.Entities.Players
 {
     public class ExtraPlayerFields { public int CardShopRemovalsUsed; }
-    public class CombatStateStub { public CardModel CreateCard(CardModel c, Player p) => throw new NotSupportedException(); }
-    public class CreatureStub { public CombatStateStub CombatState => throw new NotSupportedException(); }
+    // CombatState.CreateCard(canonical, owner): a mutable copy owned by the player (combat bookkeeping left out).
+    public class CombatStateStub { public CardModel CreateCard(CardModel c, Player p) { CardModel m = c.ToMutable(); m.Owner = p; return m; } }
+    public class CreatureStub { public CombatStateStub CombatState { get; } = new CombatStateStub(); }
     public class DeckStub
     {
         public List<CardModel> Cards = new();

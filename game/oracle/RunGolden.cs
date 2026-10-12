@@ -222,30 +222,32 @@ public static class RunGolden
     static object Rolls()
     {
         var cases = new List<object>();
-        foreach (string seed in SeedList("RL", 18))
+        foreach (string seed in SeedList("RL", 16))
         {
             foreach (string character in Characters)
             {
                 foreach (int asc in Ascensions)
                 {
                     var c = new Dictionary<string, object> { ["seed"] = seed, ["character"] = character, ["ascension"] = asc };
+                    // Scripts whose code path does not read the ascension level only run for some of the levels (file size).
                     c["unknown"] = Unknown(NewRun(seed, character, asc), 0);
-                    c["unknown_shop_blacklist"] = Unknown(NewRun(seed, character, asc), 1);
-                    c["unknown_mixed"] = Unknown(NewRun(seed, character, asc), 2);
+                    if (asc == 0 || asc == 3) c["unknown_shop_blacklist"] = Unknown(NewRun(seed, character, asc), 1);
+                    if (asc == 6 || asc == 10) c["unknown_mixed"] = Unknown(NewRun(seed, character, asc), 2);
                     c["rooms"] = Rooms(NewRun(seed, character, asc));
                     c["card_factory"] = CardFactoryScript(NewRun(seed, character, asc));
-                    c["relics"] = Relics(NewRun(seed, character, asc), RelicOpsMixed(), 0);
+                    if (asc == 0 || asc == 10) c["relics"] = Relics(NewRun(seed, character, asc), RelicOpsMixed(), 0);
                     if (asc == 0) c["relics_exhaust"] = Relics(NewRun(seed, character, asc), RelicOpsExhaust(), 0);
-                    c["relics_late"] = Relics(NewRun(seed, character, asc), RelicOpsMixed(), 41);
-                    c["potions"] = Potions(NewRun(seed, character, asc));
+                    if (asc == 3 || asc == 6) c["relics_late"] = Relics(NewRun(seed, character, asc), RelicOpsMixed(), 41);
+                    if (asc == 0 || asc == 10) c["potions"] = Potions(NewRun(seed, character, asc));
                     c["shops"] = Shops(NewRun(seed, character, asc));
-                    c["transforms"] = Transforms(NewRun(seed, character, asc));
+                    if (asc == 0 || asc == 6) c["transforms"] = Transforms(NewRun(seed, character, asc));
                     if (asc == 0 || asc == 10)
                     {
                         c["shop_restock_cards"] = ShopRestock(NewRun(seed, character, asc), RestockCardsScript);
                         c["shop_restock_potions"] = ShopRestock(NewRun(seed, character, asc), RestockPotionsScript);
                     }
                     if (asc == 0) c["treasure"] = Treasure(NewRun(seed, character, asc));
+                    if (asc == 0) c["combat_cards"] = CombatCards(NewRun(seed, character, asc));
                     cases.Add(c);
                 }
             }
@@ -562,5 +564,37 @@ public static class RunGolden
         {
             ["pulls"] = pulls, ["shared_bag"] = BagFingerprint(shared), ["player_bag"] = BagFingerprint(f.Player.RelicGrabBag), ["counters"] = Counters(f),
         };
+    }
+
+    // In-combat card generation (Attack Potion, Discovery, Calamity, ...): `CardFactory.GetDistinctForCombat` and
+    // `CardFactory.GetForCombat` on the run's CombatCardGeneration rng. Steps are [kind, count, cards...]:
+    // kind 0..4 = GetDistinctForCombat over (0) the character pool, (1) its attacks, (2) its skills, (3) its powers,
+    // (4) the colorless pool; kind 5 = GetForCombat over the character pool, 6 = GetForCombat over the colorless pool.
+    static object CombatCards(Fresh f)
+    {
+        Player player = f.Player;
+        Rng rng = f.State.Rng.CombatCardGeneration;
+        List<CardModel> own = player.Character.CardPool.GetUnlockedCards(player.UnlockState, player.RunState.CardMultiplayerConstraint).ToList();
+        List<CardModel> colorless = ModelDb.CardPool<ColorlessCardPool>().GetUnlockedCards(player.UnlockState, player.RunState.CardMultiplayerConstraint).ToList();
+        var steps = new List<int[]>();
+        void Step(int kind, int count)
+        {
+            IEnumerable<CardModel> cards = kind switch
+            {
+                0 => CardFactory.GetDistinctForCombat(player, own, count, rng),
+                1 => CardFactory.GetDistinctForCombat(player, own.Where((CardModel c) => c.Type == CardType.Attack), count, rng),
+                2 => CardFactory.GetDistinctForCombat(player, own.Where((CardModel c) => c.Type == CardType.Skill), count, rng),
+                3 => CardFactory.GetDistinctForCombat(player, own.Where((CardModel c) => c.Type == CardType.Power), count, rng),
+                4 => CardFactory.GetDistinctForCombat(player, colorless, count, rng),
+                5 => CardFactory.GetForCombat(player, own, count, rng),
+                _ => CardFactory.GetForCombat(player, colorless, count, rng),
+            };
+            steps.Add(new[] { kind, count }.Concat(cards.Select(I)).ToArray());
+        }
+        for (int round = 0; round < 2; round++)
+        {
+            Step(0, 3); Step(1, 3); Step(2, 3); Step(3, 3); Step(4, 3); Step(5, 5); Step(6, 2); Step(0, 1); Step(4, 1);
+        }
+        return new Dictionary<string, object> { ["steps"] = steps, ["counters"] = Counters(f) };
     }
 }

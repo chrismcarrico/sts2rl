@@ -318,9 +318,14 @@ fn run_setup_matches_oracle() {
 // ------------------------------------------------------------------ rolls.json
 
 fn unknown_script(key: &str, mode: usize) {
+    let mut ran = 0;
     for c in &cases(rolls()) {
         let ctx = format!("{} script={key}", c.ctx());
         let e = &c.j[key];
+        if e.is_null() {
+            continue;
+        }
+        ran += 1;
         let mut g = c.fresh();
         let mut got = Vec::new();
         for i in 0..40 {
@@ -332,6 +337,7 @@ fn unknown_script(key: &str, mode: usize) {
         assert_eq!(e["odds"].ints(), g.run().unknown_odds.iter().map(|b| *b as i64).collect::<Vec<_>>(), "odds after the rolls (f32 bits): {ctx}");
         assert_eq!(e["counters"].ints(), counters(&g), "rng counters: {ctx}");
     }
+    assert!(ran > 0);
 }
 
 /// 40 `UnknownMapPointOdds.Roll` with no blacklist.
@@ -494,9 +500,14 @@ fn potion_rolls_match_oracle() {
     let gold = rolls();
     let potions_t = table(gold, "potions");
     let slugs = |v: &[Option<PotionId>]| v.iter().map(|p| p.map_or("-", |p| p.slug())).collect::<Vec<_>>();
+    let mut ran = 0;
     for c in &cases(gold) {
         let ctx = c.ctx();
         let e = &c.j["potions"];
+        if e.is_null() {
+            continue;
+        }
+        ran += 1;
         let mut g = c.fresh();
         let got: Vec<Option<PotionId>> =
             (0..30).map(|_| run::with_rng(&mut g, RngSel::Player(PStream::Rewards), |g, r| relic_bag::create_random_potion_out_of_combat(g, r, &[]))).collect();
@@ -518,6 +529,7 @@ fn potion_rolls_match_oracle() {
         assert_eq!(names(&potions_t, &e["blacklisted"]), slugs(&got), "CreateRandomPotionOutOfCombat with a blacklist: {ctx}");
         assert_eq!(e["counters"].ints(), counters(&g), "rng counters: {ctx}");
     }
+    assert!(ran > 0);
 }
 
 /// Three complete `MerchantInventory.CreateForNormalMerchant` inventories in a row: cards (with the sale slot and
@@ -578,8 +590,13 @@ fn merchant_inventories_match_oracle() {
 fn card_transforms_match_oracle() {
     let gold = rolls();
     let cards_t = table(gold, "cards");
+    let mut ran = 0;
     for c in &cases(gold) {
         let e = &c.j["transforms"];
+        if e.is_null() {
+            continue;
+        }
+        ran += 1;
         let mut g = c.fresh();
         let colorless = factory::unlocked_cards(CardPoolId::ColorlessCardPool);
         for (key, with_options) in [("steps", false), ("with_colorless_options", true)] {
@@ -600,6 +617,7 @@ fn card_transforms_match_oracle() {
         }
         assert_eq!(e["counters"].ints(), counters(&g), "rng counters: {}", c.ctx());
     }
+    assert!(ran > 0);
 }
 
 /// Flat dump of the open shop in the oracle's layout: 7 cards x [card, upgrade, listed cost, on sale], 3 relics x
@@ -775,4 +793,51 @@ fn event_rngs_match_oracle() {
             assert_eq!(exp[1].i(), sts2::core::dotnet::Rng::new(s).next_int(1_000_000) as i64, "first roll: seed={seed} event={slug}");
         }
     }
+}
+
+/// In-combat card generation (`CardFactory.GetDistinctForCombat` / `GetForCombat`) on the CombatCardGeneration rng.
+/// Run in a sandbox combat, which must not have touched that rng before the script starts.
+#[test]
+fn combat_card_generation_matches_oracle() {
+    use sts2::core::api::{SandboxCombat, SandboxSpec, Sim};
+    let gold = rolls();
+    let cards_t = table(gold, "cards");
+    let mut ran = 0;
+    for c in &cases(gold) {
+        let e = &c.j["combat_cards"];
+        if e.is_null() {
+            continue;
+        }
+        ran += 1;
+        sts2::init();
+        let mut sim = Sim::sandbox(&SandboxSpec::new(c.seed, c.ch));
+        sim.start_combat(SandboxCombat::Encounter(EncounterId::NibbitsWeak));
+        assert_eq!(0, sim.g.rngs[Stream::CombatCardGeneration as usize].counter(), "the combat start used the card generation rng: {}", c.ctx());
+        let own = factory::unlocked_cards(c.ch.def().card_pool.unwrap());
+        let colorless = factory::unlocked_cards(CardPoolId::ColorlessCardPool);
+        let of_type = |ty: CardType| own.iter().copied().filter(|c| c.def().ty == ty).collect::<Vec<CardId>>();
+        for (n, step) in e["steps"].arr().iter().enumerate() {
+            let (kind, count) = (step[0].i(), step[1].i() as usize);
+            let ctx = format!("{} step #{n} kind={kind} count={count}", c.ctx());
+            let pool: Vec<CardId> = match kind {
+                0 | 5 => own.clone(),
+                1 => of_type(CardType::Attack),
+                2 => of_type(CardType::Skill),
+                3 => of_type(CardType::Power),
+                _ => colorless.clone(),
+            };
+            let got: Vec<&str> = sim.with_cx(|cx| {
+                let uids = if kind < 5 {
+                    factory::get_distinct_for_combat(cx.g, &pool, count, Stream::CombatCardGeneration)
+                } else {
+                    factory::get_for_combat(cx.g, &pool, count, Stream::CombatCardGeneration)
+                };
+                Ok(uids.iter().map(|u| cx.card(*u).id.slug()).collect())
+            });
+            let exp: Vec<&str> = step.arr()[2..].iter().map(|i| name(&cards_t, i.i())).collect();
+            assert_eq!(exp, got, "generated cards: {ctx}");
+        }
+        assert_eq!(e["counters"][3].i(), sim.g.rngs[Stream::CombatCardGeneration as usize].counter() as i64, "CombatCardGeneration counter: {}", c.ctx());
+    }
+    assert!(ran > 0);
 }
