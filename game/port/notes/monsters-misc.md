@@ -1,40 +1,27 @@
 # Notes: monsters-misc
 
-20 files ported in this pass: 18 done, 2 blocked (`BattlewornDummyEventEncounter`, `FakeMerchantEventEncounter`;
-see `port/core_requests/monsters-misc.md`). Tests: `crates/sts2/tests/pkg_monsters_misc.rs`.
+All classes are ported. Tests: `crates/sts2/tests/pkg_monsters_misc.rs`. Review:
+`port/review/content-powers-overgrowth.md` (no finding in this package; its "Verdicts" table confirms every item the
+porter had marked as unsure).
 
-## Blocked (partial behaviour is live; `ported()` returns false)
+## State layout
 
-| File | Missing | What it does meanwhile |
-|---|---|---|
-| `encounters/battleworn_dummy_event_encounter.rs` | encounter state settable before the combat starts | panics "Setting must be set!" (the C# throw for `DummySetting.None`) |
-| `encounters/fake_merchant_event_encounter.rs` | `MinGoldReward` / `MaxGoldReward` override (300) | spawns the merchant; gold reward range is the room default |
+- `BattlewornDummyEventEncounter`: `Combat::encounter_state[SETTING]` (0 none, 1..3; set by the `BattlewornDummy` event
+  through `event::enter_combat_with`) and `[RAN_OUT_OF_TIME]` (written by `BattlewornDummyTimeLimitPower`).
+  `generate_monsters` panics with the C# message "Setting must be set!" for setting 0.
+- `PunchOffEventEncounter` and `TunnelerNormal` write `Spawn::with` slots of monsters owned by other packages
+  (`PunchConstruct.StartsWithFastPunch` slot 0, `StartingHpReduction` slot 1; `Chomper.ScreamFirst` slot 0), repeating
+  the slot numbers as local constants. The review checked that they agree with `punch_construct.rs` / `chomper.rs`.
 
-## Dropped (presentation)
+## Decisions
 
-- `FakeMerchantMonster.ShowDialogueForMove` / `GetLinesForMove` (speech bubbles, `Rng.Chaotic`).
-- `SetupSkins`, `GenerateAnimator`, `IsHealthBarVisible`, `Title` overrides everywhere.
-- `BattlewornDummyEventEncounter.SaveCustomState` / `LoadCustomState` (save files).
-- `TheAdversaryMkTwo.FlameBeamStatusCount` is declared but never read in C#.
+- `MysteriousKnight : FlailKnight` delegates `graph` and the base `after_added_to_room` to
+  `monsters::flail_knight::FlailKnight`, then applies Strength 6 and Plating 6. If `FlailKnight` ever gains hook
+  overrides, `MysteriousKnight` has to repeat them.
+- `FakeMerchantEventEncounter.gold_reward_range` returns a flat `(300, 300)`: the C# override bypasses the Poverty
+  multiplier, which lives in the base getters.
 
-## Decisions and places I was unsure
+## C# oddities kept
 
-- **`MysteriousKnight`** has no moves of its own: `graph` is FlailKnight's (another package, still a stub when this
-  was written, so the knight currently performs the placeholder move). Its own `AfterAddedToRoom` (Strength 6,
-  Plating 6) is tested; the move-sequence test for this monster is the "same graph object as FlailKnight" assertion,
-  so its real moves are only as tested as FlailKnight's.
-- **`PunchOffEventEncounter`, `TunnelerNormal`** write `Spawn::with` slots of monsters owned by other packages
-  (table in the core-requests file). Nothing checks that those ports read the same slots.
-- **`TheAdversaryMkOne.AfterAddedToRoom`** applies Artifact with amount `0m`; `PowerCmd.Apply` ignores a zero amount,
-  so it starts without Artifact (kept literally).
-- **`new MoveState(id, move)` without intents** (`BattleFriendV*`, `Byrdpip`, `PaelsLegion`): an empty intent list.
-- **`BattlewornDummyTimeLimitPower`** records `RanOutOfTime` in `Combat::encounter_state[1]` when the combat's
-  encounter is `BattlewornDummyEventEncounter`, then escapes. Whether the event can still read that after the combat
-  is part of the core request.
-- **`Byrdpip`, `PaelsLegion`** are pets (added by relics of other packages); tested by adding them with `OstyCmd::add_pet`.
-- `FakeMerchantMonster`: `AddBranch(enrage, 3, MoveRepeatType.CannotRepeat)` is the `(state, cooldown, repeatType)`
-  overload, i.e. a cooldown of 3 moves.
-
-## Engine observations
-
-- Sandbox combats started from a monster list have no encounter, so `Creature.SlotName` is always null there.
+- `TheAdversaryMkOne.AfterAddedToRoom` applies Artifact with amount 0; `PowerCmd.Apply` ignores a zero amount, so it
+  starts without Artifact.
