@@ -31,3 +31,5 @@
 | content-ironclad | no findings (126 files) | - | - |
 | content-silent | 2 LOW, unreachable (Shadowmeld 2^50, Nightmare null) | LOW | open |
 | content-defect | no reachable findings (127 files) | - | - |
+| content-necrobinder | 2 LOW, unreachable (Misery clone of stateful debuffs, Spur null Osty) | LOW | open |
+| content-regent | RoyaltiesPower (and HeistPower) pushed extra rewards past event combats | MEDIUM | fixed (`run::add_extra_reward`) |
