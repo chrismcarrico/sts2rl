@@ -39,3 +39,5 @@
 | content-cards-shared | Nimble read the static `gains_block`, ignoring Mad Science's dynamic value | MEDIUM | fixed |
 | content-powers-overgrowth | 3 LOW, unreachable (null-dereference paths the port skips) | LOW | open |
 | content-monsters-ud-hive | 1 LOW (SuckPower prunes a copy of attack results) | LOW | open |
+| content-glory-misc | no findings (143 files) | - | - |
+| content-relics-cr | no findings (121 files) | - | - |

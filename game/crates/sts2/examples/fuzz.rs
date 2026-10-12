@@ -30,6 +30,8 @@ fn main() {
         sim.verify_replay = i % 4 == 0;
         // Every other run gets a huge HP pool so that a random agent reaches the later acts.
         let tanky = i % 8 == 7;
+        // Another eighth plays a simple greedy policy with normal HP (plays every card it can, takes rewards).
+        let greedy = i % 8 == 3;
         if tanky {
             sim.debug_set_player_hp(2_000_000);
         }
@@ -54,8 +56,20 @@ fn main() {
             }
             let legal: Vec<Action> = sim.legal_actions().to_vec();
             // Tanky runs play cards while any are playable, so that fights end in reasonable time.
-            let plays: Vec<Action> = if tanky { legal.iter().copied().filter(|a| matches!(a, Action::PlayCard { .. })).collect() } else { Vec::new() };
-            let pool = if plays.is_empty() || rng.next_int(8) == 0 { &legal } else { &plays };
+            let plays: Vec<Action> = if tanky || greedy { legal.iter().copied().filter(|a| matches!(a, Action::PlayCard { .. })).collect() } else { Vec::new() };
+            // The greedy policy also takes what room screens offer instead of skipping.
+            let takes: Vec<Action> = if greedy && matches!(sim.context(), Context::Choice(_)) {
+                legal.iter().copied().filter(|a| matches!(a, Action::Select { .. } | Action::Confirm)).collect()
+            } else {
+                Vec::new()
+            };
+            let pool = if !plays.is_empty() && rng.next_int(8) != 0 {
+                &plays
+            } else if !takes.is_empty() && rng.next_int(6) != 0 {
+                &takes
+            } else {
+                &legal
+            };
             let a = pool[rng.next_int(pool.len() as i32) as usize];
             let ctx = sim.context();
             sim.step(a);
@@ -77,7 +91,7 @@ fn main() {
             }
             n += 1;
             // A random agent with a huge HP pool can stall for hundreds of rounds; cut such runs short.
-            if tanky && n >= 40_000 {
+            if (tanky || greedy) && n >= 40_000 {
                 truncated += 1;
                 break;
             }
