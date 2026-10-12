@@ -116,8 +116,6 @@ use crate::helpers_events_b::{potions, valid_relics};
 
 pub struct RanwidTheElder;
 
-// Vars `Potion` and `Relic` are StringVars (titles): presentation only.
-
 /// `OnEventFinished`
 fn on_event_finished(cx: &mut Cx) {
     cx.player.can_remove_potions = true;
@@ -131,6 +129,8 @@ impl EventBehavior for RanwidTheElder {
 
     fn calculate_vars(&self, cx: &mut Cx) -> R {
         event::set_var(cx.g, "Gold", dec!(100));
+        event::set_str_var(cx.g, "Potion", "Potion");
+        event::set_str_var(cx.g, "Relic", "Relic");
         Ok(())
     }
 
@@ -155,7 +155,8 @@ impl EventBehavior for RanwidTheElder {
         let mut list = Vec::new();
         let owned = potions(cx.g);
         let potion = event::with_rng(cx, |r| r.next_item(&owned));
-        if potion.is_some() {
+        if let Some((_, id)) = potion {
+            event::set_str_var(cx.g, "Potion", id.title());
             list.push(EventOption::new("RANWID_THE_ELDER.pages.INITIAL.options.POTION"));
         } else {
             list.push(EventOption::locked("RANWID_THE_ELDER.pages.INITIAL.options.POTION_LOCKED"));
@@ -164,6 +165,7 @@ impl EventBehavior for RanwidTheElder {
         let tradable = valid_relics(cx.g);
         let relic = event::with_rng(cx, |r| r.next_item(&tradable));
         if let Some((_, id)) = relic {
+            event::set_str_var(cx.g, "Relic", id.title());
             list.push(EventOption::new("RANWID_THE_ELDER.pages.INITIAL.options.RELIC").with_relic(id));
         } else {
             list.push(EventOption::locked("RANWID_THE_ELDER.pages.INITIAL.options.RELIC_LOCKED"));

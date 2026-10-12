@@ -8,7 +8,7 @@ use sts2::core::monster::Intent;
 use sts2::core::run::rest::RestOption;
 use sts2::core::run::shop::ShopEntryInfo;
 use sts2::core::run::types::CardRewardAlt;
-use sts2::core::view::{self, IntentView};
+use sts2::core::view::{self, IntentView, TextVar};
 use sts2::*;
 
 use crate::fmt::{self, Seg, Val, Vars};
@@ -37,6 +37,24 @@ fn base_vars(character: CharacterId) -> Vars {
 fn def_vars(vars: &mut Vars, defs: &[VarDef]) {
     for v in defs {
         vars.set(v.key.name(), Val::num(dec(v.base)));
+    }
+}
+
+/// Fills in a model's text variables (`StringVar`s, extra description arguments).
+fn text_vars(vars: &mut Vars, g: &Game, list: Vec<(&'static str, TextVar)>) {
+    for (key, v) in list {
+        let val = match v {
+            TextVar::Flag(b) => Val::Bool(b),
+            TextVar::Card(c) => Val::Str(card_title(c)),
+            TextVar::Cards(cards) => Val::Str(cards.iter().map(|c| card_name(g, *c)).collect::<Vec<_>>().join(", ")),
+            TextVar::Relic(r) => Val::Str(relic_name(r)),
+            TextVar::Enchantment(e) => Val::Str(enchantment_name(e)),
+            TextVar::Affliction(a) => Val::Str(affliction_name(a)),
+            TextVar::Character(c) => Val::Str(character_name(c)),
+            TextVar::Creature(c) => Val::Str(if c.idx() < g.creatures.len() { creature_name(g, c) } else { String::new() }),
+            TextVar::Empty => Val::Str(String::new()),
+        };
+        vars.set(key, val);
     }
 }
 
@@ -164,6 +182,7 @@ fn card_template_vars(g: &Game, card: CardUid, target: Option<CreatureId>) -> Va
     let in_combat = sts2::core::dispatch::in_progress(g) && c.pile.is_combat_pile();
     let on_table = matches!(c.pile, PileType::Hand | PileType::Play);
     vars.upgraded = Some(c.is_upgraded());
+    text_vars(&mut vars, g, view::card_text_vars(g, card));
     vars.flag("OnTable", on_table)
         .flag("InCombat", in_combat)
         .flag("IsTargeting", target.is_some())
@@ -269,10 +288,15 @@ pub fn relic_name(id: RelicId) -> String {
     title_or("relics", &format!("{}.title", id.slug()), id.title(), id.slug())
 }
 
-pub fn relic_desc(g: &Game, id: RelicId) -> Vec<Seg> {
+fn relic_vars(g: &Game, id: RelicId) -> Vars {
     let mut vars = base_vars(g.player.character);
     def_vars(&mut vars, id.def().vars);
-    fmt::format(loc::raw("relics", &format!("{}.description", id.slug())), &vars, Style::default())
+    text_vars(&mut vars, g, view::relic_text_vars(g, id));
+    vars
+}
+
+pub fn relic_desc(g: &Game, id: RelicId) -> Vec<Seg> {
+    fmt::format(loc::raw("relics", &format!("{}.description", id.slug())), &relic_vars(g, id), Style::default())
 }
 
 pub fn relic_rarity_name(r: RelicRarity) -> &'static str {
@@ -326,6 +350,7 @@ pub fn power_desc(g: &Game, p: PowerRef) -> Vec<Seg> {
         vars = vars.text("TargetName", creature_name(g, t));
     }
     def_vars_keep(&mut vars, id.def().vars);
+    text_vars(&mut vars, g, view::power_text_vars(g, p));
     let tpl = loc::get("powers", &format!("{}.smartDescription", id.slug())).or_else(|| loc::get("powers", &format!("{}.description", id.slug()))).unwrap_or("");
     fmt::format(tpl, &vars, Style::default())
 }
@@ -470,6 +495,25 @@ pub fn point_glyph(t: MapPointType) -> (char, Color) {
     }
 }
 
+/// The glyph of a map point: a visited Unknown point shows the room it turned out to be
+/// (an event keeps the `?`).
+pub fn map_point_glyph(g: &Game, coord: sts2::core::map::MapCoord, ty: MapPointType) -> (char, Color) {
+    if ty == MapPointType::Unknown {
+        let revealed = match view::visited_room_type(g, coord) {
+            Some(RoomType::Monster) => Some(MapPointType::Monster),
+            Some(RoomType::Elite) => Some(MapPointType::Elite),
+            Some(RoomType::Treasure) => Some(MapPointType::Treasure),
+            Some(RoomType::Shop) => Some(MapPointType::Shop),
+            Some(RoomType::RestSite) => Some(MapPointType::RestSite),
+            _ => None,
+        };
+        if let Some(t) = revealed {
+            return point_glyph(t);
+        }
+    }
+    point_glyph(ty)
+}
+
 pub fn room_name(t: RoomType) -> &'static str {
     match t {
         RoomType::Unassigned => "",
@@ -493,13 +537,36 @@ pub fn event_title(id: EventId) -> String {
     }
 }
 
+/// A string var's value: plain text, or `@<table>:<key>` naming a localization entry.
+fn str_var_text(g: &Game, value: &str, vars: &Vars) -> String {
+    let Some((table, key)) = value.strip_prefix('@').and_then(|r| r.split_once(':')) else { return value.to_string() };
+    let Some(tpl) = loc::get(table, key) else { return loc::humanize(key.rsplit('.').next().unwrap_or(key)) };
+    if table == "relics" {
+        if let Some(r) = RelicId::ALL.iter().copied().find(|r| key.split('.').next() == Some(r.slug())) {
+            return fmt::expand(tpl, &relic_vars(g, r));
+        }
+    }
+    fmt::expand(tpl, vars)
+}
+
 fn event_vars(g: &Game) -> Vars {
-    let mut vars = base_vars(g.player.character).text("character", character_name(g.player.character));
+    let ch = g.player.character;
+    let mut vars = base_vars(ch).text("character", character_name(ch));
+    for p in ["pronounSubject", "pronounObject", "pronounPossessive", "possessiveAdjective"] {
+        if let Some(s) = loc::get("characters", &format!("{}.{p}", ch.slug())) {
+            vars = vars.text(p, s);
+        }
+    }
     if let Some(ev) = g.run.as_deref().and_then(|r| r.event.as_ref()) {
         for (k, v) in &ev.vars {
             vars.set(k, Val::num(dec(*v)));
         }
         vars = vars.text("event", event_title(ev.id));
+        // String vars may refer to templates that use the numeric ones.
+        let base = vars.clone();
+        for (k, v) in &ev.str_vars {
+            vars.set(k, Val::Str(str_var_text(g, v, &base)));
+        }
     }
     vars
 }
@@ -508,30 +575,127 @@ fn event_lookup(key: &str) -> Option<&'static str> {
     loc::get("events", key).or_else(|| loc::get("ancients", key))
 }
 
-/// The body text of an event page (`ChoiceRequest.page`).
-pub fn event_page(g: &Game, key: &str) -> Vec<Seg> {
-    if let Some(tpl) = event_lookup(key) {
-        return fmt::format(tpl, &event_vars(g), Style::default());
-    }
-    // Ancients have no page text of their own: show the epithet instead.
-    if let Some(ev) = g.run.as_deref().and_then(|r| r.event.as_ref()) {
-        if let Some(e) = loc::get("ancients", &format!("{}.epithet", ev.id.slug())) {
-            return fmt::format(&format!("[gold]{}[/gold], [i]{}[/i]", event_title(ev.id), e), &Vars::new(), Style::default());
+/// One line of an ancient's dialogue: who speaks, the text, and the label of the button after it.
+pub struct TalkLine {
+    pub ancient: bool,
+    pub text: &'static str,
+    pub next: Option<&'static str>,
+}
+
+/// The dialogue an ancient holds with `ch` on a first visit (`<ANCIENT>.talk.<CHARACTER>.0-<line>`),
+/// or its line for anyone.
+pub fn ancient_dialogue(id: EventId, ch: CharacterId) -> Vec<TalkLine> {
+    let line = |who: &str, n: usize| -> Option<TalkLine> {
+        for r in ["", "r"] {
+            let base = format!("{}.talk.{who}.0-{n}{r}", id.slug());
+            for (suffix, ancient) in [("ancient", true), ("char", false)] {
+                if let Some(text) = loc::get("ancients", &format!("{base}.{suffix}")) {
+                    return Some(TalkLine { ancient, text, next: loc::get("ancients", &format!("{base}.next")) });
+                }
+            }
+        }
+        None
+    };
+    for who in [ch.slug(), "firstVisitEver", "ANY"] {
+        let lines: Vec<TalkLine> = (0..).map_while(|n| line(who, n)).collect();
+        if !lines.is_empty() {
+            return lines;
         }
     }
     Vec::new()
 }
 
+/// `<EVENT>.dialogue.<n>`: the engine's key for "the button after dialogue line n".
+fn dialogue_line(key: &str) -> Option<usize> {
+    let (_, rest) = key.split_once(".dialogue.")?;
+    rest.parse().ok()
+}
+
+fn talk_markup(id: EventId, l: &TalkLine) -> String {
+    if l.ancient {
+        format!("[gold]{}[/gold]: {}", event_title(id), l.text)
+    } else {
+        format!("[aqua]You[/aqua]: {}", l.text)
+    }
+}
+
+/// The body text of an event page (`ChoiceRequest.page`).
+pub fn event_page(g: &Game, key: &str) -> Vec<Seg> {
+    // A string var that names this very page means the page is shown inside a frame text
+    // (the Trial's "You sit in the Chair of Decision-Making...").
+    if let Some(ev) = g.run.as_deref().and_then(|r| r.event.as_ref()) {
+        let me = format!("@events:{key}");
+        if let Some((var, _)) = ev.str_vars.iter().find(|(_, v)| *v == me) {
+            let frame = ev.id.slug().to_string() + "." + &var[..1].to_lowercase() + &var[1..];
+            let frame = if var == "TrialStory" { format!("{}.trialFormat", ev.id.slug()) } else { frame };
+            if let Some(tpl) = loc::get("events", &frame) {
+                return fmt::format(tpl, &event_vars(g), Style::default());
+            }
+        }
+    }
+    if let Some(tpl) = event_lookup(key).filter(|s| !s.is_empty() && *s != "Placeholder") {
+        return fmt::format(tpl, &event_vars(g), Style::default());
+    }
+    let Some(ev) = g.run.as_deref().and_then(|r| r.event.as_ref()) else { return Vec::new() };
+    if ev.id == EventId::FakeMerchant {
+        return fmt::format(loc::raw("events", "FAKE_MERCHANT.talk.welcome.line1"), &Vars::new(), Style::default());
+    }
+    // Ancients have no page text of their own: show the epithet and what they say.
+    if ev.id.is_ancient() {
+        let mut parts = Vec::new();
+        match loc::get("ancients", &format!("{}.epithet", ev.id.slug())).filter(|e| !e.is_empty()) {
+            Some(e) => parts.push(format!("[gold]{}[/gold], [i]{}[/i]", event_title(ev.id), e)),
+            None => parts.push(format!("[gold]{}[/gold]", event_title(ev.id))),
+        }
+        for l in ancient_dialogue(ev.id, g.player.character) {
+            parts.push(talk_markup(ev.id, &l));
+        }
+        return fmt::format(&parts.join("\n"), &event_vars(g), Style::default());
+    }
+    Vec::new()
+}
+
+/// The page text of a pending event choice. Dialogue pages (the Architect) show the conversation
+/// up to the line the offered button follows.
+pub fn event_page_for(g: &Game, req: &ChoiceRequest) -> Vec<Seg> {
+    let key = req.page.as_deref().unwrap_or("");
+    let Some(ev) = g.run.as_deref().and_then(|r| r.event.as_ref()) else { return event_page(g, key) };
+    let line = req.items.iter().find_map(|i| match i {
+        ChoiceItem::EventOption { key, .. } => dialogue_line(key),
+        _ => None,
+    });
+    let lines = ancient_dialogue(ev.id, g.player.character);
+    let upto = match line {
+        Some(n) => n + 1,
+        // The page after the last dialogue button shows the whole conversation.
+        None if key.starts_with("PROCEED") => lines.len(),
+        None => return event_page(g, key),
+    };
+    let parts: Vec<String> = lines.iter().take(upto).map(|l| talk_markup(ev.id, l)).collect();
+    if parts.is_empty() {
+        return event_page(g, key);
+    }
+    fmt::format(&parts.join("\n"), &event_vars(g), Style::default())
+}
+
 /// Title and description of an event option.
 pub fn event_option(g: &Game, key: &str, relic: Option<RelicId>) -> (String, Vec<Seg>) {
-    let vars = event_vars(g);
+    let mut vars = event_vars(g);
+    // Options that hand out a relic name it in their own text (the Doll Room).
+    if let (Some(r), None) = (relic, vars.get("RelicName")) {
+        vars.set("RelicName", Val::Str(relic_name(r)));
+    }
+    // A dialogue button is labelled by the line it follows.
+    if let (Some(n), Some(ev)) = (dialogue_line(key), g.run.as_deref().and_then(|r| r.event.as_ref())) {
+        let label = ancient_dialogue(ev.id, g.player.character).get(n).and_then(|l| l.next).unwrap_or_else(|| loc::raw("ancients", "THE_ARCHITECT.CONTINUE"));
+        return (if label.is_empty() { "Continue".to_string() } else { fmt::format_plain(label, &vars) }, Vec::new());
+    }
     let title = event_lookup(&format!("{key}.title")).filter(|s| !s.is_empty()).map(|s| fmt::format_plain(s, &vars));
     let desc = event_lookup(&format!("{key}.description")).filter(|s| !s.is_empty()).map(|s| fmt::format(s, &vars, Style::default()));
     match relic {
         Some(r) => {
             let d = desc.unwrap_or_else(|| {
-                let mut rv = base_vars(g.player.character);
-                def_vars(&mut rv, r.def().vars);
+                let rv = relic_vars(g, r);
                 let tpl = loc::get("relics", &format!("{}.eventDescription", r.slug())).or_else(|| loc::get("relics", &format!("{}.description", r.slug()))).unwrap_or("");
                 fmt::format(tpl, &rv, Style::default())
             });
@@ -588,24 +752,68 @@ pub fn item_label(g: &Game, item: &ChoiceItem) -> String {
         },
         ChoiceItem::RestOption(o) => rest_option(g, *o).0,
         ChoiceItem::EventOption { key, relic, .. } => event_option(g, key, *relic).0,
-        ChoiceItem::Text(s) => fmt::format_plain(s, &Vars::new()),
+        ChoiceItem::Text(s) => text_label(s),
+        ChoiceItem::Cell { x, y } => format!("Cell {},{}", x + 1, y + 1),
+    }
+}
+
+/// The label of a free-text option: a localization key shows its entry, anything else itself.
+pub fn text_label(s: &str) -> String {
+    let known = match s {
+        "CRYSTAL_SPHERE.minigame.TOOL_SMALL" => Some("CRYSTAL_SPHERE.button.DIVINATION_LABEL_SMALL"),
+        "CRYSTAL_SPHERE.minigame.TOOL_BIG" => Some("CRYSTAL_SPHERE.button.DIVINATION_LABEL_BIG"),
+        _ => None,
+    };
+    let found = known.and_then(event_lookup).or_else(|| event_lookup(&format!("{s}.title"))).or_else(|| event_lookup(s)).or_else(|| loc::get("gameplay_ui", s));
+    if let Some(tpl) = found.filter(|t| !t.is_empty()) {
+        return fmt::format_plain(tpl, &Vars::new());
+    }
+    let is_key = !s.is_empty() && s.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || matches!(c, '_' | '.')) && s.chars().any(|c| c.is_ascii_uppercase());
+    if is_key {
+        return loc::humanize(s.rsplit('.').next().unwrap_or(s));
+    }
+    fmt::format_plain(s, &Vars::new())
+}
+
+/// The name of the model that raised a choice.
+pub fn source_name(g: &Game, src: ModelRef) -> Option<String> {
+    match src {
+        ModelRef::Card(c) | ModelRef::Affliction(c) | ModelRef::Enchantment(c) => (c.idx() < g.cards.len()).then(|| card_name(g, c)),
+        ModelRef::Relic(r) => g.relic(r).map(|r| relic_name(r.id)),
+        ModelRef::Potion(p) => g.player.potions.iter().flatten().find(|x| x.uid == p).map(|x| potion_name(x.id)),
+        ModelRef::Power(p) => g.combat.as_deref().and_then(|c| c.powers.get(p.uid.idx())).map(|p| power_name(p.id)),
+        _ => None,
     }
 }
 
 /// The header of a choice screen.
 pub fn choice_title(g: &Game, req: &ChoiceRequest) -> String {
     let ui = |k: &str| loc::raw("gameplay_ui", k).to_string();
+    // Index choices raised by a relic, card or potion are titled after it.
+    let from = |base: String| match req.source.and_then(|s| source_name(g, s)) {
+        Some(n) => format!("{n}: {base}"),
+        None => base,
+    };
+    if is_fake_merchant(req) {
+        return event_title(EventId::FakeMerchant);
+    }
+    if sphere_of(req).is_some() {
+        return event_title(EventId::CrystalSphere);
+    }
     match req.kind {
         SelectKind::Rewards => ui("COMBAT_REWARD_HEADER_LOOT"),
         SelectKind::CardReward | SelectKind::ChooseACard => ui("CHOOSE_CARD_HEADER"),
-        SelectKind::ChooseABundle => ui("CHOOSE_A_PACK"),
-        SelectKind::ChooseARelic => ui("CHOOSE_RELIC_HEADER"),
+        SelectKind::ChooseABundle => from(ui("CHOOSE_A_PACK")),
+        SelectKind::ChooseARelic => from(ui("CHOOSE_RELIC_HEADER")),
         SelectKind::Shop => loc::raw("map", "LEGEND_MERCHANT.title").to_string(),
         SelectKind::RestSite => loc::raw("rest_site_ui", "PROMPT").to_string(),
         SelectKind::Treasure => ui("TREASURE_BANNER"),
         SelectKind::Event => g.run.as_deref().and_then(|r| r.event.as_ref()).map(|e| event_title(e.id)).unwrap_or_else(|| "Event".into()),
         SelectKind::DiscardPotion => "Potion slots are full: discard a potion".to_string(),
-        SelectKind::Options => "Choose".to_string(),
+        SelectKind::Options => match g.run.as_deref().and_then(|r| r.event.as_ref()) {
+            Some(e) if req.source.is_none() => event_title(e.id),
+            _ => from("Choose an option".to_string()),
+        },
         SelectKind::Hand | SelectKind::HandForDiscard | SelectKind::HandForUpgrade => pile_name(PileType::Hand).to_string(),
         SelectKind::CombatPile => pile_name(req.pile).to_string(),
         SelectKind::DeckForUpgrade | SelectKind::DeckForTransformation | SelectKind::DeckForEnchantment | SelectKind::DeckForRemoval | SelectKind::DeckGeneric => pile_name(PileType::Deck).to_string(),
@@ -657,6 +865,55 @@ pub fn choice_prompt(g: &Game, req: &ChoiceRequest) -> Vec<Seg> {
     segs
 }
 
+/// Whether a shop choice is the Fake Merchant's relic table.
+pub fn is_fake_merchant(req: &ChoiceRequest) -> bool {
+    req.kind == SelectKind::Shop && req.page.as_deref() == Some("FAKE_MERCHANT")
+}
+
+/// The Crystal Sphere's board as its choice request describes it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Sphere {
+    pub divinations: i32,
+    /// The big divination tool (3x3) is selected.
+    pub big: bool,
+    /// `rows[y][x]`: `#` fog, `.` uncovered and empty, otherwise the symbol of the item lying there.
+    pub rows: Vec<Vec<char>>,
+}
+
+/// Parses the minigame's page key `CRYSTAL_SPHERE.minigame|<divinations>|<BIG or SMALL>|<rows joined by />`.
+pub fn sphere_of(req: &ChoiceRequest) -> Option<Sphere> {
+    if req.kind != SelectKind::Options {
+        return None;
+    }
+    let mut parts = req.page.as_deref()?.split('|');
+    if parts.next()? != "CRYSTAL_SPHERE.minigame" {
+        return None;
+    }
+    let divinations = parts.next()?.parse().ok()?;
+    let big = parts.next()? == "BIG";
+    let rows: Vec<Vec<char>> = parts.next()?.split('/').map(|r| r.chars().collect()).collect();
+    let w = rows.first()?.len();
+    (w > 0 && rows.iter().all(|r| r.len() == w)).then_some(Sphere { divinations, big, rows })
+}
+
+/// What a symbol of the Crystal Sphere's board stands for.
+pub fn sphere_symbol(c: char) -> (&'static str, Color) {
+    match c {
+        '#' => ("Fog", Color::DarkGray),
+        '.' => ("Nothing", Color::Gray),
+        'R' => ("Relic", Color::Yellow),
+        'O' => ("Rare Potion", Color::LightCyan),
+        'o' => ("Potion", Color::Cyan),
+        '3' => ("Rare card reward", Color::LightYellow),
+        '2' => ("Uncommon card reward", Color::LightBlue),
+        '1' => ("Common card reward", Color::White),
+        'X' => ("Curse", Color::LightRed),
+        'G' => ("Gold (large)", Color::Yellow),
+        'g' => ("Gold", Color::Yellow),
+        _ => ("Unknown", Color::Gray),
+    }
+}
+
 pub fn pile_name(p: PileType) -> &'static str {
     match p {
         PileType::Draw => "Draw Pile",
@@ -671,16 +928,60 @@ pub fn pile_name(p: PileType) -> &'static str {
 
 // ------------------------------------------------------------------ combat log
 
-/// One line of the combat log for `ev`, or `None` for events not worth a line.
-pub fn log_line(g: &Game, ev: &LogEvent) -> Option<Vec<Seg>> {
-    let st = Style::default();
-    let name = |c: CreatureId| -> String {
-        if c.idx() < g.creatures.len() {
-            creature_name(g, c)
-        } else {
-            "?".to_string()
+/// Which monster each creature slot holds, remembered so that the log can still name creatures
+/// that have left combat by the time their events are read.
+#[derive(Clone, Debug, Default)]
+pub struct Names {
+    monsters: std::collections::HashMap<u32, MonsterId>,
+}
+
+impl Names {
+    /// Records every creature currently in the game.
+    pub fn observe(&mut self, g: &Game) {
+        for (i, cr) in g.creatures.iter().enumerate().skip(1) {
+            if let Some(m) = cr.monster_id() {
+                self.monsters.insert(i as u32, m);
+            }
         }
-    };
+    }
+
+    fn monster(&self, g: &Game, c: CreatureId) -> Option<MonsterId> {
+        self.monsters.get(&(c.idx() as u32)).copied().or_else(|| g.creatures.get(c.idx()).and_then(|cr| cr.monster_id()))
+    }
+
+    pub fn name(&self, g: &Game, c: CreatureId) -> String {
+        if c == CreatureId::PLAYER {
+            return character_name(g.player.character);
+        }
+        match self.monster(g, c) {
+            Some(m) => monster_name(m),
+            None => "?".to_string(),
+        }
+    }
+}
+
+/// One line of the combat log for `ev`, or `None` for events not worth a line. Events must be
+/// passed in the order they happened: `names` follows creatures entering combat.
+pub fn log_line(g: &Game, names: &mut Names, ev: &LogEvent) -> Option<Vec<Seg>> {
+    let st = Style::default();
+    match ev {
+        // Creature slots are reused from one combat to the next.
+        LogEvent::CombatStarted => {
+            names.monsters.clear();
+            names.observe(g);
+        }
+        LogEvent::CreatureAdded { creature, monster } => match monster {
+            Some(m) => {
+                names.monsters.insert(creature.idx() as u32, *m);
+            }
+            None => {
+                names.monsters.remove(&(creature.idx() as u32));
+            }
+        },
+        _ => {}
+    }
+    let names = &*names;
+    let name = |c: CreatureId| names.name(g, c);
     let s = |text: String, color: Color| -> Option<Vec<Seg>> { Some(vec![(text, st.fg(color))]) };
     match ev {
         LogEvent::CardPlayed { id, target, .. } => {
@@ -704,18 +1005,26 @@ pub fn log_line(g: &Game, ev: &LogEvent) -> Option<Vec<Seg>> {
             s(format!("{}: {} {sign}{amount} ({total})", name(*target), power_name(*power)), Color::Magenta)
         }
         LogEvent::PowerRemoved { target, power } => s(format!("{}: {} ends", name(*target), power_name(*power)), Color::DarkGray),
-        LogEvent::CreatureAdded { creature } => s(format!("{} appears", name(*creature)), Color::Gray),
+        LogEvent::CreatureAdded { creature, .. } => s(format!("{} appears", name(*creature)), Color::Gray),
         LogEvent::MonsterMove { creature, move_idx } => {
-            let cr = g.creatures.get(creature.idx())?;
-            let id = cr.monster_id()?;
+            let id = names.monster(g, *creature)?;
+            // The move graph needs the live monster; one that is already gone just "acts".
+            let live = g.creatures.get(creature.idx()).is_some_and(|cr| cr.monster_id() == Some(id));
             let mv = if *move_idx == sts2::core::monster::STUNNED {
-                "Stunned".to_string()
+                Some("Stunned".to_string())
+            } else if live {
+                sts2::core::monster::graph_of(g, *creature).states.get(*move_idx as usize).map(|st| move_name(id, st.id))
             } else {
-                let graph = sts2::core::monster::graph_of(g, *creature);
-                graph.states.get(*move_idx as usize).map(|st| move_name(id, st.id)).unwrap_or_default()
+                None
             };
-            s(format!("{} uses {mv}", monster_name(id)), Color::LightRed)
+            match mv {
+                Some(mv) if mv == "Stunned" => s(format!("{} is stunned", monster_name(id)), Color::LightRed),
+                Some(mv) => s(format!("{} uses {mv}", monster_name(id)), Color::LightRed),
+                None => s(format!("{} acts", monster_name(id)), Color::LightRed),
+            }
         }
+        LogEvent::OrbChanneled { orb } => s(format!("You channel {}", orb_name(*orb)), orb_short(*orb).1),
+        LogEvent::OrbEvoked { orb } => s(format!("{} is evoked", orb_name(*orb)), orb_short(*orb).1),
         LogEvent::Shuffled => s("Deck shuffled".to_string(), Color::DarkGray),
         LogEvent::GoldChanged { delta } if *delta != 0 => s(format!("Gold {}{delta}", if *delta > 0 { "+" } else { "" }), Color::Yellow),
         LogEvent::TurnStarted { side, round } => match side {

@@ -54,7 +54,7 @@ pub struct SapphireSeed;
 
 impl EventBehavior for SapphireSeed {
     fn calculate_vars(&self, cx: &mut Cx) -> R {
-        // `Enchantment` is a StringVar (title): presentation only.
+        event::set_str_var(cx.g, "Enchantment", EnchantmentId::Sown.title());
         event::set_var(cx.g, "Heal", dec!(9));
         Ok(())
     }

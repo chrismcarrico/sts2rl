@@ -56,7 +56,8 @@ impl EventBehavior for FieldOfManSizedHoles {
     fn calculate_vars(&self, cx: &mut Cx) -> R {
         event::set_var(cx.g, "Gold", dec!(75));
         event::set_var(cx.g, "Cards", dec!(2));
-        // `ResistCurse` and `Enchantment` are StringVars (titles): presentation only.
+        event::set_str_var(cx.g, "ResistCurse", CardId::Normality.title());
+        event::set_str_var(cx.g, "Enchantment", EnchantmentId::PerfectFit.title());
         Ok(())
     }
 

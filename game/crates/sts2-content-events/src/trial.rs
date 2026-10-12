@@ -177,8 +177,10 @@ use sts2_core::prelude::*;
 
 pub struct Trial;
 
-// DROPPED: portrait VFX (`AddVfxAnchoredToPortrait`, `SetPortrait`, `RemoveNodesOnPortrait`), asset paths,
-// the `TrialStory` / `TrialResult` string vars (page text only).
+// DROPPED: portrait VFX (`AddVfxAnchoredToPortrait`, `SetPortrait`, `RemoveNodesOnPortrait`), asset paths.
+// The trial pages are shown under their own keys (`TRIAL.pages.<CASE>.description` and
+// `TRIAL.pages.<CASE>_<VERDICT>.description`) rather than `TRIAL.trialFormat` / `TRIAL.trialResult`; the
+// `TrialStory` / `TrialResult` string vars name those entries for a front end that wraps them.
 // DROPPED: `CalculateVars` rolls `EntrantNumber` with `Rng.Chaotic` (display only); the var keeps its
 // canonical -1.
 
@@ -192,6 +194,8 @@ fn transform_to_random(cx: &mut Cx, c: CardUid) -> R {
 
 /// `SetTrialFinished(trialResultLoc)`
 fn set_trial_finished(cx: &mut Cx, trial_result_loc: &str) -> R {
+    // `locString.Add(new StringVar("TrialResult", L10NLookup(trialResultLoc).GetRawText()))` (display only)
+    event::set_str_var(cx.g, "TrialResult", format!("@events:{trial_result_loc}"));
     event::finish(cx, trial_result_loc)
 }
 
@@ -201,6 +205,7 @@ impl Trial {
         match event::with_rng(cx, |r| r.next_int(3)) {
             0 => {
                 let options = [EventOption::new("TRIAL.pages.MERCHANT.options.GUILTY"), EventOption::new("TRIAL.pages.MERCHANT.options.INNOCENT")];
+                event::set_str_var(cx.g, "TrialStory", "@events:TRIAL.pages.MERCHANT.description");
                 match event::choose_option(cx, "TRIAL.pages.MERCHANT.description", &options)? {
                     0 => {
                         // MerchantGuilty
@@ -223,6 +228,7 @@ impl Trial {
             }
             1 => {
                 let options = [EventOption::new("TRIAL.pages.NOBLE.options.GUILTY"), EventOption::new("TRIAL.pages.NOBLE.options.INNOCENT")];
+                event::set_str_var(cx.g, "TrialStory", "@events:TRIAL.pages.NOBLE.description");
                 match event::choose_option(cx, "TRIAL.pages.NOBLE.description", &options)? {
                     0 => {
                         // NobleGuilty
@@ -240,6 +246,7 @@ impl Trial {
             2 => {
                 let options =
                     [EventOption::new("TRIAL.pages.NONDESCRIPT.options.GUILTY"), EventOption::new("TRIAL.pages.NONDESCRIPT.options.INNOCENT")];
+                event::set_str_var(cx.g, "TrialStory", "@events:TRIAL.pages.NONDESCRIPT.description");
                 match event::choose_option(cx, "TRIAL.pages.NONDESCRIPT.description", &options)? {
                     0 => {
                         // NondescriptGuilty

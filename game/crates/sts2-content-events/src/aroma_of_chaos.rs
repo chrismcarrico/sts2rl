@@ -65,6 +65,9 @@ impl EventBehavior for AromaOfChaos {
                 if let Some(c) = card_model {
                     CardCmd::upgrade(cx.g, c);
                 }
+                // locString.Add("AromaPrinciple", new LocString("characters", "<CHARACTER>.aromaPrinciple"))
+                let aroma_principle = format!("@characters:{}.aromaPrinciple", cx.player.character.slug());
+                event::set_str_var(cx.g, "AromaPrinciple", aroma_principle);
                 event::finish(cx, "AROMA_OF_CHAOS.pages.MAINTAIN_CONTROL.description")
             }
         }

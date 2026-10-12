@@ -73,7 +73,7 @@ fn can_enchant(g: &Game, card: CardUid) -> bool {
 
 impl EventBehavior for Symbiote {
     fn calculate_vars(&self, cx: &mut Cx) -> R {
-        // `Enchantment` is a StringVar (title): presentation only.
+        event::set_str_var(cx.g, "Enchantment", EnchantmentId::Corrupted.title());
         event::set_var(cx.g, "Cards", dec!(1));
         Ok(())
     }

@@ -237,7 +237,31 @@ struct Expander<'a> {
     vars: &'a Vars,
 }
 
+thread_local! {
+    /// While [`unresolved_in`] runs: the variables that were printed as [`MISSING`].
+    static UNRESOLVED: std::cell::RefCell<Option<Vec<String>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Runs `f` and reports the variables its templates printed without having a value (shown as `?`).
+pub fn unresolved_in<T>(f: impl FnOnce() -> T) -> (T, Vec<String>) {
+    let before = UNRESOLVED.with(|u| u.borrow_mut().replace(Vec::new()));
+    let out = f();
+    let mut m = UNRESOLVED.with(|u| std::mem::replace(&mut *u.borrow_mut(), before)).unwrap_or_default();
+    m.sort();
+    m.dedup();
+    (out, m)
+}
+
 impl Expander<'_> {
+    fn miss(&self, name: &str, out: &mut String) {
+        UNRESOLVED.with(|u| {
+            if let Some(list) = u.borrow_mut().as_mut() {
+                list.push(name.to_string());
+            }
+        });
+        out.push_str(MISSING);
+    }
+
     fn run(&self, tpl: &[char], current: Option<&Val>, out: &mut String) {
         let mut i = 0;
         while i < tpl.len() {
@@ -320,7 +344,7 @@ impl Expander<'_> {
                     }
                 }
                 Some(v) => out.push_str(&plain(v)),
-                None => out.push_str(MISSING),
+                None => self.miss(name, out),
             },
             Some("energyIcons") => {
                 let count = match val {
@@ -331,29 +355,35 @@ impl Expander<'_> {
                 match count {
                     Some(n) if (1..4).contains(&n) => out.push_str(&IMG_ENERGY.repeat(n as usize)),
                     Some(n) => out.push_str(&format!("{n}{IMG_ENERGY}")),
-                    None => out.push_str(&format!("{MISSING}{IMG_ENERGY}")),
+                    None => {
+                        self.miss(name, out);
+                        out.push_str(IMG_ENERGY);
+                    }
                 }
             }
             Some("starIcons") => match num {
                 Some(n) if n >= 1.0 => out.push_str(&IMG_STAR.repeat((n as usize).min(20))),
                 Some(_) => {}
-                None => out.push_str(&format!("{MISSING}{IMG_STAR}")),
+                None => {
+                    self.miss(name, out);
+                    out.push_str(IMG_STAR);
+                }
             },
             Some("abs") => match num {
                 Some(n) => out.push_str(&plain(&Val::num(n.abs()))),
-                None => out.push_str(MISSING),
+                None => self.miss(name, out),
             },
             Some("percentMore") => match num {
                 Some(n) => out.push_str(&(((n - 1.0) * 100.0).round() as i64).to_string()),
-                None => out.push_str(MISSING),
+                None => self.miss(name, out),
             },
             Some("percentLess") => match num {
                 Some(n) => out.push_str(&(((1.0 - n) * 100.0).round() as i64).to_string()),
-                None => out.push_str(MISSING),
+                None => self.miss(name, out),
             },
             Some("n") => match num {
                 Some(n) => out.push_str(&fmt_int(n)),
-                None => out.push_str(MISSING),
+                None => self.miss(name, out),
             },
             Some("list") => {}
             Some("show") => {
@@ -398,7 +428,7 @@ impl Expander<'_> {
                 None => match val {
                     Some(v) => out.push_str(&plain(v)),
                     None if is_upgrade_var => {}
-                    None => out.push_str(MISSING),
+                    None => self.miss(name, out),
                 },
                 Some(_) => {
                     let o = options();
@@ -487,6 +517,7 @@ pub fn expand(tpl: &str, vars: &Vars) -> String {
     let chars: Vec<char> = tpl.chars().collect();
     Expander { vars }.sub(&chars, None)
 }
+
 
 // ------------------------------------------------------------------ BBCode
 

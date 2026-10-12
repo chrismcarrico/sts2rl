@@ -49,7 +49,7 @@ impl EventBehavior for ThisOrThat {
     fn calculate_vars(&self, cx: &mut Cx) -> R {
         event::set_var(cx.g, "HpLoss", dec!(6));
         event::set_var(cx.g, "Gold", dec!(0));
-        // `Curse` is a StringVar (title): presentation only.
+        event::set_str_var(cx.g, "Curse", CardId::Clumsy.title());
         // CalculateVars
         let gold = event::with_rng(cx, |r| r.next_int_range(41, 69));
         event::set_var(cx.g, "Gold", Dec::from_i32(gold));

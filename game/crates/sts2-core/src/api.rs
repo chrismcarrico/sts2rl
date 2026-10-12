@@ -128,7 +128,7 @@ impl SandboxSpec {
 
 const SAVE_MAGIC: [u8; 4] = *b"STS2";
 /// Bump whenever `Game`, `Pending` or anything they contain changes shape.
-const SAVE_VERSION: u32 = 1;
+const SAVE_VERSION: u32 = 2;
 
 #[derive(Serialize)]
 struct SaveRef<'a> {

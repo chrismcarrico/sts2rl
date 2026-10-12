@@ -52,7 +52,7 @@ pub struct RoundTeaParty;
 impl EventBehavior for RoundTeaParty {
     fn calculate_vars(&self, cx: &mut Cx) -> R {
         event::set_var(cx.g, "Damage", dec!(11));
-        // `Relic` is a StringVar (title): presentation only.
+        event::set_str_var(cx.g, "Relic", RelicId::RoyalPoison.title());
         Ok(())
     }
 

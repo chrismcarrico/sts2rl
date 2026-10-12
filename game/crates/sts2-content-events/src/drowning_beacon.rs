@@ -45,7 +45,8 @@ pub struct DrowningBeacon;
 impl EventBehavior for DrowningBeacon {
     fn calculate_vars(&self, cx: &mut Cx) -> R {
         event::set_var(cx.g, "HpLoss", dec!(13));
-        // `Potion` and `Relic` are StringVars (titles): presentation only.
+        event::set_str_var(cx.g, "Potion", PotionId::GlowwaterPotion.title());
+        event::set_str_var(cx.g, "Relic", RelicId::FresnelLens.title());
         Ok(())
     }
 

@@ -146,8 +146,6 @@ use crate::helpers_events_b::valid_relics;
 
 pub struct RelicTrader;
 
-// The six vars are StringVars (relic titles): presentation only.
-
 /// `_ownedRelics.Count`
 const OWNED_COUNT: usize = 0;
 /// `_ownedRelics[i]` as `RelicRef.0` (slots 1..=3)
@@ -198,6 +196,16 @@ impl EventBehavior for RelicTrader {
         }
         if !owned.is_empty() {
             ensure_new_relics(cx);
+        }
+        // `<Top|Middle|Bottom>Relic<Owned|New>`: the relics' titles (display only). `NewRelics` always
+        // holds three once generated, so slot `i` is set whenever `OwnedRelics.Count > i`.
+        for (i, slot) in ["Top", "Middle", "Bottom"].into_iter().enumerate().take(owned.len()) {
+            let owned_title = cx.player.relics.iter().find(|r| r.uid == owned[i]).map(|r| r.id.title());
+            if let Some(title) = owned_title {
+                event::set_str_var(cx.g, &format!("{slot}RelicOwned"), title);
+            }
+            let new = RelicId::from_idx(event::state(cx.g).state[NEW + i] as usize);
+            event::set_str_var(cx.g, &format!("{slot}RelicNew"), new.title());
         }
         Ok(())
     }

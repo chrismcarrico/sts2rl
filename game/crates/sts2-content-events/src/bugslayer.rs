@@ -39,8 +39,6 @@ use sts2_core::prelude::*;
 
 pub struct Bugslayer;
 
-// Vars `Card1`/`Card2` are `StringVar`s (card titles): presentation only.
-
 /// `AddAndPreview<T>(loc)`
 fn add_and_preview(cx: &mut Cx, id: CardId, page: &str) -> R {
     let card = run::create_card(cx.g, id);
@@ -49,6 +47,12 @@ fn add_and_preview(cx: &mut Cx, id: CardId, page: &str) -> R {
 }
 
 impl EventBehavior for Bugslayer {
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        event::set_str_var(cx.g, "Card1", CardId::Exterminate.title());
+        event::set_str_var(cx.g, "Card2", CardId::Squash.title());
+        Ok(())
+    }
+
     fn run(&self, cx: &mut Cx) -> R {
         let options = [
             EventOption::new("BUGSLAYER.pages.INITIAL.options.EXTERMINATION"),

@@ -154,7 +154,8 @@ fn hint_line(ui: &UiState, width: u16) -> Line<'static> {
             (_, ScreenKind::Combat, true) => "? help  arrows/hjkl move  enter play  1-0 card  e end turn  tab region  p potions  w/g/x piles  d deck  r relics  i info  q quit",
             (_, ScreenKind::Combat, false) => "? help  1-0/enter play  e end turn  tab region  i info  p potions  d deck",
             (_, ScreenKind::Map, _) => "? help  left/right choose  enter travel  p potions  i info  d deck  r relics  q quit",
-            (_, ScreenKind::Choice(_), true) => "? help  up/down move  enter choose  1-0 pick  c confirm  n skip/leave/proceed  tab buttons  i info  d deck  r relics  m map",
+            (_, ScreenKind::Choice(_), _) if ui.screen.region(RegionKind::Grid).is_some() => "? help  arrows move  enter divine  t switch tool  tab buttons  i info  d deck  r relics",
+            (_, ScreenKind::Choice(_), true) => "? help  up/down move  enter choose  1-0 pick  c confirm  n skip/leave/proceed  tab buttons  p potions  i info  d deck  r relics  m map",
             (_, ScreenKind::Choice(_), false) => "? help  enter/1-0 choose  c confirm  n skip/leave  i info  d deck  m map",
             (_, ScreenKind::Over { .. }, _) => "d deck  r relics  o log  S save  L load  q quit",
         }
@@ -210,7 +211,7 @@ fn map_lines(sim: &Sim, ui: &UiState, area: Rect, interactive: bool, scroll: isi
                 }
             }
         }
-        let (glyph, color) = text::point_glyph(p.ty);
+        let (glyph, color) = text::map_point_glyph(g, p.coord, p.ty);
         let mut st = Style::default().fg(color);
         if visited(p.coord) {
             st = Style::default().fg(Color::LightGreen).add_modifier(Modifier::BOLD);
@@ -272,6 +273,7 @@ fn legend_lines(sim: &Sim) -> Vec<Line<'static>> {
     out.push(Line::default());
     out.push(Line::from(vec![Span::styled(" M ", Style::default().fg(Color::LightGreen).add_modifier(Modifier::BOLD)), Span::raw("visited")]));
     out.push(Line::from(vec![Span::styled(" M ", Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD)), Span::raw("reachable")]));
+    out.push(Line::from(Span::styled(" A visited ? shows what it was", dim())));
     if let Some(run) = sim.g.run.as_deref() {
         if let Some(b) = run.acts.get(sim.g.act_index as usize).and_then(|a| a.boss) {
             out.push(Line::default());
@@ -707,12 +709,81 @@ fn button_line(ui: &UiState) -> Line<'static> {
             if focus == Some(i) {
                 st = st.add_modifier(Modifier::REVERSED);
             }
-            s.push(Span::styled(format!("[{label} ({key})]"), st));
+            let key = if key.is_empty() && ui.screen.region(RegionKind::Grid).is_some() && i == 0 { "t" } else { key };
+            s.push(Span::styled(if key.is_empty() { format!("[{label}]") } else { format!("[{label} ({key})]") }, st));
             s.push(Span::raw("  "));
         }
     }
+    if ui.screen.region(RegionKind::Potions).is_some() {
+        s.extend(potion_spans(ui));
+        s.push(Span::styled("(p) ", dim()));
+    }
     s.extend(other_spans(ui));
     Line::from(s)
+}
+
+/// The Crystal Sphere: the board on the left, the state of the divination on the right.
+fn draw_sphere(buf: &mut Buffer, area: Rect, sim: &Sim, ui: &UiState, sphere: &text::Sphere, title: &str) {
+    let Some((_, region)) = ui.screen.region(RegionKind::Grid) else { return };
+    let cols = region.cols.max(1);
+    let focus = region_focus(ui, RegionKind::Grid);
+    let cur = focus.or_else(|| ui.screen.region(RegionKind::Grid).and_then(|(i, _)| ui.nav.cursors.get(i).copied())).unwrap_or(0);
+    let (cx, cy) = ((cur % cols) as i32, (cur / cols) as i32);
+    let cell_w: usize = if area.width >= 100 { 3 } else { 2 };
+    let board_w = (cols * cell_w + 3) as u16;
+    let (board, side) = split_left(area, board_w.min(area.width));
+    let mut out: Vec<Line<'static>> = Vec::new();
+    for (y, row) in sphere.rows.iter().enumerate() {
+        let mut spans: Vec<Span<'static>> = vec![Span::raw(" ")];
+        for (x, &c) in row.iter().enumerate() {
+            let (_, color) = text::sphere_symbol(c);
+            let (glyph, mut st) = match c {
+                '#' => ("▒".repeat(cell_w - 1), Style::default().fg(Color::Blue)),
+                '.' => ("·".to_string(), dim()),
+                c => (c.to_string(), Style::default().fg(color).add_modifier(Modifier::BOLD)),
+            };
+            let here = (x as i32, y as i32) == (cx, cy);
+            // The cells the selected tool would uncover.
+            let in_reach = focus.is_some() && (here || (sphere.big && (x as i32 - cx).abs() <= 1 && (y as i32 - cy).abs() <= 1));
+            if in_reach && c == '#' {
+                st = Style::default().fg(Color::Yellow);
+            }
+            if here && focus.is_some() {
+                st = st.add_modifier(Modifier::REVERSED | Modifier::BOLD);
+            }
+            let pad = cell_w.saturating_sub(glyph.chars().count());
+            spans.push(Span::styled(glyph, st));
+            spans.push(Span::raw(" ".repeat(pad)));
+        }
+        out.push(Line::from(spans));
+    }
+    boxed(buf, board, title, focus.is_some(), out);
+    if side.width < 12 {
+        return;
+    }
+    let w = side.width.saturating_sub(2) as usize;
+    let mut info: Vec<Line<'static>> = Vec::new();
+    info.extend(fmt::wrap(&fmt::format(loc::raw("events", "CRYSTAL_SPHERE.minigame.divinationsRemain"), &fmt::Vars::new().int("Count", sphere.divinations as i64), Style::default()), w));
+    let tool = loc::raw("events", if sphere.big { "CRYSTAL_SPHERE.button.DIVINATION_LABEL_BIG" } else { "CRYSTAL_SPHERE.button.DIVINATION_LABEL_SMALL" });
+    info.push(Line::from(vec![Span::styled("Tool: ", dim()), Span::styled(tool.to_string(), accent().add_modifier(Modifier::BOLD)), Span::styled(if sphere.big { " (3x3)" } else { " (1 cell)" }, dim())]));
+    info.push(Line::default());
+    if let Some(e) = region.entries.get(cur) {
+        info.extend(detail::thing_detail(sim, &e.thing, None, w));
+        info.push(Line::default());
+    }
+    let mut legend: Vec<Span<'static>> = Vec::new();
+    for c in ['R', 'O', 'o', '3', '2', '1', 'G', 'g', 'X'] {
+        let (name, color) = text::sphere_symbol(c);
+        legend.push(Span::styled(format!("{c} "), Style::default().fg(color).add_modifier(Modifier::BOLD)));
+        legend.push(Span::styled(format!("{name}   "), dim()));
+    }
+    let segs: Vec<fmt::Seg> = legend.into_iter().map(|s| (s.content.to_string(), s.style)).collect();
+    info.extend(fmt::wrap(&segs, w));
+    if side.height as usize > info.len() + 6 {
+        info.push(Line::default());
+        info.extend(fmt::wrap(&fmt::format(loc::raw("events", "CRYSTAL_SPHERE.minigame.instructions.description"), &fmt::Vars::new(), dim()), w));
+    }
+    boxed(buf, side, loc::raw("events", "CRYSTAL_SPHERE.minigame.instructions.title"), false, info);
 }
 
 fn draw_choice(buf: &mut Buffer, area: Rect, sim: &Sim, ui: &UiState, kind: SelectKind) {
@@ -723,9 +794,11 @@ fn draw_choice(buf: &mut Buffer, area: Rect, sim: &Sim, ui: &UiState, kind: Sele
     let w = area.width.saturating_sub(2) as usize;
     match kind {
         SelectKind::Event => {
-            if let Some(page) = &req.page {
-                header.extend(fmt::wrap(&text::event_page(g, page), w));
-            }
+            header.extend(fmt::wrap(&text::event_page_for(g, req), w));
+        }
+        SelectKind::Shop if text::is_fake_merchant(req) => {
+            header.extend(fmt::wrap(&text::event_page(g, "FAKE_MERCHANT"), w));
+            header.push(Line::from(vec![Span::raw("Your gold: "), Span::styled(g.player.gold.to_string(), accent())]));
         }
         SelectKind::Shop => header.push(Line::from(vec![Span::raw("Your gold: "), Span::styled(g.player.gold.to_string(), accent())])),
         SelectKind::RestSite => {
@@ -757,6 +830,10 @@ fn draw_choice(buf: &mut Buffer, area: Rect, sim: &Sim, ui: &UiState, kind: Sele
     }
     let (body, buttons) = split_bottom(rest, 1);
     lines(buf, buttons, vec![button_line(ui)]);
+    if let Some(sphere) = text::sphere_of(req) {
+        draw_sphere(buf, body, sim, ui, &sphere, &title);
+        return;
+    }
     let Some((_, region)) = ui.screen.region(RegionKind::Options) else {
         boxed(buf, body, &title, false, vec![Line::from(Span::styled("Nothing to choose.", dim()))]);
         return;
@@ -777,17 +854,25 @@ fn draw_over(buf: &mut Buffer, area: Rect, sim: &Sim, victory: bool) {
     let g = &sim.g;
     let banner = if victory { loc::raw("game_over_screen", "BANNER.trueWin") } else { loc::raw("game_over_screen", "BANNER.lose2") };
     let p = &g.creatures[0];
-    let vars = |k: &str, v: i64| fmt::Vars::new().int(k, v);
+    let score = |key: &str, var: &str, v: i64| Line::from(fmt::format_plain(loc::raw("game_over_screen", key), &fmt::Vars::new().int(var, v)));
     let mut out = vec![
         Line::default(),
         Line::from(Span::styled(banner.to_string(), bold().fg(if victory { Color::LightGreen } else { Color::LightRed }))),
         Line::default(),
         Line::from(format!("{}  -  HP {}/{}", text::character_name(g.player.character), p.hp.max(0), p.max_hp)),
     ];
-    if g.run.is_some() {
-        out.push(Line::from(fmt::format_plain(loc::raw("game_over_screen", "SCORE_LINE.floorsClimbed"), &vars("FloorCount", g.total_floor as i64))));
-        out.push(Line::from(fmt::format_plain(loc::raw("game_over_screen", "SCORE_LINE.ascension"), &vars("AscensionLevel", g.ascension as i64))));
-        out.push(Line::from(format!("Act {}", g.act_index + 1)));
+    if let Some(run) = g.run.as_deref() {
+        let sum = view::run_summary(g);
+        let act = run.acts.get(g.act_index as usize).map(|a| text::act_name(a.id)).unwrap_or_default();
+        out.push(score("SCORE_LINE.floorsClimbed", "FloorCount", sum.floors as i64));
+        out.push(Line::from(format!("Act {} {act}", sum.act).trim_end().to_string()));
+        out.push(score("SCORE_LINE.bossesSlain", "BossCount", sum.bosses_slain as i64));
+        if !sum.bosses.is_empty() {
+            let names: Vec<String> = sum.bosses.iter().map(|b| text::encounter_name(*b)).collect();
+            out.push(Line::from(Span::styled(format!("  {}", names.join(", ")), dim())));
+        }
+        out.push(score("SCORE_LINE.elitesKilled", "EliteCount", sum.elites_slain as i64));
+        out.push(score("SCORE_LINE.ascension", "AscensionLevel", g.ascension as i64));
     } else {
         out.push(Line::from("Sandbox combat finished."));
     }
@@ -813,9 +898,11 @@ const HELP: &[(&str, &str)] = &[
     ("1-9, 0", "pick directly from the main list (hand, options, targets)"),
     ("e", "end turn"),
     ("c / n", "confirm a multi-pick / skip, leave or proceed"),
+    ("enter on [x]", "take back a pick of a multi-pick that is not confirmed yet"),
+    ("t", "Crystal Sphere: switch between the big and the small divination"),
     ("esc", "cancel targeting, close a popup"),
     ("i", "details of the focused card, relic, potion, enemy or option"),
-    ("d / r / p / m", "deck, relics, potions, map"),
+    ("d / r / p / m", "deck, relics, potions (use / discard: also on room screens), map"),
     ("w / g / x", "draw pile (sorted), discard pile, exhausted cards"),
     ("o", "combat log"),
     ("S / L", "save / load (sts2-tui.save)"),
@@ -920,6 +1007,7 @@ pub fn draw_buf(buf: &mut Buffer, area: Rect, sim: &Sim, ui: &UiState) {
             } else {
                 draw_choice(buf, body, sim, ui, kind);
             }
+            draw_menu(buf, body, sim, ui);
         }
         ScreenKind::Over { victory } => draw_over(buf, body, sim, victory),
     }

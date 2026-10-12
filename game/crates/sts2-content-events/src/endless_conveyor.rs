@@ -377,8 +377,17 @@ fn generate_grab_something_off_the_belt_option(cx: &Cx) -> EventOption {
     EventOption::locked("ENDLESS_CONVEYOR.pages.ALL.options.LOCKED")
 }
 
-// DROPPED: the `CurrentDishTitle` / `LastDishTitle` string vars (page text only); the dish on offer is
-// visible through the grab option's key.
+/// `Dish.title` (`new LocString("events", "ENDLESS_CONVEYOR.DISHES." + id + ".title")`) as a string var value.
+fn dish_title(dish: Dish) -> String {
+    format!("@events:ENDLESS_CONVEYOR.DISHES.{}.title", dish.id())
+}
+
+/// `((StringVar)DynamicVars["CurrentDishTitle"]).StringValue = CurrentDish.title.GetFormattedText()`. Display only.
+fn set_current_dish_title(cx: &mut Cx) {
+    let current = Dish::from_i32(event::state(cx.g).state[CURRENT_DISH]);
+    event::set_str_var(cx.g, "CurrentDishTitle", dish_title(current));
+}
+
 impl EventBehavior for EndlessConveyor {
     fn is_allowed(&self, g: &Game) -> bool {
         g.player.gold >= 120
@@ -390,6 +399,7 @@ impl EventBehavior for EndlessConveyor {
         event::set_var(cx.g, "ClamRollHeal", dec!(10));
         event::set_var(cx.g, "CaviarMaxHp", dec!(4));
         roll_dish(cx);
+        set_current_dish_title(cx);
         Ok(())
     }
 
@@ -414,6 +424,9 @@ impl EventBehavior for EndlessConveyor {
             }
             dish_action(cx, current)?;
             roll_dish(cx);
+            // `LastDishTitle` = the previous `CurrentDishTitle` (the dish just eaten).
+            event::set_str_var(cx.g, "LastDishTitle", dish_title(current));
+            set_current_dish_title(cx);
             let options =
                 [generate_grab_something_off_the_belt_option(cx), EventOption::new("ENDLESS_CONVEYOR.pages.GRAB_SOMETHING_OFF_THE_BELT.options.LEAVE")];
             if event::choose_option(cx, "ENDLESS_CONVEYOR.pages.GRAB_SOMETHING_OFF_THE_BELT.description", &options)? == 1 {
