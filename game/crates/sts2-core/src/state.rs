@@ -18,7 +18,7 @@ use crate::types::*;
 // ------------------------------------------------------------------ handles
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, PartialOrd, Ord, Serialize, Deserialize)]
-pub struct CreatureId(pub u8);
+pub struct CreatureId(pub u16);
 impl CreatureId {
     pub const PLAYER: CreatureId = CreatureId(0);
     #[inline]
@@ -555,8 +555,10 @@ pub struct Combat {
     pub history: History,
     /// Encounter-level fields, named by the porting class.
     pub encounter_state: [i32; 4],
-    /// `EncounterModel.SpawnedEnemies.Count`
+    /// `EncounterModel.SpawnedEnemies.Count` (distinct monster classes spawned).
     pub spawned_enemy_count: i32,
+    /// `EncounterModel._spawnedEnemies`: the distinct monster classes spawned so far.
+    pub spawned_enemy_types: Vec<MonsterId>,
     /// `CombatRoom.GoldProportion` (f32 bits).
     pub gold_proportion: u32,
     /// Set once the combat is over; `victory` says how.
@@ -793,4 +795,4 @@ macro_rules! clone_reusing {
 }
 pub(crate) use clone_reusing;
 clone_reusing!(Game { seed_string, seed, ascension, rngs, player_rngs, player, creatures, cards, card_hooks, free_cards, combat, act_index, total_floor, lost, removed_relic, run });
-clone_reusing!(Combat { encounter, room_type, allies, enemies, escaped, next_combat_id, next_play_serial, round, side, powers, hand, draw, discard, exhaust, play, all_cards, shuffle_scratch, energy, stars, turn_number, phase, pets, orbs, orb_capacity, next_orb_uid, in_progress, is_starting, pending_loss, ready_to_end_turn, is_enemy_turn_started, taking_extra_turn, effect_depth, history, encounter_state, spawned_enemy_count, gold_proportion, ended, victory });
+clone_reusing!(Combat { encounter, room_type, allies, enemies, escaped, next_combat_id, next_play_serial, round, side, powers, hand, draw, discard, exhaust, play, all_cards, shuffle_scratch, energy, stars, turn_number, phase, pets, orbs, orb_capacity, next_orb_uid, in_progress, is_starting, pending_loss, ready_to_end_turn, is_enemy_turn_started, taking_extra_turn, effect_depth, history, encounter_state, spawned_enemy_count, spawned_enemy_types, gold_proportion, ended, victory });

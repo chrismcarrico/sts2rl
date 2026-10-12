@@ -186,11 +186,13 @@ pub fn create_creature(g: &mut Game, id: MonsterId, side: CombatSide, slot: Opti
         monster_max_hp_before_modification: hp,
         hp_display: HpDisplay::Normal,
     });
-    let cid = CreatureId((g.creatures.len() - 1) as u8);
+    let cid = CreatureId((g.creatures.len() - 1) as u16);
     if let Some(e) = g.combat().encounter {
         encounter_b(e).on_creature_spawned(g, cid);
     }
-    if side == CombatSide::Enemy {
+    if side == CombatSide::Enemy && !g.combat().spawned_enemy_types.contains(&id) {
+        // `OnCreatureSpawned`: one entry per monster class, not per creature.
+        g.combat_mut().spawned_enemy_types.push(id);
         g.combat_mut().spawned_enemy_count += 1;
     }
     cid
@@ -328,6 +330,7 @@ fn new_combat(encounter: Option<EncounterId>, room_type: RoomType) -> Combat {
         history: History::default(),
         encounter_state: [0; 4],
         spawned_enemy_count: 0,
+        spawned_enemy_types: Vec::new(),
         gold_proportion: 1.0f32.to_bits(),
         ended: false,
         victory: false,
