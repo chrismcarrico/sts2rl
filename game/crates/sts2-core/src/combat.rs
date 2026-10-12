@@ -500,13 +500,13 @@ pub fn start_turn(cx: &mut Cx) -> R {
     cx.x.deferred_done = false;
     if player_starting {
         // In the live game a choice raised here lets the rest of StartTurn proceed first.
-        cx.x.on_pause = Some(Deferred::RestOfStartTurn);
+        cx.x.on_pause = Some(Deferred::RestOfStartTurn(creatures.clone()));
         let r = setup_player_turn(cx);
         cx.x.on_pause = None;
         r?;
     }
     if !cx.x.deferred_done {
-        rest_of_start_turn(cx)?;
+        rest_of_start_turn(cx, &creatures)?;
     }
     cx.x.deferred_done = false;
     if !hook::in_progress(cx.g) {
@@ -540,11 +540,13 @@ pub fn start_turn(cx: &mut Cx) -> R {
 
 /// The part of `StartTurn` that follows `SetupPlayerTurn`: `Hook.AfterSideTurnStart`, orb
 /// turn-start triggers and (when it runs early, ahead of a pending choice) the win check.
-fn rest_of_start_turn(cx: &mut Cx) -> R {
+///
+/// `creatures` is `creaturesStartingTurn`, captured once at the top of `StartTurn`: a creature
+/// that joined the side since then is not a participant.
+#[doc(hidden)]
+pub fn rest_of_start_turn(cx: &mut Cx, creatures: &[CreatureId]) -> R {
     let side = cx.combat().side;
-    let is_extra = cx.combat().taking_extra_turn;
-    let creatures: Vec<CreatureId> = if side == CombatSide::Player && is_extra { vec![CreatureId::PLAYER] } else { cx.creatures_on_side(side).to_vec() };
-    hook::after_side_turn_start(cx, side, &creatures)?;
+    hook::after_side_turn_start(cx, side, creatures)?;
     if side == CombatSide::Player && hook::in_progress(cx.g) {
         crate::orbs::after_turn_start(cx)?;
     }
@@ -554,8 +556,8 @@ fn rest_of_start_turn(cx: &mut Cx) -> R {
 /// Runs a stage early because a hook-context choice paused the flow that precedes it.
 pub fn run_deferred(cx: &mut Cx, d: Deferred) -> R {
     match d {
-        Deferred::RestOfStartTurn => {
-            rest_of_start_turn(cx)?;
+        Deferred::RestOfStartTurn(creatures) => {
+            rest_of_start_turn(cx, &creatures)?;
             check_win_condition(cx)?;
             Ok(())
         }

@@ -178,10 +178,11 @@ pub enum LogEvent {
 
 /// Stages of a root that are run early when a choice pauses a hook-context flow
 /// (mirrors the live game, where the turn flow continues while the choice is open).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Deferred {
     /// `Hook.AfterSideTurnStart` + orb turn-start triggers + win check, normally run after `SetupPlayerTurn`.
-    RestOfStartTurn,
+    /// Carries `creaturesStartingTurn`, the list `StartTurn` captured at its top.
+    RestOfStartTurn(Vec<CreatureId>),
 }
 
 /// Transient per-root execution state (not part of the snapshot).

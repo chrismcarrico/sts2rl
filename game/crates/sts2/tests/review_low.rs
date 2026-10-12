@@ -40,3 +40,26 @@ fn orb_removed_during_the_orb_loop_still_fires_its_passive() {
     assert!(sim.g.combat().orbs.is_empty());
     assert!(sim.g.combat().detached_orb.is_none());
 }
+
+/// `CombatManager.StartTurn` passes the `creaturesStartingTurn` list it captured at its top to
+/// `Hook.AfterSideTurnStart`: a creature that joined the side later in `StartTurn` is not a
+/// participant, so its Plating does not tick this turn.
+#[test]
+fn after_side_turn_start_uses_the_start_turn_snapshot() {
+    use sts2::core::cmd::power;
+    use sts2::core::combat;
+    use sts2::core::types::CombatSide;
+    let mut sim = sandbox("PARTICIPANTS", CharacterId::Ironclad, &[(CardId::StrikeIronclad, 0); 5], &[]);
+    sim.start_combat(SandboxCombat::Monsters(vec![MonsterId::BigDummy, MonsterId::BigDummy]));
+    let (old, joined) = (sim.g.combat().enemies[0], sim.g.combat().enemies[1]);
+    sim.with_cx(|cx| {
+        power::apply(cx, PowerId::PlatingPower, old, Dec::from_i32(5), None, None)?;
+        power::apply(cx, PowerId::PlatingPower, joined, Dec::from_i32(5), None, None)?;
+        // The enemy side's second turn; `joined` was added after the snapshot was taken.
+        cx.combat_mut().side = CombatSide::Enemy;
+        cx.combat_mut().round = 2;
+        combat::rest_of_start_turn(cx, &[old])
+    });
+    assert_eq!(sim.g.power_amount(old, PowerId::PlatingPower), 4);
+    assert_eq!(sim.g.power_amount(joined, PowerId::PlatingPower), 5);
+}
