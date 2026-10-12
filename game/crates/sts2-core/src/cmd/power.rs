@@ -125,7 +125,7 @@ pub fn apply_instance(cx: &mut Cx, power: PowerRef, target: CreatureId, amount: 
             set_amount(cx, power, modified.trunc_i32());
             cx.power_mut(power).attached = true;
             cx.creature_mut(target).powers.push(power.uid);
-            cx.history_add(applier, HistoryKind::PowerReceived { power: id, power_uid: power.uid, owner: target, amount: modified, applier });
+            cx.history_add(Some(target), HistoryKind::PowerReceived { power: id, power_uid: power.uid, owner: target, amount: modified, applier });
         }
         let ty = power_b(id).power_type(cx.g, power);
         if cx.creature(target).side == CombatSide::Player && ty == PowerType::Debuff {
@@ -181,7 +181,7 @@ pub fn modify_amount(cx: &mut Cx, power: PowerRef, offset: Dec, applier: Option<
     }
     let (v, received_mods) = hook::modify_power_amount_received(cx.g, id, owner, modified, applier);
     modified = v;
-    cx.history_add(applier, HistoryKind::PowerReceived { power: id, power_uid: power.uid, owner, amount: modified, applier });
+    cx.history_add(Some(owner), HistoryKind::PowerReceived { power: id, power_uid: power.uid, owner, amount: modified, applier });
     let new_amount = cx.power(power).amount + modified.trunc_i32();
     set_amount(cx, power, new_amount);
     if let Some(m) = &mods {

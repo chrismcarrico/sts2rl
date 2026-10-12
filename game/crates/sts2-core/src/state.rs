@@ -263,11 +263,12 @@ impl CardInst {
     }
     pub fn set_var(&mut self, key: Var, v: Dec) {
         let i = self.var_index(key).unwrap_or_else(|| panic!("card {:?} has no var {:?}", self.id, key));
-        self.vars[i] = v;
+        // `DynamicVar.BaseValue` setter caps at 999,999,999.
+        self.vars[i] = v.min(Dec::from_i32(999_999_999));
     }
     pub fn add_var(&mut self, key: Var, v: Dec) {
         let i = self.var_index(key).unwrap_or_else(|| panic!("card {:?} has no var {:?}", self.id, key));
-        self.vars[i] += v;
+        self.vars[i] = (self.vars[i] + v).min(Dec::from_i32(999_999_999));
     }
     pub fn var_def(&self, key: Var) -> &'static VarDef {
         self.def().vars.iter().find(|v| v.key == key).unwrap_or_else(|| panic!("card {:?} has no var {:?}", self.id, key))

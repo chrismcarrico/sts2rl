@@ -111,3 +111,49 @@ fn potion_belt_is_usable_on_room_screens() {
     assert_eq!(sim.g.player.gold, gold + 100);
     assert_eq!(sim.context(), Context::Choice(SelectKind::Shop));
 }
+
+/// Events that lock the belt (`CanRemovePotions = false`) allow neither drinking nor discarding.
+#[test]
+fn locked_belt_offers_no_potion_actions() {
+    use sts2::core::api::add_potion_silently;
+    use sts2::core::gen::PotionId;
+    let mut sim = at_map("LOCKED");
+    assert!(add_potion_silently(&mut sim.g, PotionId::BloodPotion));
+    sim.g.player.can_remove_potions = false;
+    sim.debug_offer_rewards(vec![Reward::gold(5)]);
+    assert!(!sim.legal_actions().iter().any(|a| matches!(a, Action::UsePotion { .. } | Action::DiscardPotion { .. })));
+}
+
+/// `Hook.ModifyShuffleOrder` runs while the old draw-pile cards are still in the draw pile, so a
+/// Perfect Fit card that was in the draw pile ends up on top after Reboot's shuffle.
+#[test]
+fn perfect_fit_in_the_draw_pile_goes_on_top_of_a_mid_combat_shuffle() {
+    use sts2::core::api::{SandboxCombat, SandboxSpec};
+    use sts2::core::cmd::card as card_cmd;
+    use sts2::core::dotnet::Dec;
+    use sts2::core::gen::MonsterId;
+    use sts2::core::types::PileType;
+    sts2::init();
+    let mut checked = 0;
+    for i in 0..40 {
+        let mut spec = SandboxSpec::new(&format!("PFIT{i}"), CharacterId::Defect);
+        let mut deck = vec![(CardId::Reboot, 0u8)];
+        deck.extend(vec![(CardId::StrikeDefect, 0u8); 9]);
+        spec.deck = Some(deck);
+        spec.relics = Some(vec![]);
+        let mut sim = Sim::sandbox(&spec);
+        let marked = sim.g.player.deck[5];
+        card_cmd::enchant(&mut sim.g, EnchantmentId::PerfectFit, marked, Dec::from_i32(1));
+        sim.start_combat(SandboxCombat::Monsters(vec![MonsterId::BigDummy]));
+        let cb = sim.g.combat();
+        let is_marked = |c: &CardUid| sim.g.card(*c).enchant.as_ref().is_some_and(|e| e.id == EnchantmentId::PerfectFit);
+        let reboot = cb.hand.iter().position(|c| sim.g.card(*c).id == CardId::Reboot);
+        // Only the interesting layout: Reboot in hand, the marked card waiting in the draw pile.
+        let (Some(reboot), true) = (reboot, cb.draw.iter().any(is_marked)) else { continue };
+        sim.step(Action::PlayCard { hand: reboot as u8, target: None });
+        let cb = sim.g.combat();
+        assert!(cb.pile(PileType::Hand).iter().any(|c| sim.g.card(*c).enchant.as_ref().is_some_and(|e| e.id == EnchantmentId::PerfectFit)), "seed PFIT{i}: Perfect Fit card was not drawn first");
+        checked += 1;
+    }
+    assert!(checked >= 5, "only {checked} seeds had the layout");
+}

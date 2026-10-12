@@ -1978,7 +1978,7 @@ fn osty_does_nothing_for_six_turns_at_any_ascension() {
             assert_eq!(s.g.creature(o).side, CombatSide::Player);
         }
         // No move of Osty's was ever performed or recorded as an attack.
-        let acted = s.g.history().iter().any(|e| e.actor == Some(o));
+        let acted = s.g.history().iter().any(|e| e.actor == Some(o) && matches!(e.kind, HistoryKind::CreatureAttacked { .. }));
         assert!(!acted);
     }
 }

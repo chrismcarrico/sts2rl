@@ -444,6 +444,10 @@ pub fn start_turn(cx: &mut Cx) -> R {
     }
     cx.combat_mut().phase = TurnPhase::None;
     let side = cx.combat().side;
+    if side == CombatSide::Player {
+        // `_playersReadyToEndTurn.Clear()` at every player `StartTurn`.
+        cx.combat_mut().ready_to_end_turn = false;
+    }
     let is_extra = cx.combat().taking_extra_turn;
     let creatures: Vec<CreatureId> = if side == CombatSide::Player && is_extra { vec![CreatureId::PLAYER] } else { cx.creatures_on_side(side).to_vec() };
     let player_starting = side == CombatSide::Player;
@@ -861,9 +865,12 @@ pub fn debug_apply_power(cx: &mut Cx, id: PowerId, target: CreatureId, amount: i
 /// Ends the turn if `PlayerCmd.EndTurn` was called during the action that just finished
 /// (the C# marks the player ready and the turn ends when the action queue drains).
 pub fn end_turn_if_requested(cx: &mut Cx) -> R {
-    let Some(c) = cx.combat.as_deref() else { return Ok(()) };
-    if c.ready_to_end_turn && c.in_progress && !c.ended && c.phase == TurnPhase::Play && c.side == CombatSide::Player {
+    // The next turn's start can request another end of turn (e.g. an auto-played Void Form).
+    let mut guard = 0;
+    while cx.combat.as_deref().is_some_and(|c| c.ready_to_end_turn && c.in_progress && !c.ended && c.phase == TurnPhase::Play && c.side == CombatSide::Player) {
         end_player_turn(cx)?;
+        guard += 1;
+        assert!(guard < 1000, "endless end-of-turn requests");
     }
     Ok(())
 }

@@ -142,7 +142,8 @@ pub fn damage(cx: &mut Cx, targets: &[CreatureId], amount: Dec, props: ValueProp
         }
         for item in &batch {
             if hook::in_progress(cx.g) && !hook::is_ending(cx.g) {
-                cx.history_add(dealer, HistoryKind::DamageReceived { result: *item, dealer, card: card_source });
+                // `DamageReceivedEntry.Actor` is the receiver.
+                cx.history_add(Some(item.receiver), HistoryKind::DamageReceived { result: *item, dealer, card: card_source });
             }
             cx.log(LogEvent::Damage {
                 target: item.receiver,

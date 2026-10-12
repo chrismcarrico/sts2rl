@@ -313,14 +313,15 @@ pub fn shuffle(cx: &mut Cx) -> R {
     let draw_pile_cards: Vec<CardUid> = cx.combat().draw.clone();
     list.extend(draw_pile_cards.iter().copied());
     stable_shuffle_cards(cx.g, &mut list, Stream::Shuffle);
-    // `Hook.ModifyShuffleOrder` reorders the pending list; expose it as the draw pile while hooks run.
+    // `Hook.ModifyShuffleOrder` reorders the pending list (`shuffle_scratch`). It runs while the
+    // old draw-pile cards are still in the draw pile, so they (and their enchantments) listen too.
+    cx.combat_mut().shuffle_scratch = list;
+    hook::modify_shuffle_order(cx, false)?;
+    let list = std::mem::take(&mut cx.combat_mut().shuffle_scratch);
     for &c in &draw_pile_cards {
         cx.combat_mut().draw.retain(|x| *x != c);
         cx.card_mut(c).pile = PileType::None;
     }
-    cx.combat_mut().shuffle_scratch = list;
-    hook::modify_shuffle_order(cx, false)?;
-    let list = std::mem::take(&mut cx.combat_mut().shuffle_scratch);
     cx.log(LogEvent::Shuffled);
     for card in list {
         if !draw_pile_cards.contains(&card) {

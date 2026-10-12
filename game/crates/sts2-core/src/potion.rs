@@ -45,7 +45,8 @@ pub fn legal_potion_actions(g: &Game, out: &mut Vec<Action>) {
             PotionUsage::AnyTime => in_play || !hook::in_progress(g),
             _ => false,
         };
-        if usable && potion_b(p.id).passes_custom_usability_check(g, p.uid) {
+        // `CanRemovePotions` false (some events) disables both Use and Discard.
+        if usable && g.player.can_remove_potions && potion_b(p.id).passes_custom_usability_check(g, p.uid) {
             match potion_b(p.id).target_type(g, p.id) {
                 TargetType::AnyEnemy => {
                     if let Some(c) = g.combat.as_deref() {
