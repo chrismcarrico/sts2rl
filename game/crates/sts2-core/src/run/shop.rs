@@ -306,7 +306,9 @@ pub fn purchase_listed(cx: &mut Cx, info: ShopEntryInfo, cost: i32, listed: Opti
             }
         }
         ShopEntryInfo::Potion(p) => {
-            if !potion::has_open_potion_slots(cx.g) && !rewards::make_room_for_potion(cx)? {
+            // `MerchantPotionEntry.OnTryPurchase` fails with a full belt (the player can discard a
+            // potion from the belt on this screen first).
+            if !potion::has_open_potion_slots(cx.g) {
                 return Ok(false);
             }
             if !potion::try_to_procure(cx, p)? {

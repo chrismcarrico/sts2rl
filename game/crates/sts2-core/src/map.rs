@@ -722,8 +722,18 @@ impl std::hash::Hasher for FastHasher {
         self.0
     }
     fn write(&mut self, bytes: &[u8]) {
-        for &b in bytes {
-            self.0 = (self.0.rotate_left(5) ^ b as u64).wrapping_mul(0x517c_c1b7_2722_0a95);
+        // Eight bytes per round; keys are short (a header plus one byte per map row).
+        let mut chunks = bytes.chunks_exact(8);
+        for c in &mut chunks {
+            let v = u64::from_le_bytes(c.try_into().expect("8 bytes"));
+            self.0 = (self.0.rotate_left(5) ^ v).wrapping_mul(0x517c_c1b7_2722_0a95);
+        }
+        let rest = chunks.remainder();
+        if !rest.is_empty() {
+            let mut buf = [0u8; 8];
+            buf[..rest.len()].copy_from_slice(rest);
+            let v = u64::from_le_bytes(buf) ^ ((rest.len() as u64) << 56);
+            self.0 = (self.0.rotate_left(5) ^ v).wrapping_mul(0x517c_c1b7_2722_0a95);
         }
     }
     fn write_u16(&mut self, v: u16) {
@@ -763,10 +773,15 @@ fn find_matching_segments(m: &ActMap) -> Vec<Vec<Vec<PointId>>> {
     let mut next_child: Vec<usize> = vec![0];
     // Index of the first node of `path` that was not part of the previously completed path.
     let mut fresh_from = 0usize;
+    // Nodes whose subtree has been walked completely.
+    let mut done: Vec<bool> = vec![false; m.points.len()];
     while let Some(&cur) = path.last() {
         let depth = path.len() - 1;
         if m.p(cur).ty == MapPointType::Boss {
-            offer_path_segments(m, &path, fresh_from, &mut table);
+            // Segments that start at or below a node whose whole subtree was enumerated before were
+            // all offered then (start/end validity depends only on the nodes themselves).
+            let starts_end = (fresh_from..path.len()).find(|&k| done[path[k] as usize]).unwrap_or(path.len());
+            offer_path_segments(m, &path, fresh_from, starts_end, &mut table);
             path.pop();
             next_child.pop();
             fresh_from = path.len();
@@ -780,6 +795,7 @@ fn find_matching_segments(m: &ActMap) -> Vec<Vec<Vec<PointId>>> {
                 next_child.push(0);
             }
             None => {
+                done[cur as usize] = true;
                 path.pop();
                 next_child.pop();
                 fresh_from = fresh_from.min(path.len());
@@ -793,8 +809,8 @@ fn find_matching_segments(m: &ActMap) -> Vec<Vec<Vec<PointId>>> {
 }
 
 /// `AddSegmentsToDictionary` for one path, skipping segments that end inside the shared prefix.
-fn offer_path_segments(m: &ActMap, path: &[PointId], fresh_from: usize, table: &mut SegmentTable) {
-    for i in 0..path.len().saturating_sub(1) {
+fn offer_path_segments(m: &ActMap, path: &[PointId], fresh_from: usize, starts_end: usize, table: &mut SegmentTable) {
+    for i in 0..path.len().saturating_sub(1).min(starts_end) {
         let sp = m.p(path[i]);
         // IsValidSegmentStartMapPoint
         if !(sp.children.len() > 1 || sp.coord.row == 0) {

@@ -41,3 +41,4 @@
 | content-monsters-ud-hive | 1 LOW (SuckPower prunes a copy of attack results) | LOW | open |
 | content-glory-misc | no findings (143 files) | - | - |
 | content-relics-cr | no findings (121 files) | - | - |
+| content-relics-ev | buying a potion with a full belt opened a discard prompt (C# just fails) | LOW | fixed |
