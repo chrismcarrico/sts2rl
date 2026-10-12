@@ -80,7 +80,10 @@ impl EventBehavior for TeaMaster {
     fn calculate_vars(&self, cx: &mut Cx) -> R {
         event::set_var(cx.g, "BoneTeaCost", Dec::from_i32(BONE_TEA_COST));
         event::set_var(cx.g, "EmberTeaCost", Dec::from_i32(EMBER_TEA_COST));
-        // The three `...Description` vars are StringVars (relic descriptions): presentation only.
+        // `ModelDb.Relic<T>().DynamicDescription`: the relics' own descriptions.
+        event::set_str_var(cx.g, "BoneTeaDescription", "@relics:BONE_TEA.description");
+        event::set_str_var(cx.g, "EmberTeaDescription", "@relics:EMBER_TEA.description");
+        event::set_str_var(cx.g, "TeaOfDiscourtesyDescription", "@relics:TEA_OF_DISCOURTESY.description");
         Ok(())
     }
 

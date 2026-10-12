@@ -140,7 +140,6 @@ use sts2_core::prelude::*;
 
 pub struct WelcomeToWongos;
 
-// `RandomRelic` is a StringVar (the featured relic's title): presentation only.
 // `_featuredItem` is a local of `run` (the function replays from the event's start).
 // DROPPED: `Owner.ExtraFields.WongoPoints = pointsEarned`: only added to the profile's progress when the run ends.
 
@@ -200,6 +199,7 @@ impl EventBehavior for WelcomeToWongos {
     fn run(&self, cx: &mut Cx) -> R {
         // GenerateInitialOptions
         let featured_item = relic_bag::pull_next_relic_from_front_filtered(cx.g, RelicRarity::Rare, &allowed_in_shops);
+        event::set_str_var(cx.g, "RandomRelic", featured_item.title());
         let gold = Dec::from_i32(cx.player.gold);
         let mut list = Vec::new();
         if gold >= event::var(cx.g, "BargainBinCost") {

@@ -78,6 +78,8 @@ pub enum ChoiceItem {
     /// An event option: its localization key, whether it is locked, and the relic it grants if any.
     EventOption { key: String, locked: bool, relic: Option<crate::gen::RelicId> },
     Text(String),
+    /// A cell of a grid screen (the Crystal Sphere's fogged cells), by column and row.
+    Cell { x: u8, y: u8 },
 }
 
 /// Which prompt text a selection shows (`CardSelectorPrefs.*SelectionPrompt` or a model's own).
@@ -157,7 +159,8 @@ pub enum LogEvent {
     PowerChanged { target: CreatureId, power: crate::gen::PowerId, amount: i32, total: i32 },
     PowerRemoved { target: CreatureId, power: crate::gen::PowerId },
     CreatureDied { creature: CreatureId },
-    CreatureAdded { creature: CreatureId },
+    /// `monster` is display data: the log outlives the creature it names.
+    CreatureAdded { creature: CreatureId, monster: Option<crate::gen::MonsterId> },
     MonsterMove { creature: CreatureId, move_idx: u8 },
     EnergyChanged { delta: i32 },
     StarsChanged { delta: i32 },
@@ -168,6 +171,9 @@ pub enum LogEvent {
     PotionUsed { potion: crate::gen::PotionId },
     RelicObtained { relic: crate::gen::RelicId },
     Text(String),
+    /// Display only: an orb was channeled / evoked.
+    OrbChanneled { orb: crate::gen::OrbId },
+    OrbEvoked { orb: crate::gen::OrbId },
 }
 
 /// Stages of a root that are run early when a choice pauses a hook-context flow

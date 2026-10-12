@@ -437,7 +437,7 @@ pub fn thing_row(sim: &Sim, thing: &Thing, playable: Option<bool>) -> Line<'stat
         Thing::Card(c) => card_row(g, *c, playable, None),
         Thing::Bundle(cards) => {
             let names: Vec<String> = cards.iter().filter(|c| card_valid(g, **c)).map(|c| text::card_name(g, *c)).collect();
-            plain_line(names.join(", "), bold())
+            Line::from(vec![Span::styled(format!("Pack of {}: ", names.len()), dim()), Span::styled(names.join(", "), bold())])
         }
         Thing::Relic(r) => relic_row(g, *r),
         Thing::Potion(p) => potion_row(g, *p),
@@ -450,6 +450,7 @@ pub fn thing_row(sim: &Sim, thing: &Thing, playable: Option<bool>) -> Line<'stat
             Some(item) => item_row(sim, item),
             None => plain_line(format!("Option {}", i + 1), bold()),
         },
+        Thing::Cell { x, y } => plain_line(format!("Cell {},{}", x + 1, y + 1), bold()),
         Thing::Button(s) => plain_line(s.clone(), bold()),
     }
 }
@@ -487,6 +488,20 @@ pub fn thing_detail(sim: &Sim, thing: &Thing, target: Option<CreatureId>, width:
             Some(item) => item_detail(sim, item, width),
             None => Vec::new(),
         },
+        Thing::Cell { x, y } => {
+            let mut out = vec![plain_line(format!("Column {}, row {}", x + 1, y + 1), bold())];
+            if let Some(sphere) = sim.pending_choice().and_then(|(req, _)| text::sphere_of(req)) {
+                let c = sphere.rows.get(*y as usize).and_then(|r| r.get(*x as usize)).copied().unwrap_or('#');
+                let (name, color) = text::sphere_symbol(c);
+                out.push(plain_line(name, Style::default().fg(color)));
+                if c == '#' {
+                    let tool = if sphere.big { "Big Divination uncovers this cell and the 8 around it." } else { "Small Divination uncovers this cell." };
+                    out.push(Line::default());
+                    push_wrapped(&mut out, &[(tool.to_string(), Style::default())], width);
+                }
+            }
+            out
+        }
         Thing::Button(s) => vec![plain_line(s.clone(), bold())],
     }
 }

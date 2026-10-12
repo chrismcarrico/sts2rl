@@ -46,7 +46,7 @@ pub struct ByrdonisNest;
 impl EventBehavior for ByrdonisNest {
     fn calculate_vars(&self, cx: &mut Cx) -> R {
         event::set_var(cx.g, "MaxHp", dec!(7));
-        // `Card` is a StringVar (the egg's title): presentation only.
+        event::set_str_var(cx.g, "Card", CardId::ByrdonisEgg.title());
         Ok(())
     }
 

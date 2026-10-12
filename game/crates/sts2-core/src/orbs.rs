@@ -83,6 +83,7 @@ pub fn channel(cx: &mut Cx, id: OrbId) -> R {
         uid
     };
     cx.history_add(Some(CreatureId::PLAYER), HistoryKind::OrbChanneled { orb: id });
+    cx.log(crate::exec::LogEvent::OrbChanneled { orb: id });
     hook::after_orb_channeled(cx, uid)
 }
 
@@ -113,6 +114,7 @@ fn evoke(cx: &mut Cx, orb: OrbRef, dequeue: bool) -> R {
     if dequeue {
         cx.combat_mut().orbs.retain(|o| o.uid != orb);
     }
+    cx.log(crate::exec::LogEvent::OrbEvoked { orb: inst.id });
     let targets = orb_b(inst.id).evoke(cx, &inst)?;
     if cx.creature(CreatureId::PLAYER).in_combat {
         hook::after_orb_evoked(cx, &inst, &targets)?;

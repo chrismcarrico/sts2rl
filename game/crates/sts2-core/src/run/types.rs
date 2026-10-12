@@ -225,6 +225,9 @@ pub struct EventState {
     /// Dynamic vars rolled in `CalculateVars`, by var key.
     /// `DynamicVars` by name (events define keys no other model has).
     pub vars: Vec<(String, crate::dotnet::Dec)>,
+    /// `StringVar`s by name: text shown in the event's pages and options, never read by game logic.
+    /// A value is plain text, or `@<table>:<key>` for a localization entry (see `event::set_str_var`).
+    pub str_vars: Vec<(String, String)>,
     /// Instance fields, named by the porting class.
     pub state: [i32; 8],
     pub cards: Vec<CardUid>,

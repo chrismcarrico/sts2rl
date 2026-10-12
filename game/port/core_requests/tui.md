@@ -1,87 +1,79 @@
 # Core requests: tui
 
-Update: requests 1-4 were fixed in the engine (Select indices range over `option_count`, locked
-event options are listed, potion actions are legal on the map); the UI now relies on that.
-Requests 5-9 are still open.
+Engine gaps met while building `crates/sts2-tui`. None of them blocks the UI: each entry says what
+the UI does today.
 
-Engine gaps met while building `crates/sts2-tui`. None of them blocks the UI: each entry says
-what the UI does today. Nothing outside `sts2-core/src/view.rs` (new, read-only) was changed.
+## Closed
 
-## 1. `card-reward-alternatives-not-legal` — card rewards cannot be skipped or rerolled
+Fixed in the engine since the first version, and used by the UI now: card-reward alternatives and
+bundles are selectable (`option_count`), locked event options are listed, potions are usable on the
+map and on room screens (`SelectKind::is_room_screen`), `Action::Deselect` takes back a pick.
 
-`run/rewards.rs::select_card_reward` builds `items = cards + alternatives` (`CardRewardAlt::Skip`,
-`Reroll`, relic-provided ones) and handles a pick `>= cards.len()` as an alternative, but
-`Sim::compute_legal` counts options as `request.cards.len()` whenever `cards` is non-empty, and the
-request has `can_skip: false`. So `Select { idx }` for an alternative is never legal: once a card
-reward is opened the player must take a card (they can only avoid it by pressing Proceed on the
-rewards screen without opening it). Observed in play, e.g. seed `TEST1` Ironclad, third decision.
+Done as part of the TUI work (small, additive, tested in `crates/sts2/tests/tui_support.rs`):
 
-Wanted: for `SelectKind::CardReward` the option count should be `items.len()` (or `option_count`,
-which is already set to it).
+- `ChoiceItem::Cell { x, y }` for the Crystal Sphere's fogged cells (was `Text("CELL x,y")`).
+- `EventState::str_vars` + `event::set_str_var` / `str_var`: the events' `StringVar`s (titles,
+  `@<table>:<key>` references to localization entries). Set in 27 events. `SAVE_VERSION` is 2.
+- `LogEvent::CreatureAdded { monster }`, `LogEvent::OrbChanneled`, `LogEvent::OrbEvoked` (display only).
+- `view.rs`: `card_text_vars` / `relic_text_vars` / `power_text_vars` (Mad Science's riders, relic
+  and power `StringVar`s), `visited_room_type`, `run_summary`.
 
-UI today: the alternatives are listed after the cards, greyed out, and say "Not available."
+## Open
 
-## 2. `bundle-choice-option-count` — `ChooseABundle` offers one option per card, not per bundle
+### 1. `event-option-text-vars` — per-option text variables
 
-Same formula: `from_choose_a_bundle_screen` sets `cards` to the flattened bundles and
-`option_count = bundles.len()`, so `legal_actions()` offers `Select` for every card index while the
-caller indexes `bundles[pick]`. A pick `>= bundles.len()` is out of range for the caller. Found by
-reading the code; no ported content raises this choice yet, so it was not observed in play.
+`THE_FUTURE_OF_POTIONS.pages.INITIAL.options.POTION` is offered up to three times on one page, each
+with its own `{Potion}`, `{Rarity}` (potion rarity in the title, card rarity in the description) and
+`{Type}`; the rolled card type is a local of the event's `run`. Event string vars are per event, so
+these print `?`. Wanted: text vars on `EventOption` / `ChoiceItem::EventOption`.
+(The Doll Room's `{RelicName}` is the same shape, but the UI takes it from the option's relic.)
 
-Wanted: `option_count` when `groups` is non-empty.
+### 2. `index-choices-carry-no-items` — `choose_index` requests have nothing to show
 
-UI today: one entry per bundle; any further `Select` the engine reports as legal shows up as a
-plain `Select { idx: N }` button in an "other actions" row (the UI never hides a legal action).
+`card_select::choose_index` (`ChooseARelic`, plain `Options`) leaves `items` empty. No content calls
+it today (the only `Options` choice is the Crystal Sphere, which fills `items` itself), so this was
+not observed. UI today: such a choice is titled after its `source` model and lists `Option 1..n`.
+Wanted: `ChoiceItem::Relic(..)` / `ChoiceItem::Text(..)` per option when someone starts using it.
 
-## 3. `event-locked-options-dropped` — locked event options never reach the UI
+### 3. `crystal-sphere-board-in-page-key` — the board is packed into `ChoiceRequest.page`
 
-`event::choose_option` filters locked options out of `ChoiceRequest.items`, so
-`ChoiceItem::EventOption { locked }` is always `false` and a page's locked options (which the game
-shows greyed out, with their own text) are invisible.
+`CRYSTAL_SPHERE.minigame|<divinations>|<BIG or SMALL>|<rows>`; the UI parses it
+(`text::sphere_of`). It works, but a structured field would be sturdier. Items that are only partly
+uncovered show their symbol on the cells already cleared, as the page string reports them.
 
-Wanted: all options in `items` with `locked` set, and only the unlocked ones selectable (e.g. a
-`selectable: Vec<u16>` on the request, or `Select` indices that skip locked items).
+### 4. `log-monster-move-needs-live-monster`
 
-UI today: renders `locked` items greyed if they ever appear, but assumes `items[i]` is `Select { idx: i }`.
+`LogEvent::MonsterMove { move_idx }` needs the live monster to find its move graph
+(`monster::graph_of(g, creature)`). The UI names the monster from its cache but prints "<monster>
+acts" when the creature is gone by the time the log is drained. Wanted: the move's state id (or the
+`MonsterId`) in the event. Still no events for cards created or exhausted by effects, or max-HP changes.
 
-## 4. `potions-outside-combat` — potions cannot be used or discarded outside combat
+### 5. `relic-text-vars-in-content` — Archaic Tooth
 
-`potion::legal_potion_actions` is only reached from the combat branch of `compute_legal`, so on the
-map and on every room screen there is no `UsePotion` (for `PotionUsage::AnyTime` potions) and no
-`DiscardPotion`. Its own `usable` test already handles `!g.in_combat()`.
+`ArchaicTooth`'s `StarterCard` / `AncientCard` come from `TRANSCENDENCE_UPGRADES`, which lives in
+the relics content crate; `view::relic_text_vars` cannot reach it, so the description keeps its
+generic wording ("a starter card into an ancient version"). The other per-instance relic values
+are read from `RelicInst::state` slots whose layout `view.rs` repeats from the content files
+(Sea Glass, Dusty Tome, Touch of Orobas, Pael's Tooth; Mad Science's `state[0..2]`): a
+`RelicBehavior::text_vars` hook would remove that duplication.
+Relic counters that the game also writes into the description (`WongosMysteryTicket.RemainingCombats`
+and similar) show their canonical value; the live number is in the relic's counter.
 
-UI today: the potion inspector (`p`) is read-only outside combat.
-
-## 5. `index-choices-carry-no-items` — `ChooseARelic` / `Options` requests have nothing to show
-
-`card_select::choose_index` leaves `items` empty, so a UI can only print "Option 1..n". No ported
-content calls it yet. Wanted: `ChoiceItem::Relic(..)` / `ChoiceItem::Text(..)` per option.
-
-## 6. `multi-pick-cannot-be-undone` — a pick in a multi-card selection cannot be taken back
-
-`Action::Select` only adds to `Pending.partial`; the game lets the player deselect before
-confirming. UI today: picked cards are marked `[x]` and become inert.
-
-## 7. `card-description-extra-args` — model-specific description variables
-
-`CardModel.AddExtraArgsToDescription` overrides are not exposed (as of this branch only Mad
-Science's rider flags need them), nor are the `LocString` variables some relics add at runtime
-(`{StarterCard}`, `{AncientCard}`, `{Character}` ...). UI today: such placeholders print `?`.
-
-## 8. `log-events-outlive-their-creatures` — `LogEvent` refers to creatures by id only
-
-Events are drained after the step, when a monster that died (or the whole combat) may already be
-disposed; the log then cannot name the creature. `MonsterMove { move_idx }` likewise needs the
-live monster to find its move graph. Wanted: `MonsterId` (and the move's state id) in the events.
-There are also no events for orbs (channel/evoke), cards created or exhausted by effects, or
-max-HP changes. UI today: resolves names at drain time and prints `?` when the creature is gone.
-
-## 9. Small conveniences (not blocking)
+### 6. Small things (not blocking)
 
 - `Sim::legal_actions(&mut self)`: rendering wants `&Sim`; the UI caches the list after each step.
-- No run statistics (elites/bosses slain, gold gained, damage dealt) for the game-over screen.
-- The room an Unknown map point turned out to be is only in `run.history`; the map keeps showing `?`.
+- No run statistics (gold gained, damage dealt); `view::run_summary` derives bosses and elites
+  slain from `run.history` (a fight the run ended in does not count).
 - `rest::RestOption::Cook`'s numbers (2 cards, 9 Max HP), Kindle's 5 charges and Lift's
   `3 - TimesLifted` are literals inside `rest::on_select`; the UI repeats them for the option text.
-- Ancients have no `pages.INITIAL.description` entry in the localization tables (the game shows
-  dialogue from `ancients.json`), so the page key in `ChoiceRequest.page` resolves to nothing.
+- Ancients have no page text in the tables; the UI shows the epithet and the first-visit dialogue
+  from `ancients.json` (`<ANCIENT>.talk.<CHARACTER>.0-<n>`). The Architect's `…dialogue.<n>` option
+  keys are mapped onto those lines the same way. Visit counts (a profile) do not exist, so it is
+  always the first-visit dialogue.
+- The Trial shows its case pages under the inner keys; the UI wraps them in `TRIAL.trialFormat`
+  when the `TrialStory` string var names the page. The entry page says "Entrant -1" on a run that
+  entered the event through `debug_enter_event` (not checked on a normally reached Trial).
+- `event::finish(page)` drops the final page text, so an event's closing description is never shown.
+- Mutating `sim.g` directly while a choice is pending is lost on the next replay (the snapshot in
+  `Pending::base` wins) and does not invalidate the cached legal actions; tools that want to hand
+  out potions or gold mid-screen need a `debug_*` entry point like `debug_set_player_hp`.

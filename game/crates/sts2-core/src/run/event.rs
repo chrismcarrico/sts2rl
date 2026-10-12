@@ -74,6 +74,22 @@ pub fn set_var(g: &mut Game, key: &str, v: Dec) {
     }
 }
 
+/// `((StringVar)DynamicVars[key]).StringValue = v`: a text variable of the event's pages and options.
+/// Display only. `v` is plain (English) text such as a model's `title()`, or `@<table>:<key>` naming
+/// a localization entry (`@events:TRIAL.pages.NOBLE.description`, `@relics:BONE_TEA.description`).
+pub fn set_str_var(g: &mut Game, key: &str, v: impl Into<String>) {
+    let s = state_mut(g);
+    let v = v.into();
+    match s.str_vars.iter_mut().find(|(k, _)| k == key) {
+        Some(e) => e.1 = v,
+        None => s.str_vars.push((key.to_string(), v)),
+    }
+}
+/// The current event's string var `key`, if set.
+pub fn str_var<'a>(g: &'a Game, key: &str) -> Option<&'a str> {
+    g.run.as_deref()?.event.as_ref()?.str_vars.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str())
+}
+
 /// `Rng` of the current event (`EventModel.Rng`): `event::with_rng(cx, |r| r.next_int_range(61, 100))`.
 pub fn with_rng<T>(cx: &mut Cx, f: impl FnOnce(&mut Rng) -> T) -> T {
     super::with_rng(cx.g, RngSel::Event, |_, r| f(r))
@@ -202,7 +218,7 @@ fn ancient_before_event_started(cx: &mut Cx, id: EventId) -> R {
 pub fn visit(cx: &mut Cx, id: EventId) -> R {
     crate::coverage::hit(crate::coverage::Kind::Event, id as usize);
     let rng = Rng::new(event_seed(cx.g, id));
-    cx.run_mut().event = Some(EventState { id, rng, vars: Vec::new(), state: [0; 8], cards: Vec::new(), finished: false, page: 0, state_pending_enter: true });
+    cx.run_mut().event = Some(EventState { id, rng, vars: Vec::new(), str_vars: Vec::new(), state: [0; 8], cards: Vec::new(), finished: false, page: 0, state_pending_enter: true });
     let b = event_b(id);
     if id.is_ancient() {
         ancient_before_event_started(cx, id)?;

@@ -23,7 +23,7 @@ const SIZES: [(u16, u16); 3] = [(80, 24), (120, 40), (200, 60)];
 /// The keys that play the game (inspector and application keys are exercised separately).
 fn play_keys() -> Vec<Key> {
     let mut keys = vec![Key::Up, Key::Down, Key::Left, Key::Right, Key::Enter, Key::Esc, Key::Tab, Key::BackTab, Key::Home, Key::End];
-    for c in "0123456789ecnhjkl ".chars() {
+    for c in "0123456789ecnthjkl ".chars() {
         keys.push(Key::Char(c));
     }
     keys
@@ -158,8 +158,17 @@ fn play(app: &mut App, agent_seed: u32, max_steps: u64, what: &str, stats: &mut 
             ScreenKind::Choice(k) => format!("{k:?}"),
             k => format!("{k:?}").split([' ', '{']).next().unwrap().to_string(),
         });
+        // Every legal action has a proper entry: the raw fallback row never shows up.
         if let Some((_, r)) = app.ui.screen.region(sts2_tui::model::RegionKind::Other) {
-            stats.screens.insert(format!("OTHER-ACTIONS:{:?}:{}", app.ui.screen.kind, r.entries.len().min(3)));
+            panic!("{what}: raw action buttons {:?} on {:?}", r.entries.iter().map(|e| &e.thing).collect::<Vec<_>>(), app.ui.screen.kind);
+        }
+        if app.ui.screen.region(sts2_tui::model::RegionKind::Potions).is_some() {
+            if let ScreenKind::Choice(k) = app.ui.screen.kind {
+                stats.screens.insert(format!("Potions@{k:?}"));
+            }
+        }
+        if legal.iter().any(|a| matches!(a, Action::Deselect { .. })) {
+            stats.screens.insert("Deselect".to_string());
         }
         let found = reachable(&app.sim, &app.ui.screen, &app.ui.nav);
         let want: BTreeSet<String> = legal.iter().map(action_key).collect();
@@ -190,6 +199,11 @@ fn play(app: &mut App, agent_seed: u32, max_steps: u64, what: &str, stats: &mut 
         n += 1;
     }
     stats.steps += n;
+    // The log names every creature, also those that have left combat.
+    for l in app.ui.log.iter() {
+        let t = sts2_tui::fmt::plain_text(l);
+        assert!(!t.starts_with('?') && !t.contains(" on ?"), "{what}: unnamed creature in the log: {t}");
+    }
 }
 
 fn run_character(ch: CharacterId, runs: u32) -> Stats {
@@ -198,14 +212,21 @@ fn run_character(ch: CharacterId, runs: u32) -> Stats {
     for i in 0..runs {
         let seed = format!("TUI{}{i}", ch.name().to_uppercase());
         let asc = [0u8, 10, 5][i as usize % 3];
-        let mut app = App::new(Sim::new_run(&seed, ch, asc), "unused.save".into());
-        play(&mut app, 0xA11CE + i, 2500, &format!("{ch:?} seed {seed} A{asc}"), &mut stats);
+        let mut sim = Sim::new_run(&seed, ch, asc);
+        // Random play dies on the first floors; half of the runs get enough HP to see the whole game.
+        let deep = i % 2 == 1;
+        if deep {
+            sim.debug_set_player_hp(2_000_000);
+        }
+        let mut app = App::new(sim, "unused.save".into());
+        play(&mut app, 0xA11CE + i, if deep { 1500 } else { 2500 }, &format!("{ch:?} seed {seed} A{asc}"), &mut stats);
     }
     eprintln!("{ch:?}: {runs} runs, {} steps, screens seen: {:?}", stats.steps, stats.screens);
     assert!(stats.steps > 50, "{ch:?}: the runs were suspiciously short");
-    for s in ["Map", "Event"] {
+    for s in ["Map", "Event", "Combat", "Rewards", "CardReward", "Shop", "RestSite"] {
         assert!(stats.screens.contains(s), "{ch:?}: never saw the {s} screen");
     }
+    assert!(stats.screens.iter().any(|s| s.starts_with("Potions@")), "{ch:?}: never held a potion on a room screen");
     stats
 }
 
@@ -545,4 +566,624 @@ fn card_reward_alternatives_are_selectable() {
     let (_, region) = app.ui.screen.region(sts2_tui::model::RegionKind::Options).unwrap();
     assert_eq!(region.entries[skip as usize].act, sts2_tui::model::Act::Do(Action::Select { idx: skip }));
     assert!(app.frame_text(100, 30).contains("Skip"));
+}
+
+// ------------------------------------------------------------------ engine features added after the first version
+
+use sts2::core::exec::{ChoiceItem, SelectKind as SK};
+use sts2::core::run::types::Reward;
+use sts2_tui::model::{Act, RegionKind, Thing};
+
+/// A run that has reached the map (Neow answered with the first options), with plenty of HP.
+fn run_at_map(seed: &str, ch: CharacterId) -> App {
+    sts2::init();
+    let mut sim = Sim::new_run(seed, ch, 0);
+    sim.debug_set_player_hp(2_000_000);
+    while sim.context() != Context::Map {
+        let a = sim.legal_actions()[0];
+        sim.step(a);
+    }
+    App::new(sim, "unused.save".into())
+}
+
+/// Puts `p` on the belt, also in the snapshot a pending choice replays from.
+fn give_potion(app: &mut App, p: PotionId) {
+    assert!(sts2::core::api::add_potion_silently(&mut app.sim.g, p), "no free potion slot");
+    if let Some(pending) = app.sim.pending.as_mut() {
+        assert!(sts2::core::api::add_potion_silently(&mut pending.base, p));
+    }
+    // Invalidates the cached legal actions.
+    app.sim.with_cx(|_| Ok(()));
+    app.ui.sync(&mut app.sim);
+}
+
+fn slot_of(app: &App, p: PotionId) -> u8 {
+    app.sim.g.player.potions.iter().position(|x| x.as_ref().is_some_and(|x| x.id == p)).expect("potion held") as u8
+}
+
+/// Focuses the potion `p` with `p` + arrows and opens its menu.
+fn open_potion_menu(app: &mut App, p: PotionId) {
+    assert_eq!(app.ui.handle_key(&app.sim, Key::Char('p')), None);
+    let (ri, region) = app.ui.screen.region(RegionKind::Potions).expect("a potion belt");
+    assert_eq!(app.ui.nav.region, ri);
+    let i = region.entries.iter().position(|e| e.thing == Thing::Potion(p)).expect("potion entry");
+    assert_eq!(app.ui.handle_key(&app.sim, Key::Home), None);
+    for _ in 0..i {
+        assert_eq!(app.ui.handle_key(&app.sim, Key::Right), None);
+    }
+    assert_eq!(app.ui.handle_key(&app.sim, Key::Enter), None);
+    assert!(matches!(app.ui.nav.mode, Mode::Menu { .. }), "no menu for {p:?}: {:?}", app.ui.nav.entry(&app.ui.screen));
+}
+
+#[test]
+fn potion_menu_on_a_rewards_screen() {
+    let mut app = run_at_map("POTREW", CharacterId::Ironclad);
+    give_potion(&mut app, PotionId::BlockPotion);
+    give_potion(&mut app, PotionId::FruitJuice);
+    app.sim.debug_offer_rewards(vec![Reward::gold(25)]);
+    app.ui.sync(&mut app.sim);
+    assert_eq!(app.ui.screen.kind, ScreenKind::Choice(SK::Rewards));
+    assert!(app.ui.screen.region(RegionKind::Other).is_none(), "raw action buttons on the rewards screen");
+    let juice = slot_of(&app, PotionId::FruitJuice);
+    let block = slot_of(&app, PotionId::BlockPotion);
+    // Fruit Juice can be drunk anywhere; a combat-only potion can only be discarded here.
+    assert!(app.ui.legal.contains(&Action::UsePotion { slot: juice, target: Some(CreatureId::PLAYER) }), "{:?}", app.ui.legal);
+    assert!(!app.ui.legal.iter().any(|a| matches!(a, Action::UsePotion { slot, .. } if *slot == block)));
+    let frame = app.frame_text(120, 40);
+    assert!(frame.contains("Potions [") && frame.contains("Fruit Juice"), "{frame}");
+    render_all(&app, "rewards with potions");
+    open_potion_menu(&mut app, PotionId::BlockPotion);
+    let frame = app.frame_text(120, 40);
+    assert!(frame.contains("Discard") && !frame.contains("1 Drink"), "{frame}");
+    assert_eq!(app.ui.handle_key(&app.sim, Key::Esc), None);
+    assert_eq!(app.ui.nav.mode, Mode::Normal);
+    open_potion_menu(&mut app, PotionId::FruitJuice);
+    let frame = app.frame_text(80, 24);
+    assert!(frame.contains("Drink") && frame.contains("Discard"), "{frame}");
+    render_all(&app, "potion menu on rewards");
+    let max_hp = app.sim.g.creatures[0].max_hp;
+    let a = app.ui.handle_key(&app.sim, Key::Enter);
+    assert_eq!(a, Some(Action::UsePotion { slot: juice, target: Some(CreatureId::PLAYER) }));
+    app.apply(a.unwrap());
+    assert!(app.sim.g.creatures[0].max_hp > max_hp);
+    // The same rewards screen is still open, the potion is gone.
+    assert_eq!(app.ui.screen.kind, ScreenKind::Choice(SK::Rewards));
+    assert!(app.sim.g.player.potions[juice as usize].is_none());
+    assert!(app.ui.log.iter().any(|l| sts2_tui::fmt::plain_text(l).contains("You use Fruit Juice")));
+    // Discard the other one through the menu's last row.
+    open_potion_menu(&mut app, PotionId::BlockPotion);
+    assert_eq!(app.ui.handle_key(&app.sim, Key::Up), None);
+    let a = app.ui.handle_key(&app.sim, Key::Enter);
+    assert_eq!(a, Some(Action::DiscardPotion { slot: block }));
+    app.apply(a.unwrap());
+    assert!(app.sim.g.player.potions[block as usize].is_none());
+    assert_eq!(app.ui.handle_key(&app.sim, Key::Char('n')), Some(Action::Skip));
+}
+
+#[test]
+fn potion_menu_in_a_shop() {
+    sts2::init();
+    let mut found = false;
+    'seeds: for i in 0..40 {
+        let mut app = run_at_map(&format!("POTSHOP{i}"), CharacterId::Silent);
+        for _ in 0..4000 {
+            if app.ui.screen.kind == ScreenKind::Choice(SK::Shop) {
+                break;
+            }
+            if !app.agent_step() {
+                continue 'seeds;
+            }
+        }
+        if app.ui.screen.kind != ScreenKind::Choice(SK::Shop) {
+            continue;
+        }
+        found = true;
+        // Make room for the potions under test.
+        for s in app.sim.g.player.potions.iter_mut().chain(app.sim.pending.as_mut().unwrap().base.player.potions.iter_mut()) {
+            *s = None;
+        }
+        give_potion(&mut app, PotionId::FoulPotion);
+        give_potion(&mut app, PotionId::FirePotion);
+        assert!(app.ui.screen.region(RegionKind::Other).is_none(), "raw action buttons in the shop");
+        let foul = slot_of(&app, PotionId::FoulPotion);
+        let fire = slot_of(&app, PotionId::FirePotion);
+        let frame = app.frame_text(120, 40);
+        assert!(frame.contains("Your gold:") && frame.contains("Potions [") && frame.contains("Foul Potion"), "{frame}");
+        render_all(&app, "shop with potions");
+        // Fire Potion: combat only, so the menu has Discard alone.
+        open_potion_menu(&mut app, PotionId::FirePotion);
+        assert_eq!(app.ui.handle_key(&app.sim, Key::Enter), Some(Action::DiscardPotion { slot: fire }));
+        assert_eq!(app.ui.handle_key(&app.sim, Key::Esc), None);
+        // The Foul Potion is thrown at the merchant for gold.
+        open_potion_menu(&mut app, PotionId::FoulPotion);
+        assert!(app.frame_text(120, 40).contains("Throw"));
+        let gold = app.sim.g.player.gold;
+        let a = app.ui.handle_key(&app.sim, Key::Char('1'));
+        assert_eq!(a, Some(Action::UsePotion { slot: foul, target: None }));
+        app.apply(a.unwrap());
+        assert!(app.sim.g.player.gold > gold);
+        assert_eq!(app.ui.screen.kind, ScreenKind::Choice(SK::Shop));
+        let frame = app.frame_text(120, 40);
+        assert!(frame.contains(&format!("Your gold: {}", app.sim.g.player.gold)), "{frame}");
+        break;
+    }
+    assert!(found, "no run reached a shop");
+}
+
+#[test]
+fn picks_of_a_multi_pick_can_be_taken_back() {
+    // Purity: exhaust up to 3 cards from the hand.
+    let deck = vec![(CardId::Purity, 0), (CardId::StrikeIronclad, 0), (CardId::DefendIronclad, 0), (CardId::Bash, 0)];
+    let mut app = sandbox(CharacterId::Ironclad, "DESEL", Some(deck), vec![], SandboxCombat::Monsters(vec![MonsterId::BigDummy]));
+    let hand = app.sim.g.combat().hand.clone();
+    let purity = hand.iter().position(|c| app.sim.g.card(*c).id == CardId::Purity).expect("Purity in hand") as u8;
+    app.apply(Action::PlayCard { hand: purity, target: None });
+    let (req, _) = app.sim.pending_choice().expect("Purity asks which cards to exhaust");
+    assert!(req.min != req.max && req.max > 1, "{req:?}");
+    assert_eq!(app.ui.handle_key(&app.sim, Key::Char('1')), Some(Action::Select { idx: 0 }));
+    app.apply(Action::Select { idx: 0 });
+    assert_eq!(app.ui.handle_key(&app.sim, Key::Char('2')), Some(Action::Select { idx: 1 }));
+    app.apply(Action::Select { idx: 1 });
+    assert_eq!(app.sim.pending_choice().unwrap().1, &[0, 1]);
+    assert!(app.ui.legal.contains(&Action::Deselect { idx: 0 }) && app.ui.legal.contains(&Action::Deselect { idx: 1 }));
+    assert!(app.ui.screen.region(RegionKind::Other).is_none(), "raw Deselect buttons");
+    let (_, region) = app.ui.screen.region(RegionKind::Options).unwrap();
+    assert!(region.entries[0].picked && region.entries[1].picked && !region.entries[2].picked);
+    assert_eq!(region.entries[0].act, Act::Do(Action::Deselect { idx: 0 }));
+    let frame = app.frame_text(120, 40);
+    assert_eq!(frame.matches("[x]").count(), 2, "{frame}");
+    assert!(frame.contains("Picked 2/"), "{frame}");
+    render_all(&app, "multi-pick");
+    // Toggling the first pick (focus it, enter) sends Deselect.
+    assert_eq!(app.ui.handle_key(&app.sim, Key::Home), None);
+    let a = app.ui.handle_key(&app.sim, Key::Enter);
+    assert_eq!(a, Some(Action::Deselect { idx: 0 }));
+    app.apply(a.unwrap());
+    assert_eq!(app.sim.pending_choice().unwrap().1, &[1]);
+    let frame = app.frame_text(120, 40);
+    assert_eq!(frame.matches("[x]").count(), 1, "{frame}");
+    // The number key toggles too; then the pick can be made again and confirmed.
+    assert_eq!(app.ui.handle_key(&app.sim, Key::Char('2')), Some(Action::Deselect { idx: 1 }));
+    app.apply(Action::Deselect { idx: 1 });
+    assert!(app.sim.pending_choice().unwrap().1.is_empty());
+    assert_eq!(app.ui.handle_key(&app.sim, Key::Char('1')), Some(Action::Select { idx: 0 }));
+    app.apply(Action::Select { idx: 0 });
+    let chosen = app.sim.pending_choice().unwrap().0.cards[0];
+    assert_eq!(app.ui.handle_key(&app.sim, Key::Char('c')), Some(Action::Confirm));
+    app.apply(Action::Confirm);
+    assert_eq!(app.ui.screen.kind, ScreenKind::Combat);
+    // Only the card that was still picked is exhausted (next to Purity itself).
+    let exhaust = &app.sim.g.combat().exhaust;
+    assert!(exhaust.contains(&chosen));
+    assert_eq!(exhaust.iter().filter(|c| app.sim.g.card(**c).id != CardId::Purity).count(), 1);
+}
+
+#[test]
+fn fake_merchant_screen() {
+    let mut app = run_at_map("FAKEM", CharacterId::Regent);
+    app.sim.g.player.gold = 120;
+    give_potion(&mut app, PotionId::FoulPotion);
+    app.sim.debug_enter_event(EventId::FakeMerchant);
+    app.ui.sync(&mut app.sim);
+    assert_eq!(app.ui.screen.kind, ScreenKind::Choice(SK::Shop));
+    let (req, _) = app.sim.pending_choice().unwrap();
+    assert_eq!(req.page.as_deref(), Some("FAKE_MERCHANT"));
+    let items = req.items.clone();
+    assert!(!items.is_empty());
+    assert!(app.ui.screen.region(RegionKind::Other).is_none());
+    let frame = app.frame_text(120, 40);
+    assert!(frame.contains("The Merchant???"), "{frame}");
+    assert!(frame.contains("Welcome, fellow relic connoisseur!"), "{frame}");
+    assert!(frame.contains("Your gold: 120"), "{frame}");
+    assert!(frame.contains("[Leave (n)]"), "{frame}");
+    let mut affordable = None;
+    for (i, item) in items.iter().enumerate() {
+        let ChoiceItem::ShopEntry { entry: sts2::core::run::shop::ShopEntryInfo::Relic(r), cost, affordable: ok } = item else { panic!("unexpected item {item:?}") };
+        assert!(frame.contains(&sts2_tui::text::relic_name(*r)), "{r:?} missing in\n{frame}");
+        assert!(frame.contains(&format!("{cost}g")), "{frame}");
+        let (_, region) = app.ui.screen.region(RegionKind::Options).unwrap();
+        assert_eq!(region.entries[i].act.is_none(), !ok);
+        if *ok {
+            affordable = Some((i, *r));
+        }
+    }
+    render_all(&app, "fake merchant");
+    // Buy something if the gold allows it.
+    if let Some((i, relic)) = affordable {
+        let a = app.ui.handle_key(&app.sim, Key::Char(char::from_digit(i as u32 + 1, 10).unwrap()));
+        assert_eq!(a, Some(Action::Select { idx: i as u16 }));
+        app.apply(a.unwrap());
+        assert!(app.sim.g.player.relics.iter().any(|r| r.id == relic));
+        assert_eq!(app.ui.screen.kind, ScreenKind::Choice(SK::Shop));
+        assert!(app.ui.log.iter().any(|l| sts2_tui::fmt::plain_text(l).contains("Obtained")));
+    }
+    // An entry that costs too much explains itself instead of acting.
+    if let Some(i) = app.sim.pending_choice().unwrap().0.items.iter().position(|it| matches!(it, ChoiceItem::ShopEntry { affordable: false, .. })) {
+        assert_eq!(app.ui.handle_key(&app.sim, Key::Char(char::from_digit(i as u32 + 1, 10).unwrap())), None);
+        assert!(app.ui.message.is_some());
+    }
+    // The Foul Potion is thrown from the belt: the merchant drops the act and fights.
+    let foul = slot_of(&app, PotionId::FoulPotion);
+    open_potion_menu(&mut app, PotionId::FoulPotion);
+    let frame = app.frame_text(120, 40);
+    assert!(frame.contains("Throw") && frame.contains("Discard"), "{frame}");
+    let a = app.ui.handle_key(&app.sim, Key::Enter);
+    assert_eq!(a, Some(Action::UsePotion { slot: foul, target: None }));
+    app.apply(a.unwrap());
+    assert_eq!(app.ui.screen.kind, ScreenKind::Combat);
+    let frame = app.frame_text(120, 40);
+    assert!(frame.contains("Enemies"), "{frame}");
+    render_all(&app, "fake merchant fight");
+}
+
+fn sphere(app: &App) -> Option<sts2_tui::text::Sphere> {
+    app.sim.pending_choice().and_then(|(req, _)| sts2_tui::text::sphere_of(req))
+}
+
+#[test]
+fn crystal_sphere_is_played_on_a_board() {
+    let mut app = run_at_map("SPHERE", CharacterId::Defect);
+    app.sim.g.player.gold = 300;
+    app.sim.debug_enter_event(EventId::CrystalSphere);
+    app.ui.sync(&mut app.sim);
+    let frame = app.frame_text(120, 40);
+    assert!(frame.contains("Crystal Sphere") && frame.contains("Uncover Future") && frame.contains("Payment Plan"), "{frame}");
+    // The curse's title is an event string var.
+    assert!(frame.contains("Gain a Debt. Divine 6 times."), "{frame}");
+    // Payment Plan: six divinations.
+    let a = app.ui.handle_key(&app.sim, Key::Char('2'));
+    assert_eq!(a, Some(Action::Select { idx: 1 }));
+    app.apply(a.unwrap());
+    let s = sphere(&app).expect("the minigame");
+    assert_eq!((s.divinations, s.big, s.rows.len(), s.rows[0].len()), (6, true, 11, 11));
+    let (ri, grid) = app.ui.screen.region(RegionKind::Grid).expect("a board region");
+    assert_eq!((ri, grid.cols, grid.entries.len()), (0, 11, 121));
+    assert!(app.ui.screen.region(RegionKind::Options).is_none() && app.ui.screen.region(RegionKind::Other).is_none());
+    // The cursor starts in the middle of the board.
+    assert_eq!(app.ui.nav.entry(&app.ui.screen).map(|e| e.thing.clone()), Some(Thing::Cell { x: 5, y: 5 }));
+    for (w, h) in SIZES {
+        let frame = app.frame_text(w, h);
+        assert!(frame.contains("6 Divinations remain"), "{w}x{h}:\n{frame}");
+        assert!(frame.contains("Big Divination"), "{w}x{h}:\n{frame}");
+        assert!(frame.contains("▒"), "{w}x{h}: no fog\n{frame}");
+        assert!(!frame.contains("CELL") && !frame.contains("minigame"), "{w}x{h}: raw option text\n{frame}");
+    }
+    render_all(&app, "crystal sphere");
+    // The four corners start uncovered: cursor keys stop at the edges, enter on a clear cell does nothing.
+    for _ in 0..20 {
+        assert_eq!(app.ui.handle_key(&app.sim, Key::Left), None);
+        assert_eq!(app.ui.handle_key(&app.sim, Key::Up), None);
+    }
+    assert_eq!(app.ui.nav.entry(&app.ui.screen).map(|e| e.thing.clone()), Some(Thing::Cell { x: 0, y: 0 }));
+    assert_eq!(s.rows[0][0], '.');
+    assert_eq!(app.ui.handle_key(&app.sim, Key::Enter), None);
+    assert_eq!(app.ui.message.as_deref(), Some("Already uncovered."));
+    // `t` switches to the small tool and back; number keys do not pick cells.
+    assert_eq!(app.ui.handle_key(&app.sim, Key::Char('1')), None);
+    let a = app.ui.handle_key(&app.sim, Key::Char('t'));
+    assert_eq!(a, Some(Action::Select { idx: 0 }));
+    app.apply(a.unwrap());
+    let s2 = sphere(&app).unwrap();
+    assert!(!s2.big && s2.divinations == 6 && s2.rows == s.rows);
+    assert!(app.frame_text(120, 40).contains("Small Divination"));
+    // The cursor stays where it was across decisions.
+    assert_eq!(app.ui.nav.entry(&app.ui.screen).map(|e| e.thing.clone()), Some(Thing::Cell { x: 0, y: 0 }));
+    // Small tool: walk to (5,5) and uncover exactly that cell.
+    for _ in 0..5 {
+        app.ui.handle_key(&app.sim, Key::Right);
+        app.ui.handle_key(&app.sim, Key::Char('j'));
+    }
+    assert_eq!(app.ui.nav.entry(&app.ui.screen).map(|e| e.thing.clone()), Some(Thing::Cell { x: 5, y: 5 }));
+    let fog = |s: &sts2_tui::text::Sphere| s.rows.iter().flatten().filter(|c| **c == '#').count();
+    let a = app.ui.handle_key(&app.sim, Key::Enter).expect("a fogged cell is divined with enter");
+    let (req, _) = app.sim.pending_choice().unwrap();
+    assert_eq!(req.items[match a {
+        Action::Select { idx } => idx as usize,
+        other => panic!("{other:?}"),
+    }], ChoiceItem::Cell { x: 5, y: 5 });
+    app.apply(a);
+    let s3 = sphere(&app).unwrap();
+    assert_eq!((s3.divinations, fog(&s3)), (5, fog(&s2) - 1));
+    assert_ne!(s3.rows[5][5], '#');
+    // Back to the big tool through the button row (tab, enter), then spend the rest.
+    assert_eq!(app.ui.handle_key(&app.sim, Key::Tab), None);
+    let a = app.ui.handle_key(&app.sim, Key::Enter);
+    assert_eq!(a, Some(Action::Select { idx: 0 }));
+    app.apply(a.unwrap());
+    assert!(sphere(&app).unwrap().big);
+    assert_eq!(app.ui.handle_key(&app.sim, Key::BackTab), None);
+    let targets = [(2u8, 5u8), (8, 5), (5, 2), (5, 8), (8, 8)];
+    for (n, (x, y)) in targets.into_iter().enumerate() {
+        let before = sphere(&app).expect("still divining");
+        assert_eq!(before.divinations, 5 - n as i32);
+        // Move the cursor to (x, y).
+        for _ in 0..11 {
+            app.ui.handle_key(&app.sim, Key::Left);
+            app.ui.handle_key(&app.sim, Key::Up);
+        }
+        for _ in 0..x {
+            app.ui.handle_key(&app.sim, Key::Right);
+        }
+        for _ in 0..y {
+            app.ui.handle_key(&app.sim, Key::Down);
+        }
+        assert_eq!(app.ui.nav.entry(&app.ui.screen).map(|e| e.thing.clone()), Some(Thing::Cell { x, y }));
+        render_all(&app, "crystal sphere move");
+        let Some(a) = app.ui.handle_key(&app.sim, Key::Enter) else {
+            // Already uncovered by an earlier 3x3: any fogged cell will do.
+            let a = app.ui.legal.iter().copied().rfind(|a| matches!(a, Action::Select { idx } if *idx > 0)).unwrap();
+            app.apply(a);
+            continue;
+        };
+        app.apply(a);
+        if let Some(after) = sphere(&app) {
+            // The big tool clears the whole 3x3 around the cursor.
+            for dy in -1i32..=1 {
+                for dx in -1i32..=1 {
+                    assert_ne!(after.rows[(y as i32 + dy) as usize][(x as i32 + dx) as usize], '#');
+                }
+            }
+            assert!(fog(&after) < fog(&before));
+        }
+    }
+    // The last divination ends the minigame: what was uncovered is offered as rewards.
+    assert!(sphere(&app).is_none());
+    assert_eq!(app.ui.screen.kind, ScreenKind::Choice(SK::Rewards));
+    render_all(&app, "crystal sphere rewards");
+}
+
+/// Walks every event with random choices (events that start fights are left there), rendering
+/// each page; returns the pages that had a locked option.
+#[test]
+fn every_event_renders_with_its_text_and_locked_options_are_inert() {
+    let base = run_at_map("EVENTS", CharacterId::Necrobinder);
+    let mut rng = Rng::new(7);
+    let mut locked_seen = 0;
+    let mut unresolved: BTreeSet<String> = BTreeSet::new();
+    let mut untitled: BTreeSet<String> = BTreeSet::new();
+    for &id in EventId::ALL.iter() {
+        for round in 0..6 {
+            let mut app = App::new(base.sim.clone(), "unused.save".into());
+            app.sim.g.player.gold = 150 * round;
+            if round % 2 == 1 {
+                for p in [PotionId::FirePotion, PotionId::BlockPotion] {
+                    sts2::core::api::add_potion_silently(&mut app.sim.g, p);
+                }
+            }
+            let entered = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let mut sim = app.sim.clone();
+                sim.debug_enter_event(id);
+                sim
+            }));
+            // Some events cannot be entered out of context (they assert on the run's state).
+            let Ok(sim) = entered else { continue };
+            app.sim = sim;
+            app.ui.sync(&mut app.sim);
+            for step in 0..60 {
+                let ScreenKind::Choice(kind) = app.ui.screen.kind else { break };
+                let what = format!("event {id:?} round {round} step {step}");
+                let (_, missing) = sts2_tui::fmt::unresolved_in(|| render_all(&app, &what));
+                for m in missing {
+                    unresolved.insert(format!("{id:?}:{m}"));
+                }
+                assert!(app.ui.screen.region(RegionKind::Other).is_none(), "{what}: raw action buttons");
+                if kind == SK::Event {
+                    let (req, _) = app.sim.pending_choice().unwrap();
+                    let frame = app.frame_text(200, 60);
+                    for (i, item) in req.items.iter().enumerate() {
+                        let ChoiceItem::EventOption { key, locked, relic } = item else { panic!("{what}: {item:?}") };
+                        let (title, _) = sts2_tui::text::event_option(&app.sim.g, key, *relic);
+                        assert!(frame.contains(title.trim()), "{what}: option {key} ({title}) is not on screen\n{frame}");
+                        if sts2_tui::loc::get("events", &format!("{key}.title")).or(sts2_tui::loc::get("ancients", &format!("{key}.title"))).is_none() && relic.is_none() && !key.contains(".dialogue.") {
+                            untitled.insert(key.clone());
+                        }
+                        if *locked {
+                            locked_seen += 1;
+                            assert!(frame.contains("(locked)"), "{what}: {frame}");
+                            assert!(!app.ui.legal.contains(&Action::Select { idx: i as u16 }));
+                            let (_, region) = app.ui.screen.region(RegionKind::Options).unwrap();
+                            assert!(region.entries[i].act.is_none());
+                            // Enter on it explains, and does not act.
+                            let mut probe = App::new(app.sim.clone(), "unused.save".into());
+                            if i < 10 {
+                                assert_eq!(probe.ui.handle_key(&probe.sim, Key::Char(char::from_digit((i as u32 + 1) % 10, 10).unwrap())), None);
+                                assert_eq!(probe.ui.message.as_deref(), Some("This option is locked."));
+                                assert!(probe.ui.nav.popups.is_empty());
+                            }
+                        }
+                    }
+                }
+                if app.ui.legal.is_empty() {
+                    break;
+                }
+                // Prefer answering the screen over fiddling with potions.
+                let picks: Vec<Action> = app.ui.legal.iter().copied().filter(|a| !matches!(a, Action::UsePotion { .. } | Action::DiscardPotion { .. })).collect();
+                let pool = if picks.is_empty() { app.ui.legal.clone() } else { picks };
+                let a = pool[rng.next_int(pool.len() as i32) as usize];
+                app.apply(a);
+                if app.sim.g.run().event.is_none() {
+                    break;
+                }
+            }
+        }
+    }
+    eprintln!("locked options seen: {locked_seen}; unresolved text variables: {unresolved:?}; options without a title entry: {untitled:?}");
+    assert!(locked_seen > 0, "no event page with a locked option was reached");
+    // The Future of Potions needs per-option text the engine does not carry (see core_requests).
+    unresolved.retain(|u| !u.starts_with("TheFutureOfPotions:"));
+    assert!(unresolved.is_empty(), "event text with unfilled variables: {unresolved:?}");
+}
+
+#[test]
+fn visited_unknown_points_show_what_they_were() {
+    use sts2::core::map::MapPointType;
+    use sts2::core::view;
+    sts2::init();
+    let mut shown = BTreeSet::new();
+    for i in 0..12 {
+        let mut app = run_at_map(&format!("UNKNOWN{i}"), CharacterId::Ironclad);
+        for _ in 0..1500 {
+            if !app.agent_step() {
+                break;
+            }
+            if app.ui.screen.kind != ScreenKind::Map {
+                continue;
+            }
+            let g = &app.sim.g;
+            let run = g.run();
+            let map = run.map.as_ref().unwrap();
+            for &c in &run.visited {
+                let ty = map.p(map.get_point(c.col, c.row).unwrap()).ty;
+                let room = view::visited_room_type(g, c).expect("a visited point has a history entry");
+                let (glyph, _) = sts2_tui::text::map_point_glyph(g, c, ty);
+                if ty != MapPointType::Unknown {
+                    assert_eq!(glyph, sts2_tui::text::point_glyph(ty).0);
+                    continue;
+                }
+                let want = match room {
+                    RoomType::Monster => 'M',
+                    RoomType::Elite => 'E',
+                    RoomType::Treasure => 'T',
+                    RoomType::Shop => '$',
+                    RoomType::Event => '?',
+                    other => panic!("an Unknown point became {other:?}"),
+                };
+                assert_eq!(glyph, want, "{c:?} was {room:?}");
+                if want != '?' && shown.insert(want) {
+                    // The map box (left of the 34-column legend, below the title row) draws exactly
+                    // one glyph per point: count them.
+                    let frame = app.frame_text(200, 60);
+                    let drawn: usize = frame.lines().skip(2).map(|l| l.chars().take(200 - 34).filter(|ch| *ch == want).count()).sum();
+                    let on_map = |p: &&sts2::core::map::MapPoint| map.get_point(p.coord.col, p.coord.row).is_some_and(|i| map.p(i) == *p);
+                    let expected = map.points.iter().filter(on_map).filter(|p| sts2_tui::text::map_point_glyph(g, p.coord, p.ty).0 == want).count();
+                    let unrevealed = map.points.iter().filter(on_map).filter(|p| sts2_tui::text::point_glyph(p.ty).0 == want).count();
+                    assert!(expected > unrevealed);
+                    assert_eq!(drawn, expected, "{want}: {frame}");
+                    render_all(&app, "map with a revealed unknown point");
+                }
+            }
+            // An unvisited Unknown point keeps its question mark.
+            if let Some(p) = map.points.iter().find(|p| p.ty == MapPointType::Unknown && !run.visited.contains(&p.coord)) {
+                assert_eq!(sts2_tui::text::map_point_glyph(g, p.coord, p.ty).0, '?');
+            }
+        }
+        if shown.len() >= 2 {
+            break;
+        }
+    }
+    assert!(!shown.is_empty(), "no Unknown point turned out to be a fight, shop or treasure");
+}
+
+#[test]
+fn game_over_screen_sums_up_the_run() {
+    sts2::init();
+    let mut app = App::new(Sim::new_run("SUMMARY", CharacterId::Silent, 4), "unused.save".into());
+    let mut n = 0;
+    while app.agent_step() {
+        n += 1;
+        assert!(n < 200_000);
+    }
+    assert!(matches!(app.sim.context(), Context::RunOver { victory: false }));
+    let g = &app.sim.g;
+    let sum = sts2::core::view::run_summary(g);
+    assert_eq!(sum.floors, g.total_floor);
+    assert_eq!(sum.act, g.act_index + 1);
+    for (w, h) in SIZES {
+        let frame = app.frame_text(w, h);
+        for want in [
+            format!("Floors Climbed: {}", g.total_floor),
+            format!("Act {}", g.act_index + 1),
+            format!("Bosses Slain: {}", sum.bosses_slain),
+            format!("Elites Killed: {}", sum.elites_slain),
+            "Ascension: 4".to_string(),
+            format!("Gold: {}", g.player.gold),
+            format!("Deck: {} cards", g.player.deck.len()),
+            format!("Relics: {}", g.player.relics.len()),
+            format!("Seed: {}", g.seed_string),
+        ] {
+            assert!(frame.contains(&want), "{w}x{h}: missing {want:?}\n{frame}");
+        }
+    }
+    // A boss the player died to is not counted as slain.
+    let mut deep = run_at_map("SUMMARY2", CharacterId::Ironclad);
+    let mut n = 0;
+    while deep.sim.g.act_index == 0 && deep.agent_step() {
+        n += 1;
+        assert!(n < 100_000, "act 1 does not end");
+    }
+    if deep.sim.g.act_index >= 1 {
+        let sum = sts2::core::view::run_summary(&deep.sim.g);
+        assert_eq!(sum.bosses_slain, 1, "{sum:?}");
+        assert_eq!(sum.bosses.len(), 1);
+    }
+}
+
+#[test]
+fn the_log_names_creatures_that_are_gone() {
+    // A lethal hit: the monster is dead (and the sandbox combat over) when the events are read.
+    let deck = vec![(CardId::StrikeIronclad, 0); 5];
+    let mut app = sandbox(CharacterId::Ironclad, "LOGNAME", Some(deck), vec![], SandboxCombat::Encounter(EncounterId::NibbitsWeak));
+    let enemy = app.sim.g.combat().enemies[0];
+    let name = sts2_tui::text::creature_name(&app.sim.g, enemy);
+    app.sim.with_cx(|cx| {
+        sts2::core::cmd::creature::set_current_hp_internal(cx.g, enemy, sts2::core::dotnet::Dec::from_i32(1));
+        Ok(())
+    });
+    app.ui.sync(&mut app.sim);
+    let a = app.ui.legal.iter().copied().find(|a| matches!(a, Action::PlayCard { target: Some(t), .. } if *t == enemy)).unwrap();
+    app.apply(a);
+    app.sim.end_combat();
+    let lines: Vec<String> = app.ui.log.iter().map(|l| sts2_tui::fmt::plain_text(l)).collect();
+    assert!(lines.iter().any(|l| *l == format!("You play Strike on {name}")), "{lines:?}");
+    assert!(lines.iter().any(|l| l.starts_with(&format!("{name} takes")) && l.ends_with("and dies")), "{lines:?}");
+    assert!(!lines.iter().any(|l| l.contains('?')), "{lines:?}");
+    // Orbs are logged for the Defect.
+    let mut app = sandbox(CharacterId::Defect, "LOGORB", Some(vec![(CardId::Zap, 0); 5]), vec![], SandboxCombat::Monsters(vec![MonsterId::BigDummy]));
+    let a = app.ui.legal.iter().copied().find(|a| matches!(a, Action::PlayCard { .. })).unwrap();
+    app.apply(a);
+    assert!(app.ui.log.iter().any(|l| sts2_tui::fmt::plain_text(l) == "You channel Lightning"), "{:?}", app.ui.log);
+}
+
+#[test]
+fn model_specific_description_variables_are_filled() {
+    use sts2_tui::fmt::plain_text;
+    use sts2_tui::text;
+    sts2::init();
+    // Mad Science: type and rider come from the card instance.
+    let mut spec = SandboxSpec::new("VARS", CharacterId::Ironclad);
+    spec.deck = Some(vec![(CardId::MadScience, 0)]);
+    let mut sim = Sim::sandbox(&spec);
+    let uid = sim.g.player.deck[0];
+    sim.g.card_mut(uid).state[0] = CardType::Attack as i32;
+    sim.g.card_mut(uid).state[1] = 5; // Wisdom
+    let desc = plain_text(&text::card_desc(&sim.g, uid, None));
+    assert!(desc.starts_with("Deal ") && desc.contains("damage.") && desc.contains("Draw ") && !desc.contains('?'), "{desc}");
+    sim.g.card_mut(uid).state[1] = 2; // Violence
+    let desc = plain_text(&text::card_desc(&sim.g, uid, None));
+    assert!(desc.contains(" times."), "{desc}");
+    // Relics: enchantment names and per-instance values.
+    let g = &sim.g;
+    assert!(plain_text(&text::relic_desc(g, RelicId::RoyalStamp)).contains(&text::enchantment_name(EnchantmentId::RoyallyApproved)));
+    assert!(plain_text(&text::relic_desc(g, RelicId::PaelsClaw)).contains(&text::enchantment_name(EnchantmentId::Goopy)));
+    assert!(plain_text(&text::relic_desc(g, RelicId::PaelsGrowth)).contains(&text::enchantment_name(EnchantmentId::Clone)));
+    assert!(plain_text(&text::relic_desc(g, RelicId::SeaGlass)).contains("another character"));
+    assert!(plain_text(&text::relic_desc(g, RelicId::DustyTome)).contains("an Ancient Card"));
+    let mut spec = SandboxSpec::new("VARS", CharacterId::Ironclad);
+    spec.relics = Some(vec![RelicId::SeaGlass, RelicId::DustyTome, RelicId::TouchOfOrobas]);
+    let mut sim = Sim::sandbox(&spec);
+    sim.g.player.relics[0].state[0] = CharacterId::Silent as i32 + 1;
+    sim.g.player.relics[1].state[0] = CardId::Apotheosis as i32 + 1;
+    sim.g.player.relics[2].state[0] = RelicId::BurningBlood as i32 + 1;
+    sim.g.player.relics[2].state[1] = RelicId::BlackBlood as i32 + 1;
+    let g = &sim.g;
+    assert!(plain_text(&text::relic_desc(g, RelicId::SeaGlass)).contains("cards from The Silent"), "{}", plain_text(&text::relic_desc(g, RelicId::SeaGlass)));
+    assert!(plain_text(&text::relic_desc(g, RelicId::DustyTome)).contains("obtain Apotheosis"));
+    let orobas = plain_text(&text::relic_desc(g, RelicId::TouchOfOrobas));
+    assert!(orobas.contains("replace Burning Blood with Black Blood"), "{orobas}");
+    // No relic or potion prints a number where a name belongs.
+    for &id in RelicId::ALL.iter() {
+        let d = plain_text(&text::relic_desc(g, id));
+        let tpl = sts2_tui::loc::raw("relics", &format!("{}.description", id.slug()));
+        assert!(!d.contains("with 0.") && (!d.contains('?') || tpl.contains('?')), "{id:?}: {d}");
+    }
 }

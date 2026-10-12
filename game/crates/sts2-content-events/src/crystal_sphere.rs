@@ -469,7 +469,7 @@ pub mod minigame {
     pub const TOOL_BIG: &str = "CRYSTAL_SPHERE.minigame.TOOL_BIG";
 
     /// `PlayMinigame()`: the screen. Each decision is either a switch to the other divination tool
-    /// (option 0) or a click on a hidden cell (`"CELL x,y"`, in `cells[x, y]` order). The page key
+    /// (option 0) or a click on a hidden cell (`ChoiceItem::Cell`, in `cells[x, y]` order). The page key
     /// carries the screen's state: `CRYSTAL_SPHERE.minigame|<divinations left>|<BIG or SMALL>|<view>`.
     /// When the last divination is spent the uncovered items are offered as rewards.
     pub fn play_minigame(cx: &mut Cx, game: &mut Minigame) -> R {
@@ -478,9 +478,12 @@ pub mod minigame {
             let mut items: Vec<ChoiceItem> = Vec::with_capacity(cells.len() + 1);
             items.push(ChoiceItem::Text(if game.tool == Tool::Big { TOOL_SMALL } else { TOOL_BIG }.to_string()));
             for (x, y) in &cells {
-                items.push(ChoiceItem::Text(format!("CELL {x},{y}")));
+                items.push(ChoiceItem::Cell { x: *x as u8, y: *y as u8 });
             }
             let tool = if game.tool == Tool::Big { "BIG" } else { "SMALL" };
+            // `NCrystalSphereScreen.UpdateDivinationsLeft`: `_divinationsRemainLoc.Add("Count", DivinationCount)`
+            // (`CRYSTAL_SPHERE.minigame.divinationsRemain`). Display only.
+            event::set_str_var(cx.g, "Count", game.divination_count.to_string());
             let req = ChoiceRequest {
                 kind: SelectKind::Options,
                 cards: Vec::new(),
@@ -507,7 +510,7 @@ pub mod minigame {
     }
 }
 
-// DROPPED: `IsDeterministic`, the `CurseTitle` string var, hover tips, `NCrystalSphereScreen` and its
+// DROPPED: `IsDeterministic`, hover tips, `NCrystalSphereScreen` and its
 // dialogue. The screen's proceed button (`ProceedFromTerminalRewardsScreen`) is the event's ordinary end.
 impl EventBehavior for CrystalSphere {
     fn is_allowed(&self, g: &Game) -> bool {
@@ -521,6 +524,7 @@ impl EventBehavior for CrystalSphere {
         event::set_var(cx.g, "UncoverFutureCost", dec!(50));
         event::set_var(cx.g, "UncoverFutureProphesizeCount", dec!(3));
         event::set_var(cx.g, "PaymentPlanCount", dec!(6));
+        event::set_str_var(cx.g, "CurseTitle", CardId::Debt.title());
         let roll = event::with_rng(cx, |r| r.next_int_range(1, 50));
         let cost = event::var(cx.g, "UncoverFutureCost") + Dec::from_i32(roll);
         event::set_var(cx.g, "UncoverFutureCost", cost);

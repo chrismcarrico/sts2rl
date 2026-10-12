@@ -434,7 +434,8 @@ pub fn add_on_side(cx: &mut Cx, monster: MonsterId, side: CombatSide, slot: Opti
 pub fn add_created(cx: &mut Cx, creature: CreatureId) -> R {
     combat::state_add_creature(cx.g, creature);
     combat::manager_add_creature(cx.g, creature);
-    cx.log(LogEvent::CreatureAdded { creature });
+    let monster = cx.creature(creature).monster_id();
+    cx.log(LogEvent::CreatureAdded { creature, monster });
     combat::after_creature_added(cx, creature)?;
     hook::after_creature_added_to_combat(cx, creature)
 }

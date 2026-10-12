@@ -56,7 +56,8 @@ const GOLD_VARIANCE: i32 = 15;
 impl EventBehavior for LostWisp {
     fn calculate_vars(&self, cx: &mut Cx) -> R {
         event::set_var(cx.g, "Gold", Dec::from_i32(BASE_GOLD));
-        // `Relic` and `Curse` are StringVars (titles): presentation only.
+        event::set_str_var(cx.g, "Relic", RelicId::LostWisp.title());
+        event::set_str_var(cx.g, "Curse", CardId::Decay.title());
         // CalculateVars
         let d = event::with_rng(cx, |r| r.next_int_range(-GOLD_VARIANCE, GOLD_VARIANCE + 1));
         event::set_var(cx.g, "Gold", Dec::from_i32(BASE_GOLD + d));

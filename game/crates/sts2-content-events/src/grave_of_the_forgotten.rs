@@ -59,14 +59,19 @@ use sts2_core::prelude::*;
 
 pub struct GraveOfTheForgotten;
 
-// Vars `Relic`, `Enchantment`, `Curse` are StringVars (titles): presentation only.
-
 /// `HasEnchantableCards(player)`
 fn has_enchantable_cards(g: &Game) -> bool {
     g.player.deck.iter().any(|c| CardCmd::can_enchant(g, EnchantmentId::SoulsPower, *c))
 }
 
 impl EventBehavior for GraveOfTheForgotten {
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        event::set_str_var(cx.g, "Relic", RelicId::ForgottenSoul.title());
+        event::set_str_var(cx.g, "Enchantment", EnchantmentId::SoulsPower.title());
+        event::set_str_var(cx.g, "Curse", CardId::Decay.title());
+        Ok(())
+    }
+
     fn is_allowed(&self, g: &Game) -> bool {
         has_enchantable_cards(g)
     }

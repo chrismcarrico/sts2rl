@@ -1210,7 +1210,7 @@ fn check_screen(sim: &Sim, o: &Oracle) {
     for x in 0..11 {
         for y in 0..11 {
             if o.hidden[x][y] {
-                assert_eq!(req.items[n], ChoiceItem::Text(format!("CELL {x},{y}")));
+                assert_eq!(req.items[n], ChoiceItem::Cell { x: x as u8, y: y as u8 });
                 n += 1;
             }
         }
@@ -1226,7 +1226,7 @@ fn toggle_tool(sim: &mut Sim, o: &mut Oracle) {
 }
 
 fn click(sim: &mut Sim, o: &mut Oracle, x: i32, y: i32) {
-    let idx = items(sim).iter().position(|i| *i == ChoiceItem::Text(format!("CELL {x},{y}"))).unwrap_or_else(|| panic!("cell {x},{y} is not clickable")) as u16;
+    let idx = items(sim).iter().position(|i| *i == ChoiceItem::Cell { x: x as u8, y: y as u8 }).unwrap_or_else(|| panic!("cell {x},{y} is not clickable")) as u16;
     let doubt = count(sim, CardId::Doubt);
     let curse_before = o.revealed.iter().any(|i| o.items[*i].0 == K::Curse);
     sel(sim, idx);

@@ -137,7 +137,7 @@ use crate::helpers_events_b::hp_loss;
 
 pub struct SlipperyBridge;
 
-// DROPPED: `OnRoomEnter` (rain VFX). `RandomCard` is a StringVar (the card's title): presentation only.
+// DROPPED: `OnRoomEnter` (rain VFX).
 //
 // The instance fields (`_numberOfHoldOns`, `_randomCardToLose`, `_skippedRemovals`) are locals of
 // `run`: the whole function replays from the event's start whenever a choice is answered.
@@ -171,6 +171,19 @@ fn get_new_random_card(cx: &mut Cx, random_card_to_lose: &mut Option<CardUid>, s
     *random_card_to_lose = event::with_rng(cx, |r| r.next_item(&list));
     // `RandomCardToLose.Title` throws on null in the C#.
     assert!(random_card_to_lose.is_some(), "SlipperyBridge: no removable card");
+    // `((StringVar)DynamicVars["RandomCard"]).StringValue = RandomCardToLose.Title` (display only).
+    // `CardModel.Title`: the title, plus `+` (or `+<level>` when `MaxUpgradeLevel > 1`) once upgraded.
+    if let Some(c) = *random_card_to_lose {
+        let ci = cx.card(c);
+        let title = if !ci.is_upgraded() {
+            ci.id.title().to_string()
+        } else if ci.def().max_upgrade > 1 {
+            format!("{}+{}", ci.id.title(), ci.upgrade)
+        } else {
+            format!("{}+", ci.id.title())
+        };
+        event::set_str_var(cx.g, "RandomCard", title);
+    }
 }
 
 /// `GetHoldOnSuffix(holdOnNumber)`

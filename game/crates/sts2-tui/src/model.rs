@@ -44,6 +44,8 @@ pub enum Thing {
     MapNode(MapCoord),
     /// A non-card option of the pending choice (index into `ChoiceRequest.items`).
     Item(usize),
+    /// A cell of a grid screen (the Crystal Sphere), by column and row.
+    Cell { x: u8, y: u8 },
     Button(String),
 }
 
@@ -62,6 +64,8 @@ pub enum RegionKind {
     Allies,
     Potions,
     Options,
+    /// A two-dimensional board; `Region::cols` is its width.
+    Grid,
     Buttons,
     MapNodes,
     Other,
@@ -71,6 +75,14 @@ pub enum RegionKind {
 pub struct Region {
     pub kind: RegionKind,
     pub entries: Vec<Entry>,
+    /// Row length when the entries form a grid (row-major), else 0.
+    pub cols: usize,
+}
+
+impl Region {
+    pub fn new(kind: RegionKind, entries: Vec<Entry>) -> Region {
+        Region { kind, entries, cols: 0 }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -91,7 +103,7 @@ pub struct Screen {
 
 fn potion_use_label(g: &Game, id: PotionId) -> String {
     let key = match sts2::core::registry::potion_b(id).target_type(g, id) {
-        TargetType::AnyEnemy | TargetType::AllEnemies | TargetType::RandomEnemy => "POTION_POPUP.throw",
+        TargetType::AnyEnemy | TargetType::AllEnemies | TargetType::RandomEnemy | TargetType::TargetedNoCreature => "POTION_POPUP.throw",
         _ => "POTION_POPUP.drink",
     };
     crate::loc::raw("gameplay_ui", key).to_string()
@@ -165,14 +177,11 @@ impl Screen {
                     .collect();
                 coords.sort_by_key(|c| (c.col, c.row));
                 coords.dedup();
-                regions.push(Region {
-                    kind: RegionKind::MapNodes,
-                    entries: coords
-                        .into_iter()
-                        .map(|c| Entry { thing: Thing::MapNode(c), act: Act::Do(Action::Travel { col: c.col as i8, row: c.row as i8 }), picked: false })
-                        .collect(),
-                });
-                regions.push(Region { kind: RegionKind::Potions, entries: potion_entries(g, legal) });
+                regions.push(Region::new(
+                    RegionKind::MapNodes,
+                    coords.into_iter().map(|c| Entry { thing: Thing::MapNode(c), act: Act::Do(Action::Travel { col: c.col as i8, row: c.row as i8 }), picked: false }).collect(),
+                ));
+                regions.push(Region::new(RegionKind::Potions, potion_entries(g, legal)));
                 ScreenKind::Map
             }
             Context::CombatPlay => {
@@ -186,33 +195,53 @@ impl Screen {
                         Entry { thing: Thing::Card(uid), act: act_of(acts), picked: false }
                     })
                     .collect();
-                regions.push(Region { kind: RegionKind::Hand, entries: hand });
-                regions.push(Region {
-                    kind: RegionKind::Enemies,
-                    entries: c.enemies.iter().filter(|e| g.is_alive(**e)).map(|&e| Entry { thing: Thing::Creature(e), act: Act::None, picked: false }).collect(),
-                });
-                regions.push(Region {
-                    kind: RegionKind::Allies,
-                    entries: c.allies.iter().map(|&a| Entry { thing: Thing::Creature(a), act: Act::None, picked: false }).collect(),
-                });
+                regions.push(Region::new(RegionKind::Hand, hand));
+                regions.push(Region::new(
+                    RegionKind::Enemies,
+                    c.enemies.iter().filter(|e| g.is_alive(**e)).map(|&e| Entry { thing: Thing::Creature(e), act: Act::None, picked: false }).collect(),
+                ));
+                regions.push(Region::new(RegionKind::Allies, c.allies.iter().map(|&a| Entry { thing: Thing::Creature(a), act: Act::None, picked: false }).collect()));
                 let potions = potion_entries(g, legal);
-                regions.push(Region { kind: RegionKind::Potions, entries: potions });
+                regions.push(Region::new(RegionKind::Potions, potions));
                 let end = if legal.contains(&Action::EndTurn) { Act::Do(Action::EndTurn) } else { Act::None };
-                regions.push(Region { kind: RegionKind::Buttons, entries: vec![Entry { thing: Thing::Button("End Turn".into()), act: end, picked: false }] });
+                regions.push(Region::new(RegionKind::Buttons, vec![Entry { thing: Thing::Button("End Turn".into()), act: end, picked: false }]));
                 ScreenKind::Combat
             }
             Context::Choice(kind) => {
                 let (req, partial) = sim.pending_choice().expect("choice context without a pending choice");
+                // Activating an option picks it; activating a picked one takes the pick back.
                 let sel = |i: usize| -> Act {
                     let a = Action::Select { idx: i as u16 };
+                    let d = Action::Deselect { idx: i as u16 };
                     if legal.contains(&a) {
                         Act::Do(a)
+                    } else if legal.contains(&d) {
+                        Act::Do(d)
                     } else {
                         Act::None
                     }
                 };
                 let mut entries = Vec::new();
-                if !req.groups.is_empty() {
+                let mut buttons = Vec::new();
+                if let Some(sphere) = crate::text::sphere_of(req) {
+                    // The Crystal Sphere: the whole board is a grid; only fogged cells can be divined.
+                    let w = sphere.rows.first().map_or(0, |r| r.len());
+                    let mut cells = Vec::with_capacity(w * sphere.rows.len());
+                    for y in 0..sphere.rows.len() {
+                        for x in 0..w {
+                            let idx = req.items.iter().position(|i| *i == ChoiceItem::Cell { x: x as u8, y: y as u8 });
+                            cells.push(Entry { thing: Thing::Cell { x: x as u8, y: y as u8 }, act: idx.map_or(Act::None, &sel), picked: false });
+                        }
+                    }
+                    let mut grid = Region::new(RegionKind::Grid, cells);
+                    grid.cols = w;
+                    regions.push(grid);
+                    for (i, item) in req.items.iter().enumerate() {
+                        if let ChoiceItem::Text(t) = item {
+                            buttons.push(Entry { thing: Thing::Button(crate::text::text_label(t)), act: sel(i), picked: false });
+                        }
+                    }
+                } else if !req.groups.is_empty() {
                     let mut start = 0usize;
                     for (i, len) in req.groups.iter().enumerate() {
                         let end = (start + *len as usize).min(req.cards.len());
@@ -237,15 +266,18 @@ impl Screen {
                         entries.push(Entry { thing, act: sel(i), picked: partial.contains(&(i as u16)) });
                     }
                 }
-                regions.push(Region { kind: RegionKind::Options, entries });
-                let mut buttons = Vec::new();
+                regions.push(Region::new(RegionKind::Options, entries));
                 if legal.contains(&Action::Confirm) {
                     buttons.push(Entry { thing: Thing::Button("Confirm".into()), act: Act::Do(Action::Confirm), picked: false });
                 }
                 if legal.contains(&Action::Skip) {
                     buttons.push(Entry { thing: Thing::Button(skip_label(kind).into()), act: Act::Do(Action::Skip), picked: false });
                 }
-                regions.push(Region { kind: RegionKind::Buttons, entries: buttons });
+                regions.push(Region::new(RegionKind::Buttons, buttons));
+                // The potion belt stays usable on room screens.
+                if kind.is_room_screen() {
+                    regions.push(Region::new(RegionKind::Potions, potion_entries(g, legal)));
+                }
                 ScreenKind::Choice(kind)
             }
             Context::RunOver { victory } | Context::CombatOver { victory } => ScreenKind::Over { victory },
@@ -261,7 +293,7 @@ impl Screen {
         }
         let extra: Vec<Entry> =
             legal.iter().filter(|a| !covered.contains(a)).map(|a| Entry { thing: Thing::Button(format!("{a:?}")), act: Act::Do(*a), picked: false }).collect();
-        regions.push(Region { kind: RegionKind::Other, entries: extra });
+        regions.push(Region::new(RegionKind::Other, extra));
         regions.retain(|r| !r.entries.is_empty());
         Screen { kind, regions }
     }

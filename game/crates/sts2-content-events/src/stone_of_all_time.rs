@@ -94,7 +94,6 @@ use crate::helpers_events_b::{hp_loss, potions};
 
 pub struct StoneOfAllTime;
 
-// `DrinkRandomPotion` is a StringVar (the potion's title): presentation only.
 // `_drinkAndLiftPotion` is a local of `run` (the function replays from the event's start).
 
 /// `OnEventFinished`
@@ -126,7 +125,8 @@ impl EventBehavior for StoneOfAllTime {
         // GenerateInitialOptions
         let owned = potions(cx.g);
         let drink_and_lift_potion = event::with_rng(cx, |r| r.next_item(&owned));
-        let event_option = if drink_and_lift_potion.is_some() {
+        let event_option = if let Some((_, id)) = drink_and_lift_potion {
+            event::set_str_var(cx.g, "DrinkRandomPotion", id.title());
             EventOption::new("STONE_OF_ALL_TIME.pages.INITIAL.options.LIFT")
         } else {
             EventOption::locked("STONE_OF_ALL_TIME.pages.INITIAL.options.LIFT_LOCKED")

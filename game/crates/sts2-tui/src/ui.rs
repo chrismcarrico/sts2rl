@@ -93,7 +93,16 @@ impl Nav {
             self.region = 0;
             self.cursors.clear();
         }
+        let fresh = self.cursors.is_empty();
         self.cursors.resize(screen.regions.len(), 0);
+        if fresh {
+            // A board starts with the cursor in its middle.
+            for (c, r) in self.cursors.iter_mut().zip(&screen.regions) {
+                if r.cols > 0 {
+                    *c = r.entries.len() / 2;
+                }
+            }
+        }
         for (c, r) in self.cursors.iter_mut().zip(&screen.regions) {
             *c = (*c).min(r.entries.len().saturating_sub(1));
         }
@@ -273,6 +282,7 @@ fn why_not(sim: &Sim, e: &Entry) -> Option<String> {
             Some(ChoiceItem::EventOption { locked: true, .. }) => Some("This option is locked.".to_string()),
             _ => Some(if e.picked { "Already picked.".to_string() } else { "Not available.".to_string() }),
         },
+        Thing::Cell { .. } => Some("Already uncovered.".to_string()),
         Thing::Bundle(_) | Thing::Button(_) => Some("Not available.".to_string()),
         _ => None,
     }
@@ -384,8 +394,8 @@ pub fn nav_key(sim: &Sim, screen: &Screen, nav: &mut Nav, key: Key, fx: &mut Eff
 
     let in_combat = sim.g.combat.is_some();
     if let Some(d) = digit(key) {
-        // Number keys pick from the primary region.
-        if screen.regions.first().is_some_and(|r| d < r.entries.len()) {
+        // Number keys pick from the primary region (a board has too many cells for that).
+        if screen.regions.first().is_some_and(|r| d < r.entries.len() && r.cols == 0) {
             nav.region = 0;
             if let Some(c) = nav.cursors.get_mut(0) {
                 *c = d;
@@ -409,9 +419,25 @@ pub fn nav_key(sim: &Sim, screen: &Screen, nav: &mut Nav, key: Key, fx: &mut Eff
         }
     };
     let horiz = region_kind.is_some_and(horizontal);
+    let cols = screen.regions.get(nav.region).map_or(0, |r| r.cols);
+    // On a board the arrows move in two dimensions and stop at the edges.
+    let move_grid = |nav: &mut Nav, dx: isize, dy: isize| {
+        let r = nav.region;
+        if let Some(c) = nav.cursors.get_mut(r) {
+            let (x, y) = ((*c % cols) as isize + dx, (*c / cols) as isize + dy);
+            let rows = len.div_ceil(cols) as isize;
+            if x >= 0 && x < cols as isize && y >= 0 && y < rows && ((y * cols as isize + x) as usize) < len {
+                *c = (y * cols as isize + x) as usize;
+            }
+        }
+    };
     match key {
         Key::Tab => move_region(nav, 1),
         Key::BackTab => move_region(nav, -1),
+        Key::Left if cols > 0 => move_grid(nav, -1, 0),
+        Key::Right if cols > 0 => move_grid(nav, 1, 0),
+        Key::Up if cols > 0 => move_grid(nav, 0, -1),
+        Key::Down if cols > 0 => move_grid(nav, 0, 1),
         Key::Left if horiz => move_cursor(nav, -1),
         Key::Right if horiz => move_cursor(nav, 1),
         Key::Up if !horiz => move_cursor(nav, -1),
@@ -434,6 +460,13 @@ pub fn nav_key(sim: &Sim, screen: &Screen, nav: &mut Nav, key: Key, fx: &mut Eff
         Key::Char('e') => return find_do(screen, Action::EndTurn),
         Key::Char('c') => return find_do(screen, Action::Confirm),
         Key::Char('n') => return find_do(screen, Action::Skip),
+        // The board's tool switch (the first button of a grid screen).
+        Key::Char('t') if screen.region(RegionKind::Grid).is_some() => {
+            return screen.region(RegionKind::Buttons).and_then(|(_, r)| r.entries.first()).and_then(|e| match &e.act {
+                Act::Do(a) => Some(*a),
+                _ => None,
+            });
+        }
         Key::Char('i') => {
             if let Some(e) = nav.entry(screen) {
                 open(nav, PopupKind::Detail(e.thing.clone()));
@@ -466,6 +499,8 @@ pub struct UiState {
     pub legal: Vec<Action>,
     pub screen: Screen,
     pub log: VecDeque<Vec<Seg>>,
+    /// Creature names for the log (creatures may be gone when their events are read).
+    pub names: crate::text::Names,
     /// Status line message (cleared by the next key).
     pub message: Option<String>,
     pub request: Option<Request>,
@@ -480,6 +515,7 @@ impl UiState {
             legal: Vec::new(),
             screen: Screen { kind: ScreenKind::Over { victory: false }, regions: Vec::new() },
             log: VecDeque::new(),
+            names: Default::default(),
             message: None,
             request: None,
             agent: false,
@@ -492,13 +528,14 @@ impl UiState {
     pub fn sync(&mut self, sim: &mut Sim) {
         self.legal = sim.legal_actions().to_vec();
         for ev in sim.drain_events() {
-            if let Some(line) = crate::text::log_line(&sim.g, &ev) {
+            if let Some(line) = crate::text::log_line(&sim.g, &mut self.names, &ev) {
                 if self.log.len() >= LOG_CAP {
                     self.log.pop_front();
                 }
                 self.log.push_back(line);
             }
         }
+        self.names.observe(&sim.g);
         self.screen = Screen::build(sim, &self.legal);
         self.nav.reconcile(&self.screen);
     }

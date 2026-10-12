@@ -67,8 +67,6 @@ use sts2_core::prelude::*;
 
 pub struct Amalgamator;
 
-// Vars `Card1`/`Card2` are `StringVar`s (card titles): presentation only.
-
 /// `IsValid(tag, card)`
 fn is_valid(g: &Game, tag: Tags, c: CardUid) -> bool {
     let ci = g.card(c);
@@ -91,6 +89,12 @@ fn combine(cx: &mut Cx, tag: Tags, result: CardId, page: &str) -> R {
 }
 
 impl EventBehavior for Amalgamator {
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        event::set_str_var(cx.g, "Card1", CardId::UltimateStrike.title());
+        event::set_str_var(cx.g, "Card2", CardId::UltimateDefend.title());
+        Ok(())
+    }
+
     fn is_allowed(&self, g: &Game) -> bool {
         let deck = &g.player.deck;
         deck.iter().filter(|c| is_valid(g, Tags::STRIKE, **c)).count() >= 2 && deck.iter().filter(|c| is_valid(g, Tags::DEFEND, **c)).count() >= 2

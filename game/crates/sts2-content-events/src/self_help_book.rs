@@ -150,7 +150,9 @@ fn select_and_enchant(cx: &mut Cx, enchantment: EnchantmentId, amount: i32, type
 
 impl EventBehavior for SelfHelpBook {
     fn calculate_vars(&self, cx: &mut Cx) -> R {
-        // `Enchantment1..3` are StringVars (titles): presentation only.
+        event::set_str_var(cx.g, "Enchantment1", EnchantmentId::Sharp.title());
+        event::set_str_var(cx.g, "Enchantment2", EnchantmentId::Nimble.title());
+        event::set_str_var(cx.g, "Enchantment3", EnchantmentId::Swift.title());
         event::set_var(cx.g, "Enchantment1Amount", Dec::from_i32(SHARP_AMOUNT));
         event::set_var(cx.g, "Enchantment2Amount", Dec::from_i32(NIMBLE_AMOUNT));
         event::set_var(cx.g, "Enchantment3Amount", Dec::from_i32(SWIFT_AMOUNT));

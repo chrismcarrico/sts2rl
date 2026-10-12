@@ -144,3 +144,135 @@ pub fn relic_counter(g: &Game, r: RelicRef) -> Option<i32> {
 pub fn relic_used_up(g: &Game, r: RelicRef) -> bool {
     g.relic(r).is_some_and(|inst| relic_b(inst.id).is_used_up(g, r))
 }
+
+// ------------------------------------------------------------------ model-specific description variables
+
+/// A description variable that is not one of a model's numeric dynamic vars: the game's
+/// `StringVar`s and `AddExtraArgsToDescription` arguments, as ids the caller can localize.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum TextVar {
+    Flag(bool),
+    Card(CardId),
+    /// Card instances, listed by title.
+    Cards(Vec<CardUid>),
+    Relic(RelicId),
+    Enchantment(EnchantmentId),
+    Affliction(AfflictionId),
+    Character(CharacterId),
+    Creature(CreatureId),
+    /// A `StringVar` that has no value yet (templates then fall back to their generic wording).
+    Empty,
+}
+
+fn id_slot<T: Copy>(all: &[T], v: i32) -> Option<T> {
+    (v > 0).then(|| all.get((v - 1) as usize).copied()).flatten()
+}
+
+/// `CardModel.AddExtraArgsToDescription`. Only Mad Science has one: its rider flags, read from the
+/// instance fields `TinkerTimeType` / `TinkerTimeRider` (slots 0 and 1, see `mad_science.rs`).
+pub fn card_text_vars(g: &Game, card: CardUid) -> Vec<(&'static str, TextVar)> {
+    let c = g.card(card);
+    let mut out = Vec::new();
+    if c.id == CardId::MadScience {
+        // `TinkerTime.RiderEffect` in declaration order, `None` = 0.
+        const RIDERS: [&str; 9] = ["Sapping", "Violence", "Choking", "Energized", "Wisdom", "Chaos", "Expertise", "Curious", "Improvement"];
+        let rider = c.state[1];
+        out.push(("HasRider", TextVar::Flag(rider != 0)));
+        for (i, name) in RIDERS.iter().enumerate() {
+            out.push((*name, TextVar::Flag(rider == i as i32 + 1)));
+        }
+    }
+    out
+}
+
+/// The `StringVar`s of relic `id`'s description. Per-instance values (the character Sea Glass
+/// shows, the cards Pael's Tooth holds, ...) are read from the player's own relic when held.
+/// Archaic Tooth's `StarterCard` / `AncientCard` depend on a content-side table and stay empty.
+pub fn relic_text_vars(g: &Game, id: RelicId) -> Vec<(&'static str, TextVar)> {
+    let state = g.get_relic(id).and_then(|r| g.relic(r)).map(|r| r.state);
+    let slot = |i: usize| state.map_or(0, |s| s[i]);
+    let or_empty = |v: Option<TextVar>| v.unwrap_or(TextVar::Empty);
+    match id {
+        RelicId::PaelsClaw => vec![("EnchantmentName", TextVar::Enchantment(EnchantmentId::Goopy))],
+        RelicId::PaelsGrowth => vec![("EnchantmentName", TextVar::Enchantment(EnchantmentId::Clone))],
+        RelicId::RoyalStamp => vec![("Enchantment", TextVar::Enchantment(EnchantmentId::RoyallyApproved))],
+        RelicId::SeaGlass => vec![("Character", or_empty(id_slot(&CharacterId::ALL, slot(0)).map(TextVar::Character)))],
+        RelicId::DustyTome => vec![("AncientCard", or_empty(id_slot(&CardId::ALL, slot(0)).map(TextVar::Card)))],
+        RelicId::TouchOfOrobas => vec![
+            ("StarterRelic", or_empty(id_slot(&RelicId::ALL, slot(0)).map(TextVar::Relic))),
+            ("UpgradedRelic", or_empty(id_slot(&RelicId::ALL, slot(1)).map(TextVar::Relic))),
+        ],
+        RelicId::PaelsTooth => {
+            // Slots hold `card uid + 1` of the devoured cards, zero-terminated.
+            let cards: Vec<CardUid> =
+                state.map(|s| s.iter().take_while(|v| **v != 0).map(|v| CardUid((*v - 1) as u32)).filter(|c| c.idx() < g.cards.len()).collect()).unwrap_or_default();
+            vec![("CardTitles", if cards.is_empty() { TextVar::Empty } else { TextVar::Cards(cards) })]
+        }
+        RelicId::ArchaicTooth => vec![("StarterCard", TextVar::Empty), ("AncientCard", TextVar::Empty)],
+        _ => Vec::new(),
+    }
+}
+
+/// The `StringVar`s of a power instance's description.
+pub fn power_text_vars(g: &Game, p: PowerRef) -> Vec<(&'static str, TextVar)> {
+    let inst = g.power(p);
+    match inst.id {
+        PowerId::GalvanicPower => vec![("AfflictionTitle", TextVar::Affliction(AfflictionId::Galvanized))],
+        PowerId::VitalSparkPower => vec![("AfflictionTitle", TextVar::Affliction(AfflictionId::Tainted))],
+        PowerId::NightmarePower => {
+            vec![("Card", inst.card.filter(|c| c.idx() < g.cards.len()).map_or(TextVar::Empty, |c| TextVar::Cards(vec![c])))]
+        }
+        // Single player: the only creature a player can cover is their own pet.
+        PowerId::InterceptPower => vec![("Covering", inst.target.or(inst.applier).map_or(TextVar::Empty, TextVar::Creature))],
+        PowerId::GuardedPower | PowerId::FlankingPower | PowerId::KnockdownPower | PowerId::CoveredPower => {
+            vec![("Applier", inst.applier.map_or(TextVar::Empty, TextVar::Creature))]
+        }
+        // `ApplierName` is only set when a monster applied the power.
+        PowerId::ShrinkPower | PowerId::BarricadePower => {
+            vec![("ApplierName", inst.applier.filter(|a| g.creatures.get(a.idx()).is_some_and(|c| c.monster.is_some())).map_or(TextVar::Empty, TextVar::Creature))]
+        }
+        _ => Vec::new(),
+    }
+}
+
+// ------------------------------------------------------------------ run overview
+
+/// The room a visited map point of the current act turned out to be (what an Unknown point revealed).
+pub fn visited_room_type(g: &Game, coord: crate::map::MapCoord) -> Option<RoomType> {
+    let run = g.run.as_deref()?;
+    let hist = run.history.get(g.act_index as usize)?;
+    let i = run.visited.iter().position(|c| *c == coord)?;
+    // The act's history may start with rooms entered without travelling.
+    let entry = hist.get(hist.len().checked_sub(run.visited.len())? + i)?;
+    let m = run.map.as_ref()?;
+    let p = m.get_point(coord.col, coord.row)?;
+    (m.p(p).ty == entry.point_type).then(|| entry.rooms.first().copied()).flatten()
+}
+
+/// What the game-over screen sums up.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct RunSummary {
+    pub floors: i32,
+    /// 1-based act the run ended in.
+    pub act: i32,
+    pub bosses_slain: i32,
+    pub elites_slain: i32,
+    /// The bosses of the acts that were completed, in order.
+    pub bosses: Vec<EncounterId>,
+}
+
+/// Counts from the run's map history. A fight the player died in does not count as won.
+pub fn run_summary(g: &Game) -> RunSummary {
+    let Some(run) = g.run.as_deref() else { return RunSummary { floors: g.total_floor, act: g.act_index + 1, ..Default::default() } };
+    let victory = matches!(run.phase, crate::run::types::Phase::Finished { victory: true });
+    let lost = matches!(run.phase, crate::run::types::Phase::Finished { victory: false }) || g.lost;
+    let count = |ty: RoomType| -> i32 {
+        let n = run.history.iter().flatten().filter(|e| e.rooms.contains(&ty)).count() as i32;
+        // The room the run ended in was not cleared; one still being fought is not either.
+        let open = run.history.last().and_then(|l| l.last()).is_some_and(|e| e.rooms.last() == Some(&ty)) && (lost || g.combat.as_deref().is_some_and(|c| c.in_progress));
+        n - i32::from(open)
+    };
+    let done = if victory { run.acts.len() } else { (g.act_index.max(0) as usize).min(run.acts.len()) };
+    let bosses = run.acts.iter().take(done).filter_map(|a| a.boss).collect();
+    RunSummary { floors: g.total_floor, act: g.act_index + 1, bosses_slain: count(RoomType::Boss), elites_slain: count(RoomType::Elite), bosses }
+}

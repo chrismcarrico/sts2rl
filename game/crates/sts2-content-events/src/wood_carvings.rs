@@ -70,8 +70,6 @@ use crate::helpers_events_b::transform_to;
 
 pub struct WoodCarvings;
 
-// The three vars are StringVars (card / enchantment titles): presentation only.
-
 /// The `Bird` / `Torus` filter: `c.IsTransformable && c.Rarity == CardRarity.Basic`.
 fn transformable_basic(g: &Game, c: CardUid) -> bool {
     card::is_transformable(g, c) && g.card(c).rarity() == CardRarity::Basic
@@ -87,6 +85,13 @@ fn carve(cx: &mut Cx, id: CardId, page: &str) -> R {
 }
 
 impl EventBehavior for WoodCarvings {
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        event::set_str_var(cx.g, "BirdCard", CardId::Peck.title());
+        event::set_str_var(cx.g, "SnakeEnchantment", EnchantmentId::Slither.title());
+        event::set_str_var(cx.g, "ToricCard", CardId::ToricToughness.title());
+        Ok(())
+    }
+
     fn is_allowed(&self, g: &Game) -> bool {
         g.player.deck.iter().any(|c| g.card(*c).rarity() == CardRarity::Basic && card::is_removable(g, *c))
     }

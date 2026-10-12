@@ -51,7 +51,7 @@ const GOLD_VARIANCE: i32 = 10;
 
 impl EventBehavior for SunkenStatue {
     fn calculate_vars(&self, cx: &mut Cx) -> R {
-        // `Relic` is a StringVar (title): presentation only.
+        event::set_str_var(cx.g, "Relic", RelicId::SwordOfStone.title());
         event::set_var(cx.g, "Gold", dec!(111));
         event::set_var(cx.g, "HpLoss", dec!(7));
         // CalculateVars
