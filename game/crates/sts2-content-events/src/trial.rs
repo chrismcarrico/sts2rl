@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Trial` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/Trial.cs`
 //
 //
@@ -177,11 +177,121 @@ use sts2_core::prelude::*;
 
 pub struct Trial;
 
-impl EventBehavior for Trial {
-    fn ported(&self) -> bool {
-        false
+// DROPPED: portrait VFX (`AddVfxAnchoredToPortrait`, `SetPortrait`, `RemoveNodesOnPortrait`), asset paths,
+// the `TrialStory` / `TrialResult` string vars (page text only).
+// DROPPED: `CalculateVars` rolls `EntrantNumber` with `Rng.Chaotic` (display only); the var keeps its
+// canonical -1.
+
+/// `CardCmd.TransformToRandom(card, Rng)`: `new CardTransformation(original).GetReplacement(rng)`
+/// (not in combat), then `CardCmd.Transform`.
+fn transform_to_random(cx: &mut Cx, c: CardUid) -> R {
+    let replacement = run::with_rng(cx.g, RngSel::Event, |g, r| CardFactory::create_random_card_for_transform(g, c, false, r));
+    CardCmd::transform(cx, c, replacement)?;
+    Ok(())
+}
+
+/// `SetTrialFinished(trialResultLoc)`
+fn set_trial_finished(cx: &mut Cx, trial_result_loc: &str) -> R {
+    event::finish(cx, trial_result_loc)
+}
+
+impl Trial {
+    /// `Accept()` and the verdict handlers it leads to.
+    fn accept(cx: &mut Cx) -> R {
+        match event::with_rng(cx, |r| r.next_int(3)) {
+            0 => {
+                let options = [EventOption::new("TRIAL.pages.MERCHANT.options.GUILTY"), EventOption::new("TRIAL.pages.MERCHANT.options.INNOCENT")];
+                match event::choose_option(cx, "TRIAL.pages.MERCHANT.description", &options)? {
+                    0 => {
+                        // MerchantGuilty
+                        CardPileCmd::add_curse_to_deck(cx, CardId::Regret)?;
+                        for _ in 0..2 {
+                            let relic = relic_bag::pull_next_relic_from_front(cx.g);
+                            RelicCmd::obtain(cx, relic)?;
+                        }
+                        set_trial_finished(cx, "TRIAL.pages.MERCHANT_GUILTY.description")
+                    }
+                    _ => {
+                        // MerchantInnocent
+                        CardPileCmd::add_curse_to_deck(cx, CardId::Shame)?;
+                        for item in CardSelectCmd::from_deck_for_upgrade(cx, Prefs::upgrade(2))? {
+                            CardCmd::upgrade(cx.g, item);
+                        }
+                        set_trial_finished(cx, "TRIAL.pages.MERCHANT_INNOCENT.description")
+                    }
+                }
+            }
+            1 => {
+                let options = [EventOption::new("TRIAL.pages.NOBLE.options.GUILTY"), EventOption::new("TRIAL.pages.NOBLE.options.INNOCENT")];
+                match event::choose_option(cx, "TRIAL.pages.NOBLE.description", &options)? {
+                    0 => {
+                        // NobleGuilty
+                        CreatureCmd::heal(cx, cx.player_creature(), dec!(10))?;
+                        set_trial_finished(cx, "TRIAL.pages.NOBLE_GUILTY.description")
+                    }
+                    _ => {
+                        // NobleInnocent
+                        CardPileCmd::add_curse_to_deck(cx, CardId::Regret)?;
+                        PlayerCmd::gain_gold(cx, dec!(300))?;
+                        set_trial_finished(cx, "TRIAL.pages.NOBLE_INNOCENT.description")
+                    }
+                }
+            }
+            2 => {
+                let options =
+                    [EventOption::new("TRIAL.pages.NONDESCRIPT.options.GUILTY"), EventOption::new("TRIAL.pages.NONDESCRIPT.options.INNOCENT")];
+                match event::choose_option(cx, "TRIAL.pages.NONDESCRIPT.description", &options)? {
+                    0 => {
+                        // NondescriptGuilty
+                        CardPileCmd::add_curse_to_deck(cx, CardId::Doubt)?;
+                        let pool = cx.player.character.def().card_pool.expect("card pool");
+                        let mut list = Vec::new();
+                        for _ in 0..2 {
+                            list.push(Reward::cards(CardCreationOptions::for_non_combat_with_default_odds(vec![pool], CardFilter::None), 3));
+                        }
+                        rewards::offer_custom(cx, list)?;
+                        set_trial_finished(cx, "TRIAL.pages.NONDESCRIPT_GUILTY.description")
+                    }
+                    _ => {
+                        // NondescriptInnocent
+                        CardPileCmd::add_curse_to_deck(cx, CardId::Doubt)?;
+                        let list = CardSelectCmd::from_deck_for_transformation(cx, Prefs::transform(2))?;
+                        for item in list {
+                            transform_to_random(cx, item)?;
+                        }
+                        set_trial_finished(cx, "TRIAL.pages.NONDESCRIPT_INNOCENT.description")
+                    }
+                }
+            }
+            _ => panic!("ArgumentOutOfRangeException"),
+        }
     }
+}
+
+impl EventBehavior for Trial {
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        event::set_var(cx.g, "EntrantNumber", dec!(-1));
+        Ok(())
+    }
+
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        let options = [EventOption::new("TRIAL.pages.INITIAL.options.ACCEPT"), EventOption::new("TRIAL.pages.INITIAL.options.REJECT")];
+        match event::choose_option(cx, "TRIAL.pages.INITIAL.description", &options)? {
+            0 => Trial::accept(cx),
+            _ => {
+                // Reject
+                let options = [EventOption::new("TRIAL.pages.REJECT.options.ACCEPT"), EventOption::new("TRIAL.pages.REJECT.options.DOUBLE_DOWN")];
+                match event::choose_option(cx, "TRIAL.pages.REJECT.description", &options)? {
+                    0 => Trial::accept(cx),
+                    _ => {
+                        // DoubleDown: `NAbandonRunConfirmPopup` -> `RunManager.Abandon()`. Choosing the
+                        // option stands for confirming the popup (cancelling it returns to this same
+                        // page, i.e. to not having chosen): the run ends as a loss.
+                        cx.g.lost = true;
+                        event::finish(cx, "TRIAL.pages.REJECT.description")
+                    }
+                }
+            }
+        }
     }
 }

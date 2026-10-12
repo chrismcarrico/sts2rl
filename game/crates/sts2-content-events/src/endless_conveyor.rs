@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `EndlessConveyor` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/EndlessConveyor.cs`
 //
 //
@@ -225,11 +225,201 @@ use sts2_core::prelude::*;
 
 pub struct EndlessConveyor;
 
-impl EventBehavior for EndlessConveyor {
-    fn ported(&self) -> bool {
-        false
+/// `_numOfGrabs`
+const NUM_OF_GRABS: usize = 0;
+/// `_currentDish` as a [`Dish`] discriminant (0 = `default(Dish)`, before the first roll).
+const CURRENT_DISH: usize = 1;
+/// `_lastDishId` as a [`Dish`] discriminant (0 = `""`).
+const LAST_DISH_ID: usize = 2;
+
+/// The `Dish` records built in `RollDish`, identified by their `id`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Dish {
+    Caviar = 1,
+    SpicySnappy = 2,
+    JellyLiver = 3,
+    FriedEel = 4,
+    SuspiciousCondiment = 5,
+    ClamRoll = 6,
+    GoldenFysh = 7,
+    SeapunkSalad = 8,
+}
+
+impl Dish {
+    fn from_i32(v: i32) -> Dish {
+        match v {
+            1 => Dish::Caviar,
+            2 => Dish::SpicySnappy,
+            3 => Dish::JellyLiver,
+            4 => Dish::FriedEel,
+            5 => Dish::SuspiciousCondiment,
+            6 => Dish::ClamRoll,
+            7 => Dish::GoldenFysh,
+            8 => Dish::SeapunkSalad,
+            _ => panic!("no current dish"),
+        }
     }
+    /// `Dish.id`
+    pub fn id(self) -> &'static str {
+        match self {
+            Dish::Caviar => "CAVIAR",
+            Dish::SpicySnappy => "SPICY_SNAPPY",
+            Dish::JellyLiver => "JELLY_LIVER",
+            Dish::FriedEel => "FRIED_EEL",
+            Dish::SuspiciousCondiment => "SUSPICIOUS_CONDIMENT",
+            Dish::ClamRoll => "CLAM_ROLL",
+            Dish::GoldenFysh => "GOLDEN_FYSH",
+            Dish::SeapunkSalad => "SEAPUNK_SALAD",
+        }
+    }
+    /// `Dish.optionKey`
+    fn option_key(self) -> String {
+        format!("ENDLESS_CONVEYOR.pages.ALL.options.{}", self.id())
+    }
+}
+
+/// `RollDish()`
+fn roll_dish(cx: &mut Cx) {
+    event::state_mut(cx.g).state[NUM_OF_GRABS] += 1;
+    let num_of_grabs = event::state(cx.g).state[NUM_OF_GRABS];
+    if num_of_grabs % 5 == 0 {
+        let s = event::state_mut(cx.g);
+        s.state[LAST_DISH_ID] = Dish::SeapunkSalad as i32;
+        s.state[CURRENT_DISH] = Dish::SeapunkSalad as i32;
+        return;
+    }
+    let mut list: Vec<(Dish, f32)> = vec![(Dish::Caviar, 6.0), (Dish::SpicySnappy, 3.0), (Dish::JellyLiver, 3.0), (Dish::FriedEel, 3.0)];
+    if PotionCmd::has_open_potion_slots(cx.g) {
+        list.push((Dish::SuspiciousCondiment, 3.0));
+    }
+    let player = cx.player_creature();
+    if cx.creature(player).hp != cx.creature(player).max_hp {
+        list.push((Dish::ClamRoll, 6.0));
+    }
+    if num_of_grabs > 1 {
+        list.push((Dish::GoldenFysh, 1.0));
+    }
+    let last = event::state(cx.g).state[LAST_DISH_ID];
+    list.retain(|(d, _)| *d as i32 != last);
+    let mut num3 = 0f32;
+    for (_, weight) in &list {
+        num3 += *weight;
+    }
+    let num4 = event::with_rng(cx, |r| r.next_float(1.0)) * num3;
+    let mut num5 = 0f32;
+    for (dish, weight) in &list {
+        num5 += *weight;
+        if num4 < num5 {
+            let s = event::state_mut(cx.g);
+            s.state[LAST_DISH_ID] = *dish as i32;
+            s.state[CURRENT_DISH] = *dish as i32;
+            break;
+        }
+    }
+}
+
+/// `CurrentDish.action()`
+fn dish_action(cx: &mut Cx, dish: Dish) -> R {
+    match dish {
+        Dish::ClamRoll => {
+            let heal = event::var_int(cx.g, "ClamRollHeal");
+            CreatureCmd::heal(cx, cx.player_creature(), Dec::from_i32(heal))?;
+        }
+        Dish::Caviar => {
+            let max_hp = event::var_int(cx.g, "CaviarMaxHp");
+            CreatureCmd::gain_max_hp(cx, cx.player_creature(), Dec::from_i32(max_hp))?;
+        }
+        Dish::SuspiciousCondiment => {
+            // `Character.PotionPool.GetUnlockedPotions(..).Concat(SharedPotionPool.GetUnlockedPotions(..))`
+            let items = relic_bag::potion_options(cx.g, &[]);
+            let potion_model = cx.player_rng(PStream::Rewards).next_item(&items);
+            if let Some(p) = potion_model {
+                rewards::offer_custom(cx, vec![Reward::potion(p)])?;
+            }
+        }
+        Dish::JellyLiver => {
+            let card_model = CardSelectCmd::from_deck_for_transformation(cx, Prefs::transform(1))?.first().copied();
+            if let Some(c) = card_model {
+                // CardCmd.TransformToRandom(card, Rng)
+                let replacement = run::with_rng(cx.g, RngSel::Event, |g, r| CardFactory::create_random_card_for_transform(g, c, false, r));
+                CardCmd::transform(cx, c, replacement)?;
+            }
+        }
+        Dish::SeapunkSalad => {
+            let card = run::create_card(cx.g, CardId::FeedingFrenzy);
+            CardPileCmd::add_to(cx, card, PileType::Deck)?;
+        }
+        Dish::FriedEel => {
+            let options = CardCreationOptions::for_non_combat_with_default_odds(vec![CardPoolId::ColorlessCardPool], CardFilter::None);
+            let card = rewards::create_for_reward(cx, 1, &options)?[0];
+            CardPileCmd::add_to(cx, card, PileType::Deck)?;
+        }
+        Dish::GoldenFysh => {
+            let gold = event::var(cx.g, "GoldenFyshGold");
+            PlayerCmd::gain_gold(cx, gold)?;
+        }
+        Dish::SpicySnappy => {
+            let list: Vec<CardUid> = cx.player.deck.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
+            if !list.is_empty() {
+                let card = event::with_rng(cx, |r| r.next_item(&list)).expect("card");
+                CardCmd::upgrade(cx.g, card);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// `GenerateGrabSomethingOffTheBeltOption()`
+fn generate_grab_something_off_the_belt_option(cx: &Cx) -> EventOption {
+    if cx.player.gold >= event::var_int(cx.g, "Gold") {
+        return EventOption::new(Dish::from_i32(event::state(cx.g).state[CURRENT_DISH]).option_key());
+    }
+    EventOption::locked("ENDLESS_CONVEYOR.pages.ALL.options.LOCKED")
+}
+
+// DROPPED: the `CurrentDishTitle` / `LastDishTitle` string vars (page text only); the dish on offer is
+// visible through the grab option's key.
+impl EventBehavior for EndlessConveyor {
+    fn is_allowed(&self, g: &Game) -> bool {
+        g.player.gold >= 120
+    }
+
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        event::set_var(cx.g, "Gold", dec!(40));
+        event::set_var(cx.g, "GoldenFyshGold", dec!(75));
+        event::set_var(cx.g, "ClamRollHeal", dec!(10));
+        event::set_var(cx.g, "CaviarMaxHp", dec!(4));
+        roll_dish(cx);
+        Ok(())
+    }
+
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        // GenerateInitialOptions
+        let options = [generate_grab_something_off_the_belt_option(cx), EventOption::new("ENDLESS_CONVEYOR.pages.INITIAL.options.OBSERVE_CHEF")];
+        if event::choose_option(cx, "ENDLESS_CONVEYOR.pages.INITIAL.description", &options)? == 1 {
+            // ObserveChef
+            let enumerable: Vec<CardUid> = cx.player.deck.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
+            if !enumerable.is_empty() {
+                let card = event::with_rng(cx, |r| r.next_item(&enumerable)).expect("card");
+                CardCmd::upgrade(cx.g, card);
+            }
+            return event::finish(cx, "ENDLESS_CONVEYOR.pages.OBSERVE_CHEF.description");
+        }
+        loop {
+            // GrabSomethingOffTheBelt
+            let current = Dish::from_i32(event::state(cx.g).state[CURRENT_DISH]);
+            if current != Dish::GoldenFysh {
+                let gold = event::var_int(cx.g, "Gold");
+                PlayerCmd::lose_gold(cx, Dec::from_i32(gold))?;
+            }
+            dish_action(cx, current)?;
+            roll_dish(cx);
+            let options =
+                [generate_grab_something_off_the_belt_option(cx), EventOption::new("ENDLESS_CONVEYOR.pages.GRAB_SOMETHING_OFF_THE_BELT.options.LEAVE")];
+            if event::choose_option(cx, "ENDLESS_CONVEYOR.pages.GRAB_SOMETHING_OFF_THE_BELT.description", &options)? == 1 {
+                // Leave
+                return event::finish(cx, "ENDLESS_CONVEYOR.pages.LEAVE.description");
+            }
+        }
     }
 }

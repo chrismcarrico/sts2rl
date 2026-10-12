@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: blocked
 //! `FakeMerchant` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/FakeMerchant.cs`
 //
 //
@@ -118,13 +118,164 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use sts2_core::dotnet::round::round_half_even;
+
 pub struct FakeMerchant;
 
+/// `relicCost`
+pub const RELIC_COST: i32 = 50;
+
+/// `_inventoryRelics`
+const INVENTORY_RELICS: [RelicId; 9] = [
+    RelicId::FakeAnchor,
+    RelicId::FakeBloodVial,
+    RelicId::FakeHappyFlower,
+    RelicId::FakeLeesWaffle,
+    RelicId::FakeMango,
+    RelicId::FakeOrichalcum,
+    RelicId::FakeSneckoEye,
+    RelicId::FakeStrikeDummy,
+    RelicId::FakeVenerableTeaSet,
+];
+
+/// `_inventory.RelicEntries`: event state slots `0..INVENTORY_SIZE`, one `MerchantRelicEntry` each,
+/// packed as `(relic index + 1) | cost << 16`; 0 once the entry is no longer stocked (`Model == null`).
+pub const INVENTORY_SIZE: usize = 6;
+/// `_startedFight`
+pub const STARTED_FIGHT: usize = 6;
+
+/// Label of the choice item that throws the Foul Potion at the merchant.
+pub const THROW_FOUL_POTION: &str = "FAKE_MERCHANT.THROW_FOUL_POTION";
+
+fn pack(relic: RelicId, cost: i32) -> i32 {
+    (relic.idx() as i32 + 1) | (cost << 16)
+}
+
+/// The stocked `MerchantRelicEntry`s in display order: (slot, relic, `_cost`).
+pub fn stocked_entries(g: &Game) -> Vec<(usize, RelicId, i32)> {
+    let s = event::state(g);
+    (0..INVENTORY_SIZE).filter(|i| s.state[*i] != 0).map(|i| (i, RelicId::from_idx(((s.state[i] & 0xffff) - 1) as usize), s.state[i] >> 16)).collect()
+}
+
+/// `MerchantEntry.OnTryPurchaseWrapper(inventory)` for a `MerchantRelicEntry` of this event. The room is
+/// an `EventRoom`, not a `MerchantRoom`: `Cost` is not passed through `Hook.ModifyMerchantPrice` and the
+/// entry is never restocked (`ClearAfterPurchase`).
+fn try_purchase(cx: &mut Cx, slot: usize, relic: RelicId, cost: i32) -> R<bool> {
+    // `!EnoughGold && !ignoreCost`
+    if cost > cx.player.gold {
+        return Ok(false);
+    }
+    // MerchantRelicEntry.OnTryPurchase
+    PlayerCmd::lose_gold(cx, Dec::from_i32(cost))?;
+    RelicCmd::obtain(cx, relic)?;
+    // ClearAfterPurchase
+    event::state_mut(cx.g).state[slot] = 0;
+    hook::after_item_purchased(cx, &ShopEntryInfo::Relic(relic), cost)?;
+    Ok(true)
+}
+
+/// `EventModel`'s room-entered notifications, which the framework sends when the first page is shown
+/// (`event::choose_option` does this itself; this event's page is a merchant screen raised with
+/// `cx.choose`). Same statements as the private `run::event::flush_enter_hooks`.
+fn flush_enter_hooks(cx: &mut Cx) -> R {
+    if event::state(cx.g).state_pending_enter {
+        event::state_mut(cx.g).state_pending_enter = false;
+        let room = run::room_info_for(RoomType::Event);
+        hook::after_room_entered(cx, &room)?;
+        event_b(EventId::FakeMerchant).after_event_started(cx)?;
+    }
+    Ok(())
+}
+
+impl FakeMerchant {
+    /// `FoulPotionThrown(FoulPotion potion)`: the merchant drops the act; the fight's extra rewards are
+    /// his rug and every relic still in stock. The caller must return right after this.
+    pub fn foul_potion_thrown(cx: &mut Cx) -> R {
+        event::state_mut(cx.g).state[STARTED_FIGHT] = 1;
+        let mut list = vec![Reward::relic(RelicId::FakeMerchantsRug)];
+        // `relicEntry.IsStocked || Players.Count > 1`
+        for (_, relic, _) in stocked_entries(cx.g) {
+            list.push(Reward::relic(relic));
+        }
+        event::enter_combat(cx, EncounterId::FakeMerchantEventEncounter, list, false)
+    }
+}
+
+// DROPPED: `Dialogue` (merchant talk lines), `LayoutType`, `GameInfoOptions`, the `NFakeMerchant` node.
 impl EventBehavior for FakeMerchant {
     fn ported(&self) -> bool {
         false
     }
+
+    fn is_allowed(&self, g: &Game) -> bool {
+        if g.act_index < 1 {
+            return false;
+        }
+        g.player.gold >= 100 || g.player.potions.iter().flatten().any(|p| p.id == PotionId::FoulPotion)
+    }
+
+    fn before_event_started(&self, cx: &mut Cx) -> R {
+        // `_inventoryRelics.ToList().UnstableShuffle(Rng).Take(6)`
+        let mut list = INVENTORY_RELICS.to_vec();
+        event::with_rng(cx, |r| r.shuffle(&mut list));
+        for (i, item) in list.into_iter().take(INVENTORY_SIZE).enumerate() {
+            // `new MerchantRelicEntry(relic, Owner)` -> `SetModel` -> `CalcCost()`:
+            // `(int)Math.Round((float)Model.MerchantCost * PlayerRng.Shops.NextFloat(0.85f, 1.15f))`
+            let roll = cx.player_rng(PStream::Shops).next_float_range(0.85, 1.15);
+            let cost = round_half_even((shop::relic_merchant_cost(item) as f32 * roll) as f64) as i32;
+            event::state_mut(cx.g).state[i] = pack(item, cost);
+        }
+        Ok(())
+    }
+
+    /// `GenerateInitialOptions` is empty: the event is the custom merchant screen (`NFakeMerchant`). The
+    /// player buys from the inventory until leaving through the proceed button (skip), or throws a Foul
+    /// Potion at the merchant, which the C# allows while the inventory is closed
+    /// (`FoulPotion.PassesCustomUsabilityCheck`).
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        flush_enter_hooks(cx)?;
+        loop {
+            let list = stocked_entries(cx.g);
+            let gold = cx.player.gold;
+            let mut items: Vec<ChoiceItem> =
+                list.iter().map(|(_, relic, cost)| ChoiceItem::ShopEntry { entry: ShopEntryInfo::Relic(*relic), cost: *cost, affordable: *cost <= gold }).collect();
+            let foul_potion = cx.player.potions.iter().flatten().find(|p| p.id == PotionId::FoulPotion).map(|p| p.uid);
+            if foul_potion.is_some() {
+                items.push(ChoiceItem::Text(THROW_FOUL_POTION.to_string()));
+            }
+            let req = ChoiceRequest {
+                kind: SelectKind::Shop,
+                cards: Vec::new(),
+                option_count: items.len() as u16,
+                min: 1,
+                max: 1,
+                can_skip: true,
+                source: None,
+                prompt: Prompt::None,
+                pile: PileType::None,
+                groups: Vec::new(),
+                items,
+                page: Some("FAKE_MERCHANT".to_string()),
+            };
+            // Skip: the proceed button (`HideScreen` opens the map).
+            let Some(&pick) = cx.choose(req)?.first() else { break };
+            let pick = pick as usize;
+            if pick < list.len() {
+                let (slot, relic, cost) = list[pick];
+                try_purchase(cx, slot, relic, cost)?;
+                if cx.lost {
+                    break;
+                }
+                continue;
+            }
+            // The Foul Potion: `PotionModel.OnUseWrapper` -> `FoulPotion.OnUse` -> `FoulPotionThrown(potion)`.
+            // BLOCKED(core): fake-merchant-foul-potion-thrown
+            // `FoulPotion.on_use` cannot call into this crate, and potions cannot be used at all while a
+            // room choice is pending, so the throw is offered here and `FoulPotionThrown` runs right
+            // after the potion's use wrapper (whose FakeMerchant branch does nothing yet).
+            PotionCmd::on_use_wrapper(cx, foul_potion.expect("foul potion"), None)?;
+            return FakeMerchant::foul_potion_thrown(cx);
+        }
+        event::finish(cx, "FAKE_MERCHANT")
     }
 }
