@@ -1323,3 +1323,799 @@ fn tea_master_locks_teas_the_player_cannot_afford() {
     assert_eq!(locked(&sim), [true, true, false]);
     assert_eq!(option_keys(&sim)[0], "TEA_MASTER.pages.INITIAL.options.BONE_TEA_LOCKED");
 }
+
+// ------------------------------------------------------------------ TheFutureOfPotions
+
+fn potion_of(sim: &Sim, rarity: PotionRarity) -> PotionId {
+    relic_bag::potion_options(&sim.g, &[]).into_iter().find(|p| p.def().rarity == rarity).expect("a potion of that rarity")
+}
+
+#[test]
+fn the_future_of_potions_is_allowed_with_two_potions() {
+    let mut sim = ironclad("FUTURE0");
+    assert!(!allowed(&sim, EventId::TheFutureOfPotions));
+    give_potions(&mut sim, &[PotionId::FirePotion]);
+    assert!(!allowed(&sim, EventId::TheFutureOfPotions));
+    give_potions(&mut sim, &[PotionId::BlockPotion]);
+    assert!(allowed(&sim, EventId::TheFutureOfPotions));
+}
+
+#[test]
+fn the_future_of_potions_trades_a_potion_for_upgraded_cards_of_its_rarity() {
+    for pick in 0..3usize {
+        let mut sim = ironclad("FUTURE1");
+        let belt = [potion_of(&sim, PotionRarity::Common), potion_of(&sim, PotionRarity::Uncommon), potion_of(&sim, PotionRarity::Rare)];
+        give_potions(&mut sim, &belt);
+        let rarities = [CardRarity::Common, CardRarity::Uncommon, CardRarity::Rare];
+        // One roll per potion, in belt order; common potions never roll a Power.
+        let mut rng = event_rng(&sim, EventId::TheFutureOfPotions);
+        let types: Vec<CardType> = (0..3)
+            .map(|i| {
+                let list: &[CardType] = if i == 0 { &[CardType::Attack, CardType::Skill] } else { &[CardType::Attack, CardType::Skill, CardType::Power] };
+                rng.next_item(list).unwrap()
+            })
+            .collect();
+        let n = sim.g.player.deck.len();
+        sim.debug_enter_event(EventId::TheFutureOfPotions);
+        assert_eq!(option_keys(&sim), vec!["THE_FUTURE_OF_POTIONS.pages.INITIAL.options.POTION"; 3]);
+        assert!(!sim.g.player.can_remove_potions);
+        sel(&mut sim, pick as u16);
+        assert_eq!(potion_ids(&sim), belt.iter().copied().filter(|p| *p != belt[pick]).collect::<Vec<_>>());
+        let items = reward_items(&sim);
+        assert_eq!(items.len(), 1);
+        let ChoiceItem::CardPack(pack) = &items[0] else { panic!("expected a card reward") };
+        assert_eq!(pack.len(), 3);
+        for (i, c) in pack.iter().enumerate() {
+            let card = sim.g.card(*c);
+            assert_eq!(card.id.def().pool, Some(CardPoolId::IroncladCardPool));
+            assert_eq!(card.rarity(), rarities[pick]);
+            assert_eq!(card.ty(), types[pick]);
+            // UpgradeCardsInReward
+            assert_eq!(card.upgrade, 1, "{:?} is not upgraded", card.id);
+            assert!(!pack[..i].iter().any(|o| sim.g.card(*o).id == card.id));
+        }
+        let taken = sim.g.card(pack[1]).id;
+        sel(&mut sim, 0);
+        assert_eq!(kind(&sim), SelectKind::CardReward);
+        sel(&mut sim, 1);
+        assert_eq!(sim.context(), Context::Map);
+        assert_eq!(sim.g.player.deck.len(), n + 1);
+        let last = *sim.g.player.deck.last().unwrap();
+        assert_eq!((sim.g.card(last).id, sim.g.card(last).upgrade), (taken, 1));
+        assert!(sim.g.player.can_remove_potions);
+    }
+}
+
+#[test]
+fn the_future_of_potions_offers_at_most_three_potions() {
+    let mut sim = ironclad("FUTURE2");
+    sim.g.player.potions.push(None);
+    give_potions(&mut sim, &[PotionId::FirePotion, PotionId::BlockPotion, PotionId::FoulPotion, PotionId::FirePotion]);
+    sim.debug_enter_event(EventId::TheFutureOfPotions);
+    assert_eq!(option_keys(&sim).len(), 3);
+
+    let mut sim = ironclad("FUTURE2");
+    give_potions(&mut sim, &[PotionId::FirePotion, PotionId::BlockPotion]);
+    sim.debug_enter_event(EventId::TheFutureOfPotions);
+    assert_eq!(option_keys(&sim).len(), 2);
+    // The reward can be skipped; the potion is gone either way.
+    sel(&mut sim, 1);
+    assert_eq!(kind(&sim), SelectKind::Rewards);
+    sim.step(Action::Skip);
+    assert_eq!(sim.context(), Context::Map);
+    assert_eq!(potion_ids(&sim), [PotionId::FirePotion]);
+}
+
+// ------------------------------------------------------------------ TheLanternKey
+
+#[test]
+fn the_lantern_key_return_the_key_gives_100_gold() {
+    let mut sim = ironclad("LANTERN1");
+    sim.g.player.gold = 7;
+    let deck = deck_ids(&sim);
+    sim.debug_enter_event(EventId::TheLanternKey);
+    assert_eq!(option_keys(&sim), ["THE_LANTERN_KEY.pages.INITIAL.options.RETURN_THE_KEY", "THE_LANTERN_KEY.pages.INITIAL.options.KEEP_THE_KEY"]);
+    assert_eq!(event::var_int(&sim.g, "Gold"), 100);
+    sel(&mut sim, 0);
+    assert_eq!(sim.g.player.gold, 107);
+    assert_eq!(deck_ids(&sim), deck);
+    assert_eq!(sim.context(), Context::Map);
+}
+
+#[test]
+fn the_lantern_key_keep_the_key_fights_the_knight_for_the_key() {
+    let mut sim = ironclad("LANTERN2");
+    set_deck(&mut sim, &[(CardId::StrikeIronclad, 0); 5]);
+    sim.debug_enter_event(EventId::TheLanternKey);
+    sel(&mut sim, 1);
+    assert_eq!(page(&sim), "THE_LANTERN_KEY.pages.KEEP_THE_KEY.description");
+    assert_eq!(option_keys(&sim), ["THE_LANTERN_KEY.pages.KEEP_THE_KEY.options.FIGHT"]);
+    sel(&mut sim, 0);
+    assert_eq!(sim.context(), Context::CombatPlay);
+    assert_eq!(sim.g.combat().encounter, Some(EncounterId::MysteriousKnightEventEncounter));
+    let e = enemy(&sim, 0);
+    assert_eq!(sim.g.monster(e).id, MonsterId::MysteriousKnight);
+    assert_eq!(sim.g.combat().enemies.len(), 1);
+    sim.g.creatures[e.0 as usize].hp = 1;
+    sim.g.creatures[e.0 as usize].block = 0;
+    play(&mut sim, CardId::StrikeIronclad, Some(e));
+    let items = reward_items(&sim);
+    let idx = items
+        .iter()
+        .position(|i| matches!(i, ChoiceItem::Card(c) if sim.g.card(*c).id == CardId::LanternKey))
+        .expect("the Lantern Key is among the rewards");
+    sel(&mut sim, idx as u16);
+    assert_eq!(count(&sim, CardId::LanternKey), 1);
+    sim.step(Action::Skip);
+    assert_eq!(sim.context(), Context::Map);
+}
+
+// ------------------------------------------------------------------ TheLegendsWereTrue
+
+#[test]
+fn the_legends_were_true_is_allowed_in_act_1_with_10_hp_and_a_deck() {
+    let mut sim = ironclad("LEGENDS0");
+    set_hp(&mut sim, 10, 80);
+    assert!(allowed(&sim, EventId::TheLegendsWereTrue));
+    set_hp(&mut sim, 9, 80);
+    assert!(!allowed(&sim, EventId::TheLegendsWereTrue));
+    set_hp(&mut sim, 50, 80);
+    sim.g.act_index = 1;
+    assert!(!allowed(&sim, EventId::TheLegendsWereTrue));
+    sim.g.act_index = 0;
+    set_deck(&mut sim, &[]);
+    assert!(!allowed(&sim, EventId::TheLegendsWereTrue));
+}
+
+#[test]
+fn the_legends_were_true_nab_the_map_adds_spoils_map() {
+    let mut sim = ironclad("LEGENDS1");
+    set_hp(&mut sim, 50, 80);
+    let n = sim.g.player.deck.len();
+    sim.debug_enter_event(EventId::TheLegendsWereTrue);
+    assert_eq!(
+        option_keys(&sim),
+        ["THE_LEGENDS_WERE_TRUE.pages.INITIAL.options.NAB_THE_MAP", "THE_LEGENDS_WERE_TRUE.pages.INITIAL.options.SLOWLY_FIND_AN_EXIT"]
+    );
+    sel(&mut sim, 0);
+    assert_eq!(sim.g.player.deck.len(), n + 1);
+    assert_eq!(*deck_ids(&sim).last().unwrap(), CardId::SpoilsMap);
+    assert_eq!(hp_of(&sim), (50, 80));
+    assert_eq!(sim.context(), Context::Map);
+}
+
+#[test]
+fn the_legends_were_true_slowly_find_an_exit_costs_8_hp_for_a_potion() {
+    let mut sim = ironclad("LEGENDS2");
+    set_hp(&mut sim, 50, 80);
+    let expected = sim.g.player_rngs[PStream::Rewards as usize].clone().next_item(&relic_bag::potion_options(&sim.g, &[])).unwrap();
+    sim.debug_enter_event(EventId::TheLegendsWereTrue);
+    assert_eq!(event::var_int(&sim.g, "Damage"), 8);
+    sel(&mut sim, 1);
+    assert_eq!(hp_of(&sim), (42, 80));
+    assert_eq!(reward_items(&sim), [ChoiceItem::Potion(expected)]);
+    sel(&mut sim, 0);
+    assert_eq!(potion_ids(&sim), [expected]);
+    assert_eq!(sim.context(), Context::Map);
+}
+
+// ------------------------------------------------------------------ ThisOrThat
+
+#[test]
+fn this_or_that_plain_costs_6_hp_for_41_to_68_gold() {
+    let mut sim = ironclad("THISTHAT1");
+    set_hp(&mut sim, 50, 80);
+    sim.g.player.gold = 3;
+    let gold = event_rng(&sim, EventId::ThisOrThat).next_int_range(41, 69);
+    assert!((41..=68).contains(&gold));
+    sim.debug_enter_event(EventId::ThisOrThat);
+    assert_eq!(option_keys(&sim), ["THIS_OR_THAT.pages.INITIAL.options.PLAIN", "THIS_OR_THAT.pages.INITIAL.options.ORNATE"]);
+    assert_eq!((event::var_int(&sim.g, "HpLoss"), event::var_int(&sim.g, "Gold")), (6, gold));
+    sel(&mut sim, 0);
+    assert_eq!(hp_of(&sim), (44, 80));
+    assert_eq!(sim.g.player.gold, 3 + gold);
+    assert_eq!(sim.context(), Context::Map);
+}
+
+#[test]
+fn this_or_that_ornate_gives_a_relic_and_clumsy() {
+    let mut sim = ironclad("THISTHAT2");
+    set_hp(&mut sim, 50, 80);
+    let expected = next_relics(&sim, 1);
+    let n = sim.g.player.deck.len();
+    sim.debug_enter_event(EventId::ThisOrThat);
+    sel(&mut sim, 1);
+    assert_eq!(relic_ids(&sim), expected);
+    assert_eq!(count(&sim, CardId::Clumsy), 1);
+    assert_eq!(sim.g.player.deck.len(), n + 1);
+    assert_eq!(sim.context(), Context::Map);
+}
+
+// ------------------------------------------------------------------ TrashHeap
+
+#[test]
+fn trash_heap_is_allowed_above_5_hp() {
+    let mut sim = ironclad("TRASH0");
+    set_hp(&mut sim, 5, 80);
+    assert!(!allowed(&sim, EventId::TrashHeap));
+    set_hp(&mut sim, 6, 80);
+    assert!(allowed(&sim, EventId::TrashHeap));
+}
+
+#[test]
+fn trash_heap_dive_in_costs_8_hp_for_one_of_five_relics() {
+    let mut sim = ironclad("TRASH1");
+    set_hp(&mut sim, 50, 80);
+    let relics = [RelicId::DarkstonePeriapt, RelicId::DreamCatcher, RelicId::HandDrill, RelicId::MawBank, RelicId::TheBoot];
+    let expected = event_rng(&sim, EventId::TrashHeap).next_item(&relics).unwrap();
+    sim.debug_enter_event(EventId::TrashHeap);
+    assert_eq!(option_keys(&sim), ["TRASH_HEAP.pages.INITIAL.options.DIVE_IN", "TRASH_HEAP.pages.INITIAL.options.GRAB"]);
+    assert_eq!((event::var_int(&sim.g, "HpLoss"), event::var_int(&sim.g, "Gold")), (8, 100));
+    sel(&mut sim, 0);
+    assert_eq!(hp_of(&sim), (42, 80));
+    assert_eq!(relic_ids(&sim), [expected]);
+    assert_eq!(sim.context(), Context::Map);
+}
+
+#[test]
+fn trash_heap_grab_gives_100_gold_and_one_of_ten_cards() {
+    let mut sim = ironclad("TRASH2");
+    set_hp(&mut sim, 50, 80);
+    sim.g.player.gold = 1;
+    let cards = [
+        CardId::Caltrops,
+        CardId::Clash,
+        CardId::Distraction,
+        CardId::DualWield,
+        CardId::Entrench,
+        CardId::HelloWorld,
+        CardId::Outmaneuver,
+        CardId::Rebound,
+        CardId::RipAndTear,
+        CardId::Stack,
+    ];
+    let expected = event_rng(&sim, EventId::TrashHeap).next_item(&cards).unwrap();
+    let mut deck = deck_ids(&sim);
+    sim.debug_enter_event(EventId::TrashHeap);
+    sel(&mut sim, 1);
+    assert_eq!(sim.g.player.gold, 101);
+    deck.push(expected);
+    assert_eq!(deck_ids(&sim), deck);
+    assert_eq!(hp_of(&sim), (50, 80));
+    assert_eq!(sim.context(), Context::Map);
+}
+
+// ------------------------------------------------------------------ UnrestSite
+
+#[test]
+fn unrest_site_is_allowed_at_70_percent_hp_or_less() {
+    let mut sim = ironclad("UNREST0");
+    set_hp(&mut sim, 56, 80);
+    assert!(allowed(&sim, EventId::UnrestSite));
+    set_hp(&mut sim, 57, 80);
+    assert!(!allowed(&sim, EventId::UnrestSite));
+    // 0.70 * 75 = 52.5
+    set_hp(&mut sim, 52, 75);
+    assert!(allowed(&sim, EventId::UnrestSite));
+    set_hp(&mut sim, 53, 75);
+    assert!(!allowed(&sim, EventId::UnrestSite));
+}
+
+#[test]
+fn unrest_site_rest_heals_fully_and_adds_poor_sleep() {
+    let mut sim = ironclad("UNREST1");
+    set_hp(&mut sim, 33, 80);
+    let n = sim.g.player.deck.len();
+    sim.debug_enter_event(EventId::UnrestSite);
+    assert_eq!(option_keys(&sim), ["UNREST_SITE.pages.INITIAL.options.REST", "UNREST_SITE.pages.INITIAL.options.KILL"]);
+    assert_eq!((event::var_int(&sim.g, "Heal"), event::var_int(&sim.g, "MaxHpLoss")), (47, 8));
+    sel(&mut sim, 0);
+    assert_eq!(hp_of(&sim), (80, 80));
+    assert_eq!(count(&sim, CardId::PoorSleep), 1);
+    assert_eq!(sim.g.player.deck.len(), n + 1);
+    assert_eq!(sim.context(), Context::Map);
+}
+
+#[test]
+fn unrest_site_kill_loses_8_max_hp_for_a_relic() {
+    let mut sim = ironclad("UNREST2");
+    set_hp(&mut sim, 33, 80);
+    let expected = next_relics(&sim, 1);
+    sim.debug_enter_event(EventId::UnrestSite);
+    sel(&mut sim, 1);
+    assert_eq!(relic_ids(&sim), expected);
+    assert_eq!(sim.context(), Context::Map);
+    assert_eq!(count(&sim, CardId::PoorSleep), 0);
+    // 80 - 8, unless the relic itself changes max HP on pickup.
+    if !expected[0].def().upon_pickup {
+        assert_eq!(hp_of(&sim), (33, 72));
+    }
+}
+
+// ------------------------------------------------------------------ WarHistorianRepy
+
+fn repy(seed: &str, keys: usize) -> Sim {
+    let mut sim = ironclad(seed);
+    let mut deck = vec![(CardId::StrikeIronclad, 0), (CardId::Bash, 0)];
+    for _ in 0..keys {
+        deck.insert(1, (CardId::LanternKey, 0));
+    }
+    set_deck(&mut sim, &deck);
+    sim
+}
+
+fn chest_rewards(sim: &Sim) {
+    let items = reward_items(sim);
+    assert_eq!(items.len(), 4);
+    assert!(matches!(items[0], ChoiceItem::Potion(_)));
+    assert!(matches!(items[1], ChoiceItem::Potion(_)));
+    assert!(matches!(items[2], ChoiceItem::Relic(_)));
+    assert!(matches!(items[3], ChoiceItem::Relic(_)));
+}
+
+#[test]
+fn war_historian_repy_never_appears_on_its_own() {
+    let sim = repy("REPY0", 1);
+    assert!(!allowed(&sim, EventId::WarHistorianRepy));
+}
+
+#[test]
+fn war_historian_repy_unlock_cage_spends_the_key_on_history_course() {
+    let mut sim = repy("REPY1", 1);
+    sim.debug_enter_event(EventId::WarHistorianRepy);
+    assert_eq!(
+        option_keys(&sim),
+        ["WAR_HISTORIAN_REPY.pages.INITIAL.options.UNLOCK_CAGE", "WAR_HISTORIAN_REPY.pages.INITIAL.options.UNLOCK_CHEST"]
+    );
+    sel(&mut sim, 0);
+    assert_eq!(sim.context(), Context::Map);
+    assert_eq!(relic_ids(&sim), [RelicId::HistoryCourse]);
+    assert_eq!(deck_ids(&sim), [CardId::StrikeIronclad, CardId::Bash]);
+}
+
+#[test]
+fn war_historian_repy_unlock_chest_offers_two_potions_and_two_relics() {
+    let mut sim = repy("REPY2", 1);
+    sim.debug_enter_event(EventId::WarHistorianRepy);
+    sel(&mut sim, 1);
+    assert_eq!(deck_ids(&sim), [CardId::StrikeIronclad, CardId::Bash]);
+    chest_rewards(&sim);
+    let ChoiceItem::Relic(first) = reward_items(&sim)[2] else { unreachable!() };
+    sel(&mut sim, 2);
+    assert_eq!(relic_ids(&sim), [first]);
+    sim.step(Action::Skip);
+    assert_eq!(sim.context(), Context::Map);
+    assert!(!has_relic(&sim, RelicId::HistoryCourse));
+}
+
+#[test]
+fn war_historian_repy_a_second_key_opens_the_other_lock_too() {
+    // Cage first, then the chest.
+    let mut sim = repy("REPY3", 2);
+    sim.debug_enter_event(EventId::WarHistorianRepy);
+    sel(&mut sim, 0);
+    assert_eq!(relic_ids(&sim), [RelicId::HistoryCourse]);
+    assert_eq!(count(&sim, CardId::LanternKey), 1);
+    assert_eq!(page(&sim), "WAR_HISTORIAN_REPY.pages.UNLOCK_CAGE.description");
+    assert_eq!(option_keys(&sim), ["WAR_HISTORIAN_REPY.pages.INITIAL.options.UNLOCK_CHEST"]);
+    sel(&mut sim, 0);
+    assert_eq!(count(&sim, CardId::LanternKey), 0);
+    chest_rewards(&sim);
+    sim.step(Action::Skip);
+    assert_eq!(sim.context(), Context::Map);
+
+    // Chest first, then the cage.
+    let mut sim = repy("REPY3", 2);
+    sim.debug_enter_event(EventId::WarHistorianRepy);
+    sel(&mut sim, 1);
+    chest_rewards(&sim);
+    sim.step(Action::Skip);
+    assert_eq!(page(&sim), "WAR_HISTORIAN_REPY.pages.UNLOCK_CHEST.description");
+    assert_eq!(option_keys(&sim), ["WAR_HISTORIAN_REPY.pages.INITIAL.options.UNLOCK_CAGE"]);
+    assert_eq!(count(&sim, CardId::LanternKey), 1);
+    assert!(sim.g.player.relics.is_empty());
+    sel(&mut sim, 0);
+    assert_eq!(sim.context(), Context::Map);
+    assert_eq!(relic_ids(&sim), [RelicId::HistoryCourse]);
+    assert_eq!(deck_ids(&sim), [CardId::StrikeIronclad, CardId::Bash]);
+}
+
+// ------------------------------------------------------------------ WaterloggedScriptorium
+
+#[test]
+fn waterlogged_scriptorium_is_allowed_with_55_gold() {
+    let mut sim = ironclad("SCRIPT0");
+    sim.g.player.gold = 54;
+    assert!(!allowed(&sim, EventId::WaterloggedScriptorium));
+    sim.g.player.gold = 55;
+    assert!(allowed(&sim, EventId::WaterloggedScriptorium));
+}
+
+#[test]
+fn waterlogged_scriptorium_bloody_ink_gains_6_max_hp() {
+    let mut sim = ironclad("SCRIPT1");
+    set_hp(&mut sim, 50, 80);
+    sim.g.player.gold = 120;
+    sim.debug_enter_event(EventId::WaterloggedScriptorium);
+    assert_eq!(
+        option_keys(&sim),
+        [
+            "WATERLOGGED_SCRIPTORIUM.pages.INITIAL.options.BLOODY_INK",
+            "WATERLOGGED_SCRIPTORIUM.pages.INITIAL.options.TENTACLE_QUILL",
+            "WATERLOGGED_SCRIPTORIUM.pages.INITIAL.options.PRICKLY_SPONGE"
+        ]
+    );
+    let v = |k: &str| event::var_int(&sim.g, k);
+    assert_eq!((v("MaxHp"), v("Gold"), v("PricklySpongeGold"), v("Cards")), (6, 55, 99, 2));
+    sel(&mut sim, 0);
+    assert_eq!(hp_of(&sim), (56, 86));
+    assert_eq!(sim.g.player.gold, 120);
+    assert_eq!(sim.context(), Context::Map);
+}
+
+#[test]
+fn waterlogged_scriptorium_tentacle_quill_enchants_one_card_for_55_gold() {
+    let mut sim = ironclad("SCRIPT2");
+    sim.g.player.gold = 120;
+    let deck = set_deck(&mut sim, &[(CardId::StrikeIronclad, 0), (CardId::DefendIronclad, 0), (CardId::Bash, 0), (CardId::Decay, 0)]);
+    sim.debug_enter_event(EventId::WaterloggedScriptorium);
+    sel(&mut sim, 1);
+    assert_eq!(sim.g.player.gold, 65);
+    assert_eq!(kind(&sim), SelectKind::DeckForEnchantment);
+    assert_eq!(choice_cards(&sim), [CardId::StrikeIronclad, CardId::DefendIronclad, CardId::Bash]);
+    pick_card(&mut sim, CardId::DefendIronclad);
+    assert_eq!(sim.context(), Context::Map);
+    let got: Vec<_> = deck.iter().map(|c| enchantment_of(&sim, *c)).collect();
+    assert_eq!(got, [None, Some((EnchantmentId::Steady, 1)), None, None]);
+}
+
+#[test]
+fn waterlogged_scriptorium_prickly_sponge_enchants_two_cards_for_99_gold() {
+    let mut sim = ironclad("SCRIPT3");
+    sim.g.player.gold = 120;
+    let deck = set_deck(&mut sim, &[(CardId::StrikeIronclad, 0), (CardId::DefendIronclad, 0), (CardId::Bash, 0), (CardId::Decay, 0)]);
+    sim.debug_enter_event(EventId::WaterloggedScriptorium);
+    sel(&mut sim, 2);
+    assert_eq!(sim.g.player.gold, 21);
+    assert_eq!(kind(&sim), SelectKind::DeckForEnchantment);
+    pick_card(&mut sim, CardId::Bash);
+    assert_eq!(kind(&sim), SelectKind::DeckForEnchantment);
+    pick_card(&mut sim, CardId::StrikeIronclad);
+    assert_eq!(sim.context(), Context::Map);
+    let got: Vec<_> = deck.iter().map(|c| enchantment_of(&sim, *c)).collect();
+    assert_eq!(got, [Some((EnchantmentId::Steady, 1)), None, Some((EnchantmentId::Steady, 1)), None]);
+}
+
+#[test]
+fn waterlogged_scriptorium_locks_what_the_player_cannot_afford() {
+    let mut sim = ironclad("SCRIPT4");
+    sim.g.player.gold = 98;
+    sim.debug_enter_event(EventId::WaterloggedScriptorium);
+    assert_eq!(locked(&sim), [false, false, true]);
+    assert_eq!(option_keys(&sim)[2], "WATERLOGGED_SCRIPTORIUM.pages.INITIAL.options.PRICKLY_SPONGE_LOCKED");
+
+    let mut sim = ironclad("SCRIPT4");
+    sim.g.player.gold = 54;
+    sim.debug_enter_event(EventId::WaterloggedScriptorium);
+    assert_eq!(locked(&sim), [false, true, true]);
+    assert_eq!(option_keys(&sim)[1], "WATERLOGGED_SCRIPTORIUM.pages.INITIAL.options.TENTACLE_QUILL_LOCKED");
+}
+
+// ------------------------------------------------------------------ WelcomeToWongos
+
+fn shop_ok(_: &Game, r: RelicId) -> bool {
+    r.def().allowed_in_shops
+}
+
+/// The featured (rare) relic and the bargain-bin (common) relic that would follow it.
+fn wongo_relics(sim: &Sim) -> (RelicId, RelicId) {
+    let mut g = sim.g.clone();
+    let featured = relic_bag::pull_next_relic_from_front_filtered(&mut g, RelicRarity::Rare, &shop_ok);
+    let bargain = relic_bag::pull_next_relic_from_front_filtered(&mut g, RelicRarity::Common, &shop_ok);
+    assert_eq!(featured.def().rarity, RelicRarity::Rare);
+    assert_eq!(bargain.def().rarity, RelicRarity::Common);
+    assert!(featured.def().allowed_in_shops && bargain.def().allowed_in_shops);
+    (featured, bargain)
+}
+
+#[test]
+fn welcome_to_wongos_is_allowed_in_act_2_with_100_gold() {
+    let mut sim = ironclad("WONGO0");
+    sim.g.player.gold = 100;
+    assert!(!allowed(&sim, EventId::WelcomeToWongos));
+    sim.g.act_index = 1;
+    assert!(allowed(&sim, EventId::WelcomeToWongos));
+    sim.g.player.gold = 99;
+    assert!(!allowed(&sim, EventId::WelcomeToWongos));
+    sim.g.player.gold = 500;
+    sim.g.act_index = 2;
+    assert!(!allowed(&sim, EventId::WelcomeToWongos));
+}
+
+#[test]
+fn welcome_to_wongos_sells_three_things() {
+    for (idx, cost) in [(0u16, 100), (1, 200), (2, 300)] {
+        let mut sim = ironclad("WONGO1");
+        sim.g.player.gold = 350;
+        let (featured, bargain) = wongo_relics(&sim);
+        sim.debug_enter_event(EventId::WelcomeToWongos);
+        assert_eq!(
+            options(&sim),
+            [
+                ("WELCOME_TO_WONGOS.pages.INITIAL.options.BARGAIN_BIN".to_string(), false, None),
+                ("WELCOME_TO_WONGOS.pages.INITIAL.options.FEATURED_ITEM".to_string(), false, Some(featured)),
+                ("WELCOME_TO_WONGOS.pages.INITIAL.options.MYSTERY_BOX".to_string(), false, None),
+                ("WELCOME_TO_WONGOS.pages.INITIAL.options.LEAVE".to_string(), false, None),
+            ]
+        );
+        let v = |k: &str| event::var_int(&sim.g, k);
+        assert_eq!((v("BargainBinCost"), v("FeaturedItemCost"), v("MysteryBoxCost")), (100, 200, 300));
+        assert_eq!((v("MysteryBoxRelicCount"), v("MysteryBoxCombatCount")), (3, 5));
+        sel(&mut sim, idx);
+        assert_eq!(sim.context(), Context::Map);
+        let want = [bargain, featured, RelicId::WongosMysteryTicket][idx as usize];
+        assert_eq!(relic_ids(&sim), [want]);
+        // No badge without 2000 points; the relic's own pickup effect may move gold.
+        if !want.def().upon_pickup {
+            assert_eq!(sim.g.player.gold, 350 - cost);
+        }
+        // The featured relic left the grab bag even when it was not bought.
+        assert!(!sim.g.run().player_bag.contains(featured));
+    }
+}
+
+#[test]
+fn welcome_to_wongos_leave_downgrades_a_random_upgraded_card() {
+    let mut sim = ironclad("WONGO2");
+    sim.g.player.gold = 350;
+    let deck = set_deck(&mut sim, &[(CardId::StrikeIronclad, 1), (CardId::DefendIronclad, 0), (CardId::Bash, 1), (CardId::Anger, 1)]);
+    let lost = event_rng(&sim, EventId::WelcomeToWongos).next_item(&[deck[0], deck[2], deck[3]]).unwrap();
+    sim.debug_enter_event(EventId::WelcomeToWongos);
+    sel(&mut sim, 3);
+    assert_eq!(sim.context(), Context::Map);
+    assert_eq!(sim.g.player.gold, 350);
+    assert!(sim.g.player.relics.is_empty());
+    for c in &deck {
+        let want = if *c == lost || *c == deck[1] { 0 } else { 1 };
+        assert_eq!(sim.g.card(*c).upgrade, want);
+    }
+}
+
+#[test]
+fn welcome_to_wongos_locks_what_the_player_cannot_afford() {
+    let mut sim = ironclad("WONGO3");
+    sim.g.player.gold = 199;
+    set_deck(&mut sim, &[(CardId::StrikeIronclad, 0)]);
+    sim.debug_enter_event(EventId::WelcomeToWongos);
+    assert_eq!(
+        option_keys(&sim),
+        [
+            "WELCOME_TO_WONGOS.pages.INITIAL.options.BARGAIN_BIN",
+            "WELCOME_TO_WONGOS.pages.INITIAL.options.FEATURED_ITEM_LOCKED",
+            "WELCOME_TO_WONGOS.pages.INITIAL.options.MYSTERY_BOX_LOCKED",
+            "WELCOME_TO_WONGOS.pages.INITIAL.options.LEAVE"
+        ]
+    );
+    assert_eq!(locked(&sim), [false, true, true, false]);
+    // Leaving without an upgraded card changes nothing.
+    sel(&mut sim, 3);
+    assert_eq!(sim.context(), Context::Map);
+    assert_eq!(deck_upgrades(&sim), [0]);
+
+    let mut sim = ironclad("WONGO3");
+    sim.g.player.gold = 99;
+    sim.debug_enter_event(EventId::WelcomeToWongos);
+    assert_eq!(locked(&sim), [true, true, true, false]);
+    assert_eq!(option_keys(&sim)[0], "WELCOME_TO_WONGOS.pages.INITIAL.options.BARGAIN_BIN_LOCKED");
+}
+
+// ------------------------------------------------------------------ WhisperingHollow
+
+#[test]
+fn whispering_hollow_is_allowed_with_44_gold() {
+    let mut sim = ironclad("HOLLOW0");
+    sim.g.player.gold = 43;
+    assert!(!allowed(&sim, EventId::WhisperingHollow));
+    sim.g.player.gold = 44;
+    assert!(allowed(&sim, EventId::WhisperingHollow));
+}
+
+#[test]
+fn whispering_hollow_gold_buys_two_potions_for_26_to_44_gold() {
+    let mut sim = ironclad("HOLLOW1");
+    sim.g.player.gold = 100;
+    let cost = 35 + event_rng(&sim, EventId::WhisperingHollow).next_int_range(-9, 10);
+    assert!((26..=44).contains(&cost));
+    sim.debug_enter_event(EventId::WhisperingHollow);
+    assert_eq!(option_keys(&sim), ["WHISPERING_HOLLOW.pages.INITIAL.options.GOLD", "WHISPERING_HOLLOW.pages.INITIAL.options.HUG"]);
+    assert_eq!((event::var_int(&sim.g, "Gold"), event::var_int(&sim.g, "HpLoss")), (cost, 9));
+    sel(&mut sim, 0);
+    assert_eq!(sim.g.player.gold, 100 - cost);
+    let items = reward_items(&sim);
+    assert_eq!(items.len(), 2);
+    let want: Vec<PotionId> = items
+        .iter()
+        .map(|i| match i {
+            ChoiceItem::Potion(p) => *p,
+            other => panic!("expected a potion, got {other:?}"),
+        })
+        .collect();
+    sel(&mut sim, 0);
+    sel(&mut sim, 0);
+    assert_eq!(potion_ids(&sim), want);
+    assert_eq!(sim.context(), Context::Map);
+}
+
+#[test]
+fn whispering_hollow_hug_transforms_a_card_for_9_hp() {
+    let mut sim = ironclad("HOLLOW2");
+    sim.g.player.gold = 100;
+    set_hp(&mut sim, 50, 80);
+    let deck = set_deck(&mut sim, &[(CardId::StrikeIronclad, 0), (CardId::Bash, 0), (CardId::DefendIronclad, 0)]);
+    let mut rng = event_rng(&sim, EventId::WhisperingHollow);
+    rng.next_int_range(-9, 10);
+    let expected = rng.next_item(&transform_pool(&sim, deck[1])).unwrap();
+    sim.debug_enter_event(EventId::WhisperingHollow);
+    sel(&mut sim, 1);
+    assert_eq!(kind(&sim), SelectKind::DeckForTransformation);
+    assert_eq!(hp_of(&sim), (50, 80));
+    pick_card(&mut sim, CardId::Bash);
+    assert_eq!(sim.context(), Context::Map);
+    assert_eq!(deck_ids(&sim), [CardId::StrikeIronclad, CardId::DefendIronclad, expected]);
+    assert_eq!(hp_of(&sim), (41, 80));
+    assert_eq!(sim.g.player.gold, 100);
+}
+
+// ------------------------------------------------------------------ WoodCarvings
+
+#[test]
+fn wood_carvings_is_allowed_with_a_removable_basic_card() {
+    let mut sim = ironclad("WOOD0");
+    assert!(allowed(&sim, EventId::WoodCarvings));
+    set_deck(&mut sim, &[(CardId::Anger, 0), (CardId::Decay, 0)]);
+    assert!(!allowed(&sim, EventId::WoodCarvings));
+    set_deck(&mut sim, &[(CardId::Anger, 0), (CardId::DefendIronclad, 0)]);
+    assert!(allowed(&sim, EventId::WoodCarvings));
+}
+
+#[test]
+fn wood_carvings_bird_and_torus_replace_a_basic_card() {
+    for (idx, card) in [(0u16, CardId::Peck), (2, CardId::ToricToughness)] {
+        let mut sim = ironclad("WOOD1");
+        set_deck(&mut sim, &[(CardId::Anger, 0), (CardId::StrikeIronclad, 0), (CardId::DefendIronclad, 0), (CardId::ShrugItOff, 0)]);
+        sim.debug_enter_event(EventId::WoodCarvings);
+        assert_eq!(
+            option_keys(&sim),
+            ["WOOD_CARVINGS.pages.INITIAL.options.BIRD", "WOOD_CARVINGS.pages.INITIAL.options.SNAKE", "WOOD_CARVINGS.pages.INITIAL.options.TORUS"]
+        );
+        sel(&mut sim, idx);
+        assert_eq!(kind(&sim), SelectKind::DeckGeneric);
+        // Only basic cards can be carved.
+        assert_eq!(choice_cards(&sim), [CardId::StrikeIronclad, CardId::DefendIronclad]);
+        pick_card(&mut sim, CardId::StrikeIronclad);
+        assert_eq!(sim.context(), Context::Map);
+        let mut got = deck_ids(&sim);
+        let mut want = vec![CardId::Anger, CardId::DefendIronclad, CardId::ShrugItOff, card];
+        got.sort_by_key(|c| c.sort_rank());
+        want.sort_by_key(|c| c.sort_rank());
+        assert_eq!(got, want);
+    }
+}
+
+#[test]
+fn wood_carvings_snake_enchants_a_card_with_slither() {
+    let mut sim = ironclad("WOOD2");
+    let deck = set_deck(&mut sim, &[(CardId::Anger, 0), (CardId::Whirlwind, 0), (CardId::DefendIronclad, 0), (CardId::Decay, 0)]);
+    sim.debug_enter_event(EventId::WoodCarvings);
+    sel(&mut sim, 1);
+    assert_eq!(kind(&sim), SelectKind::DeckForEnchantment);
+    // Not the X-cost card, not the curse.
+    assert_eq!(choice_cards(&sim), [CardId::Anger, CardId::DefendIronclad]);
+    pick_card(&mut sim, CardId::Anger);
+    assert_eq!(sim.context(), Context::Map);
+    assert_eq!(enchantment_of(&sim, deck[0]), Some((EnchantmentId::Slither, 1)));
+    assert_eq!(deck_ids(&sim), [CardId::Anger, CardId::Whirlwind, CardId::DefendIronclad, CardId::Decay]);
+}
+
+#[test]
+fn wood_carvings_snake_is_locked_without_a_candidate() {
+    let mut sim = ironclad("WOOD3");
+    set_deck(&mut sim, &[(CardId::Whirlwind, 0), (CardId::Decay, 0)]);
+    sim.debug_enter_event(EventId::WoodCarvings);
+    assert_eq!(
+        option_keys(&sim),
+        ["WOOD_CARVINGS.pages.INITIAL.options.BIRD", "WOOD_CARVINGS.pages.INITIAL.options.SNAKE_LOCKED", "WOOD_CARVINGS.pages.INITIAL.options.TORUS"]
+    );
+    assert_eq!(locked(&sim), [false, true, false]);
+    // Without a basic card the bird carves nothing.
+    sel(&mut sim, 0);
+    assert_eq!(sim.context(), Context::Map);
+    assert_eq!(deck_ids(&sim), [CardId::Whirlwind, CardId::Decay]);
+}
+
+// ------------------------------------------------------------------ ZenWeaver
+
+#[test]
+fn zen_weaver_is_allowed_with_125_gold() {
+    let mut sim = ironclad("ZEN0");
+    sim.g.player.gold = 124;
+    assert!(!allowed(&sim, EventId::ZenWeaver));
+    sim.g.player.gold = 125;
+    assert!(allowed(&sim, EventId::ZenWeaver));
+}
+
+#[test]
+fn zen_weaver_breathing_techniques_adds_two_enlightenments_for_50_gold() {
+    let mut sim = ironclad("ZEN1");
+    sim.g.player.gold = 260;
+    let mut deck = deck_ids(&sim);
+    sim.debug_enter_event(EventId::ZenWeaver);
+    assert_eq!(
+        option_keys(&sim),
+        [
+            "ZEN_WEAVER.pages.INITIAL.options.BREATHING_TECHNIQUES",
+            "ZEN_WEAVER.pages.INITIAL.options.EMOTIONAL_AWARENESS",
+            "ZEN_WEAVER.pages.INITIAL.options.ARACHNID_ACUPUNCTURE"
+        ]
+    );
+    let v = |k: &str| event::var_int(&sim.g, k);
+    assert_eq!((v("BreathingTechniquesCost"), v("EmotionalAwarenessCost"), v("ArachnidAcupunctureCost")), (50, 125, 250));
+    sel(&mut sim, 0);
+    assert_eq!(sim.g.player.gold, 210);
+    deck.extend([CardId::Enlightenment; 2]);
+    assert_eq!(deck_ids(&sim), deck);
+    assert_eq!(sim.context(), Context::Map);
+}
+
+#[test]
+fn zen_weaver_emotional_awareness_removes_a_card_for_125_gold() {
+    let mut sim = ironclad("ZEN2");
+    sim.g.player.gold = 260;
+    set_deck(&mut sim, &[(CardId::StrikeIronclad, 0), (CardId::Bash, 0), (CardId::DefendIronclad, 0)]);
+    sim.debug_enter_event(EventId::ZenWeaver);
+    sel(&mut sim, 1);
+    assert_eq!(kind(&sim), SelectKind::DeckForRemoval);
+    // The gold is paid after the removal.
+    assert_eq!(sim.g.player.gold, 260);
+    pick_card(&mut sim, CardId::Bash);
+    assert_eq!(sim.context(), Context::Map);
+    assert_eq!(sim.g.player.gold, 135);
+    assert_eq!(deck_ids(&sim), [CardId::StrikeIronclad, CardId::DefendIronclad]);
+}
+
+#[test]
+fn zen_weaver_arachnid_acupuncture_removes_two_cards_for_250_gold() {
+    let mut sim = ironclad("ZEN3");
+    sim.g.player.gold = 260;
+    set_deck(&mut sim, &[(CardId::StrikeIronclad, 0), (CardId::Bash, 0), (CardId::DefendIronclad, 0)]);
+    sim.debug_enter_event(EventId::ZenWeaver);
+    sel(&mut sim, 2);
+    assert_eq!(kind(&sim), SelectKind::DeckForRemoval);
+    pick_card(&mut sim, CardId::Bash);
+    assert_eq!(kind(&sim), SelectKind::DeckForRemoval);
+    pick_card(&mut sim, CardId::StrikeIronclad);
+    assert_eq!(sim.context(), Context::Map);
+    assert_eq!(sim.g.player.gold, 10);
+    assert_eq!(deck_ids(&sim), [CardId::DefendIronclad]);
+}
+
+#[test]
+fn zen_weaver_locks_what_the_player_cannot_afford() {
+    let mut sim = ironclad("ZEN4");
+    sim.g.player.gold = 249;
+    sim.debug_enter_event(EventId::ZenWeaver);
+    assert_eq!(
+        option_keys(&sim),
+        ["ZEN_WEAVER.pages.INITIAL.options.BREATHING_TECHNIQUES", "ZEN_WEAVER.pages.INITIAL.options.EMOTIONAL_AWARENESS", "ZEN_WEAVER.pages.INITIAL.options.LOCKED"]
+    );
+    assert_eq!(locked(&sim), [false, false, true]);
+
+    // Breathing Techniques is never locked: it takes what gold there is.
+    let mut sim = ironclad("ZEN4");
+    sim.g.player.gold = 20;
+    sim.debug_enter_event(EventId::ZenWeaver);
+    assert_eq!(locked(&sim), [false, true, true]);
+    sel(&mut sim, 0);
+    assert_eq!(sim.g.player.gold, 0);
+    assert_eq!(count(&sim, CardId::Enlightenment), 2);
+}

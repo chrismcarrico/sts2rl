@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `WoodCarvings` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/WoodCarvings.cs`
 //
 //
@@ -66,13 +66,52 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_events_b::transform_to;
+
 pub struct WoodCarvings;
 
-impl EventBehavior for WoodCarvings {
-    fn ported(&self) -> bool {
-        false
+// The three vars are StringVars (card / enchantment titles): presentation only.
+
+/// The `Bird` / `Torus` filter: `c.IsTransformable && c.Rarity == CardRarity.Basic`.
+fn transformable_basic(g: &Game, c: CardUid) -> bool {
+    card::is_transformable(g, c) && g.card(c).rarity() == CardRarity::Basic
+}
+
+/// `Bird()` / `Torus()`
+fn carve(cx: &mut Cx, id: CardId, page: &str) -> R {
+    let card_model = CardSelectCmd::from_deck_generic(cx, Prefs::transform(1), Some(&transformable_basic), None)?.first().copied();
+    if let Some(c) = card_model {
+        transform_to(cx, c, id)?;
     }
+    event::finish(cx, page)
+}
+
+impl EventBehavior for WoodCarvings {
+    fn is_allowed(&self, g: &Game) -> bool {
+        g.player.deck.iter().any(|c| g.card(*c).rarity() == CardRarity::Basic && card::is_removable(g, *c))
+    }
+
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        let event_option = if !cx.player.deck.iter().any(|c| CardCmd::can_enchant(cx.g, EnchantmentId::Slither, *c)) {
+            EventOption::locked("WOOD_CARVINGS.pages.INITIAL.options.SNAKE_LOCKED")
+        } else {
+            EventOption::new("WOOD_CARVINGS.pages.INITIAL.options.SNAKE")
+        };
+        let options =
+            [EventOption::new("WOOD_CARVINGS.pages.INITIAL.options.BIRD"), event_option, EventOption::new("WOOD_CARVINGS.pages.INITIAL.options.TORUS")];
+        match event::choose_option(cx, "WOOD_CARVINGS.pages.INITIAL.description", &options)? {
+            // Bird
+            0 => carve(cx, CardId::Peck, "WOOD_CARVINGS.pages.BIRD.description"),
+            1 => {
+                // Snake
+                let card_model = CardSelectCmd::from_deck_for_enchantment(cx, EnchantmentId::Slither, None, Prefs::enchant(1))?.first().copied();
+                if let Some(c) = card_model {
+                    CardCmd::enchant(cx.g, EnchantmentId::Slither, c, dec!(1));
+                }
+                event::finish(cx, "WOOD_CARVINGS.pages.SNAKE.description")
+            }
+            // Torus
+            _ => carve(cx, CardId::ToricToughness, "WOOD_CARVINGS.pages.TORUS.description"),
+        }
     }
 }

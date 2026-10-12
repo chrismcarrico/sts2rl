@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TheLanternKey` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/TheLanternKey.cs`
 //
 //
@@ -44,11 +44,33 @@ use sts2_core::prelude::*;
 
 pub struct TheLanternKey;
 
+// `LayoutType` / `CanonicalEncounter`: the combat layout shows `MysteriousKnightEventEncounter` behind the event.
+
 impl EventBehavior for TheLanternKey {
-    fn ported(&self) -> bool {
-        false
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        event::set_var(cx.g, "Gold", dec!(100));
+        Ok(())
     }
+
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        let options =
+            [EventOption::new("THE_LANTERN_KEY.pages.INITIAL.options.RETURN_THE_KEY"), EventOption::new("THE_LANTERN_KEY.pages.INITIAL.options.KEEP_THE_KEY")];
+        match event::choose_option(cx, "THE_LANTERN_KEY.pages.INITIAL.description", &options)? {
+            0 => {
+                // ReturnTheKey
+                let gold = event::var(cx.g, "Gold");
+                PlayerCmd::gain_gold(cx, gold)?;
+                event::finish(cx, "THE_LANTERN_KEY.pages.DONE.options.RETURN_THE_KEY.description")
+            }
+            _ => {
+                // KeepTheKey
+                let options = [EventOption::new("THE_LANTERN_KEY.pages.KEEP_THE_KEY.options.FIGHT")];
+                event::choose_option(cx, "THE_LANTERN_KEY.pages.KEEP_THE_KEY.description", &options)?;
+                // Fight
+                let card = run::create_card(cx.g, CardId::LanternKey);
+                let list = vec![Reward::SpecialCard { card }];
+                event::enter_combat(cx, EncounterId::MysteriousKnightEventEncounter, list, false)
+            }
+        }
     }
 }

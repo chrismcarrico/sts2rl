@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `WhisperingHollow` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/WhisperingHollow.cs`
 //
 //
@@ -53,13 +53,50 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_events_b::{hp_loss, transform_to_random};
+
 pub struct WhisperingHollow;
 
+/// `_baseGold`
+const BASE_GOLD: i32 = 35;
+/// `_goldVariance`
+const GOLD_VARIANCE: i32 = 9;
+
 impl EventBehavior for WhisperingHollow {
-    fn ported(&self) -> bool {
-        false
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        event::set_var(cx.g, "Gold", Dec::from_i32(BASE_GOLD));
+        event::set_var(cx.g, "HpLoss", dec!(9));
+        // CalculateVars
+        let d = event::with_rng(cx, |r| r.next_int_range(-GOLD_VARIANCE, GOLD_VARIANCE + 1));
+        let gold = event::var(cx.g, "Gold") + Dec::from_i32(d);
+        event::set_var(cx.g, "Gold", gold);
+        Ok(())
     }
+
+    fn is_allowed(&self, g: &Game) -> bool {
+        g.player.gold >= 44
+    }
+
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        let options = [EventOption::new("WHISPERING_HOLLOW.pages.INITIAL.options.GOLD"), EventOption::new("WHISPERING_HOLLOW.pages.INITIAL.options.HUG")];
+        match event::choose_option(cx, "WHISPERING_HOLLOW.pages.INITIAL.description", &options)? {
+            0 => {
+                // Gold
+                let gold = event::var_int(cx.g, "Gold");
+                PlayerCmd::lose_gold(cx, Dec::from_i32(gold))?;
+                rewards::offer_custom(cx, vec![Reward::random_potion(), Reward::random_potion()])?;
+                event::finish(cx, "WHISPERING_HOLLOW.pages.GOLD.description")
+            }
+            _ => {
+                // Hug
+                let list = CardSelectCmd::from_deck_for_transformation(cx, Prefs::transform(1))?;
+                for item in list {
+                    transform_to_random(cx, item)?;
+                }
+                let loss = event::var(cx.g, "HpLoss");
+                hp_loss(cx, loss)?;
+                event::finish(cx, "WHISPERING_HOLLOW.pages.HUG.description")
+            }
+        }
     }
 }

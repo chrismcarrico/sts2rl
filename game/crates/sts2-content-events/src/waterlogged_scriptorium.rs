@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `WaterloggedScriptorium` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/WaterloggedScriptorium.cs`
 //
 //
@@ -88,11 +88,61 @@ use sts2_core::prelude::*;
 
 pub struct WaterloggedScriptorium;
 
+// `_spawnGoldRequirement` (55) is the literal in `is_allowed`.
+
 impl EventBehavior for WaterloggedScriptorium {
-    fn ported(&self) -> bool {
-        false
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        event::set_var(cx.g, "MaxHp", dec!(6));
+        event::set_var(cx.g, "Gold", dec!(55));
+        event::set_var(cx.g, "PricklySpongeGold", dec!(99));
+        event::set_var(cx.g, "Cards", dec!(2));
+        Ok(())
     }
+
+    fn is_allowed(&self, g: &Game) -> bool {
+        g.player.gold >= 55
+    }
+
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        let mut list2 = vec![EventOption::new("WATERLOGGED_SCRIPTORIUM.pages.INITIAL.options.BLOODY_INK")];
+        if cx.player.gold >= event::var_int(cx.g, "Gold") {
+            list2.push(EventOption::new("WATERLOGGED_SCRIPTORIUM.pages.INITIAL.options.TENTACLE_QUILL"));
+        } else {
+            list2.push(EventOption::locked("WATERLOGGED_SCRIPTORIUM.pages.INITIAL.options.TENTACLE_QUILL_LOCKED"));
+        }
+        if cx.player.gold >= event::var_int(cx.g, "PricklySpongeGold") {
+            list2.push(EventOption::new("WATERLOGGED_SCRIPTORIUM.pages.INITIAL.options.PRICKLY_SPONGE"));
+        } else {
+            list2.push(EventOption::locked("WATERLOGGED_SCRIPTORIUM.pages.INITIAL.options.PRICKLY_SPONGE_LOCKED"));
+        }
+        match event::choose_option(cx, "WATERLOGGED_SCRIPTORIUM.pages.INITIAL.description", &list2)? {
+            0 => {
+                // BloodyInk
+                let max_hp = event::var(cx.g, "MaxHp");
+                CreatureCmd::gain_max_hp(cx, cx.player_creature(), max_hp)?;
+                event::finish(cx, "WATERLOGGED_SCRIPTORIUM.pages.BLOODY_INK.description")
+            }
+            1 => {
+                // TentacleQuill
+                let gold = event::var(cx.g, "Gold");
+                PlayerCmd::lose_gold(cx, gold)?;
+                let card_model = CardSelectCmd::from_deck_for_enchantment(cx, EnchantmentId::Steady, None, Prefs::enchant(1))?.first().copied();
+                if let Some(c) = card_model {
+                    CardCmd::enchant(cx.g, EnchantmentId::Steady, c, dec!(1));
+                }
+                event::finish(cx, "WATERLOGGED_SCRIPTORIUM.pages.TENTACLE_QUILL.description")
+            }
+            _ => {
+                // PricklySponge
+                let gold = event::var(cx.g, "PricklySpongeGold");
+                PlayerCmd::lose_gold(cx, gold)?;
+                let count = event::var_int(cx.g, "Cards");
+                let selected = CardSelectCmd::from_deck_for_enchantment(cx, EnchantmentId::Steady, None, Prefs::enchant(count))?;
+                for item in selected {
+                    CardCmd::enchant(cx.g, EnchantmentId::Steady, item, dec!(1));
+                }
+                event::finish(cx, "WATERLOGGED_SCRIPTORIUM.pages.PRICKLY_SPONGE.description")
+            }
+        }
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `WarHistorianRepy` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/WarHistorianRepy.cs`
 //
 //
@@ -117,11 +117,83 @@ use sts2_core::prelude::*;
 
 pub struct WarHistorianRepy;
 
+// DROPPED: `Owner.RunState.ExtraFields.FreedRepy = true` (read only by `NQueenRepyBgVfx`),
+// `PlayerCmd.CompleteQuest(card)` (records the quest in the map-point history shown on the run summary).
+
+/// `ShouldGetSecondReward` (one player)
+fn should_get_second_reward(g: &Game) -> bool {
+    g.player.deck.iter().any(|c| g.card(*c).id == CardId::LanternKey)
+}
+
+/// `UnlockChest()`
+fn unlock_chest(cx: &mut Cx) -> R {
+    let list = vec![Reward::random_potion(), Reward::random_potion(), Reward::random_relic(), Reward::random_relic()];
+    rewards::offer_custom(cx, list)
+}
+
+/// `UnlockCage()`
+fn unlock_cage(cx: &mut Cx) -> R {
+    RelicCmd::obtain(cx, RelicId::HistoryCourse)?;
+    Ok(())
+}
+
+/// `RemoveLanternKeysForInitialChoice()`: with one player, `RemoveFirstLanternKey()`.
+fn remove_first_lantern_key(cx: &mut Cx) -> R {
+    let card_model = cx.player.deck.iter().copied().find(|c| cx.card(*c).id == CardId::LanternKey);
+    if let Some(c) = card_model {
+        CardPileCmd::remove_from_deck(cx, &[c])?;
+    }
+    Ok(())
+}
+
+/// `RemoveLanternKeysForSecondChoice()`
+fn remove_lantern_keys_for_second_choice(cx: &mut Cx) -> R {
+    let list: Vec<CardUid> = cx.player.deck.iter().copied().filter(|c| cx.card(*c).id == CardId::LanternKey).collect();
+    for item in list {
+        CardPileCmd::remove_from_deck(cx, &[item])?;
+    }
+    Ok(())
+}
+
 impl EventBehavior for WarHistorianRepy {
-    fn ported(&self) -> bool {
+    fn is_allowed(&self, _g: &Game) -> bool {
         false
     }
+
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        let options =
+            [EventOption::new("WAR_HISTORIAN_REPY.pages.INITIAL.options.UNLOCK_CAGE"), EventOption::new("WAR_HISTORIAN_REPY.pages.INITIAL.options.UNLOCK_CHEST")];
+        match event::choose_option(cx, "WAR_HISTORIAN_REPY.pages.INITIAL.description", &options)? {
+            0 => {
+                // InitialUnlockCage
+                remove_first_lantern_key(cx)?;
+                unlock_cage(cx)?;
+                if should_get_second_reward(cx.g) {
+                    let options = [EventOption::new("WAR_HISTORIAN_REPY.pages.INITIAL.options.UNLOCK_CHEST")];
+                    event::choose_option(cx, "WAR_HISTORIAN_REPY.pages.UNLOCK_CAGE.description", &options)?;
+                    // SecondUnlockChest
+                    event::finish(cx, "WAR_HISTORIAN_REPY.pages.EXTRA_UNLOCK_CHEST.description")?;
+                    remove_lantern_keys_for_second_choice(cx)?;
+                    unlock_chest(cx)
+                } else {
+                    event::finish(cx, "WAR_HISTORIAN_REPY.pages.UNLOCK_CAGE.description")
+                }
+            }
+            _ => {
+                // InitialUnlockChest
+                remove_first_lantern_key(cx)?;
+                unlock_chest(cx)?;
+                if should_get_second_reward(cx.g) {
+                    let options = [EventOption::new("WAR_HISTORIAN_REPY.pages.INITIAL.options.UNLOCK_CAGE")];
+                    event::choose_option(cx, "WAR_HISTORIAN_REPY.pages.UNLOCK_CHEST.description", &options)?;
+                    // SecondUnlockCage
+                    event::finish(cx, "WAR_HISTORIAN_REPY.pages.EXTRA_UNLOCK_CAGE.description")?;
+                    remove_lantern_keys_for_second_choice(cx)?;
+                    unlock_cage(cx)
+                } else {
+                    event::finish(cx, "WAR_HISTORIAN_REPY.pages.UNLOCK_CHEST.description")
+                }
+            }
+        }
     }
 }

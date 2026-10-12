@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TheLegendsWereTrue` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/TheLegendsWereTrue.cs`
 //
 //
@@ -48,13 +48,46 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_events_b::{character_and_shared_potions, hp_loss};
+
 pub struct TheLegendsWereTrue;
 
 impl EventBehavior for TheLegendsWereTrue {
-    fn ported(&self) -> bool {
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        event::set_var(cx.g, "Damage", dec!(8));
+        Ok(())
+    }
+
+    fn is_allowed(&self, g: &Game) -> bool {
+        if g.act_index == 0 && !g.player.deck.is_empty() {
+            return g.creature(CreatureId::PLAYER).hp >= 10;
+        }
         false
     }
+
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        let options = [
+            EventOption::new("THE_LEGENDS_WERE_TRUE.pages.INITIAL.options.NAB_THE_MAP"),
+            EventOption::new("THE_LEGENDS_WERE_TRUE.pages.INITIAL.options.SLOWLY_FIND_AN_EXIT"),
+        ];
+        match event::choose_option(cx, "THE_LEGENDS_WERE_TRUE.pages.INITIAL.description", &options)? {
+            0 => {
+                // NabTheMap
+                let card = run::create_card(cx.g, CardId::SpoilsMap);
+                CardPileCmd::add_to(cx, card, PileType::Deck)?;
+                event::finish(cx, "THE_LEGENDS_WERE_TRUE.pages.NAB_THE_MAP.description")
+            }
+            _ => {
+                // SlowlyFindAnExit
+                let damage = event::var(cx.g, "Damage");
+                hp_loss(cx, damage)?;
+                let items = character_and_shared_potions(cx.g);
+                let potion_model = cx.player_rng(PStream::Rewards).next_item(&items);
+                if let Some(p) = potion_model {
+                    rewards::offer_custom(cx, vec![Reward::potion(p)])?;
+                }
+                event::finish(cx, "THE_LEGENDS_WERE_TRUE.pages.SLOWLY_FIND_AN_EXIT.description")
+            }
+        }
     }
 }
