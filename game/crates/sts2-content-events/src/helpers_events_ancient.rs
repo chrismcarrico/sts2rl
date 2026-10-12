@@ -16,18 +16,10 @@ pub fn count_enchantable(g: &Game, id: EnchantmentId) -> usize {
     g.player.deck.iter().filter(|c| CardCmd::can_enchant(g, id, **c)).count()
 }
 
-/// `RelicModel.AddsPet` (true for `Byrdpip` and `PaelsLegion` only).
-fn adds_pet(r: RelicId) -> bool {
-    matches!(r, RelicId::Byrdpip | RelicId::PaelsLegion)
-}
-
 /// `Player.HasEventPet()`, ported literally: a relic with `AddsPet`, otherwise a `ByrdonisEgg` in
 /// the deck. (`run::has_event_pet` in the engine omits the egg; see the package notes.)
 pub fn has_event_pet(g: &Game) -> bool {
-    if !g.player.relics.iter().any(|r| adds_pet(r.id)) {
-        return g.player.deck.iter().any(|c| g.card(*c).id == CardId::ByrdonisEgg);
-    }
-    true
+    run::has_event_pet(g)
 }
 
 /// `UnlockState.Characters` with every epoch revealed: `ModelDb.AllCharacters`, in its order.

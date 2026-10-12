@@ -328,3 +328,17 @@ pub fn transform_many(cx: &mut Cx, pairs: &[(CardUid, CardUid)]) -> R<Vec<AddRes
     }
     Ok(results)
 }
+
+/// `CardCmd.TransformTo<T>(card)`: a new `T` created through the run state replaces `card`.
+pub fn transform_to(cx: &mut Cx, original: CardUid, id: CardId) -> R {
+    let replacement = crate::run::create_card(cx.g, id);
+    transform(cx, original, replacement)?;
+    Ok(())
+}
+
+/// `CardCmd.TransformToRandom(card, rng)` out of combat: `new CardTransformation(original).GetReplacement(rng)`, then `Transform`.
+pub fn transform_to_random(cx: &mut Cx, original: CardUid, rng: crate::run::types::RngSel) -> R {
+    let replacement = crate::run::with_rng(cx.g, rng, |g, r| crate::factory::create_random_card_for_transform(g, original, false, r));
+    transform(cx, original, replacement)?;
+    Ok(())
+}

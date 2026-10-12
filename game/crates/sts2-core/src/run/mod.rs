@@ -721,6 +721,6 @@ pub fn has_event_pet(g: &Game) -> bool {
 
 /// `RelicModel.IsBeforeAct3TreasureChest(runState)`
 pub fn is_before_act3_treasure_chest(g: &Game) -> bool {
-    let floor = if g.in_run() { total_floor_of(g) } else { g.total_floor };
-    floor < 41
+    // `Game::total_floor` mirrors `RunState.TotalFloor` (history length) in a run.
+    g.total_floor < 41
 }

@@ -8,9 +8,5 @@ pub fn register(_r: &mut Registry) {}
 
 /// `creature.PetOwner?.Creature`: the player's creature for a pet, else `None`.
 pub fn pet_owner_creature(g: &Game, creature: CreatureId) -> Option<CreatureId> {
-    if g.creature(creature).is_pet {
-        Some(g.player_creature())
-    } else {
-        None
-    }
+    g.pet_owner_creature(creature)
 }

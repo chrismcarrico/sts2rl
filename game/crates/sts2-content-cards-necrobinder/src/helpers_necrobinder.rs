@@ -13,11 +13,7 @@ pub fn register(_r: &mut Registry) {}
 
 /// `Soul.Create(owner, amount, combatState)`: `amount` fresh `Soul` combat cards (no pile yet).
 pub fn soul_create(g: &mut Game, amount: i32) -> Vec<CardUid> {
-    let mut list = Vec::new();
-    for _ in 0..amount {
-        list.push(combat::create_card(g, CardId::Soul));
-    }
-    list
+    shared::soul::create(g, amount)
 }
 
 /// `Osty.CheckMissingWithAnim(owner)`: `owner.IsOstyMissing` (the shake is presentation).
@@ -28,16 +24,10 @@ pub fn osty_check_missing(g: &Game) -> bool {
 /// `DoomPower.GetDoomedCreatures(creatures)`: those whose Doom is at least their current HP
 /// (`GetPower<DoomPower>()?.IsOwnerDoomed()`, i.e. `Owner.CurrentHp <= Amount`).
 pub fn get_doomed_creatures(g: &Game, creatures: &[CreatureId]) -> Vec<CreatureId> {
-    creatures.iter().copied().filter(|&c| g.get_power(c, PowerId::DoomPower).is_some_and(|p| g.creature(c).hp <= g.power(p).amount)).collect()
+    shared::doom::doomed_creatures(g, creatures)
 }
 
 /// `DoomPower.DoomKill(creatures)` (same body as the one in `doom_power.rs`).
 pub fn doom_kill(cx: &mut Cx, creatures: &[CreatureId]) -> R {
-    if creatures.is_empty() {
-        return Ok(());
-    }
-    for &creature in creatures {
-        CreatureCmd::kill(cx, creature, false)?;
-    }
-    hook::after_died_to_doom(cx, creatures)
+    shared::doom::doom_kill(cx, creatures)
 }

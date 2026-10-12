@@ -505,3 +505,12 @@ pub fn perform_move(cx: &mut Cx, me: CreatureId) -> R {
 pub fn asc(cx: &Cx, v: AscValue) -> i32 {
     cx.g.asc(v)
 }
+
+/// `Creature.SlotName`: the creature's slot in the current encounter, if it has one.
+pub fn slot_name(g: &Game, c: CreatureId) -> Option<&'static str> {
+    let slot = g.creature(c).slot;
+    if slot < 0 {
+        return None;
+    }
+    g.combat().encounter.and_then(|e| e.def().slots.get(slot as usize).copied())
+}

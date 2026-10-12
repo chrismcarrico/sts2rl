@@ -15,16 +15,12 @@ pub fn hp_loss(cx: &mut Cx, amount: Dec) -> R {
 /// `CardCmd.TransformToRandom(card, Rng, style)` with the event's own `Rng`:
 /// `new CardTransformation(original).GetReplacement(rng)` (out of combat), then `CardCmd.Transform`.
 pub fn transform_to_random(cx: &mut Cx, original: CardUid) -> R {
-    let replacement = run::with_rng(cx.g, RngSel::Event, |g, r| CardFactory::create_random_card_for_transform(g, original, false, r));
-    CardCmd::transform(cx, original, replacement)?;
-    Ok(())
+    CardCmd::transform_to_random(cx, original, RngSel::Event)
 }
 
 /// `CardCmd.TransformTo<T>(card, style)`: a new `T` created through the run state replaces `card`.
 pub fn transform_to(cx: &mut Cx, original: CardUid, id: CardId) -> R {
-    let replacement = run::create_card(cx.g, id);
-    CardCmd::transform(cx, original, replacement)?;
-    Ok(())
+    CardCmd::transform_to(cx, original, id)
 }
 
 /// `Owner.Potions`: the potions in the belt, in slot order, with their slot index.

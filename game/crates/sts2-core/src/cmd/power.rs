@@ -226,3 +226,26 @@ pub fn remove_by_id(cx: &mut Cx, creature: CreatureId, id: PowerId) -> R {
     }
     Ok(())
 }
+
+/// `PowerModel.GetTypeForAmount(amount)` for a canonical power (no instance).
+pub fn type_for_amount_of(id: PowerId, base: PowerType, amount: Dec) -> PowerType {
+    let def = id.def();
+    if def.stack == PowerStackType::Counter && def.allow_negative && amount < Dec::ZERO {
+        return PowerType::Debuff;
+    }
+    if !def.allow_negative && base == PowerType::Debuff && amount < Dec::ZERO {
+        return PowerType::Buff;
+    }
+    base
+}
+
+/// `power.GetTypeForAmount(amount)`
+pub fn type_for_amount(g: &Game, p: PowerRef, amount: Dec) -> PowerType {
+    let id = g.power(p).id;
+    type_for_amount_of(id, crate::registry::power_b(id).power_type(g, p), amount)
+}
+
+/// `power.TypeForCurrentAmount`
+pub fn type_for_current_amount(g: &Game, p: PowerRef) -> PowerType {
+    type_for_amount(g, p, Dec::from_i32(g.power(p).amount))
+}

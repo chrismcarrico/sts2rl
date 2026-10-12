@@ -21,11 +21,7 @@ pub fn register(r: &mut Registry) {
 
 /// `Creature.SlotName` (only names listed in the encounter's `Slots` survive in the engine).
 pub fn slot_name(g: &Game, c: CreatureId) -> Option<&'static str> {
-    let slot = g.creature(c).slot;
-    if slot < 0 {
-        return None;
-    }
-    g.combat().encounter.map(|e| e.def().slots[slot as usize])
+    monster::slot_name(g, c)
 }
 
 /// `DamageCmd.Attack(damage).WithHitCount(hits).FromMonster(this).Execute(null)`

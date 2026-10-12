@@ -52,17 +52,9 @@ pub fn upgrade_random_deck_cards(cx: &mut Cx, count: usize) {
     }
 }
 
-/// `RelicModel.AddsPet` (true for `Byrdpip` and `PaelsLegion` only).
-fn adds_pet(r: RelicId) -> bool {
-    matches!(r, RelicId::Byrdpip | RelicId::PaelsLegion)
-}
-
 /// `Player.HasEventPet()`
 pub fn has_event_pet(g: &Game) -> bool {
-    if !g.player.relics.iter().any(|r| adds_pet(r.id)) {
-        return g.player.deck.iter().any(|c| g.card(*c).id == CardId::ByrdonisEgg);
-    }
-    true
+    run::has_event_pet(g)
 }
 
 /// `player.RelicGrabBag.HasAvailableRelics(runState)`: whether any rarity can still be pulled.

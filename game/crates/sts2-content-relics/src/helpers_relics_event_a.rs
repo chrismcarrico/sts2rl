@@ -28,7 +28,5 @@ pub fn enchant_with_clone_of(g: &mut Game, original: CardUid, card: CardUid) {
 
 /// `CardCmd.TransformTo<T>(original)`: the replacement is created in the original's `CardScope`.
 pub fn transform_to(cx: &mut Cx, original: CardUid, id: CardId) -> R {
-    let replacement = if cx.card(original).pile.is_combat_pile() && cx.in_combat() { combat::create_card(cx.g, id) } else { run::create_card(cx.g, id) };
-    CardCmd::transform(cx, original, replacement)?;
-    Ok(())
+    CardCmd::transform_to(cx, original, id)
 }

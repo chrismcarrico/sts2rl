@@ -118,26 +118,9 @@ use sts2_core::prelude::*;
 
 pub struct DoomPower;
 
-/// `DoomPower.DoomKill(creatures)`. `PlayVfx` (and with it `Monster.OnDieToDoom`, which only hides nodes) is presentation.
-pub fn doom_kill(cx: &mut Cx, creatures: &[CreatureId]) -> R {
-    if creatures.is_empty() {
-        return Ok(());
-    }
-    for &creature in creatures {
-        CreatureCmd::kill(cx, creature, false)?;
-    }
-    hook::after_died_to_doom(cx, creatures)
-}
-
-/// `DoomPower.GetDoomedCreatures(creatures)`
-pub fn get_doomed_creatures(g: &Game, creatures: &[CreatureId]) -> Vec<CreatureId> {
-    creatures.iter().copied().filter(|&c| g.get_power(c, PowerId::DoomPower).is_some_and(|p| is_owner_doomed(g, p))).collect()
-}
-
-/// `IsOwnerDoomed()`
-pub fn is_owner_doomed(g: &Game, me: PowerRef) -> bool {
-    g.creature(me.owner).hp <= g.power(me).amount
-}
+// `DoomKill`, `GetDoomedCreatures` and `IsOwnerDoomed` live in `shared::doom` (cards call them too).
+// `PlayVfx` (and with it `Monster.OnDieToDoom`, which only hides nodes) is presentation.
+use sts2_core::shared::doom::{doom_kill, doomed_creatures as get_doomed_creatures, is_owner_doomed};
 
 hooks! { impl Hooks<PowerRef> for DoomPower {
     fn before_side_turn_end(&self, cx: &mut Cx, me: PowerRef, side: CombatSide, participants: &[CreatureId]) -> R {

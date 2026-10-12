@@ -179,3 +179,14 @@ impl HistoryEntry {
         self.turn == c.turn_number - 1
     }
 }
+
+impl Game {
+    /// `creature.PetOwner?.Creature`: the player's creature for a pet, else `None`.
+    pub fn pet_owner_creature(&self, creature: CreatureId) -> Option<CreatureId> {
+        if self.creature(creature).is_pet {
+            Some(self.player_creature())
+        } else {
+            None
+        }
+    }
+}

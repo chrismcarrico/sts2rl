@@ -31,12 +31,5 @@ pub fn clear_afflictions(g: &mut Game, id: AfflictionId) {
 
 /// `PowerModel.GetTypeForAmount(customAmount)` on a canonical power.
 pub fn get_type_for_amount(id: PowerId, amount: Dec) -> PowerType {
-    let def = id.def();
-    if def.stack == PowerStackType::Counter && def.allow_negative && amount < Dec::ZERO {
-        return PowerType::Debuff;
-    }
-    if !def.allow_negative && def.ty == PowerType::Debuff && amount < Dec::ZERO {
-        return PowerType::Buff;
-    }
-    def.ty
+    PowerCmd::type_for_amount_of(id, id.def().ty, amount)
 }

@@ -9,7 +9,7 @@ pub fn register(_r: &mut Registry) {}
 /// `RelicModel.IsBeforeAct3TreasureChest(runState)`: `TotalFloor < 41` in single player
 /// (38 with more than one player).
 pub fn is_before_act3_treasure_chest(g: &Game) -> bool {
-    g.total_floor < 41
+    run::is_before_act3_treasure_chest(g)
 }
 
 /// `RoomType.IsCombatRoom()`
