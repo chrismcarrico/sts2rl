@@ -49,7 +49,7 @@ impl CardBehavior for GlimpseBeyond {
         let creatures: Vec<CreatureId> =
             cx.teammates_of(cx.player_creature()).into_iter().filter(|&c| cx.is_alive(c) && cx.creature(c).is_player).collect();
         for _creature in creatures {
-            let cards = crate::helpers_necrobinder::soul_create(cx.g, cx.card(me).var_int(Var::Cards));
+            let cards = shared::soul::create(cx.g, cx.card(me).var_int(Var::Cards));
             CardPileCmd::add_generated_cards_to_combat(cx, &cards, PileType::Draw, true, CardPilePosition::Random)?;
         }
         Ok(())

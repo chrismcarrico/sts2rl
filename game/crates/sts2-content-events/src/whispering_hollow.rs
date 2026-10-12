@@ -53,7 +53,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_events_b::{hp_loss, transform_to_random};
+use crate::helpers_events_b::hp_loss;
 
 pub struct WhisperingHollow;
 
@@ -91,7 +91,7 @@ impl EventBehavior for WhisperingHollow {
                 // Hug
                 let list = CardSelectCmd::from_deck_for_transformation(cx, Prefs::transform(1))?;
                 for item in list {
-                    transform_to_random(cx, item)?;
+                    CardCmd::transform_to_random(cx, item, RngSel::Event)?;
                 }
                 let loss = event::var(cx.g, "HpLoss");
                 hp_loss(cx, loss)?;

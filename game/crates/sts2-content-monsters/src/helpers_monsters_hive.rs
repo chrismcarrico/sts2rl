@@ -19,11 +19,6 @@ pub fn register(r: &mut Registry) {
     r.stun_move(SLUMBERING_BEETLE_WAKE_UP_MOVE, slumbering_beetle::wake_up_move);
 }
 
-/// `Creature.SlotName` (only names listed in the encounter's `Slots` survive in the engine).
-pub fn slot_name(g: &Game, c: CreatureId) -> Option<&'static str> {
-    monster::slot_name(g, c)
-}
-
 /// `DamageCmd.Attack(damage).WithHitCount(hits).FromMonster(this).Execute(null)`
 pub fn attack(cx: &mut Cx, me: CreatureId, damage: i32, hits: i32) -> R {
     DamageCmd::attack(Dec::from_i32(damage)).with_hit_count(hits).from_monster(me).execute(cx)?;

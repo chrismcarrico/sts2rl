@@ -38,7 +38,7 @@ hooks! { impl Hooks<PowerRef> for CalcifyPower {
         if g.creature(dealer).monster_id() != Some(MonsterId::Osty) {
             return Dec::ZERO;
         }
-        if Some(me.owner) != crate::helpers_necrobinder::pet_owner_creature(g, dealer) {
+        if Some(me.owner) != g.pet_owner_creature(dealer) {
             return Dec::ZERO;
         }
         if !props.is_powered_attack() {

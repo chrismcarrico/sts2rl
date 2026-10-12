@@ -165,7 +165,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_events_ancient::{count_enchantable, has_event_pet, relic_options};
+use crate::helpers_events_ancient::{count_enchantable, relic_options};
 
 pub struct Pael;
 
@@ -195,7 +195,7 @@ impl EventBehavior for Pael {
         list.push(RelicId::PaelsGrowth);
         let option2 = event::with_rng(cx, |r| r.next_item(&list)).expect("OptionPool2");
         let mut list2: Vec<RelicId> = OPTION_POOL_3.to_vec();
-        if !has_event_pet(cx.g) {
+        if !run::has_event_pet(cx.g) {
             list2.push(RelicId::PaelsLegion);
         }
         let option3 = event::with_rng(cx, |r| r.next_item(&list2)).expect("OptionPool3");

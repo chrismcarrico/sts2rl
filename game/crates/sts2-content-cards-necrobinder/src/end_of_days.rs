@@ -51,8 +51,8 @@ impl CardBehavior for EndOfDays {
             PowerCmd::apply(cx, PowerId::DoomPower, enemy, cx.card(me).var(Var::DoomPower), Some(cx.player_creature()), Some(me))?;
         }
         let enemies = cx.hittable_enemies();
-        let doomed = crate::helpers_necrobinder::get_doomed_creatures(cx.g, &enemies);
-        crate::helpers_necrobinder::doom_kill(cx, &doomed)?;
+        let doomed = shared::doom::doomed_creatures(cx.g, &enemies);
+        shared::doom::doom_kill(cx, &doomed)?;
         Ok(())
     }
 }

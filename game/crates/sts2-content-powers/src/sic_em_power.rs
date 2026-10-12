@@ -38,7 +38,7 @@ hooks! { impl Hooks<PowerRef> for SicEmPower {
             return Ok(());
         }
         // osty.Creature.PetOwner != null && Applier != null && PetOwner.Creature == Applier && target == Owner
-        let pet_owner = crate::helpers_necrobinder::pet_owner_creature(cx.g, dealer);
+        let pet_owner = cx.g.pet_owner_creature(dealer);
         let applier = cx.power(me).applier;
         if pet_owner.is_some() && applier.is_some() && pet_owner == applier && target == me.owner {
             let amount = Dec::from_i32(cx.power(me).amount);

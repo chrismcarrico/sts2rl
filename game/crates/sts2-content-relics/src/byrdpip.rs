@@ -57,7 +57,6 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_relics_event_a::transform_to;
 
 pub struct Byrdpip;
 
@@ -84,7 +83,7 @@ impl RelicBehavior for Byrdpip {
             }
         }
         for item in list {
-            transform_to(cx, item, CardId::ByrdSwoop)?;
+            CardCmd::transform_to(cx, item, CardId::ByrdSwoop)?;
         }
         if hook::in_progress(cx.g) {
             summon_pet(cx)?;

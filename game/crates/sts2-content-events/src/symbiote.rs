@@ -62,7 +62,6 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_events_b::transform_to_random;
 
 pub struct Symbiote;
 
@@ -104,7 +103,7 @@ impl EventBehavior for Symbiote {
                 let count = event::var_int(cx.g, "Cards");
                 let list = CardSelectCmd::from_deck_for_transformation(cx, Prefs::transform(count))?;
                 for item in list {
-                    transform_to_random(cx, item)?;
+                    CardCmd::transform_to_random(cx, item, RngSel::Event)?;
                 }
                 event::finish(cx, "SYMBIOTE.pages.KILL_WITH_FIRE.description")
             }

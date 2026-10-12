@@ -52,10 +52,7 @@ impl EventBehavior for AromaOfChaos {
                 // LetGo
                 let card_model = CardSelectCmd::from_deck_for_transformation(cx, Prefs::transform(1))?.first().copied();
                 if let Some(c) = card_model {
-                    // CardCmd.TransformToRandom(card, Rng): `new CardTransformation(original).GetReplacement(rng)`
-                    // (not in combat), then `CardCmd.Transform`.
-                    let replacement = run::with_rng(cx.g, RngSel::Event, |g, r| CardFactory::create_random_card_for_transform(g, c, false, r));
-                    CardCmd::transform(cx, c, replacement)?;
+                    CardCmd::transform_to_random(cx, c, RngSel::Event)?;
                 }
                 event::finish(cx, "AROMA_OF_CHAOS.pages.LET_GO.description")
             }

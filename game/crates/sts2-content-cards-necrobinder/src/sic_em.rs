@@ -46,7 +46,7 @@ impl Hooks<CardUid> for SicEm {}
 impl CardBehavior for SicEm {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
-        if !crate::helpers_necrobinder::osty_check_missing(cx.g) {
+        if !cx.g.is_osty_missing() {
             let osty = cx.osty().expect("Owner.Osty");
             DamageCmd::attack(cx.card(me).var(Var::OstyDamage)).from_osty(osty, me).targeting(cx.g, target).execute(cx)?;
         }

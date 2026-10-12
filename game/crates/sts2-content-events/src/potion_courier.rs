@@ -49,7 +49,6 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_events_b::character_and_shared_potions;
 
 pub struct PotionCourier;
 
@@ -80,7 +79,7 @@ impl EventBehavior for PotionCourier {
             }
             _ => {
                 // Ransack
-                let items: Vec<PotionId> = character_and_shared_potions(cx.g).into_iter().filter(|p| p.def().rarity == PotionRarity::Uncommon).collect();
+                let items: Vec<PotionId> = relic_bag::potion_options(cx.g, &[]).into_iter().filter(|p| p.def().rarity == PotionRarity::Uncommon).collect();
                 let potion_model = cx.player_rng(PStream::Rewards).next_item(&items);
                 if let Some(p) = potion_model {
                     rewards::offer_custom(cx, vec![Reward::potion(p)])?;

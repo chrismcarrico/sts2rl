@@ -9,11 +9,6 @@ pub fn register(r: &mut Registry) {
     r.stun_move(crate::monsters::ceremonial_beast::STUNNED_MOVE, crate::monsters::ceremonial_beast::stunned_move);
 }
 
-/// `Creature.SlotName`: the creature's slot in the current encounter, if any.
-pub fn slot_name(g: &Game, c: CreatureId) -> Option<&'static str> {
-    monster::slot_name(g, c)
-}
-
 /// `new DamageCmd.Attack(damage).FromMonster(this).Execute(null)`
 pub fn attack(cx: &mut Cx, me: CreatureId, damage: i32) -> R {
     DamageCmd::attack(Dec::from_i32(damage)).from_monster(me).execute(cx)?;

@@ -137,7 +137,6 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_relics_run as helpers;
 
 pub struct LastingCandy;
 
@@ -196,7 +195,7 @@ impl RelicBehavior for LastingCandy {
     fn is_allowed(&self, g: &Game) -> bool {
         // The `Ironclad with UnlockState.NumberOfRuns == 0` exclusion never applies: the engine
         // plays with everything unlocked.
-        helpers::is_before_act3_treasure_chest(g)
+        run::is_before_act3_treasure_chest(g)
     }
     fn display_amount(&self, g: &Game, me: RelicRef) -> Option<i32> {
         g.relic(me).map(|r| r.state[COMBATS_SEEN] % 2)

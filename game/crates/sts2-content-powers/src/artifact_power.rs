@@ -50,7 +50,7 @@ hooks! { impl Hooks<PowerRef> for ArtifactPower {
         if target != me.owner {
             return None;
         }
-        if crate::helpers_powers_shared::get_type_for_amount(power, amount) != PowerType::Debuff {
+        if PowerCmd::type_for_amount_of(power, power.def().ty, amount) != PowerType::Debuff {
             return None;
         }
         // `canonicalPower.IsVisible`: no power overrides `IsVisibleInternal` and a canonical power has no Target, so it is always true.

@@ -35,7 +35,6 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_regent::colorless_cards;
 
 pub struct ManifestAuthority;
 
@@ -44,7 +43,7 @@ impl Hooks<CardUid> for ManifestAuthority {}
 impl CardBehavior for ManifestAuthority {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
-        let card_model = CardFactory::get_distinct_for_combat(cx.g, &colorless_cards(), 1, Stream::CombatCardGeneration).first().copied();
+        let card_model = CardFactory::get_distinct_for_combat(cx.g, &CardFactory::unlocked_cards(CardPoolId::ColorlessCardPool), 1, Stream::CombatCardGeneration).first().copied();
         if let Some(card_model) = card_model {
             if cx.card(me).is_upgraded() {
                 CardCmd::upgrade(cx.g, card_model);

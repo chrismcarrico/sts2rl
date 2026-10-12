@@ -29,7 +29,6 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_regent::colorless_cards;
 
 pub struct Quasar;
 
@@ -37,7 +36,7 @@ impl Hooks<CardUid> for Quasar {}
 
 impl CardBehavior for Quasar {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let cards = CardFactory::get_distinct_for_combat(cx.g, &colorless_cards(), 3, Stream::CombatCardGeneration);
+        let cards = CardFactory::get_distinct_for_combat(cx.g, &CardFactory::unlocked_cards(CardPoolId::ColorlessCardPool), 3, Stream::CombatCardGeneration);
         if cx.card(me).is_upgraded() {
             CardCmd::upgrade_many(cx.g, &cards);
         }

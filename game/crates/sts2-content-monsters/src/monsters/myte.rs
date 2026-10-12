@@ -89,7 +89,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_monsters_hive::{attack, slot_name};
+use crate::helpers_monsters_hive::attack;
 
 pub struct Myte;
 
@@ -101,10 +101,10 @@ const SUCK_STRENGTH: AscValue = AscValue::new(Ascension::DeadlyEnemies, 3, 2);
 impl Hooks<CreatureId> for Myte {}
 
 fn in_first(g: &Game, me: CreatureId) -> bool {
-    slot_name(g, me) == Some("first")
+    monster::slot_name(g, me) == Some("first")
 }
 fn in_second(g: &Game, me: CreatureId) -> bool {
-    slot_name(g, me) == Some("second")
+    monster::slot_name(g, me) == Some("second")
 }
 
 impl MonsterBehavior for Myte {

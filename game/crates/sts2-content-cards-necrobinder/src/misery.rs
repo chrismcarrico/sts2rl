@@ -64,19 +64,6 @@ pub struct Misery;
 
 impl Hooks<CardUid> for Misery {}
 
-/// `PowerModel.GetTypeForAmount(amount)`
-fn type_for_amount(g: &Game, p: PowerRef, amount: i32) -> PowerType {
-    let def = g.power(p).id.def();
-    let ty = power_b(def.id).power_type(g, p);
-    if def.stack == PowerStackType::Counter && def.allow_negative && amount < 0 {
-        return PowerType::Debuff;
-    }
-    if !def.allow_negative && ty == PowerType::Debuff && amount < 0 {
-        return PowerType::Buff;
-    }
-    ty
-}
-
 /// `DoHackyThingsForSpecificPowers`: `ITemporaryPower.IgnoreNextInstance()`.
 fn do_hacky_things_for_specific_powers(g: &mut Game, p: PowerRef) {
     if g.power(p).id.def().base != PowerBase::None {
@@ -90,7 +77,7 @@ impl CardBehavior for Misery {
         // `ClonePreservingMutability()` snapshots of the target's debuffs, taken before the attack.
         let original_debuffs: Vec<PowerInst> = cx
             .powers_of(target)
-            .filter(|&p| type_for_amount(cx.g, p, cx.power(p).amount) == PowerType::Debuff)
+            .filter(|&p| PowerCmd::type_for_current_amount(cx.g, p) == PowerType::Debuff)
             .map(|p| cx.power(p).clone())
             .collect();
         DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;

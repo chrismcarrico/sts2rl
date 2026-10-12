@@ -88,7 +88,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_monsters_overgrowth::{attack, slot_name};
+use crate::helpers_monsters_overgrowth::attack;
 
 pub struct Wriggler;
 
@@ -102,16 +102,16 @@ const WRIGGLE_STRENGTH: i32 = 2;
 impl Hooks<CreatureId> for Wriggler {}
 
 fn in_slot_1(g: &Game, me: CreatureId) -> bool {
-    slot_name(g, me) == Some("wriggler1")
+    monster::slot_name(g, me) == Some("wriggler1")
 }
 fn in_slot_2(g: &Game, me: CreatureId) -> bool {
-    slot_name(g, me) == Some("wriggler2")
+    monster::slot_name(g, me) == Some("wriggler2")
 }
 fn in_slot_3(g: &Game, me: CreatureId) -> bool {
-    slot_name(g, me) == Some("wriggler3")
+    monster::slot_name(g, me) == Some("wriggler3")
 }
 fn in_slot_4(g: &Game, me: CreatureId) -> bool {
-    slot_name(g, me) == Some("wriggler4")
+    monster::slot_name(g, me) == Some("wriggler4")
 }
 
 fn build(b: &mut GraphBuilder, start_stunned: bool) {

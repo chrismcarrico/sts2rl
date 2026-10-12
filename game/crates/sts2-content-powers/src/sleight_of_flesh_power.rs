@@ -28,7 +28,7 @@ pub struct SleightOfFleshPower;
 hooks! { impl Hooks<PowerRef> for SleightOfFleshPower {
     fn after_power_amount_changed(&self, cx: &mut Cx, me: PowerRef, power: PowerRef, amount: Dec, applier: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
         if !(amount == Dec::ZERO)
-            && crate::helpers_necrobinder::type_for_amount(cx.g, power, amount) == PowerType::Debuff
+            && PowerCmd::type_for_amount(cx.g, power, amount) == PowerType::Debuff
             && cx.creature(power.owner).is_enemy()
             && applier == Some(me.owner)
             // !(power is ITemporaryPower)

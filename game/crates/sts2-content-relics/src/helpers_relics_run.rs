@@ -6,12 +6,6 @@ use sts2_core::prelude::*;
 /// Extra registrations (custom stun moves, ...).
 pub fn register(_r: &mut Registry) {}
 
-/// `RelicModel.IsBeforeAct3TreasureChest(runState)`: `TotalFloor < 41` in single player
-/// (38 with more than one player).
-pub fn is_before_act3_treasure_chest(g: &Game) -> bool {
-    run::is_before_act3_treasure_chest(g)
-}
-
 /// `RoomType.IsCombatRoom()`
 pub fn is_combat_room(room_type: RoomType) -> bool {
     matches!(room_type, RoomType::Monster | RoomType::Elite | RoomType::Boss)

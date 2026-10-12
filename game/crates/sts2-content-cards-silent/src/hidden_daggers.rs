@@ -45,7 +45,7 @@ impl CardBehavior for HiddenDaggers {
         let sel = CardSelectCmd::from_hand_for_discard(cx, Prefs::discard(count), None, ModelRef::Card(me))?;
         CardCmd::discard_many(cx, &sel)?;
         let shiv_count = cx.card(me).var_int(Var::Shivs);
-        let shivs = crate::helpers_silent::create_shivs_in_hand(cx, shiv_count)?;
+        let shivs = shared::shiv::create_in_hand(cx, shiv_count)?;
         if !cx.card(me).is_upgraded() {
             return Ok(());
         }

@@ -36,7 +36,7 @@ hooks! { impl Hooks<RelicRef> for BoneFlute {
         if cx.creature(attacker).monster_id() != Some(MonsterId::Osty) {
             return Ok(());
         }
-        if crate::helpers_necrobinder::pet_owner_creature(cx.g, attacker) != Some(cx.player_creature()) {
+        if cx.g.pet_owner_creature(attacker) != Some(cx.player_creature()) {
             return Ok(());
         }
         // `CreatureCmd.GainBlock(creature, DynamicVars.Block, null)`: `BlockVar(2m, ValueProp.Unpowered)`.

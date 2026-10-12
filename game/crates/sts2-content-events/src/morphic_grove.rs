@@ -40,7 +40,6 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_events_b::transform_to_random;
 
 pub struct MorphicGrove;
 
@@ -66,7 +65,7 @@ impl EventBehavior for MorphicGrove {
                 PlayerCmd::lose_gold(cx, Dec::from_i32(gold))?;
                 let list = CardSelectCmd::from_deck_for_transformation(cx, Prefs::transform(TRANSFORM_COUNT))?;
                 for item in list {
-                    transform_to_random(cx, item)?;
+                    CardCmd::transform_to_random(cx, item, RngSel::Event)?;
                 }
                 event::finish(cx, "MORPHIC_GROVE.pages.GROUP.description")
             }

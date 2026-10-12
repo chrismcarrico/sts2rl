@@ -38,7 +38,7 @@ impl Hooks<CardUid> for BladeDance {}
 impl CardBehavior for BladeDance {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         for _ in 0..cx.card(me).var_int(Var::Cards) {
-            crate::helpers_silent::create_shiv_in_hand(cx)?;
+            shared::shiv::create_one_in_hand(cx)?;
         }
         Ok(())
     }

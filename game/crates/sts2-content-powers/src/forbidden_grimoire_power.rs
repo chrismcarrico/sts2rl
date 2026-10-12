@@ -31,7 +31,7 @@ hooks! { impl Hooks<PowerRef> for ForbiddenGrimoirePower {
             return Ok(());
         }
         for _ in 0..cx.power(me).amount {
-            crate::helpers_necrobinder::add_extra_reward(cx.g, sts2_core::run::types::Reward::CardRemoval);
+            run::add_extra_reward(cx.g, sts2_core::run::types::Reward::CardRemoval);
         }
         Ok(())
     }

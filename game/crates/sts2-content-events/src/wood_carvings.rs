@@ -66,7 +66,6 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_events_b::transform_to;
 
 pub struct WoodCarvings;
 
@@ -79,7 +78,7 @@ fn transformable_basic(g: &Game, c: CardUid) -> bool {
 fn carve(cx: &mut Cx, id: CardId, page: &str) -> R {
     let card_model = CardSelectCmd::from_deck_generic(cx, Prefs::transform(1), Some(&transformable_basic), None)?.first().copied();
     if let Some(c) = card_model {
-        transform_to(cx, c, id)?;
+        CardCmd::transform_to(cx, c, id)?;
     }
     event::finish(cx, page)
 }

@@ -32,10 +32,7 @@ impl RelicBehavior for NewLeaf {
         let n = cx.relic_var(RelicId::NewLeaf, Var::Cards).trunc_i32();
         let list = CardSelectCmd::from_deck_for_transformation(cx, Prefs::transform(n))?;
         for item in list {
-            // `CardCmd.TransformToRandom(item, Rng.Niche)`: `CardTransformation(item).GetReplacement(rng)`
-            // = `CardFactory.CreateRandomCardForTransform(item, isInCombat: false, rng)`, then `Transform`.
-            let replacement = run::with_rng(cx.g, RngSel::Run(Stream::Niche), |g, rng| CardFactory::create_random_card_for_transform(g, item, false, rng));
-            CardCmd::transform(cx, item, replacement)?;
+            CardCmd::transform_to_random(cx, item, RngSel::Run(Stream::Niche))?;
         }
         Ok(())
     }

@@ -173,18 +173,6 @@ fn internally_applied_power(id: PowerId) -> Option<PowerId> {
     }
 }
 
-/// `PowerModel.GetTypeForAmount(customAmount)` given the power's `Type`.
-fn type_for_amount(id: PowerId, ty: PowerType, amount: Dec) -> PowerType {
-    let d = id.def();
-    if d.stack == PowerStackType::Counter && d.allow_negative && amount < Dec::ZERO {
-        return PowerType::Debuff;
-    }
-    if !d.allow_negative && ty == PowerType::Debuff && amount < Dec::ZERO {
-        return PowerType::Buff;
-    }
-    ty
-}
-
 fn reset(cx: &mut Cx, me: RelicRef) {
     let r = cx.relic_mut(me).unwrap();
     r.state[TRIGGERING_CARD] = 0;
@@ -214,8 +202,7 @@ hooks! { impl Hooks<RelicRef> for UnsettlingLamp {
         }
         // `power.IsVisible`: `IsVisibleInternal` is never overridden and the target is an enemy, so it is always true.
         let id = cx.power(power).id;
-        let ty = power_b(id).power_type(cx.g, power);
-        if type_for_amount(id, ty, amount) != PowerType::Debuff {
+        if PowerCmd::type_for_amount(cx.g, power, amount) != PowerType::Debuff {
             return Ok(());
         }
         let r = cx.relic_mut(me).unwrap();
@@ -241,7 +228,7 @@ hooks! { impl Hooks<RelicRef> for UnsettlingLamp {
         // `Temporary*Power` families, whose implementation does not look at the instance.
         // (core request: relics-combat/power-type-by-id)
         let ty = if power.def().base == PowerBase::None { power.def().ty } else { power_b(power).power_type(g, PowerRef { owner: giver, uid: PowerUid(0) }) };
-        if type_for_amount(power, ty, amount) != PowerType::Debuff {
+        if PowerCmd::type_for_amount_of(power, ty, amount) != PowerType::Debuff {
             return Dec::ONE;
         }
         dec!(2)

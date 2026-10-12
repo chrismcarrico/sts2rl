@@ -39,7 +39,7 @@ impl Hooks<CardUid> for GraveWarden {}
 impl CardBehavior for GraveWarden {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
-        let cards = crate::helpers_necrobinder::soul_create(cx.g, cx.card(me).var_int(Var::Cards));
+        let cards = shared::soul::create(cx.g, cx.card(me).var_int(Var::Cards));
         CardPileCmd::add_generated_cards_to_combat(cx, &cards, PileType::Draw, true, CardPilePosition::Random)?;
         Ok(())
     }

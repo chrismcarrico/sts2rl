@@ -52,11 +52,6 @@ pub fn upgrade_random_deck_cards(cx: &mut Cx, count: usize) {
     }
 }
 
-/// `Player.HasEventPet()`
-pub fn has_event_pet(g: &Game) -> bool {
-    run::has_event_pet(g)
-}
-
 /// `player.RelicGrabBag.HasAvailableRelics(runState)`: whether any rarity can still be pulled.
 ///
 /// The C# also drops disallowed relics from the deques (and refreshes an empty rarity when the

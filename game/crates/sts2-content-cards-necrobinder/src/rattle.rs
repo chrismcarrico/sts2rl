@@ -47,7 +47,7 @@ impl Hooks<CardUid> for Rattle {}
 impl CardBehavior for Rattle {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
-        if !crate::helpers_necrobinder::osty_check_missing(cx.g) {
+        if !cx.g.is_osty_missing() {
             let osty = cx.osty().expect("Owner.Osty");
             let hits = vars::calculate_int(cx.g, me, Var::CalculatedHits, Some(target));
             DamageCmd::attack(cx.card(me).var(Var::OstyDamage)).from_osty(osty, me).targeting(cx.g, target).with_hit_count(hits).execute(cx)?;

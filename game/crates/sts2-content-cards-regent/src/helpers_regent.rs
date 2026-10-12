@@ -6,11 +6,6 @@ use sts2_core::prelude::*;
 /// Extra registrations (custom stun moves, ...).
 pub fn register(_r: &mut Registry) {}
 
-/// `ModelDb.CardPool<ColorlessCardPool>().GetUnlockedCards(Owner.UnlockState, RunState.CardMultiplayerConstraint)`
-pub fn colorless_cards() -> Vec<CardId> {
-    CardFactory::unlocked_cards(CardPoolId::ColorlessCardPool)
-}
-
 /// `card.VisualCardPool.IsColorless`.
 /// `IsColorless` is true for the Colorless, Event and Token pools (and the Deprecated pool, which has no
 /// cards here). `VisualCardPool` is `Pool` except for the event cards that are drawn with a class frame.

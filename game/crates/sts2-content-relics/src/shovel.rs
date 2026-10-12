@@ -26,7 +26,6 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_relics_run as helpers;
 
 pub struct Shovel;
 
@@ -40,6 +39,6 @@ hooks! { impl Hooks<RelicRef> for Shovel {
 
 impl RelicBehavior for Shovel {
     fn is_allowed(&self, g: &Game) -> bool {
-        helpers::is_before_act3_treasure_chest(g)
+        run::is_before_act3_treasure_chest(g)
     }
 }
