@@ -63,3 +63,29 @@ fn after_side_turn_start_uses_the_start_turn_snapshot() {
     assert_eq!(sim.g.power_amount(old, PowerId::PlatingPower), 4);
     assert_eq!(sim.g.power_amount(joined, PowerId::PlatingPower), 5);
 }
+
+/// `CombatManager.AddCreature` re-sorts the enemies whenever `SlotName != null`; a name that is
+/// not in `Encounter.Slots` (the `""` of `GetNextSlot` with every slot taken) has sort key -1 and
+/// moves to the front. A creature without a slot name stays where it was appended.
+#[test]
+fn enemy_with_an_unlisted_slot_name_sorts_to_the_front() {
+    use sts2::core::cmd::creature;
+    use sts2::core::combat;
+    use sts2::core::gen::EncounterId;
+    let mut sim = sandbox("SLOTS", CharacterId::Ironclad, &[(CardId::StrikeIronclad, 0); 5], &[]);
+    sim.start_combat(SandboxCombat::Encounter(EncounterId::DecimillipedeElite));
+    let before = sim.g.combat().enemies.clone();
+    assert_eq!(before.len(), 3);
+    assert_eq!(combat::next_free_slot(&sim.g), "");
+    let no_name = sim.with_cx(|cx| creature::add(cx, MonsterId::BigDummy, None));
+    assert_eq!(sim.g.combat().enemies, [before[0], before[1], before[2], no_name]);
+    let unlisted = sim.with_cx(|cx| {
+        let slot = combat::next_free_slot(cx.g);
+        creature::add(cx, MonsterId::BigDummy, Some(slot))
+    });
+    // `List.Sort` on keys [0, 1, 2, -1, -1]: both key -1 creatures precede the segments.
+    let enemies = &sim.g.combat().enemies;
+    assert_eq!(enemies.len(), 5);
+    assert!(enemies[..2].contains(&unlisted) && enemies[..2].contains(&no_name), "{enemies:?}");
+    assert_eq!(enemies[2..], before[..]);
+}

@@ -376,7 +376,8 @@ pub struct Creature {
     pub in_combat: bool,
     /// `CombatId`
     pub combat_id: u32,
-    /// Index into the encounter's slot list (`Encounter.Slots.IndexOf(SlotName)`), or -1.
+    /// Index into the encounter's slot list (`Encounter.Slots.IndexOf(SlotName)`); -1 for a null
+    /// `SlotName`, `combat::SLOT_UNLISTED` for a name that is not in the list.
     pub slot: i8,
     pub monster: Option<MonsterInst>,
     pub is_player: bool,

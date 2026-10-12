@@ -122,10 +122,15 @@ pub fn clone_card(g: &mut Game, card: CardUid) -> CardUid {
     uid
 }
 
+/// A non-null `SlotName` that is not in `Encounter.Slots` (e.g. the `""` of `GetNextSlot` when
+/// every slot is taken): sorts like "no slot", but `CombatManager.AddCreature` still re-sorts.
+pub const SLOT_UNLISTED: i8 = -2;
+
 fn slot_index(g: &Game, slot: Option<&str>) -> i8 {
     match (slot, g.combat().encounter) {
-        (Some(s), Some(e)) => e.def().slots.iter().position(|x| *x == s).map_or(-1, |i| i as i8),
-        _ => -1,
+        (Some(s), Some(e)) => e.def().slots.iter().position(|x| *x == s).map_or(SLOT_UNLISTED, |i| i as i8),
+        (Some(_), None) => SLOT_UNLISTED,
+        (None, _) => -1,
     }
 }
 
@@ -244,7 +249,9 @@ fn sort_enemies_by_slot(g: &mut Game) {
     let mut enemies = std::mem::take(&mut g.combat_mut().enemies);
     {
         let creatures = &g.creatures;
-        crate::dotnet::introsort::sort_by(&mut enemies, |a, b| creatures[a.idx()].slot.cmp(&creatures[b.idx()].slot));
+        // `Slots.IndexOf(SlotName)`: -1 for a null or unlisted name.
+        let key = |c: &CreatureId| creatures[c.idx()].slot.max(-1);
+        crate::dotnet::introsort::sort_by(&mut enemies, |a, b| key(a).cmp(&key(b)));
     }
     g.combat_mut().enemies = enemies;
 }
@@ -254,7 +261,8 @@ pub fn manager_add_creature(g: &mut Game, c: CreatureId) {
     if g.creature(c).monster.is_some() {
         monster::set_up_for_combat(g, c);
     }
-    if g.creature(c).slot >= 0 {
+    // `creature.SlotName != null`
+    if g.creature(c).slot != -1 {
         sort_enemies_by_slot(g);
     }
 }
