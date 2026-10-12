@@ -26,6 +26,8 @@ fn main() {
         let asc = ((i / 5) % 11) as u8;
         let mut sim = Sim::new_run(&seed, ch, asc);
         sim.log_enabled = false;
+        // A sample of runs double-executes every root that had choices (replay equivalence).
+        sim.verify_replay = i % 4 == 0;
         // Every other run gets a huge HP pool so that a random agent reaches the later acts.
         let tanky = i % 8 == 7;
         if tanky {

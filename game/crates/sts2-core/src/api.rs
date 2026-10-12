@@ -150,6 +150,9 @@ pub struct Sim {
     pub pending: Option<Box<Pending>>,
     log: Vec<LogEvent>,
     pub log_enabled: bool,
+    /// Check mode (fuzzing): every completed root that involved choices is executed a second time
+    /// from its snapshot, with logging off, and must reproduce the same state.
+    pub verify_replay: bool,
     scratch: Option<Box<Game>>,
     legal: Vec<Action>,
     legal_valid: bool,
@@ -228,7 +231,7 @@ pub fn add_potion_silently(g: &mut Game, id: PotionId) -> bool {
 
 impl Sim {
     fn from_game(g: Game) -> Sim {
-        Sim { g, pending: None, log: Vec::new(), log_enabled: true, scratch: None, legal: Vec::new(), legal_valid: false }
+        Sim { g, pending: None, log: Vec::new(), log_enabled: true, verify_replay: false, scratch: None, legal: Vec::new(), legal_valid: false }
     }
 
     /// A game outside of any run: a character with a deck, relics and potions, ready to fight.
@@ -596,7 +599,18 @@ impl Sim {
         p.delivered += x.log.len();
         self.log.append(&mut x.log);
         match r {
-            Ok(()) => self.continue_if_needed(),
+            Ok(()) => {
+                if self.verify_replay {
+                    // The answers alone, applied in one uninterrupted execution without a log, must give
+                    // the same game as the suspend-and-resume path just did.
+                    let mut g2 = p.base.clone();
+                    let mut x2 = Exec { log_enabled: false, answers: std::mem::take(&mut x.answers), ..Default::default() };
+                    let r2 = Self::execute(&mut Cx::new(&mut g2, &mut x2), &p.root);
+                    assert!(matches!(r2, Ok(())), "replay check: second execution did not complete ({:?})", p.root);
+                    assert!(g2 == self.g, "replay check: executing {:?} twice with the same answers gave different states", p.root);
+                }
+                self.continue_if_needed()
+            }
             Err(Interrupt::Abort) => unreachable!("execute() absorbs Abort"),
             Err(Interrupt::Suspend) => {
                 p.request = x.request.take().expect("suspended without a request");
