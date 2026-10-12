@@ -218,9 +218,9 @@ impl Hooks<CreatureId> for SoulFysh {}
 impl MonsterBehavior for SoulFysh {
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
         graph!(|b| {
-            let beckon = b.mv("BECKON_MOVE", beckon_move, vec![Intent::Status(BECKON_MOVE_AMOUNT)]);
+            let beckon = b.mv("BECKON_MOVE", beckon_move, vec![Intent::Status(BECKON_MOVE_AMOUNT.into())]);
             let de_gas = b.mv("DE_GAS_MOVE", de_gas_move, vec![Intent::SingleAttack(DE_GAS_DAMAGE.into())]);
-            let gaze = b.mv("GAZE_MOVE", gaze_move, vec![Intent::SingleAttack(GAZE_DAMAGE.into()), Intent::Status(GAZE_MOVE_AMOUNT)]);
+            let gaze = b.mv("GAZE_MOVE", gaze_move, vec![Intent::SingleAttack(GAZE_DAMAGE.into()), Intent::Status(GAZE_MOVE_AMOUNT.into())]);
             let fade = b.mv("FADE_MOVE", fade_move, vec![Intent::Buff]);
             let scream = b.mv("SCREAM_MOVE", scream_move, vec![Intent::SingleAttack(SCREAM_DAMAGE.into()), Intent::Debuff]);
             b.follow(beckon, de_gas);

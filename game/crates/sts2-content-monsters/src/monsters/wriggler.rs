@@ -116,7 +116,7 @@ fn in_slot_4(g: &Game, me: CreatureId) -> bool {
 
 fn build(b: &mut GraphBuilder, start_stunned: bool) {
     let bite = b.mv("NASTY_BITE_MOVE", bite_move, vec![Intent::SingleAttack(BITE_DAMAGE.into())]);
-    let wriggle = b.mv("WRIGGLE_MOVE", wriggle_move, vec![Intent::Buff, Intent::Status(1)]);
+    let wriggle = b.mv("WRIGGLE_MOVE", wriggle_move, vec![Intent::Buff, Intent::Status(1.into())]);
     let spawned = b.mv("SPAWNED_MOVE", spawned_move, vec![Intent::Stun]);
     let init = b.conditional("INIT_MOVE");
     b.cond(init, bite, in_slot_1);

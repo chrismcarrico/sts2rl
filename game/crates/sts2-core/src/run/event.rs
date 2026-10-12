@@ -171,10 +171,15 @@ pub fn choose_option(cx: &mut Cx, page_key: &str, options: &[EventOption]) -> R<
     Ok(pick)
 }
 
-/// `SetEventFinished(description)`
+/// `SetEventFinished(description)`: `IsFinished = true`, then `EnsureCleanup()` (`OnEventFinished`
+/// runs once per event).
 pub fn finish(cx: &mut Cx, _page_key: &str) -> R {
     flush_enter_hooks(cx)?;
-    state_mut(cx.g).finished = true;
+    let was_finished = std::mem::replace(&mut state_mut(cx.g).finished, true);
+    if !was_finished {
+        let id = state(cx.g).id;
+        event_b(id).on_event_finished(cx)?;
+    }
     Ok(())
 }
 

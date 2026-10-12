@@ -59,7 +59,8 @@ pub enum Intent {
     Buff,
     Debuff,
     Defend,
-    Status(i32),
+    /// `StatusIntent(cardCount)`
+    Status(Amt),
     Summon,
     Stun,
     Sleep,
@@ -313,6 +314,19 @@ fn next_state(g: &mut Game, me: CreatureId, graph: &MoveGraph, s: u8) -> u8 {
             panic!("No valid next state found in {}.", graph.states[s as usize].id);
         }
     }
+}
+
+/// `MonsterState.GetNextState(owner, owner.Monster.RunRng.MonsterAi)` of `state`, as a state id
+/// (a random branch draws from the MonsterAi stream; a move returns its follow-up).
+pub fn next_state_id(g: &mut Game, me: CreatureId, state: u8) -> &'static str {
+    let graph = graph_of(g, me);
+    let next = next_state(g, me, graph, state);
+    graph.id(next)
+}
+
+/// `MonsterMoveStateMachine.ForceCurrentState(state)`
+pub fn force_current_state(g: &mut Game, me: CreatureId, state: u8) {
+    set_current_state(g, me, state);
 }
 
 /// `MonsterMoveStateMachine.SetCurrentState` (`OnExitState` resets the per-state performed flag).

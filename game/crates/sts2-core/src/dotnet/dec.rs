@@ -4,7 +4,7 @@
 
 use std::cmp::Ordering;
 use std::fmt;
-use std::ops::{Add, AddAssign, Div, Mul, MulAssign, Neg, Sub, SubAssign};
+use std::ops::{Add, AddAssign, Div, Mul, MulAssign, Neg, Rem, Sub, SubAssign};
 
 use rust_decimal::prelude::ToPrimitive;
 use rust_decimal::Decimal;
@@ -198,6 +198,54 @@ impl Dec {
         Dec(d.normalize())
     }
 
+    /// C# `(decimal)double` (`VarDecFromR8`): rounds to 15 significant digits, half to even.
+    pub fn from_f64(input: f64) -> Dec {
+        const POW10: [f64; 29] = [
+            1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16,
+            1e17, 1e18, 1e19, 1e20, 1e21, 1e22, 1e23, 1e24, 1e25, 1e26, 1e27, 1e28,
+        ];
+        let biased = ((input.to_bits() >> 52) & 0x7FF) as i32;
+        let exp = biased - 1022;
+        if exp < -94 {
+            return Dec::ZERO;
+        }
+        assert!(exp <= 96, "double too large for decimal");
+        let neg = input < 0.0;
+        let mut dbl = input.abs();
+        let mut power = 14 - ((exp * 19728) >> 16);
+        if power >= 0 {
+            if power > 28 {
+                power = 28;
+            }
+            dbl *= POW10[power as usize];
+        } else if power != -1 || dbl >= 1e15 {
+            dbl /= POW10[(-power) as usize];
+        } else {
+            power = 0;
+        }
+        if dbl < 1e14 && power < 28 {
+            dbl *= 10.0;
+            power += 1;
+        }
+        let mant = libm::rint(dbl) as i64;
+        if mant == 0 {
+            return Dec::ZERO;
+        }
+        let mut d = if power < 0 {
+            let mut v = Decimal::from(mant);
+            for _ in 0..(-power) {
+                v *= Decimal::TEN;
+            }
+            v
+        } else {
+            Decimal::new(mant, power as u32)
+        };
+        if neg {
+            d = -d;
+        }
+        Dec(d.normalize())
+    }
+
     pub fn inner(self) -> Decimal {
         self.0
     }
@@ -262,6 +310,13 @@ impl Div for Dec {
     #[inline]
     fn div(self, o: Dec) -> Dec {
         Dec(self.0 / o.0)
+    }
+}
+/// C# `decimal % decimal`: the remainder has the sign of the dividend.
+impl Rem for Dec {
+    type Output = Dec;
+    fn rem(self, o: Dec) -> Dec {
+        Dec(self.0 % o.0)
     }
 }
 impl Neg for Dec {

@@ -59,6 +59,8 @@ pub struct IntentView {
     pub damage: Option<i32>,
     /// Number of hits (attacks only).
     pub hits: Option<i32>,
+    /// `StatusIntent.CardCount` (status intents only).
+    pub cards: Option<i32>,
 }
 
 /// `AttackIntent.GetSingleDamage`: a move's damage as it would land on the player right now.
@@ -82,7 +84,11 @@ pub fn monster_intents(g: &Game, me: CreatureId) -> Vec<IntentView> {
                 Intent::MultiAttack(a, n) => (Some(intent_damage(g, me, a.get(g, me))), Some(n.get(g, me))),
                 _ => (None, None),
             };
-            IntentView { intent, damage, hits }
+            let cards = match intent {
+                Intent::Status(n) => Some(n.get(g, me)),
+                _ => None,
+            };
+            IntentView { intent, damage, hits, cards }
         })
         .collect()
 }

@@ -220,26 +220,27 @@ impl EventBehavior for TinkerTime {
         let options = [EventOption::new("TINKER_TIME.pages.INITIAL.options.CHOOSE_CARD_TYPE")];
         event::choose_option(cx, "TINKER_TIME.pages.INITIAL.description", &options)?;
 
-        // ChooseCardType: `collection.TakeRandom(2, Rng)` = `ToList().UnstableShuffle(rng).Take(2)`.
-        let mut types = [
+        // ChooseCardType: `collection.TakeRandom(2, Rng)`
+        let types = vec![
             (CardType::Attack, "TINKER_TIME.pages.CHOOSE_CARD_TYPE.options.ATTACK"),
             (CardType::Skill, "TINKER_TIME.pages.CHOOSE_CARD_TYPE.options.SKILL"),
             (CardType::Power, "TINKER_TIME.pages.CHOOSE_CARD_TYPE.options.POWER"),
         ];
-        event::with_rng(cx, |r| r.shuffle(&mut types));
-        let options: Vec<EventOption> = types.iter().take(2).map(|(_, key)| EventOption::new(*key)).collect();
+        let types = event::with_rng(cx, |r| r.take_random(types, 2));
+        let options: Vec<EventOption> = types.iter().map(|(_, key)| EventOption::new(*key)).collect();
         let pick = event::choose_option(cx, "TINKER_TIME.pages.CHOOSE_CARD_TYPE.description", &options)?;
         // Attack / Skill / Power: `ChosenCardType = ..`
         let chosen_card_type = types[pick].0;
 
         // ChooseRiderEffect
-        let mut riders = match chosen_card_type {
+        let riders = match chosen_card_type {
             CardType::Attack => [RiderEffect::Sapping, RiderEffect::Violence, RiderEffect::Choking],
             CardType::Skill => [RiderEffect::Energized, RiderEffect::Wisdom, RiderEffect::Chaos],
             CardType::Power => [RiderEffect::Expertise, RiderEffect::Curious, RiderEffect::Improvement],
             _ => panic!("ArgumentOutOfRangeException"),
         };
-        event::with_rng(cx, |r| r.shuffle(&mut riders));
+        // `.TakeRandom(2, Rng).ToList()`
+        let riders = event::with_rng(cx, |r| r.take_random(riders.to_vec(), 2));
         let options = [EventOption::new(rider_loc_key(riders[0])), EventOption::new(rider_loc_key(riders[1]))];
         let pick = event::choose_option(cx, "TINKER_TIME.pages.CHOOSE_RIDER.description", &options)?;
 

@@ -75,7 +75,7 @@ impl MonsterBehavior for TwigSlimeM {
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
         graph!(|b| {
             let pokey_pounce = b.mv("POKEY_POUNCE_MOVE", clump_shot_move, vec![Intent::SingleAttack(CLUMP_DAMAGE.into())]);
-            let sticky_shot = b.mv("STICKY_SHOT_MOVE", sticky_shot_move, vec![Intent::Status(STICKY_AMOUNT)]);
+            let sticky_shot = b.mv("STICKY_SHOT_MOVE", sticky_shot_move, vec![Intent::Status(STICKY_AMOUNT.into())]);
             let rand = b.random("RAND");
             b.follow(pokey_pounce, rand);
             b.follow(sticky_shot, rand);

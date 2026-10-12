@@ -443,7 +443,7 @@ pub fn intent_short(v: &IntentView) -> (String, Color) {
         Intent::Buff => ("Buff".into(), Color::LightGreen),
         Intent::Debuff => ("Debuff".into(), Color::Magenta),
         Intent::Defend => ("Defend".into(), Color::LightBlue),
-        Intent::Status(n) => (format!("Status {n}"), Color::Magenta),
+        Intent::Status(_) => (format!("Status {}", v.cards.unwrap_or(0)), Color::Magenta),
         Intent::Summon => ("Summon".into(), Color::Yellow),
         Intent::Stun => ("Stunned".into(), Color::Gray),
         Intent::Sleep => ("Sleep".into(), Color::Gray),
@@ -459,7 +459,7 @@ pub fn intent_desc(v: &IntentView) -> Vec<Seg> {
     if let Some(d) = v.damage {
         vars = vars.int("Damage", d as i64).int("Repeat", v.hits.unwrap_or(1) as i64);
     }
-    if let Intent::Status(n) = v.intent {
+    if let Some(n) = v.cards {
         vars = vars.int("CardCount", n as i64);
     }
     fmt::format(loc::raw("intents", &format!("{}.description", intent_slug(&v.intent))), &vars, Style::default())

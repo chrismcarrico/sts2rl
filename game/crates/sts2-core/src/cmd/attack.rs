@@ -62,7 +62,30 @@ pub fn attack_calculated(card: CardUid, key: Var) -> AttackCommand {
     a
 }
 
+/// `AttackCommand.CreateContextAsync(combatState, choiceContext, cardSource)` (`AttackContext.CreateAsync`):
+/// an attack made of separate `CreatureCmd.Damage` calls. `new AttackCommand(0m).FromCard(card)
+/// .TargetingAllOpponents(combatState)` followed by `Hook.BeforeAttack`. Report each damage call
+/// with [`AttackCommand::add_hit`] and finish with [`dispose_context`]. No `CreatureAttacked`
+/// history entry is recorded (only `Execute` records one).
+pub fn create_context(cx: &mut Cx, card_source: CardUid) -> R<AttackCommand> {
+    let context = attack(Dec::ZERO).from_card(card_source).targeting_all_opponents(cx.g);
+    hook::before_attack(cx, &context)?;
+    Ok(context)
+}
+
+/// `AttackContext.DisposeAsync()` (the end of the `await using` scope): `Hook.AfterAttack`.
+pub fn dispose_context(cx: &mut Cx, context: AttackCommand) -> R<AttackCommand> {
+    hook::after_attack(cx, &context)?;
+    Ok(context)
+}
+
 impl AttackCommand {
+    /// `AttackContext.AddHit(results)`: `IncrementHitsInternal()` + `AddResultsInternal(results)`.
+    pub fn add_hit(&mut self, results: Vec<DamageResult>) {
+        self.increment_hits_internal();
+        self.results.push(results);
+    }
+
     pub fn is_single_targeted(&self) -> bool {
         self.single_target.is_some()
     }

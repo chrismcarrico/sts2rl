@@ -69,6 +69,10 @@ pub trait CardBehavior: Hooks<CardUid> {
     }
     /// Extra behaviour run by `OnUpgrade` beyond the table-driven deltas (rare).
     fn on_upgrade(&self, g: &mut Game, me: CardUid) {}
+    /// `KnowledgeDemon.IChoosable.OnChosen()`: the player picked this card from the demon's offer.
+    fn on_chosen(&self, cx: &mut Cx, me: CardUid) -> R {
+        Ok(())
+    }
     /// Sovereign Blade: `AddDamage(amount)` + `AfterForged()` (called by `ForgeCmd`).
     fn on_forged(&self, g: &mut Game, me: CardUid, amount: Dec) {}
     /// Sovereign Blade: `CreatedThroughForge = true`.
@@ -174,6 +178,10 @@ pub trait EventBehavior: Sync + 'static {
     }
     /// `FakeMerchant.FoulPotionThrown(potion)`: a Foul Potion was thrown during this event.
     fn foul_potion_thrown(&self, cx: &mut Cx) -> R {
+        Ok(())
+    }
+    /// `OnEventFinished()`: called once (`EnsureCleanup`), when the event is set finished.
+    fn on_event_finished(&self, cx: &mut Cx) -> R {
         Ok(())
     }
     /// `Resume(exitedRoom)`: continues after a combat the event started.

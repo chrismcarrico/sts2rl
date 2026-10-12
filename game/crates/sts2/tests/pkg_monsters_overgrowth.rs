@@ -807,7 +807,7 @@ fn fogmog_summons_an_eye_then_swipes_and_headbutts() {
             assert_eq!(power(&s, eye, PowerId::IllusionPower), 1);
             assert_eq!(power(&s, eye, PowerId::MinionPower), 1);
             assert!(!monster_b(MonsterId::EyeWithTeeth).should_disappear_from_doom());
-            assert!(matches!(monster::intents(&s.g, eye)[..], [Intent::Status(3)]));
+            assert!(matches!(monster::intents(&s.g, eye)[..], [Intent::Status(n)] if n.get(&s.g, eye) == 3));
             let mut prev = "ILLUSION_MOVE";
             let mut dazed = 0;
             for _ in 0..9 {

@@ -69,14 +69,10 @@ hooks! { impl Hooks<PowerRef> for FlutterPower {
         if target == me.owner && result.unblocked_damage != 0 && props.is_powered_attack() {
             PowerCmd::decrement(cx, me)?;
             if cx.power(me).amount <= 0 {
-                // `StateLog.Last().GetNextState(Owner, rng)`: the logged states are moves, whose
-                // next state is their fixed follow-up (no RNG draw).
-                let graph = monster::graph_of(cx.g, me.owner);
+                // `StateLog.Last().GetNextState(Owner, Owner.Monster.RunRng.MonsterAi)`: the logged states
+                // are moves, whose next state is their fixed follow-up (no RNG draw).
                 let last = *cx.monster(me.owner).log.last().expect("state log is empty");
-                let next_state = match &graph.states[last as usize].kind {
-                    monster::StateKind::Move { follow_up, .. } => graph.id(follow_up.expect("No valid followup state.")),
-                    _ => unreachable!("only move states appear in the state log"),
-                };
+                let next_state = monster::next_state_id(cx.g, me.owner, last);
                 // `StunnedMove` does nothing: the default stun.
                 CreatureCmd::stun(cx, me.owner, Some(next_state))?;
                 // `((ThievingHopper)Owner.Monster).IsHovering = false`

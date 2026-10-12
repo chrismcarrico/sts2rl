@@ -38,10 +38,7 @@ impl Hooks<CardUid> for EchoingSlash {}
 
 impl CardBehavior for EchoingSlash {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        // `AttackCommand.CreateContextAsync(CombatState, ctx, this)`:
-        // `new AttackCommand(0m).FromCard(this).TargetingAllOpponents(combatState)` + `Hook.BeforeAttack`.
-        let mut attack_context = DamageCmd::attack(Dec::ZERO).from_card(me).targeting_all_opponents(cx.g);
-        hook::before_attack(cx, &attack_context)?;
+        let mut attack_context = DamageCmd::create_context(cx, me)?;
         let mut attack_count = 1;
         while attack_count > 0 {
             attack_count -= 1;
@@ -51,13 +48,11 @@ impl CardBehavior for EchoingSlash {
                 (c.var(Var::Damage), c.var_def(Var::Damage).props)
             };
             let results = CreatureCmd::damage(cx, &enemies, amount, props, Some(cx.player_creature()), Some(me))?;
-            // attackContext.AddHit(results): IncrementHitsInternal + AddResultsInternal
-            attack_context.increment_hits_internal();
             attack_count += results.iter().filter(|r| r.was_target_killed).count() as i32;
-            attack_context.results.push(results);
+            attack_context.add_hit(results);
         }
-        // `await using` disposal: `Hook.AfterAttack`.
-        hook::after_attack(cx, &attack_context)?;
+        // `await using` disposal
+        DamageCmd::dispose_context(cx, attack_context)?;
 
         Ok(())
     }

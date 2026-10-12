@@ -97,7 +97,7 @@ impl MonsterBehavior for HauntedShip {
         graph!(|b| {
             let swipe = b.mv("SWIPE_MOVE", swipe_move, vec![Intent::SingleAttack(SWIPE_DAMAGE.into())]);
             let stomp = b.mv("STOMP_MOVE", stomp_move, vec![Intent::MultiAttack(STOMP_DAMAGE.into(), STOMP_REPEAT.into())]);
-            let haunt = b.mv("HAUNT_MOVE", haunt_move, vec![Intent::Debuff, Intent::Status(HAUNT_DAZED)]);
+            let haunt = b.mv("HAUNT_MOVE", haunt_move, vec![Intent::Debuff, Intent::Status(HAUNT_DAZED.into())]);
             b.follow(haunt, swipe);
             b.follow(swipe, stomp);
             b.follow(stomp, swipe);

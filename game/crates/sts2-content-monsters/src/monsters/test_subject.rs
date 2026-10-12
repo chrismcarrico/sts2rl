@@ -395,8 +395,7 @@ fn respawns_two_or_more(g: &Game, me: CreatureId) -> bool {
     g.monster(me).state[RESPAWNS] >= 2
 }
 
-/// `StatusIntent(BurningGrowlBurnCount)` is an ascension value; the intent holds a plain count.
-fn build(b: &mut GraphBuilder, burn_count: i32) {
+fn build(b: &mut GraphBuilder) {
     let dead = b.mv(RESPAWN_MOVE, respawn_move, vec![Intent::Heal, Intent::Buff]);
     b.must_perform_once(dead);
     let bite = b.mv("BITE_MOVE", bite_move, vec![Intent::SingleAttack(BITE_DAMAGE.into())]);
@@ -404,7 +403,7 @@ fn build(b: &mut GraphBuilder, burn_count: i32) {
     let multi_claw = b.mv("MULTI_CLAW_MOVE", multi_claw_move, vec![Intent::MultiAttack(MULTI_CLAW_DAMAGE.into(), Amt::Dyn(multi_claw_total_count))]);
     let lacerate = b.mv("PHASE3_LACERATE_MOVE", phase3_lacerate_move, vec![Intent::MultiAttack(PHASE3_LACERATE_DAMAGE.into(), PHASE3_LACERATE_REPEAT.into())]);
     let big_pounce = b.mv("BIG_POUNCE", big_pounce_move, vec![Intent::SingleAttack(BIG_POUNCE_DAMAGE.into())]);
-    let burning_growl = b.mv("BURNING_GROWL_MOVE", burning_growl_move, vec![Intent::Status(burn_count), Intent::Buff]);
+    let burning_growl = b.mv("BURNING_GROWL_MOVE", burning_growl_move, vec![Intent::Status(BURNING_GROWL_BURN_COUNT.into()), Intent::Buff]);
     let revive_branch = b.conditional("REVIVE_BRANCH");
     b.follow(bite, skull_bash);
     b.follow(skull_bash, bite);
@@ -419,12 +418,8 @@ fn build(b: &mut GraphBuilder, burn_count: i32) {
 }
 
 impl MonsterBehavior for TestSubject {
-    fn graph(&self, g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        if g.has_ascension(Ascension::DeadlyEnemies) {
-            graph!(|b| { build(b, 5) })
-        } else {
-            graph!(|b| { build(b, 3) })
-        }
+    fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
+        graph!(|b| { build(b) })
     }
 
     fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {

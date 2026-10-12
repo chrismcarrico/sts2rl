@@ -221,7 +221,7 @@ impl MonsterBehavior for Vantom {
         graph!(|b| {
             let ink_blot = b.mv("INK_BLOT_MOVE", ink_blot_move, vec![Intent::SingleAttack(INK_BLOT_DAMAGE.into())]);
             let inky_lance = b.mv("INKY_LANCE_MOVE", inky_lance_move, vec![Intent::MultiAttack(INKY_LANCE_DAMAGE.into(), INKY_LANCE_REPEAT.into())]);
-            let dismember = b.mv("DISMEMBER_MOVE", dismember_move, vec![Intent::SingleAttack(DISMEMBER_DAMAGE.into()), Intent::Status(DISMEMBER_WOUNDS)]);
+            let dismember = b.mv("DISMEMBER_MOVE", dismember_move, vec![Intent::SingleAttack(DISMEMBER_DAMAGE.into()), Intent::Status(DISMEMBER_WOUNDS.into())]);
             let prepare = b.mv("PREPARE_MOVE", prepare_move, vec![Intent::Buff]);
             b.follow(ink_blot, inky_lance);
             b.follow(inky_lance, dismember);

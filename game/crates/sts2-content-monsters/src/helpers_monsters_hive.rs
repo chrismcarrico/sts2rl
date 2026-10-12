@@ -61,20 +61,19 @@ pub fn segment_graph(g: &Game, me: CreatureId) -> &'static MoveGraph {
 /// `DecimillipedeSegment.AfterAddedToRoom()`
 pub fn segment_after_added_to_room(cx: &mut Cx, me: CreatureId) -> R {
     let def = cx.monster(me).id.def();
-    // `decimal maxHp = Creature.MaxHp`: integral throughout, so plain integer arithmetic.
-    let mut max_hp: i32 = cx.creature(me).max_hp;
-    if max_hp % 2 == 1 {
-        max_hp += 1;
+    let mut max_hp = Dec::from_i32(cx.creature(me).max_hp);
+    if max_hp % dec!(2) == dec!(1) {
+        max_hp += Dec::ONE;
     }
     // `ScaleHpForMultiplayer` is the identity for one player.
     let others: Vec<CreatureId> = cx.teammates_of(me).into_iter().filter(|&c| c != me).collect();
-    while others.iter().any(|&c| cx.creature(c).max_hp == max_hp) {
-        max_hp += 2;
-        if max_hp > cx.asc(def.max_hp) {
-            max_hp = cx.asc(def.min_hp);
+    while others.iter().any(|&c| Dec::from_i32(cx.creature(c).max_hp) == max_hp) {
+        max_hp += dec!(2);
+        if max_hp > Dec::from_i32(cx.asc(def.max_hp)) {
+            max_hp = Dec::from_i32(cx.asc(def.min_hp));
         }
     }
-    CreatureCmd::set_max_and_current_hp(cx, me, Dec::from_i32(max_hp))?;
+    CreatureCmd::set_max_and_current_hp(cx, me, max_hp)?;
     PowerCmd::apply(cx, PowerId::ReattachPower, me, dec!(25), Some(me), None)?;
     Ok(())
 }

@@ -141,7 +141,7 @@ fn multi_attack(sim: &Sim, c: CreatureId) -> Option<(i32, i32)> {
 
 fn status_intent(sim: &Sim, c: CreatureId) -> Option<i32> {
     monster::intents(&sim.g, c).iter().find_map(|i| match i {
-        Intent::Status(n) => Some(*n),
+        Intent::Status(n) => Some(n.get(&sim.g, c)),
         _ => None,
     })
 }

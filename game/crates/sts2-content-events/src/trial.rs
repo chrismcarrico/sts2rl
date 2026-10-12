@@ -286,7 +286,7 @@ impl EventBehavior for Trial {
                         // DoubleDown: `NAbandonRunConfirmPopup` -> `RunManager.Abandon()`. Choosing the
                         // option stands for confirming the popup (cancelling it returns to this same
                         // page, i.e. to not having chosen): the run ends as a loss.
-                        cx.g.lost = true;
+                        run::abandon(cx.g);
                         event::finish(cx, "TRIAL.pages.REJECT.description")
                     }
                 }

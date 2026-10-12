@@ -1367,7 +1367,7 @@ fn intents(sim: &Sim, e: CreatureId) -> Vec<(&'static str, i32, i32)> {
             Intent::Buff => ("buff", 0, 0),
             Intent::Debuff => ("debuff", 0, 0),
             Intent::Defend => ("defend", 0, 0),
-            Intent::Status(n) => ("status", *n, 0),
+            Intent::Status(n) => ("status", n.get(&sim.g, e), 0),
             Intent::Summon => ("summon", 0, 0),
             Intent::Stun => ("stun", 0, 0),
             Intent::Sleep => ("sleep", 0, 0),

@@ -167,11 +167,10 @@ hooks! { impl Hooks<CreatureId> for Aeonglass {
     }
 }}
 
-/// `StatusIntent(WitherAmount)` is an ascension value; the intent holds a plain count.
-fn build(b: &mut GraphBuilder, wither_amount: i32) {
+fn build(b: &mut GraphBuilder) {
     let ebb = b.mv("EBB_MOVE", ebb_move, vec![Intent::SingleAttack(EBB_DAMAGE.into()), Intent::Defend]);
     let eye_lasers = b.mv("EYE_LASERS_MOVE", eye_lasers_move, vec![Intent::MultiAttack(EYE_LASERS_DAMAGE.into(), EYE_LASERS_REPEAT.into())]);
-    let intensity = b.mv("INCREASING_INTENSITY_MOVE", increasing_intensity_move, vec![Intent::Status(wither_amount), Intent::Buff]);
+    let intensity = b.mv("INCREASING_INTENSITY_MOVE", increasing_intensity_move, vec![Intent::Status(WITHER_AMOUNT.into()), Intent::Buff]);
     b.follow(ebb, eye_lasers);
     b.follow(eye_lasers, intensity);
     b.follow(intensity, ebb);
@@ -179,12 +178,8 @@ fn build(b: &mut GraphBuilder, wither_amount: i32) {
 }
 
 impl MonsterBehavior for Aeonglass {
-    fn graph(&self, g: &Game, _me: CreatureId) -> &'static MoveGraph {
-        if g.has_ascension(Ascension::DeadlyEnemies) {
-            graph!(|b| { build(b, 2) })
-        } else {
-            graph!(|b| { build(b, 1) })
-        }
+    fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
+        graph!(|b| { build(b) })
     }
 
     fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {

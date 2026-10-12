@@ -116,14 +116,14 @@ use crate::helpers_events_b::{potions, valid_relics};
 
 pub struct RanwidTheElder;
 
-/// `OnEventFinished`
-fn on_event_finished(cx: &mut Cx) {
-    cx.player.can_remove_potions = true;
-}
-
 impl EventBehavior for RanwidTheElder {
     fn before_event_started(&self, cx: &mut Cx) -> R {
         cx.player.can_remove_potions = false;
+        Ok(())
+    }
+
+    fn on_event_finished(&self, cx: &mut Cx) -> R {
+        cx.player.can_remove_potions = true;
         Ok(())
     }
 
@@ -177,7 +177,6 @@ impl EventBehavior for RanwidTheElder {
                 PotionCmd::discard(cx, slot)?;
                 let relic = relic_bag::pull_next_relic_from_front(cx.g);
                 RelicCmd::obtain(cx, relic)?;
-                on_event_finished(cx);
                 event::finish(cx, "RANWID_THE_ELDER.pages.POTION.description")
             }
             1 => {
@@ -186,7 +185,6 @@ impl EventBehavior for RanwidTheElder {
                 PlayerCmd::lose_gold(cx, Dec::from_i32(gold))?;
                 let relic = relic_bag::pull_next_relic_from_front(cx.g);
                 RelicCmd::obtain(cx, relic)?;
-                on_event_finished(cx);
                 event::finish(cx, "RANWID_THE_ELDER.pages.GOLD.description")
             }
             _ => {
@@ -197,7 +195,6 @@ impl EventBehavior for RanwidTheElder {
                     let relic = relic_bag::pull_next_relic_from_front(cx.g);
                     RelicCmd::obtain(cx, relic)?;
                 }
-                on_event_finished(cx);
                 event::finish(cx, "RANWID_THE_ELDER.pages.RELIC.description")
             }
         }

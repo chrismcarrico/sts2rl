@@ -78,7 +78,7 @@ impl Hooks<CreatureId> for Chomper {}
 
 fn build(b: &mut GraphBuilder, scream_first: bool) {
     let clamp = b.mv("CLAMP_MOVE", clamp_move, vec![Intent::MultiAttack(CLAMP_DAMAGE.into(), CLAMP_REPEAT.into())]);
-    let screech = b.mv("SCREECH_MOVE", screech_move, vec![Intent::Status(SCREECH_STATUS_COUNT)]);
+    let screech = b.mv("SCREECH_MOVE", screech_move, vec![Intent::Status(SCREECH_STATUS_COUNT.into())]);
     b.follow(clamp, screech);
     b.follow(screech, clamp);
     b.initial(if scream_first { screech } else { clamp });

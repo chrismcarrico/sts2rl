@@ -110,7 +110,7 @@ fn in_second(g: &Game, me: CreatureId) -> bool {
 impl MonsterBehavior for Myte {
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
         graph!(|b| {
-            let toxic = b.mv("TOXIC_MOVE", toxic_move, vec![Intent::Status(TOXIC_COUNT)]);
+            let toxic = b.mv("TOXIC_MOVE", toxic_move, vec![Intent::Status(TOXIC_COUNT.into())]);
             let bite = b.mv("BITE_MOVE", bite_move, vec![Intent::SingleAttack(BITE_DAMAGE.into())]);
             let suck = b.mv("SUCK_MOVE", suck_move, vec![Intent::SingleAttack(SUCK_DAMAGE.into()), Intent::Buff]);
             // The C# never adds INIT_MOVE to the state list; it is only the initial state.

@@ -37,9 +37,8 @@ hooks! { impl Hooks<PowerRef> for ShadowmeldPower {
         if me.owner != target {
             return Dec::ONE;
         }
-        // `(decimal)Math.Pow(2.0, Amount)`: exact for the amounts a combat can reach (the
-        // double-to-decimal conversion only starts rounding at 2^50).
-        Dec::from_i64(1i64 << g.power(me).amount.clamp(0, 62))
+        // `(decimal)Math.Pow(2.0, Amount)`
+        Dec::from_f64(2f64.powi(g.power(me).amount))
     }
 
     fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {

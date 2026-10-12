@@ -96,14 +96,14 @@ pub struct StoneOfAllTime;
 
 // `_drinkAndLiftPotion` is a local of `run` (the function replays from the event's start).
 
-/// `OnEventFinished`
-fn on_event_finished(cx: &mut Cx) {
-    cx.player.can_remove_potions = true;
-}
-
 impl EventBehavior for StoneOfAllTime {
     fn before_event_started(&self, cx: &mut Cx) -> R {
         cx.player.can_remove_potions = false;
+        Ok(())
+    }
+
+    fn on_event_finished(&self, cx: &mut Cx) -> R {
+        cx.player.can_remove_potions = true;
         Ok(())
     }
 
@@ -147,7 +147,6 @@ impl EventBehavior for StoneOfAllTime {
                 CreatureCmd::gain_max_hp(cx, cx.player_creature(), gain)?;
                 // `Rng.NextInt(100)`: the result is unused.
                 event::with_rng(cx, |r| r.next_int(100));
-                on_event_finished(cx);
                 event::finish(cx, "STONE_OF_ALL_TIME.pages.LIFT.description")
             }
             _ => {
@@ -161,7 +160,6 @@ impl EventBehavior for StoneOfAllTime {
                 }
                 // `Rng.NextInt(100)`: the result is unused.
                 event::with_rng(cx, |r| r.next_int(100));
-                on_event_finished(cx);
                 event::finish(cx, "STONE_OF_ALL_TIME.pages.PUSH.description")
             }
         }
