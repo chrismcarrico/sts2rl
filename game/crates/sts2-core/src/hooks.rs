@@ -399,24 +399,20 @@ pub fn still_listening(g: &Game, m: ModelRef) -> bool {
     still_listening_at(g, m, u32::MAX)
 }
 
-/// `still_listening` for a listener taken from a snapshot made at card serial `epoch`
-/// (`Game::card_serial` then). The C# snapshot holds objects, so a card removed during the
-/// dispatch is skipped even if its arena slot has been given to a new card since: a card born
-/// after the snapshot is never one of its listeners.
+/// `still_listening` for a listener taken from a snapshot made when the slot-reuse log
+/// (`Game::reused_cards`) had `epoch` entries. The C# snapshot holds objects, so a card removed
+/// during the dispatch is skipped even if its arena slot has been given to a new card since.
 #[inline]
 pub fn still_listening_at(g: &Game, m: ModelRef, epoch: u32) -> bool {
-    #[inline(always)]
-    fn card_ok(c: &CardInst, epoch: u32) -> bool {
-        !c.removed && c.born.0 <= epoch
-    }
+    let card_ok = |c: CardUid| !g.card(c).removed && !g.reused_cards.reused_since(c, epoch);
     match m {
         ModelRef::Power(p) => g.creature(p.owner).in_combat && (!g.creature(p.owner).is_player || g.player.active_for_hooks),
         ModelRef::Monster(c) => g.creature(c).in_combat,
         ModelRef::Relic(r) => g.player.relics.iter().any(|x| x.uid == r) && g.player.active_for_hooks,
         ModelRef::Potion(p) => g.player.potions.iter().flatten().any(|x| x.uid == p) && g.player.active_for_hooks,
         ModelRef::Orb(o) => g.combat.as_deref().is_some_and(|c| c.orbs.iter().any(|x| x.uid == o)) && g.player.active_for_hooks,
-        ModelRef::Card(c) => card_ok(g.card(c), epoch) && g.player.active_for_hooks,
-        ModelRef::Affliction(c) => g.card(c).afflict.is_some() && card_ok(g.card(c), epoch) && g.player.active_for_hooks,
-        ModelRef::Enchantment(c) => g.card(c).enchant.is_some() && card_ok(g.card(c), epoch) && g.player.active_for_hooks,
+        ModelRef::Card(c) => card_ok(c) && g.player.active_for_hooks,
+        ModelRef::Affliction(c) => g.card(c).afflict.is_some() && card_ok(c) && g.player.active_for_hooks,
+        ModelRef::Enchantment(c) => g.card(c).enchant.is_some() && card_ok(c) && g.player.active_for_hooks,
     }
 }

@@ -142,20 +142,39 @@ pub struct AfflictInst {
     pub amount: i32,
 }
 
-/// An allocation serial: bookkeeping that tells arena-slot generations apart. It is not part of
-/// a state's identity (two games that differ only in serials behave the same), so it always
-/// compares equal and does not contribute to hashes.
-#[derive(Clone, Copy, Default, Debug, Serialize, Deserialize)]
-pub struct Serial(pub u32);
+/// Card arena slots that were given to a new card since the current root began (cleared by
+/// `Cx::new`), in order. A listener snapshot remembers the length at the time it was taken: a
+/// slot that appears after that position no longer holds the card the snapshot saw.
+///
+/// Bookkeeping, not part of a state's identity (it only matters to dispatches that are running),
+/// so it always compares equal and does not contribute to hashes.
+#[derive(Default, Debug, Serialize, Deserialize)]
+pub struct ReuseLog(pub Vec<u32>);
 
-impl PartialEq for Serial {
+impl ReuseLog {
+    /// Whether slot `c` was reused after the log had `epoch` entries.
     #[inline]
-    fn eq(&self, _: &Serial) -> bool {
+    pub fn reused_since(&self, c: CardUid, epoch: u32) -> bool {
+        (epoch as usize) < self.0.len() && self.0[epoch as usize..].contains(&c.0)
+    }
+}
+impl Clone for ReuseLog {
+    fn clone(&self) -> ReuseLog {
+        ReuseLog(self.0.clone())
+    }
+    #[inline]
+    fn clone_from(&mut self, source: &ReuseLog) {
+        self.0.clone_from(&source.0);
+    }
+}
+impl PartialEq for ReuseLog {
+    #[inline]
+    fn eq(&self, _: &ReuseLog) -> bool {
         true
     }
 }
-impl Eq for Serial {}
-impl std::hash::Hash for Serial {
+impl Eq for ReuseLog {}
+impl std::hash::Hash for ReuseLog {
     #[inline]
     fn hash<H: std::hash::Hasher>(&self, _: &mut H) {}
 }
@@ -165,9 +184,6 @@ pub struct CardInst {
     pub id: CardId,
     /// False once the arena slot has been released.
     pub live: bool,
-    /// `Game::card_serial` when this card was allocated (set by `alloc_card`): a listener
-    /// snapshot taken at a lower serial cannot contain this card, whatever slot it occupies.
-    pub born: Serial,
     pub upgrade: u8,
     pub pile: PileType,
     /// `HasBeenRemovedFromState`
@@ -206,7 +222,6 @@ impl CardInst {
         CardInst {
             id,
             live: true,
-            born: Serial(0),
             upgrade: 0,
             pile: PileType::None,
             removed: false,
@@ -698,8 +713,8 @@ pub struct Game {
     /// that adds such a model calls [`Game::note_listener`]; debug builds verify the skip.
     pub other_hooks: crate::hooks::HookMask,
     pub free_cards: Vec<u32>,
-    /// Number of cards allocated so far; see `CardInst::born`.
-    pub card_serial: Serial,
+    /// Slots reused during the current root; see `ReuseLog`.
+    pub reused_cards: ReuseLog,
     pub combat: Option<Box<Combat>>,
     pub act_index: i32,
     pub total_floor: i32,
@@ -794,11 +809,10 @@ impl Game {
         self.other_hooks = self.other_hooks.union(mask);
     }
 
-    pub fn alloc_card(&mut self, mut inst: CardInst) -> CardUid {
-        self.card_serial.0 += 1;
-        inst.born = self.card_serial;
+    pub fn alloc_card(&mut self, inst: CardInst) -> CardUid {
         self.card_hooks = self.card_hooks.union(crate::registry::reg().card_masks[inst.id as usize]);
         if let Some(i) = self.free_cards.pop() {
+            self.reused_cards.0.push(i);
             self.cards[i as usize] = inst;
             CardUid(i)
         } else {
@@ -835,7 +849,7 @@ macro_rules! clone_reusing {
     };
 }
 pub(crate) use clone_reusing;
-clone_reusing!(Game { seed_string, seed, ascension, rngs, player_rngs, player, creatures, cards, card_hooks, other_hooks, free_cards, card_serial, combat, act_index, total_floor, lost, removed_relic, run });
+clone_reusing!(Game { seed_string, seed, ascension, rngs, player_rngs, player, creatures, cards, card_hooks, other_hooks, free_cards, reused_cards, combat, act_index, total_floor, lost, removed_relic, run });
 clone_reusing!(Combat { encounter, room_type, allies, enemies, escaped, next_combat_id, next_play_serial, round, side, powers, hand, draw, discard, exhaust, play, all_cards, shuffle_scratch, energy, stars, turn_number, phase, pets, orbs, orb_capacity, next_orb_uid, in_progress, is_starting, pending_loss, ready_to_end_turn, is_enemy_turn_started, taking_extra_turn, effect_depth, history, encounter_state, spawned_enemy_count, spawned_enemy_types, gold_proportion, ended, victory });
 
 impl Clone for History {
@@ -860,5 +874,5 @@ impl History {
         }
     }
 }
-clone_reusing!(CardInst { id, live, born, upgrade, pile, removed, cost, base_star_cost, temp_star_costs, last_stars_spent, base_replay_count, keywords, vars, exhaust_on_next_play, single_turn_retain, single_turn_sly, clone_of, is_dupe, enchant, afflict, current_target, current_play_index, deck_version, floor_added, state, dec_state });
+clone_reusing!(CardInst { id, live, upgrade, pile, removed, cost, base_star_cost, temp_star_costs, last_stars_spent, base_replay_count, keywords, vars, exhaust_on_next_play, single_turn_retain, single_turn_sly, clone_of, is_dupe, enchant, afflict, current_target, current_play_index, deck_version, floor_added, state, dec_state });
 clone_reusing!(Creature { block, hp, max_hp, side, in_combat, combat_id, slot, monster, is_player, is_pet, powers, monster_max_hp_before_modification, hp_display });

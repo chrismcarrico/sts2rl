@@ -90,11 +90,11 @@ fn stage_count(scope: Scope) -> u8 {
     }
 }
 
-/// The card-allocation serial at the time a listener snapshot is taken: a card allocated later
-/// (possibly into the arena slot of a card from the snapshot) is not one of its listeners.
+/// The position in the slot-reuse log at the time a listener snapshot is taken: a card that is
+/// given the arena slot of a card from the snapshot later on is not one of its listeners.
 #[inline(always)]
 fn card_epoch(g: &Game) -> u32 {
-    g.card_serial.0
+    g.reused_cards.0.len() as u32
 }
 
 fn stage_listeners(g: &Game, scope: Scope, stage: u8, hook: HookId) -> Listeners {

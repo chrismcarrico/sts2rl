@@ -18,7 +18,7 @@
 | core-dispatch | choices raised inside `AfterDeath` / `AfterDiedToDoom` / `BeforeSideTurnStart` resolve inline; C# defers them | MEDIUM | open (needs the action-queue ordering traced; known limit) |
 | core-dispatch | later listeners run before an earlier listener's pending choice in `BeforeFlush`/`BeforeTurnEnd`/`AfterTurnEnd` | LOW | open |
 | core-dispatch | RC scope keyed on combat existence, not the card's combat state | LOW | fixed for `AfterCardChangedPiles` (`dispatch::after_card_changed_piles_in`); no test: the only gameplay listeners are four relics, notified in the same order either way |
-| core-dispatch | arena slot reuse can revive a stale card listener within one dispatch | LOW | fixed (`CardInst::born` / `hooks::still_listening_at`), test `review_low::listener_snapshot_does_not_revive_a_reused_card_slot`. Not covered: an affliction/enchantment replaced by another on the same card within one dispatch |
+| core-dispatch | arena slot reuse can revive a stale card listener within one dispatch | LOW | fixed (`Game::reused_cards` / `hooks::still_listening_at`), test `review_low::listener_snapshot_does_not_revive_a_reused_card_slot`. Not covered: an affliction/enchantment replaced by another on the same card within one dispatch |
 | core-run | reward hooks ran after encounters that give no rewards | MEDIUM | fixed |
 | core-run | extra combat rewards offered after the last-act boss | MEDIUM | fixed |
 | core-run | The Courier: card restock could re-roll the card just bought | MEDIUM | fixed |

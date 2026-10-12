@@ -206,7 +206,7 @@ pub fn new_game(seed: &str, character: CharacterId, ascension: u8) -> Game {
         card_hooks: Default::default(),
         other_hooks: Default::default(),
         free_cards: Vec::new(),
-        card_serial: Default::default(),
+        reused_cards: Default::default(),
         combat: None,
         act_index: 0,
         total_floor: 0,

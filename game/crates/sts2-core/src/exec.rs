@@ -242,6 +242,8 @@ pub fn fingerprint(req: &ChoiceRequest) -> u64 {
 
 impl<'a> Cx<'a> {
     pub fn new(g: &'a mut Game, x: &'a mut Exec) -> Cx<'a> {
+        // A root begins: no listener snapshot is alive, so the slot-reuse log can start over.
+        g.reused_cards.0.clear();
         Cx { g, x }
     }
 
