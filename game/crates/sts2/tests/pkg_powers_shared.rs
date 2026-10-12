@@ -619,6 +619,9 @@ fn illusion_revives_its_owner_on_its_next_move() {
     assert_eq!(power(&s, en, PowerId::StrengthPower), 2, "buffs are kept");
     assert_eq!(power(&s, en, PowerId::IllusionPower), 1);
     assert!(!monster::intends_to_attack(&s.g, en));
+    // The revive shows a Heal intent and is not a stun.
+    assert!(matches!(monster::intents(&s.g, en)[..], [sts2::core::monster::Intent::Heal]));
+    assert!(!monster::is_stunned(&s.g, en));
     // Its next move is the revive: full heal, no attack.
     end_turns(&mut s, 1);
     assert_eq!(player_hp(&s), 80);
@@ -628,7 +631,6 @@ fn illusion_revives_its_owner_on_its_next_move() {
     assert_eq!(next_move(&s, en), "POKE");
     end_turns(&mut s, 1);
     assert_eq!(player_hp(&s), 77);
-    assert!(!ported(PowerId::IllusionPower), "blocked: dynamic-move-state");
 }
 
 #[test]

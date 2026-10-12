@@ -412,6 +412,7 @@ pub fn stun_internal_with(g: &mut Game, me: CreatureId, stun_move: Option<&'stat
         let key = stun_move.map(crate::dotnet::hash::deterministic_hash_code);
         let m = g.monster_mut(me);
         m.stunned_follow_up = Some(follow);
+        m.injected_revive = false;
         m.stun_move = key;
         m.next_move = Some(STUNNED);
         set_current_state(g, me, STUNNED);
@@ -420,7 +421,28 @@ pub fn stun_internal_with(g: &mut Game, me: CreatureId, stun_move: Option<&'stat
 
 /// `Creature.IsStunned`
 pub fn is_stunned(g: &Game, me: CreatureId) -> bool {
-    g.creature(me).monster.as_ref().is_some_and(|m| m.next_move == Some(STUNNED))
+    g.creature(me).monster.as_ref().is_some_and(|m| m.next_move == Some(STUNNED) && !m.injected_revive)
+}
+
+/// `Monster.SetMoveImmediate(new MoveState("REVIVE_MOVE", move, new HealIntent()) { FollowUpStateId,
+/// MustPerformOnceBeforeTransitioning = true })`: injects a one-off revive move (a registered stun
+/// move named `move_name`) that works on a dead creature. `follow_up` defaults to the last logged state.
+pub fn set_revive_move_immediate(g: &mut Game, me: CreatureId, move_name: &'static str, follow_up: Option<u8>) {
+    let graph = graph_of(g, me);
+    let follow = follow_up.unwrap_or_else(|| *g.monster(me).log.last().expect("state log is empty"));
+    // SetMoveImmediate(state) is refused if the current move cannot be left yet.
+    let can = match g.monster(me).next_move {
+        None => true,
+        Some(nm) => can_transition_away(g, me, graph, nm),
+    };
+    if can {
+        let m = g.monster_mut(me);
+        m.stunned_follow_up = Some(follow);
+        m.injected_revive = true;
+        m.stun_move = Some(crate::dotnet::hash::deterministic_hash_code(move_name));
+        m.next_move = Some(STUNNED);
+        set_current_state(g, me, STUNNED);
+    }
 }
 
 /// `MonsterModel.IntendsToAttack`
@@ -433,6 +455,7 @@ pub fn intents(g: &Game, me: CreatureId) -> Vec<Intent> {
     let Some(m) = g.creature(me).monster.as_ref() else { return Vec::new() };
     match m.next_move {
         None => Vec::new(),
+        Some(STUNNED) if g.monster(me).injected_revive => vec![Intent::Heal],
         Some(STUNNED) => vec![Intent::Stun],
         Some(s) => match &graph_of(g, me).states[s as usize].kind {
             StateKind::Move { intents, .. } => intents.clone(),

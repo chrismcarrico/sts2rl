@@ -177,6 +177,7 @@ pub fn create_creature(g: &mut Game, id: MonsterId, side: CombatSide, slot: Opti
             is_performing_move: false,
             log: Vec::new(),
             stunned_follow_up: None,
+            injected_revive: false,
             state: [0; 8],
         }),
         is_player: false,

@@ -359,6 +359,8 @@ pub struct MonsterInst {
     pub log: Vec<u8>,
     /// Injected STUNNED state: `Some(follow_up_state)` while stunned.
     pub stunned_follow_up: Option<u8>,
+    /// The injected state is a revive move (`REVIVE_MOVE` with a Heal intent), not a stun.
+    pub injected_revive: bool,
     /// Subclass fields, named by the porting class.
     pub state: [i32; 8],
 }
