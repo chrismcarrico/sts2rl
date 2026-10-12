@@ -21,6 +21,8 @@ as an oracle. It has not been diffed against the running game.
 | `crates/sts2-content-*` | One file per game class (cards, powers, relics, monsters, potions, events, ...) |
 | `crates/sts2` | Facade: registers all content; integration tests, examples |
 | `crates/sts2-tui` | Full-screen terminal client |
+| `crates/sts2-agent` | What an agent sees and does: observation view, action numbering, tensor encoding |
+| `crates/sts2-py` | Python binding (the `sts2rl` package in `../env`) |
 | `oracle/` | C# project that compiles original RNG/map sources to produce golden test data |
 | `tools/`, `xtask/` | Code generation and porting tools (`cargo xtask gen|scaffold|status|gate`) |
 | `port/` | Porting guide, per-package notes and engine requests |

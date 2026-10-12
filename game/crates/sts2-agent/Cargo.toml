@@ -1,0 +1,8 @@
+[package]
+name = "sts2-agent"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+sts2 = { path = "../sts2" }
+serde.workspace = true
