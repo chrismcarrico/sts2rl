@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Pael` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/Pael.cs`
 //
 //
@@ -165,13 +165,42 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_events_ancient::{count_enchantable, has_event_pet, relic_options};
+
 pub struct Pael;
 
+// DROPPED: dialogue sets, colours, `AllPossibleOptions`.
+
+/// `OptionPool1`
+const OPTION_POOL_1: [RelicId; 3] = [RelicId::PaelsFlesh, RelicId::PaelsHorn, RelicId::PaelsTears];
+/// `OptionPool2`
+const OPTION_POOL_2: [RelicId; 1] = [RelicId::PaelsWing];
+/// `OptionPool3`
+const OPTION_POOL_3: [RelicId; 2] = [RelicId::PaelsEye, RelicId::PaelsBlood];
+
 impl EventBehavior for Pael {
-    fn ported(&self) -> bool {
-        false
-    }
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        // GenerateInitialOptions
+        let option1 = event::with_rng(cx, |r| r.next_item(&OPTION_POOL_1)).expect("OptionPool1");
+        let mut list: Vec<RelicId> = OPTION_POOL_2.to_vec();
+        if count_enchantable(cx.g, EnchantmentId::Goopy) >= 3 {
+            list.push(RelicId::PaelsClaw);
+        }
+        if cx.player.deck.iter().filter(|c| card::is_removable(cx.g, **c)).count() >= 5 {
+            list.push(RelicId::PaelsTooth);
+        }
+        // `list.AddRange(list)`: every entry so far appears twice, Pael's Growth once.
+        let copy = list.clone();
+        list.extend(copy);
+        list.push(RelicId::PaelsGrowth);
+        let option2 = event::with_rng(cx, |r| r.next_item(&list)).expect("OptionPool2");
+        let mut list2: Vec<RelicId> = OPTION_POOL_3.to_vec();
+        if !has_event_pet(cx.g) {
+            list2.push(RelicId::PaelsLegion);
+        }
+        let option3 = event::with_rng(cx, |r| r.next_item(&list2)).expect("OptionPool3");
+        let options = relic_options(EventId::Pael, &[option1, option2, option3]);
+        event::choose_ancient_relic(cx, &options)?;
+        Ok(())
     }
 }

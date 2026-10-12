@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Tezcatara` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/Tezcatara.cs`
 //
 //
@@ -182,13 +182,34 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_events_ancient::relic_options;
+
 pub struct Tezcatara;
 
+// DROPPED: dialogue sets (and `AnyCharacterDialogueBlacklist`), colours, `AllPossibleOptions`.
+
+/// `OptionPool1`
+const OPTION_POOL_1: [RelicId; 2] = [RelicId::VeryHotCocoa, RelicId::YummyCookie];
+/// `OptionPool2`
+const OPTION_POOL_2: [RelicId; 3] = [RelicId::BiiigHug, RelicId::Storybook, RelicId::ToastyMittens];
+/// `OptionPool3`
+const OPTION_POOL_3: [RelicId; 4] = [RelicId::GoldenCompass, RelicId::PumpkinCandle, RelicId::ToyBox, RelicId::SealOfGold];
+
 impl EventBehavior for Tezcatara {
-    fn ported(&self) -> bool {
-        false
-    }
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        // GenerateInitialOptions
+        let mut list: Vec<RelicId> = OPTION_POOL_1.to_vec();
+        if cx.player.deck.iter().any(|c| {
+            let c = cx.card(*c);
+            c.tags().contains(Tags::STRIKE) && c.rarity() == CardRarity::Basic
+        }) {
+            list.push(RelicId::NutritiousSoup);
+        }
+        let option1 = event::with_rng(cx, |r| r.next_item(&list)).expect("OptionPool1");
+        let option2 = event::with_rng(cx, |r| r.next_item(&OPTION_POOL_2)).expect("OptionPool2");
+        let option3 = event::with_rng(cx, |r| r.next_item(&OPTION_POOL_3)).expect("OptionPool3");
+        let options = relic_options(EventId::Tezcatara, &[option1, option2, option3]);
+        event::choose_ancient_relic(cx, &options)?;
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Nonupeipe` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/Nonupeipe.cs`
 //
 //
@@ -132,13 +132,36 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_events_ancient::{count_enchantable, relic_options};
+
 pub struct Nonupeipe;
 
+// DROPPED: dialogue sets, colours, audio, `AllPossibleOptions`. `CanonicalVars` is empty.
+
+/// `OptionPool`
+const OPTION_POOL: [RelicId; 9] = [
+    RelicId::BlessedAntler,
+    RelicId::BrilliantScarf,
+    RelicId::DelicateFrond,
+    RelicId::DiamondDiadem,
+    RelicId::FurCoat,
+    RelicId::Glitter,
+    RelicId::JewelryBox,
+    RelicId::LoomingFruit,
+    RelicId::SignetRing,
+];
+
 impl EventBehavior for Nonupeipe {
-    fn ported(&self) -> bool {
-        false
-    }
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        // GenerateInitialOptions
+        let mut list: Vec<RelicId> = OPTION_POOL.to_vec();
+        if count_enchantable(cx.g, EnchantmentId::Swift) >= 4 {
+            list.push(RelicId::BeautifulBracelet);
+        }
+        event::with_rng(cx, |r| r.shuffle(&mut list));
+        list.truncate(3);
+        let options = relic_options(EventId::Nonupeipe, &list);
+        event::choose_ancient_relic(cx, &options)?;
+        Ok(())
     }
 }
