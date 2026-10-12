@@ -1,92 +1,52 @@
 # Notes: monsters-underdocks
 
-52 classes: 22 monsters, 10 powers, 20 encounters. All done, none blocked.
-Tests: `crates/sts2/tests/pkg_monsters_underdocks.rs`.
+All 52 classes are ported (22 monsters, 10 powers, 20 encounters). Tests: `crates/sts2/tests/pkg_monsters_underdocks.rs`.
+Review: `port/review/content-monsters-ud-hive.md` (one LOW, `SuckPower`, fixed; its "Verdicts" list confirms every
+item the porter had marked as unsure and the oddity list below).
 
 ## Instance state layout
 
 | Class | Slot | C# field |
 |---|---|---|
-| `CorpseSlug` | `state[0]` | `_starterMoveIdx` (encounter) |
-| | `state[2]` | `_isRavenous` (written by `RavenousPower`; animator only) |
-| `FatGremlin`, `SneakyGremlin` | `state[0]` | `_isAwake` (animator only) |
-| `GasBomb` | `state[0]` | `_hasExploded` (animator only) |
-| `LagavulinMatriarch` | `state[0]` | `_isAwake` (also written by `AsleepPower`) |
-| `PhantasmalGardener` | `state[0]` | `_enlargeTriggers` (visual scale only) |
-| `PunchConstruct` | `state[0]`, `state[1]` | `_startsWithFastPunch`, `_startingHpReduction` (spawner) |
-| `SoulFysh` | `state[0]` | `_isInvisible` (animator only) |
-| `Toadpole` | `state[0]` | `_isFront` (encounter) |
-| `TwoTailedRat` | `state[0]` | `_starterMoveIndex + 1` (encounter; 0 = the C# default -1) |
-| | `state[2]` | number of `TurnsUntilSummonable--` so far (`_turnsUntilSummonable = 2 - this`) |
-| | `state[3]` | `_callForBackupCount` |
-| `WaterfallGiant` | `state[0]` | `_currentPressureGunDamage` |
-| | `state[1]` | `_steamEruptionDamage` |
-| | `state[2]` | `_isAboutToBlow` (written by `SteamEruptionPower`) |
-| `HardenedShellPower` | `data[0]` | `Data.damageReceivedThisTurn` |
+| `CorpseSlug` | `state[STARTER_MOVE_IDX]` (0) | `_starterMoveIdx` (encounter) |
+| | `state[IS_RAVENOUS]` (2) | `_isRavenous` (written by `RavenousPower`) |
+| `LagavulinMatriarch` | `state[IS_AWAKE]` (`sts2_core::shared::monsters::lagavulin_matriarch`) | `_isAwake` (also written by `AsleepPower`) |
+| `PunchConstruct` | `state[STARTS_WITH_FAST_PUNCH]`, `state[STARTING_HP_REDUCTION]` | set by the spawning encounter |
+| `Toadpole` | `state[IS_FRONT]` | `_isFront` (encounter) |
+| `TwoTailedRat` | `state[STARTER_MOVE_INDEX_PLUS_ONE]` (0) | `_starterMoveIndex + 1` (encounter; 0 = the C# default -1) |
+| | `state[2]`, `state[3]` | turns elapsed towards `_turnsUntilSummonable`, `_callForBackupCount` |
+| `WaterfallGiant` | `state[0]`, `state[1]` | `_currentPressureGunDamage`, `_steamEruptionDamage` |
+| | `state[IS_ABOUT_TO_BLOW]` (2) | `_isAboutToBlow` (written by `SteamEruptionPower`) |
+| `HardenedShellPower` | `data[0]` | `Data.damageReceivedThisTurn` (an `i32`: only int `UnblockedDamage` is added) |
 | `SkittishPower` | `data[0]` | `Data.hasGainedBlockThisTurn` |
-| `ThieveryPower` | `data[0]`, `target` | `DynamicVars.Gold` delta over the canonical 0, `Target` |
-| `HeistPower` | `target` | `Target` |
-| `GremlinMercNormal` | `encounter_state[0]` | `_goldWasStolen` |
+| `ThieveryPower` | `data[GOLD]`, `target` | `DynamicVars.Gold` delta, `Target` |
+| `GremlinMercNormal` | `encounter_state[GOLD_WAS_STOLEN]` | `_goldWasStolen` (written by `SurprisePower`) |
 
-`TwoTailedRat` needs the `+1` encoding because `Spawn::with` slots default to 0 while the C# field
-defaults to -1 ("start on the random branch"); a rat summoned by `CallForBackup` keeps that default.
+`TwoTailedRat` needs the `+1` encoding because `Spawn::with` slots default to 0 while the C# field defaults to -1
+("start on the random branch"); a rat summoned by `CallForBackup` keeps that default.
 
-## Methods of one content class called from another crate
+## Cross-crate members
 
-Content crates cannot call each other, so these public C# methods were inlined at their only call site,
-using engine commands only, with the callee's slots documented on both sides:
-
-- `ThieveryPower.Steal()` -> `gremlin_merc.rs::steal` (the three Merc moves are its only callers).
-- `WaterfallGiant.TriggerAboutToBlowState()` -> body of `SteamEruptionPower::after_death` (only caller).
-- `LagavulinMatriarch.WakeUpMove` -> registered as stun move `"LagavulinMatriarch.WakeUpMove"` in the
-  monsters crate helper; `AsleepPower` installs it by name. The direct call in
-  `AsleepPower.AfterSideTurnEnd` (`WakeUpMove(Array.Empty)`) only sets `IsAwake`, done inline.
-- `RavenousPower.StunnedMove` -> registered as `"RavenousPower.StunnedMove"` in the powers crate helper.
-- `GremlinMercNormal.MarkGoldStolen()` -> `SurprisePower` writes `encounter_state[0]`.
-- `TerrorEel.TerrorState.StateId` -> the literal `"TERROR_MOVE"` in `ShriekPower`.
-- `CorpseSlug.IsRavenous`, `LagavulinMatriarch.IsAwake` setters -> direct slot writes.
-
-If the lead prefers these in `sts2_core::shared`, they are small and self-contained.
+The powers crate cannot import the monsters crate, so where a power calls a monster member (or the reverse) the slot
+number or state id is repeated as a local constant at the call site: `RavenousPower` (`SLUG_IS_RAVENOUS`),
+`SteamEruptionPower` (`GIANT_IS_ABOUT_TO_BLOW`), `SurprisePower` (`THIEVERY_GOLD`, `ENCOUNTER_GOLD_WAS_STOLEN`),
+`gremlin_merc.rs` (`THIEVERY_GOLD`). Stun moves: `LagavulinMatriarch.WakeUpMove` is registered in the monsters crate's
+`helpers_monsters_underdocks::register`, `RavenousPower.StunnedMove` in the powers crate's.
 
 ## Dropped (presentation)
 
-- `LagavulinMatriarch`: `AfterDamageReceived`, `AfterDeath` (sleep VFX, eye animation tracks),
-  `_isShellAwake`, `_sleepingVfx`.
-- `SoulFysh`: `AfterDeath`, `AfterCardChangedPilesLate` (music parameters).
-- `WaterfallGiant`: `AfterDeath`, `BeforeRemovedFromRoom`, `StopAmbientSfx` (music / SFX loop);
-  `ShouldDisappearFromDoom` (read only by `DoomPower.PlayVfx`); `_pressureBuildupIdx`,
-  `IncrementBuildUpAnimationTrack` (its `TestMode.IsOff` branch only advances an index that selects an
-  animation track and `ShouldFadeAfterDeath`), `ShouldFadeAfterDeath`.
-- `CalcifiedCultist` / `DampCultist`: `_attackSfxStrength`, `PlayAttackSfx` (`BeforeDamage` SFX callback).
-- `GremlinMerc`: `_hasSpoken` (one-time banter).
-- `PhantasmalGardener`: `CurrentScale`.
-- `HardenedShellPower.AfterModifyingHpLostBeforeOsty` (Flash), `SkittishPower.GetScaledAmountForMultiplayer`
-  (factor 1 in single player), `HeistPower`'s `MarkLootReturned` and `PlayerCmd.LoseGold`'s
-  `GoldLossType.Stolen` (run-history counters).
-- All `SetupSkins`, animators, SFX/VFX/banter, bestiary overrides.
+- `HeistPower`'s `MarkLootReturned` (run-history bookkeeping).
+- `WaterfallGiant.ShouldDisappearFromDoom` (read only by `DoomPower.PlayVfx`; see the core request).
 
-Kept although only an animator reads them (cheap, and they make the move bodies testable):
-`_isAwake`, `_hasExploded`, `_isInvisible`, `_isRavenous`, `_enlargeTriggers`, `_isAboutToBlow`.
+## Deliberate deviations and decisions
 
-## Unsure / worth a second look
-
-- `SuckPower` prunes a copy of the attack results; the C# mutates `command.Results` (core request 1).
-- `LivingFog._bloatAmount` is 1 and its setter has no caller anywhere in the decompiled source, so it is a
-  constant here.
-- `HeistPower.BeforeDeath`: the reward goes to `run.extra_rewards` (the combat room's extra rewards) and is
-  skipped in a sandbox combat (no run, hence no room).
-- `HardenedShellPower.damageReceivedThisTurn` is a `decimal` in C# but only ever receives int
-  `UnblockedDamage`; stored as `i32`.
-- `GasBomb`'s single move has no follow-up state in the C# either. If something prevented its
-  `CreatureCmd.Kill` (nothing in this package does), the next roll would throw in C# and panics here.
-- `TwoTailedRat.CallForBackup` reads `CombatState.Encounter.Slots` without a null check (C# would throw
-  without an encounter); here it `expect`s. `CanSummon` is false without an encounter, so it is unreachable.
-- `PhantasmalGardener` compares `Creature.SlotName` with literals. The engine stores a slot *index* into the
-  encounter's slot list, so the name is looked up through `EncounterDef::slots`; a gardener spawned outside
-  an encounter with those slot names matches no branch and the conditional state panics (C# throws too).
-- RNG-driven sequences (`FossilStalker`, `SludgeSpinner`, `TwoTailedRat`) are checked against values produced
-  by this port plus the structural rules from the C# (repeat limits, cooldown, use-once, weights that depend
-  on `CanSummon`); there was no C# run to compare the exact seeds against.
+- `HeistPower.before_death`: the reward goes through `run::add_extra_reward` and is skipped in a sandbox combat
+  (no run, hence no room).
+- `TwoTailedRat.CallForBackup` `expect`s an encounter where the C# reads `CombatState.Encounter.Slots` without a null
+  check; `CanSummon` is false without an encounter, so it is unreachable.
+- RNG-driven move sequences (`FossilStalker`, `SludgeSpinner`, `TwoTailedRat`) are tested against values produced by
+  this port plus the structural rules from the C#; neither the porter nor the reviewer had a C# run to compare exact
+  seeds against (**unverified**; the graph structure and weights match the C#).
 
 ## C# oddities kept as they are
 
@@ -96,10 +56,4 @@ Kept although only an animator reads them (cheap, and they make the move bodies 
 - `HardenedShellPower.BeforeSideTurnStart` resets on every side's turn start, so 20 HP can be lost in the
   player's turn and another 20 during the enemy turn.
 - `Toadpole.SpikeSpit` applies `-2` Thorns before attacking.
-- `CorpseSlug.devourEndTrigger` is spelled `"DevourEndkTrigger"` (animation only).
-
-## Powers owned by other packages
-
-These monsters apply Ritual, Plating, Minion, Artifact, Intangible, Thorns, Vigor, Smoggy and add Dazed /
-Beckon cards. The tests assert the amounts applied and read Strength / Vigor before each move instead of
-assuming what those powers do, so they hold before and after those classes are ported.
+- `GasBomb`'s single move has no follow-up state in the C# either.
