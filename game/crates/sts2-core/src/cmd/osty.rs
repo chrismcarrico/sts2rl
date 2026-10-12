@@ -20,6 +20,7 @@ fn add_pet_internal(g: &mut Game, pet: CreatureId) {
 /// `PlayerCmd.AddPet<T>(player)`
 pub fn add_pet(cx: &mut Cx, monster: MonsterId) -> R<CreatureId> {
     let pet = combat::create_creature(cx.g, monster, CombatSide::Player, None);
+    crate::coverage::hit(crate::coverage::Kind::Monster, monster as usize);
     add_pet_internal(cx.g, pet);
     creature::add_created(cx, pet)?;
     Ok(pet)

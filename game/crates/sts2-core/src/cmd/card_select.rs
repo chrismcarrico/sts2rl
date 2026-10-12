@@ -172,7 +172,11 @@ pub fn from_choose_a_card_screen(cx: &mut Cx, cards: &[CardUid], can_skip: bool)
     }
     let mut prefs = Prefs::new(Prompt::None, 1);
     prefs.cancelable = can_skip;
-    Ok(ask(cx, SelectKind::ChooseACard, cards, &prefs, None, PileType::None)?.first().copied())
+    let chosen = ask(cx, SelectKind::ChooseACard, cards, &prefs, None, PileType::None)?.first().copied();
+    if let Some(c) = chosen {
+        crate::coverage::passive_card(cx.card(c).id);
+    }
+    Ok(chosen)
 }
 
 /// `CardSelectCmd.FromSimpleGrid(ctx, cards, player, prefs)`
