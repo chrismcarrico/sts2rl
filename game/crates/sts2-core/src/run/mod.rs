@@ -714,9 +714,9 @@ pub fn add_extra_reward(g: &mut Game, reward: Reward) {
     }
 }
 
-/// `Player.HasEventPet()`: a relic with `AddsPet` (Byrdpip, Pael's Legion) is owned.
+/// `Player.HasEventPet()`: a relic with `AddsPet` (Byrdpip, Pael's Legion) is owned, or a Byrdonis Egg is in the deck.
 pub fn has_event_pet(g: &Game) -> bool {
-    g.player.relics.iter().any(|r| matches!(r.id, RelicId::Byrdpip | RelicId::PaelsLegion))
+    g.player.relics.iter().any(|r| matches!(r.id, RelicId::Byrdpip | RelicId::PaelsLegion)) || g.player.deck.iter().any(|c| g.card(*c).id == CardId::ByrdonisEgg)
 }
 
 /// `RelicModel.IsBeforeAct3TreasureChest(runState)`
