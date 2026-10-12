@@ -21,6 +21,11 @@ pub enum Interrupt {
     /// The flow that was running no longer applies (the player died, or the room changed under a
     /// choice loop): unwind to the root, which then completes normally.
     Abort,
+    /// A listener of a parkable hook asked for a choice during a player action: the listener stops
+    /// here and is continued after the action (see [`Parking`]). Caught by its dispatcher.
+    Park,
+    /// A parked listener has been continued to its end; unwind to the root.
+    Resumed,
 }
 
 pub type R<T = ()> = Result<T, Interrupt>;
@@ -184,6 +189,57 @@ pub enum Deferred {
     RestOfStartTurn,
 }
 
+/// One step of a resume script: when the parkable listener call number `ord` asks for its choice,
+/// the game is replaced by `state` (what the rest of the action left behind) and answers continue
+/// from `cursor`.
+#[derive(Clone)]
+pub struct ParkStep {
+    pub ord: u32,
+    pub state: Box<Game>,
+    pub cursor: usize,
+}
+
+/// One running call of a listener of a parkable hook.
+struct ParkFrame {
+    ord: u32,
+    /// Its choices are asked in place (it has been continued, as the original's hook action).
+    live: bool,
+}
+
+/// `HookPlayerChoiceContext` for `Hook.AfterDeath`, `AfterDiedToDoom` and `BeforeSideTurnStart`: the
+/// dispatcher does not wait for a listener that asks for a choice. During a card play or potion use
+/// the listener is parked (a hook action is queued behind the running action), the action carries on,
+/// and the listener continues from its choice afterwards; if the combat ended meanwhile it never does.
+///
+/// Without coroutines this is done by re-execution: the first pass stops the listener at its choice
+/// (`Interrupt::Park`, its effects so far stay) and finishes the action. A second pass re-runs the
+/// root from its snapshot up to the same choice, swaps in the state the first pass ended with, and
+/// lets the listener run on from there; when it returns, `Interrupt::Resumed` unwinds the rest.
+#[derive(Default)]
+pub struct Parking {
+    pub enabled: bool,
+    seq: u32,
+    frames: Vec<ParkFrame>,
+    pub script: Vec<ParkStep>,
+    pub script_pos: usize,
+    /// Listener calls parked in this pass, after its script was used up.
+    pub parked: Vec<u32>,
+    /// The game at the moment the continued listener returned.
+    pub finished: Option<Box<Game>>,
+}
+
+impl Parking {
+    /// Prepares a pass that follows `script`.
+    pub fn start_pass(&mut self, script: Vec<ParkStep>) {
+        self.seq = 0;
+        self.frames.clear();
+        self.script = script;
+        self.script_pos = 0;
+        self.parked.clear();
+        self.finished = None;
+    }
+}
+
 /// Transient per-root execution state (not part of the snapshot).
 #[derive(Default)]
 pub struct Exec {
@@ -197,6 +253,9 @@ pub struct Exec {
     /// Log entries to drop because they were already delivered before a replay.
     pub log_skip: usize,
     pub log_enabled: bool,
+    /// The pass is re-running a prefix whose log was already produced.
+    pub log_muted: bool,
+    pub parking: Parking,
 }
 
 pub struct Cx<'a> {
@@ -238,7 +297,7 @@ impl<'a> Cx<'a> {
 
     #[inline]
     pub fn log(&mut self, ev: LogEvent) {
-        if self.x.log_enabled {
+        if self.x.log_enabled && !self.x.log_muted {
             if self.x.log_skip > 0 {
                 self.x.log_skip -= 1;
             } else {
@@ -247,10 +306,69 @@ impl<'a> Cx<'a> {
         }
     }
 
+    /// Enters a call of a listener of a parkable hook (only while parking is enabled).
+    #[inline]
+    pub fn park_enter(&mut self) {
+        let pk = &mut self.x.parking;
+        let ord = pk.seq;
+        pk.seq += 1;
+        pk.frames.push(ParkFrame { ord, live: false });
+    }
+
+    /// Leaves that call with its result `r`: a parked listener counts as done for its dispatcher,
+    /// and the return of the continued one ends the pass.
+    pub fn park_leave(&mut self, r: R) -> R {
+        let frame = self.x.parking.frames.pop().expect("park frame");
+        match r {
+            Err(Interrupt::Park) => Ok(()),
+            Ok(()) if frame.live => {
+                let pk = &mut self.x.parking;
+                debug_assert_eq!(pk.script_pos, pk.script.len(), "a continued listener returned before the pass reached its target");
+                if pk.finished.is_none() {
+                    pk.finished = Some(Box::new(self.g.clone()));
+                    // Whatever the unwinding still does is not part of the game.
+                    self.x.log_muted = true;
+                }
+                Err(Interrupt::Resumed)
+            }
+            r => r,
+        }
+    }
+
+    /// `PlayerChoiceContext.SignalPlayerChoiceBegun`: the point at which a listener of a parkable
+    /// hook stops until the running action is over. A selection that shows live state (a pile, the
+    /// hand) calls this before reading it; `choose` calls it in any case.
+    pub fn begin_choice(&mut self) -> R {
+        let pk = &mut self.x.parking;
+        if !pk.enabled {
+            return Ok(());
+        }
+        let Some(top) = pk.frames.last_mut() else { return Ok(()) };
+        if top.live {
+            return Ok(());
+        }
+        if let Some(step) = pk.script.get(pk.script_pos) {
+            if step.ord == top.ord {
+                self.g.clone_from(&step.state);
+                self.x.cursor = step.cursor;
+                top.live = true;
+                pk.script_pos += 1;
+                if pk.script_pos == pk.script.len() {
+                    self.x.log_muted = false;
+                }
+                return Ok(());
+            }
+        } else {
+            pk.parked.push(top.ord);
+        }
+        Err(Interrupt::Park)
+    }
+
     /// Asks the player to pick between `min` and `max` of the request's options.
     /// Returns the picked indices. Auto-resolution rules (no decision when there is
     /// nothing to decide) are the caller's responsibility, as in `CardSelectCmd`.
     pub fn choose(&mut self, req: ChoiceRequest) -> R<Vec<u16>> {
+        self.begin_choice()?;
         if let Some(d) = self.x.on_pause.take() {
             crate::combat::run_deferred(self, d)?;
             self.x.deferred_done = true;

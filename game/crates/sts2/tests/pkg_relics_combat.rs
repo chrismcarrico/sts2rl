@@ -1101,3 +1101,63 @@ fn vexing_puzzlebox_adds_a_free_character_card_on_turn_one() {
     end_turns(&mut s, 1);
     assert_eq!(s.g.combat().hand.len(), 5);
 }
+
+// ------------------------------------------------------------------ parked hook choices
+
+/// Gremlin Horn + Stratagem with an empty draw pile: the horn's draw shuffles, Stratagem asks.
+fn horn_and_stratagem(deck: &[(CardId, u8)], monsters: &[MonsterId]) -> Sim {
+    let mut s = start("RC", deck, &[RelicId::GremlinHorn], monsters);
+    s.verify_replay = true;
+    apply_power(&mut s, P, PowerId::StratagemPower, 1);
+    set_energy(&mut s, 10);
+    s
+}
+
+#[test]
+fn choice_raised_in_a_death_hook_waits_for_the_rest_of_the_card() {
+    let mut s = horn_and_stratagem(&[(STRIKE, 0), (CardId::PommelStrike, 0), (DEF, 0), (DEF, 0), (DEF, 0)], &[MonsterId::TenHpMonster, DUMMY]);
+    for _ in 0..3 {
+        go(&mut s, DEF);
+    }
+    go(&mut s, STRIKE);
+    assert!(pile_ids(&s, PileType::Draw).is_empty() && hand_ids(&s) == vec![CardId::PommelStrike]);
+    // The kill: the horn gains energy and shuffles for its draw, Stratagem's pick parks the horn;
+    // Pommel Strike then draws its own card, and only after the play is the pick shown.
+    go(&mut s, CardId::PommelStrike);
+    assert_eq!(s.context(), Context::Choice(SelectKind::CombatPile));
+    let (req, _) = s.pending_choice().unwrap();
+    assert_eq!(req.cards.len(), 3, "four cards were shuffled; Pommel Strike drew one before the pick");
+    assert_eq!(hand_ids(&s).len(), 1, "Pommel Strike's draw");
+    // Saving and loading with the parked listener pending gives the same continuation.
+    let mut t = Sim::from_bytes(&s.to_bytes()).expect("load");
+    for sim in [&mut s, &mut t] {
+        sim.step(Action::Select { idx: 0 });
+        if sim.context() != Context::CombatPlay {
+            sim.step(Action::Confirm);
+        }
+        assert_eq!(sim.context(), Context::CombatPlay);
+        assert_eq!(hand_ids(sim).len(), 3, "the picked card and the horn's draw");
+        assert_eq!(pile_ids(sim, PileType::Draw).len(), 1);
+    }
+    assert_eq!(s.state_hash(), t.state_hash());
+}
+
+#[test]
+fn parked_death_hook_choice_is_dropped_when_the_combat_ends() {
+    let mut s = horn_and_stratagem(&[(CardId::Whirlwind, 0), (DEF, 0), (DEF, 0), (DEF, 0), (DEF, 0)], &[MonsterId::TenHpMonster, MonsterId::TenHpMonster]);
+    apply_power(&mut s, P, PowerId::StrengthPower, 10);
+    let second = enemy(&s, 1);
+    s.with_cx(|cx| {
+        cx.creature_mut(second).max_hp = 20;
+        cx.creature_mut(second).hp = 20;
+        Ok(())
+    });
+    go(&mut s, DEF);
+    go(&mut s, DEF);
+    // Two hits on everyone: the first kills one enemy and parks the horn at Stratagem's pick,
+    // the second kills the other and ends the combat.
+    set_energy(&mut s, 2);
+    go(&mut s, CardId::Whirlwind);
+    assert!(!matches!(s.context(), Context::Choice(_)), "the pick is never shown: {:?}", s.context());
+    assert!(!s.in_combat());
+}

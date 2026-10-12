@@ -153,6 +153,27 @@ macro_rules! notify {
     }};
 }
 
+/// Notification dispatch for the hooks whose dispatcher does not wait for a listener that asks for a
+/// choice (`AssignTaskAndWaitForPauseOrCompletion` without `WaitForCompletion`); see `exec::Parking`.
+macro_rules! notify_parkable {
+    ($cx:ident, $scope:ident, $hook:ident ( $($a:expr),* )) => {{
+        if !$cx.x.parking.enabled {
+            notify!($cx, $scope, $hook($($a),*));
+        } else {
+            for stage in 0..stage_count(Scope::$scope) {
+                let ls = stage_listeners($cx.g, Scope::$scope, stage, HookId::$hook);
+                for l in ls {
+                    if still_listening($cx.g, l) {
+                        $cx.park_enter();
+                        let r = call_hook!($cx, l, $hook($($a),*));
+                        $cx.park_leave(r)?;
+                    }
+                }
+            }
+        }
+    }};
+}
+
 /// Query iteration: runs `$body` with `$l` bound to each listener in order.
 macro_rules! each {
     ($g:ident, $scope:ident, $hook:ident, |$l:ident| $body:block) => {{
@@ -296,7 +317,7 @@ pub fn before_death(cx: &mut Cx, creature: CreatureId) -> R {
     Ok(())
 }
 pub fn after_death(cx: &mut Cx, creature: CreatureId, was_removal_prevented: bool) -> R {
-    notify!(cx, RC, after_death(creature, was_removal_prevented));
+    notify_parkable!(cx, RC, after_death(creature, was_removal_prevented));
     Ok(())
 }
 pub fn after_gold_gained(cx: &mut Cx) -> R {
@@ -304,7 +325,7 @@ pub fn after_gold_gained(cx: &mut Cx) -> R {
     Ok(())
 }
 pub fn after_died_to_doom(cx: &mut Cx, creatures: &[CreatureId]) -> R {
-    notify!(cx, C, after_died_to_doom(creatures));
+    notify_parkable!(cx, C, after_died_to_doom(creatures));
     Ok(())
 }
 pub fn after_energy_reset(cx: &mut Cx) -> R {
@@ -484,7 +505,7 @@ pub fn after_shuffle(cx: &mut Cx) -> R {
     Ok(())
 }
 pub fn before_side_turn_start(cx: &mut Cx, side: CombatSide, participants: &[CreatureId]) -> R {
-    notify!(cx, G, before_side_turn_start(side, participants));
+    notify_parkable!(cx, G, before_side_turn_start(side, participants));
     Ok(())
 }
 pub fn after_side_turn_start(cx: &mut Cx, side: CombatSide, participants: &[CreatureId]) -> R {

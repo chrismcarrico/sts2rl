@@ -112,6 +112,12 @@ fn from_hand_kind(cx: &mut Cx, kind: SelectKind, prefs: Prefs, filter: Filter, s
     if !prefs.require_manual_confirmation && list.len() as i32 <= prefs.min {
         return Ok(list);
     }
+    // The hand is read when the selection is shown.
+    cx.begin_choice()?;
+    let list = apply_filter(cx.g, &cx.combat().hand, filter);
+    if list.is_empty() {
+        return Ok(list);
+    }
     ask(cx, kind, &list, &prefs, Some(source), PileType::Hand)
 }
 
@@ -138,6 +144,12 @@ pub fn from_combat_pile(cx: &mut Cx, pile: PileType, prefs: Prefs, filter: Filte
         return Ok(list);
     }
     if !prefs.require_manual_confirmation && list.len() as i32 <= prefs.min {
+        return Ok(list);
+    }
+    // `NCombatPileCardSelectScreen.Create(pile, prefs, filter)`: the pile is read when the screen opens.
+    cx.begin_choice()?;
+    list = apply_filter(cx.g, cx.combat().pile(pile), filter);
+    if list.is_empty() {
         return Ok(list);
     }
     if pile == PileType::Draw {

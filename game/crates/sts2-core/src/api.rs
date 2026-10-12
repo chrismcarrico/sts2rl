@@ -517,14 +517,21 @@ impl Sim {
         }
     }
 
-    fn execute(cx: &mut Cx, root: &Root) -> R {
-        match Self::execute_root(cx, root) {
+    /// Runs `root` on a game whose state before the root is `base`.
+    fn execute(cx: &mut Cx, root: &Root, base: &Game) -> R {
+        // A player action is what a parked hook listener waits behind.
+        cx.x.parking.enabled = matches!(root, Root::PlayCard { .. } | Root::UsePotion { .. });
+        let r = Self::execute_root(cx, root);
+        let r = Self::resume_parked(cx, root, base, r);
+        cx.x.parking.enabled = false;
+        match r {
             Ok(()) | Err(Interrupt::Abort) => {}
             Err(Interrupt::Suspend) => return Err(Interrupt::Suspend),
+            Err(Interrupt::Park | Interrupt::Resumed) => unreachable!("parking interrupts stay inside a pass"),
         }
         match combat::end_turn_if_requested(cx) {
             Ok(()) | Err(Interrupt::Abort) => {}
-            Err(Interrupt::Suspend) => return Err(Interrupt::Suspend),
+            Err(i) => return Err(i),
         }
         // A combat that just ended continues into its rewards and the rest of the room.
         match run::pump(cx) {
@@ -535,7 +542,55 @@ impl Sim {
                 }
                 Ok(())
             }
-            Err(Interrupt::Suspend) => Err(Interrupt::Suspend),
+            Err(i) => Err(i),
+        }
+    }
+
+    /// The original's queued hook actions: continues, one after another, the listeners that were
+    /// parked at a choice while the action ran (`exec::Parking`). `r` is the action's own result.
+    fn resume_parked(cx: &mut Cx, root: &Root, base: &Game, mut r: R) -> R {
+        use crate::exec::ParkStep;
+        if cx.x.parking.parked.is_empty() {
+            return r;
+        }
+        // Each entry: the script of the pass that parked the listener, and the listener's call number.
+        let mut queue: std::collections::VecDeque<(Vec<ParkStep>, u32)> = std::collections::VecDeque::new();
+        loop {
+            if r.is_err() {
+                // A further choice (the pass is replayed with its answer), or the flow was aborted.
+                return r;
+            }
+            let prefix = std::mem::take(&mut cx.x.parking.script);
+            for ord in std::mem::take(&mut cx.x.parking.parked) {
+                queue.push_back((prefix.clone(), ord));
+            }
+            let Some((mut script, ord)) = queue.pop_front() else { return Ok(()) };
+            if hook::is_over_or_ending(cx.g) {
+                // `ActionQueueSet.CombatEnded` cancels the hook actions: the listeners never continue.
+                return Ok(());
+            }
+            script.push(ParkStep { ord, state: Box::new(cx.g.clone()), cursor: cx.x.cursor });
+            cx.g.clone_from(base);
+            cx.x.cursor = 0;
+            cx.x.on_pause = None;
+            cx.x.deferred_done = false;
+            cx.x.log_muted = true;
+            cx.x.parking.start_pass(script);
+            let pass = Self::execute_root(cx, root);
+            r = match pass {
+                Err(Interrupt::Resumed) => {
+                    let done = cx.x.parking.finished.take().expect("a resumed pass leaves its state");
+                    cx.g.clone_from(&done);
+                    cx.x.log_muted = false;
+                    // `ActionExecutor`: `CheckWinCondition` after every action.
+                    combat::check_win_condition(cx).map(|_| ())
+                }
+                Ok(()) => panic!("re-execution of {root:?} did not reach its parked listener"),
+                other => {
+                    cx.x.log_muted = false;
+                    other
+                }
+            };
         }
     }
 
@@ -565,7 +620,7 @@ impl Sim {
         let mut base = self.scratch.take().unwrap_or_else(|| Box::new(self.g.clone()));
         Game::clone_from(&mut base, &self.g);
         let mut x = Exec { log_enabled: self.log_enabled, ..Default::default() };
-        let r = Self::execute(&mut Cx::new(&mut self.g, &mut x), &root);
+        let r = Self::execute(&mut Cx::new(&mut self.g, &mut x), &root, &base);
         let delivered = x.log.len();
         self.log.append(&mut x.log);
         match r {
@@ -573,7 +628,7 @@ impl Sim {
                 self.scratch = Some(base);
                 self.continue_if_needed();
             }
-            Err(Interrupt::Abort) => unreachable!("execute() absorbs Abort"),
+            Err(Interrupt::Abort | Interrupt::Park | Interrupt::Resumed) => unreachable!("execute() only lets Suspend out"),
             Err(Interrupt::Suspend) => {
                 let request = x.request.take().expect("suspended without a request");
                 self.pending = Some(Box::new(Pending { base: *base, root, answers: Vec::new(), request, partial: Vec::new(), delivered }));
@@ -609,7 +664,7 @@ impl Sim {
     fn replay(&mut self, mut p: Box<Pending>) {
         self.g.clone_from(&p.base);
         let mut x = Exec { log_enabled: self.log_enabled, answers: std::mem::take(&mut p.answers), log_skip: p.delivered, ..Default::default() };
-        let r = Self::execute(&mut Cx::new(&mut self.g, &mut x), &p.root);
+        let r = Self::execute(&mut Cx::new(&mut self.g, &mut x), &p.root, &p.base);
         p.delivered += x.log.len();
         self.log.append(&mut x.log);
         match r {
@@ -619,13 +674,13 @@ impl Sim {
                     // the same game as the suspend-and-resume path just did.
                     let mut g2 = p.base.clone();
                     let mut x2 = Exec { log_enabled: false, answers: std::mem::take(&mut x.answers), ..Default::default() };
-                    let r2 = Self::execute(&mut Cx::new(&mut g2, &mut x2), &p.root);
+                    let r2 = Self::execute(&mut Cx::new(&mut g2, &mut x2), &p.root, &p.base);
                     assert!(matches!(r2, Ok(())), "replay check: second execution did not complete ({:?})", p.root);
                     assert!(g2 == self.g, "replay check: executing {:?} twice with the same answers gave different states", p.root);
                 }
                 self.continue_if_needed()
             }
-            Err(Interrupt::Abort) => unreachable!("execute() absorbs Abort"),
+            Err(Interrupt::Abort | Interrupt::Park | Interrupt::Resumed) => unreachable!("execute() only lets Suspend out"),
             Err(Interrupt::Suspend) => {
                 p.request = x.request.take().expect("suspended without a request");
                 p.answers = std::mem::take(&mut x.answers);
@@ -644,7 +699,7 @@ impl Sim {
         match r {
             Ok(v) => v,
             Err(Interrupt::Suspend) => panic!("with_cx: the closure raised a player choice"),
-            Err(Interrupt::Abort) => panic!("with_cx: the closure aborted its flow"),
+            Err(_) => panic!("with_cx: the closure aborted its flow"),
         }
     }
 
