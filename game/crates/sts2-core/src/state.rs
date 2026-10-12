@@ -142,11 +142,32 @@ pub struct AfflictInst {
     pub amount: i32,
 }
 
+/// An allocation serial: bookkeeping that tells arena-slot generations apart. It is not part of
+/// a state's identity (two games that differ only in serials behave the same), so it always
+/// compares equal and does not contribute to hashes.
+#[derive(Clone, Copy, Default, Debug, Serialize, Deserialize)]
+pub struct Serial(pub u32);
+
+impl PartialEq for Serial {
+    #[inline]
+    fn eq(&self, _: &Serial) -> bool {
+        true
+    }
+}
+impl Eq for Serial {}
+impl std::hash::Hash for Serial {
+    #[inline]
+    fn hash<H: std::hash::Hasher>(&self, _: &mut H) {}
+}
+
 #[derive(PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub struct CardInst {
     pub id: CardId,
     /// False once the arena slot has been released.
     pub live: bool,
+    /// `Game::card_serial` when this card was allocated (set by `alloc_card`): a listener
+    /// snapshot taken at a lower serial cannot contain this card, whatever slot it occupies.
+    pub born: Serial,
     pub upgrade: u8,
     pub pile: PileType,
     /// `HasBeenRemovedFromState`
@@ -185,6 +206,7 @@ impl CardInst {
         CardInst {
             id,
             live: true,
+            born: Serial(0),
             upgrade: 0,
             pile: PileType::None,
             removed: false,
@@ -676,6 +698,8 @@ pub struct Game {
     /// that adds such a model calls [`Game::note_listener`]; debug builds verify the skip.
     pub other_hooks: crate::hooks::HookMask,
     pub free_cards: Vec<u32>,
+    /// Number of cards allocated so far; see `CardInst::born`.
+    pub card_serial: Serial,
     pub combat: Option<Box<Combat>>,
     pub act_index: i32,
     pub total_floor: i32,
@@ -770,7 +794,9 @@ impl Game {
         self.other_hooks = self.other_hooks.union(mask);
     }
 
-    pub fn alloc_card(&mut self, inst: CardInst) -> CardUid {
+    pub fn alloc_card(&mut self, mut inst: CardInst) -> CardUid {
+        self.card_serial.0 += 1;
+        inst.born = self.card_serial;
         self.card_hooks = self.card_hooks.union(crate::registry::reg().card_masks[inst.id as usize]);
         if let Some(i) = self.free_cards.pop() {
             self.cards[i as usize] = inst;
@@ -809,7 +835,7 @@ macro_rules! clone_reusing {
     };
 }
 pub(crate) use clone_reusing;
-clone_reusing!(Game { seed_string, seed, ascension, rngs, player_rngs, player, creatures, cards, card_hooks, other_hooks, free_cards, combat, act_index, total_floor, lost, removed_relic, run });
+clone_reusing!(Game { seed_string, seed, ascension, rngs, player_rngs, player, creatures, cards, card_hooks, other_hooks, free_cards, card_serial, combat, act_index, total_floor, lost, removed_relic, run });
 clone_reusing!(Combat { encounter, room_type, allies, enemies, escaped, next_combat_id, next_play_serial, round, side, powers, hand, draw, discard, exhaust, play, all_cards, shuffle_scratch, energy, stars, turn_number, phase, pets, orbs, orb_capacity, next_orb_uid, in_progress, is_starting, pending_loss, ready_to_end_turn, is_enemy_turn_started, taking_extra_turn, effect_depth, history, encounter_state, spawned_enemy_count, spawned_enemy_types, gold_proportion, ended, victory });
 
 impl Clone for History {
@@ -834,5 +860,5 @@ impl History {
         }
     }
 }
-clone_reusing!(CardInst { id, live, upgrade, pile, removed, cost, base_star_cost, temp_star_costs, last_stars_spent, base_replay_count, keywords, vars, exhaust_on_next_play, single_turn_retain, single_turn_sly, clone_of, is_dupe, enchant, afflict, current_target, current_play_index, deck_version, floor_added, state, dec_state });
+clone_reusing!(CardInst { id, live, born, upgrade, pile, removed, cost, base_star_cost, temp_star_costs, last_stars_spent, base_replay_count, keywords, vars, exhaust_on_next_play, single_turn_retain, single_turn_sly, clone_of, is_dupe, enchant, afflict, current_target, current_play_index, deck_version, floor_added, state, dec_state });
 clone_reusing!(Creature { block, hp, max_hp, side, in_combat, combat_id, slot, monster, is_player, is_pet, powers, monster_max_hp_before_modification, hp_display });

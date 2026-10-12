@@ -394,15 +394,29 @@ pub fn run_listeners(g: &Game, hook: HookId, with_relics_and_potions: bool, out:
 }
 
 /// `CombatState.Contains` / `RunState.Contains`: the lazy check made just before each listener is invoked.
+#[inline]
 pub fn still_listening(g: &Game, m: ModelRef) -> bool {
+    still_listening_at(g, m, u32::MAX)
+}
+
+/// `still_listening` for a listener taken from a snapshot made at card serial `epoch`
+/// (`Game::card_serial` then). The C# snapshot holds objects, so a card removed during the
+/// dispatch is skipped even if its arena slot has been given to a new card since: a card born
+/// after the snapshot is never one of its listeners.
+#[inline]
+pub fn still_listening_at(g: &Game, m: ModelRef, epoch: u32) -> bool {
+    #[inline(always)]
+    fn card_ok(c: &CardInst, epoch: u32) -> bool {
+        !c.removed && c.born.0 <= epoch
+    }
     match m {
         ModelRef::Power(p) => g.creature(p.owner).in_combat && (!g.creature(p.owner).is_player || g.player.active_for_hooks),
         ModelRef::Monster(c) => g.creature(c).in_combat,
         ModelRef::Relic(r) => g.player.relics.iter().any(|x| x.uid == r) && g.player.active_for_hooks,
         ModelRef::Potion(p) => g.player.potions.iter().flatten().any(|x| x.uid == p) && g.player.active_for_hooks,
         ModelRef::Orb(o) => g.combat.as_deref().is_some_and(|c| c.orbs.iter().any(|x| x.uid == o)) && g.player.active_for_hooks,
-        ModelRef::Card(c) => !g.card(c).removed && g.player.active_for_hooks,
-        ModelRef::Affliction(c) => g.card(c).afflict.is_some() && !g.card(c).removed && g.player.active_for_hooks,
-        ModelRef::Enchantment(c) => g.card(c).enchant.is_some() && !g.card(c).removed && g.player.active_for_hooks,
+        ModelRef::Card(c) => card_ok(g.card(c), epoch) && g.player.active_for_hooks,
+        ModelRef::Affliction(c) => g.card(c).afflict.is_some() && card_ok(g.card(c), epoch) && g.player.active_for_hooks,
+        ModelRef::Enchantment(c) => g.card(c).enchant.is_some() && card_ok(g.card(c), epoch) && g.player.active_for_hooks,
     }
 }

@@ -117,3 +117,35 @@ fn deck_card_transformed_during_combat_survives_the_combat() {
     assert_eq!(card.pile, PileType::Deck);
     assert_ne!(card.id, CardId::StrikeIronclad);
 }
+
+/// core-dispatch #4: a listener snapshot holds card objects in C#, so a card removed during a
+/// dispatch is skipped even when its arena slot has been given to a new card in the meantime.
+#[test]
+fn listener_snapshot_does_not_revive_a_reused_card_slot() {
+    use sts2::core::cmd::card_pile;
+    use sts2::core::hooks::{still_listening, still_listening_at};
+    use sts2::core::state::ModelRef;
+    use sts2::core::run;
+    let mut sim = sandbox("SLOTREUSE", CharacterId::Ironclad, &[(CardId::StrikeIronclad, 0); 5], &[]);
+    let (kept, removed) = (sim.g.player.deck[0], sim.g.player.deck[3]);
+    // A dispatch snapshots its listeners here...
+    let epoch = sim.g.card_serial.0;
+    assert!(still_listening_at(&sim.g, ModelRef::Card(removed), epoch));
+    // ...one of them removes a deck card and creates another, which takes over the arena slot.
+    let created = sim.with_cx(|cx| {
+        card_pile::remove_from_deck(cx, &[removed])?;
+        Ok(run::create_card(cx.g, CardId::DefendIronclad))
+    });
+    assert_eq!(created, removed, "the freed slot is reused");
+    // Looking only at the slot, the snapshot entry seems alive again; with the snapshot's serial it is not.
+    assert!(still_listening(&sim.g, ModelRef::Card(removed)));
+    assert!(!still_listening_at(&sim.g, ModelRef::Card(removed), epoch));
+    assert!(!still_listening_at(&sim.g, ModelRef::Enchantment(removed), epoch));
+    assert!(still_listening_at(&sim.g, ModelRef::Card(kept), epoch));
+    // A snapshot taken now does contain the new card.
+    assert!(still_listening_at(&sim.g, ModelRef::Card(created), sim.g.card_serial.0));
+    // Serials are bookkeeping: they do not take part in state identity.
+    let mut other = sim.clone();
+    other.g.card_serial.0 += 7;
+    assert_eq!(other.state_hash(), sim.state_hash());
+}

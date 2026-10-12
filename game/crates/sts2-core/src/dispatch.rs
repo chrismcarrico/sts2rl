@@ -90,6 +90,13 @@ fn stage_count(scope: Scope) -> u8 {
     }
 }
 
+/// The card-allocation serial at the time a listener snapshot is taken: a card allocated later
+/// (possibly into the arena slot of a card from the snapshot) is not one of its listeners.
+#[inline(always)]
+fn card_epoch(g: &Game) -> u32 {
+    g.card_serial.0
+}
+
 fn stage_listeners(g: &Game, scope: Scope, stage: u8, hook: HookId) -> Listeners {
     let mut out = Listeners::new();
     // Fast path: no model that has ever been in this game implements the hook.
@@ -144,8 +151,9 @@ macro_rules! notify {
     ($cx:ident, $scope:ident, $hook:ident ( $($a:expr),* )) => {{
         for stage in 0..stage_count(Scope::$scope) {
             let ls = stage_listeners($cx.g, Scope::$scope, stage, HookId::$hook);
+            let epoch = card_epoch($cx.g);
             for l in ls {
-                if still_listening($cx.g, l) {
+                if still_listening_at($cx.g, l, epoch) {
                     call_hook!($cx, l, $hook($($a),*))?;
                 }
             }
@@ -158,8 +166,9 @@ macro_rules! each {
     ($g:ident, $scope:ident, $hook:ident, |$l:ident| $body:block) => {{
         for stage in 0..stage_count(Scope::$scope) {
             let ls = stage_listeners($g, Scope::$scope, stage, HookId::$hook);
+            let epoch = card_epoch($g);
             for $l in ls {
-                if still_listening($g, $l) $body
+                if still_listening_at($g, $l, epoch) $body
             }
         }
     }};
@@ -171,8 +180,9 @@ macro_rules! notify_modifiers {
         if !$mods.is_empty() {
             for stage in 0..stage_count(Scope::$scope) {
                 let ls = stage_listeners($cx.g, Scope::$scope, stage, HookId::$hook);
+                let epoch = card_epoch($cx.g);
                 for l in ls {
-                    if still_listening($cx.g, l) && $mods.contains(&l) {
+                    if still_listening_at($cx.g, l, epoch) && $mods.contains(&l) {
                         call_hook!($cx, l, $hook($($a),*))?;
                     }
                 }
@@ -947,8 +957,9 @@ macro_rules! should_all {
         let mut preventer: Option<ModelRef> = None;
         'outer: for stage in 0..stage_count(Scope::$scope) {
             let ls = stage_listeners($g, Scope::$scope, stage, HookId::$hook);
+            let epoch = card_epoch($g);
             for l in ls {
-                if still_listening($g, l) && !call_hook!($g, l, $hook($($a),*)) {
+                if still_listening_at($g, l, epoch) && !call_hook!($g, l, $hook($($a),*)) {
                     preventer = Some(l);
                     break 'outer;
                 }
@@ -964,8 +975,9 @@ macro_rules! should_any {
         let mut found = false;
         'outer: for stage in 0..stage_count(Scope::$scope) {
             let ls = stage_listeners($g, Scope::$scope, stage, HookId::$hook);
+            let epoch = card_epoch($g);
             for l in ls {
-                if still_listening($g, l) && call_hook!($g, l, $hook($($a),*)) {
+                if still_listening_at($g, l, epoch) && call_hook!($g, l, $hook($($a),*)) {
                     found = true;
                     break 'outer;
                 }
@@ -1089,8 +1101,9 @@ macro_rules! notify_collect {
     ($cx:ident, $scope:ident, $mods:ident, $hook:ident ( $($a:expr),* )) => {{
         for stage in 0..stage_count(Scope::$scope) {
             let ls = stage_listeners($cx.g, Scope::$scope, stage, HookId::$hook);
+            let epoch = card_epoch($cx.g);
             for l in ls {
-                if still_listening($cx.g, l) {
+                if still_listening_at($cx.g, l, epoch) {
                     let mut modified = false;
                     call_hook!($cx, l, $hook($($a,)* &mut modified))?;
                     if modified {
@@ -1138,8 +1151,9 @@ pub fn modify_card_being_added_to_deck(cx: &mut Cx, card: CardUid) -> R<CardUid>
     for late in [false, true] {
         let hook_id = if late { HookId::try_modify_card_being_added_to_deck_late } else { HookId::try_modify_card_being_added_to_deck };
         let ls = stage_listeners(cx.g, Scope::RN, 0, hook_id);
+        let epoch = card_epoch(cx.g);
         for l in ls {
-            if still_listening(cx.g, l) {
+            if still_listening_at(cx.g, l, epoch) {
                 let mut replacement = None;
                 if late {
                     call_hook!(cx, l, try_modify_card_being_added_to_deck_late(card, &mut replacement))?;
