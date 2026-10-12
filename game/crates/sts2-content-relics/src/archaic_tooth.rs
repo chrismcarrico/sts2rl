@@ -177,6 +177,19 @@ fn transcendence_transformed_card(g: &mut Game, starter: CardUid) -> CardUid {
 impl Hooks<RelicRef> for ArchaicTooth {}
 
 impl RelicBehavior for ArchaicTooth {
+    /// The `StarterCard` / `AncientCard` StringVars. The C# saves both cards on the relic
+    /// (`SetupForPlayer`); here they are derived: before pickup from the deck's transcendence starter
+    /// card, afterwards from the ancient card it became (empty once that card has left the deck).
+    fn text_vars(&self, g: &Game, inst: Option<&RelicInst>) -> Vec<(&'static str, sts2_core::view::TextVar)> {
+        let in_deck = |pick: fn(&(CardId, CardId)) -> CardId| {
+            g.player.deck.iter().find_map(|c| TRANSCENDENCE_UPGRADES.iter().find(|p| pick(p) == g.card(*c).id).copied())
+        };
+        let pair = if inst.is_some() { in_deck(|p| p.1) } else { in_deck(|p| p.0) };
+        match pair {
+            Some((starter, ancient)) => vec![("StarterCard", sts2_core::view::TextVar::Card(starter)), ("AncientCard", sts2_core::view::TextVar::Card(ancient))],
+            None => vec![("StarterCard", sts2_core::view::TextVar::Empty), ("AncientCard", sts2_core::view::TextVar::Empty)],
+        }
+    }
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         let starter = transcendence_starter_card(cx.g).expect("GetTranscendenceStarterCard(Owner)");
         let replacement = transcendence_transformed_card(cx.g, starter);

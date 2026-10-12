@@ -23,6 +23,11 @@ pub trait CardBehavior: Hooks<CardUid> {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         Ok(())
     }
+    /// `AddExtraArgsToDescription`: description variables beyond the card's numeric dynamic vars,
+    /// read from the instance. Display only.
+    fn text_vars(&self, g: &Game, me: CardUid) -> Vec<(&'static str, crate::view::TextVar)> {
+        Vec::new()
+    }
     /// `OnTurnEndInHand` (only called when the card table says `turn_end_in_hand`).
     fn on_turn_end_in_hand(&self, cx: &mut Cx, me: CardUid) -> R {
         Ok(())
@@ -131,6 +136,13 @@ pub trait RelicBehavior: Hooks<RelicRef> {
     /// `DisplayAmount` (counter shown on the relic), if `ShowCounter`.
     fn display_amount(&self, g: &Game, me: RelicRef) -> Option<i32> {
         None
+    }
+    /// The description's `StringVar`s and the dynamic vars the class rewrites per instance
+    /// (`DynamicVars["X"].BaseValue = ..`), for `inst` or, when `None`, for a relic of this class
+    /// the player does not hold (an offer): values that depend on the instance are then
+    /// `TextVar::Empty` or the canonical number. Display only.
+    fn text_vars(&self, g: &Game, inst: Option<&RelicInst>) -> Vec<(&'static str, crate::view::TextVar)> {
+        Vec::new()
     }
     /// The player chose a rest-site option this relic provides (Girya's LIFT, Pumpkin Candle's KINDLE).
     fn on_rest_site_option(&self, cx: &mut Cx, me: RelicRef, option: crate::run::rest::RestOption) -> R {

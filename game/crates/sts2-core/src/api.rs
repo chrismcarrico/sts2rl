@@ -128,7 +128,7 @@ impl SandboxSpec {
 
 const SAVE_MAGIC: [u8; 4] = *b"STS2";
 /// Bump whenever `Game`, `Pending` or anything they contain changes shape.
-const SAVE_VERSION: u32 = 2;
+const SAVE_VERSION: u32 = 3;
 
 #[derive(Serialize)]
 struct SaveRef<'a> {
@@ -310,6 +310,36 @@ impl Sim {
         }
     }
 
+    /// Applies a state edit now (tests and tools). While a choice is pending the edit is recorded
+    /// with the answers, like a potion-belt action, and re-applied at this same point whenever the
+    /// root replays, so it survives the answer and never alters what happened before it. The screen
+    /// is asked again with the request it was built with (shop affordability is refreshed); picks
+    /// made so far on it are dropped.
+    fn debug_edit(&mut self, edit: crate::exec::DebugEdit) {
+        self.legal_valid = false;
+        if self.pending.is_some() {
+            self.belt_pending(crate::exec::BeltAction::Debug(edit));
+        } else {
+            edit.apply(&mut self.g);
+        }
+    }
+
+    /// Adds `amount` gold (negative to take it away; never below zero), also while a choice is
+    /// pending (tests and tools).
+    pub fn debug_add_gold(&mut self, amount: i32) {
+        self.debug_edit(crate::exec::DebugEdit::AddGold(amount));
+    }
+
+    /// Puts `id` into the first free potion slot without pickup effects, also while a choice is
+    /// pending (tests and tools). Returns false, and does nothing, when the belt is full.
+    pub fn debug_give_potion(&mut self, id: PotionId) -> bool {
+        if self.g.player.potions.iter().all(|p| p.is_some()) {
+            return false;
+        }
+        self.debug_edit(crate::exec::DebugEdit::GivePotion(id));
+        true
+    }
+
     // ---- persistence
 
     /// Serializes the whole simulation (game, pending choice and undelivered log).
@@ -398,7 +428,21 @@ impl Sim {
         &self.legal
     }
 
+    /// [`Sim::legal_actions`] for a caller that only has `&Sim` (a renderer): computed afresh
+    /// from the current state, without touching the cache.
+    pub fn list_legal_actions(&self) -> Vec<Action> {
+        let mut out = Vec::new();
+        self.legal_into(&mut out);
+        out
+    }
+
     fn compute_legal(&mut self) {
+        let mut legal = std::mem::take(&mut self.legal);
+        self.legal_into(&mut legal);
+        self.legal = legal;
+    }
+
+    fn legal_into(&self, out: &mut Vec<Action>) {
         if let Some(p) = &self.pending {
             let n = p.request.option_count as usize;
             let picked = p.partial.len();
@@ -407,23 +451,23 @@ impl Sim {
                     // Locked event options are listed but cannot be picked.
                     let locked = matches!(p.request.items.get(i as usize), Some(crate::exec::ChoiceItem::EventOption { locked: true, .. }));
                     if !p.partial.contains(&i) && !locked {
-                        self.legal.push(Action::Select { idx: i });
+                        out.push(Action::Select { idx: i });
                     }
                 }
             }
             if p.request.min != p.request.max && picked >= p.request.min as usize {
-                self.legal.push(Action::Confirm);
+                out.push(Action::Confirm);
             }
             if p.request.can_skip && picked == 0 {
-                self.legal.push(Action::Skip);
+                out.push(Action::Skip);
             }
             // Listed after Confirm/Skip so that "take the first action" policies still terminate.
             for &i in &p.partial {
-                self.legal.push(Action::Deselect { idx: i });
+                out.push(Action::Deselect { idx: i });
             }
             // The potion belt stays usable on room screens.
             if p.request.kind.is_room_screen() && picked == 0 {
-                crate::potion::legal_potion_actions(&self.g, &mut self.legal);
+                crate::potion::legal_potion_actions(&self.g, out);
             }
             return;
         }
@@ -433,10 +477,10 @@ impl Sim {
                 run::types::Phase::Finished { .. } => return,
                 run::types::Phase::Map => {
                     for c in run::travelable_coords(g) {
-                        self.legal.push(Action::Travel { col: c.col as i8, row: c.row as i8 });
+                        out.push(Action::Travel { col: c.col as i8, row: c.row as i8 });
                     }
                     // The potion belt works on the map: drink anytime-potions, discard any.
-                    crate::potion::legal_potion_actions(g, &mut self.legal);
+                    crate::potion::legal_potion_actions(g, out);
                     return;
                 }
                 _ => {}
@@ -457,16 +501,16 @@ impl Sim {
                 TargetType::AnyEnemy => {
                     for &e in &c.enemies {
                         if card::is_valid_target(g, cu, Some(e)) && g.is_hittable(e) {
-                            self.legal.push(Action::PlayCard { hand: i as u8, target: Some(e) });
+                            out.push(Action::PlayCard { hand: i as u8, target: Some(e) });
                         }
                     }
                 }
                 TargetType::AnyAlly => {}
-                _ => self.legal.push(Action::PlayCard { hand: i as u8, target: None }),
+                _ => out.push(Action::PlayCard { hand: i as u8, target: None }),
             }
         }
-        crate::potion::legal_potion_actions(g, &mut self.legal);
-        self.legal.push(Action::EndTurn);
+        crate::potion::legal_potion_actions(g, out);
+        out.push(Action::EndTurn);
     }
 
     // ---- stepping

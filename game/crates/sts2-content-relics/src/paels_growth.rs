@@ -43,6 +43,10 @@ hooks! { impl Hooks<RelicRef> for PaelsGrowth {
 }}
 
 impl RelicBehavior for PaelsGrowth {
+    /// The `EnchantmentName` StringVar.
+    fn text_vars(&self, _g: &Game, _inst: Option<&RelicInst>) -> Vec<(&'static str, sts2_core::view::TextVar)> {
+        vec![("EnchantmentName", sts2_core::view::TextVar::Enchantment(EnchantmentId::Clone))]
+    }
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         let list = CardSelectCmd::from_deck_for_enchantment(cx, EnchantmentId::Clone, None, Prefs::enchant(1))?;
         for item in list {

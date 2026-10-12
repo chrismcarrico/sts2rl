@@ -67,6 +67,7 @@ pub struct CrystalSphere;
 /// The minigame is plain local data inside the event's `run`: every answered choice replays `run`
 /// from the start, which rebuilds the grid with the same RNG draws.
 pub mod minigame {
+    use sts2_core::exec::{Board, BoardCell, BoardItem, BoardTool};
     use sts2_core::prelude::*;
 
     /// `_defaultWidth` / `_defaultHeight`
@@ -112,6 +113,20 @@ pub mod minigame {
         /// `IsGood`
         pub fn is_good(self) -> bool {
             self != ItemKind::Curse
+        }
+        /// The kind as a cell of the request's board shows it.
+        pub fn board_item(self) -> BoardItem {
+            match self {
+                ItemKind::Relic => BoardItem::Relic,
+                ItemKind::Potion(PotionRarity::Rare) => BoardItem::RarePotion,
+                ItemKind::Potion(_) => BoardItem::Potion,
+                ItemKind::CardReward(CardRarity::Rare) => BoardItem::RareCardReward,
+                ItemKind::CardReward(CardRarity::Uncommon) => BoardItem::UncommonCardReward,
+                ItemKind::CardReward(_) => BoardItem::CommonCardReward,
+                ItemKind::Curse => BoardItem::Curse,
+                ItemKind::Gold { is_big: false } => BoardItem::Gold,
+                ItemKind::Gold { is_big: true } => BoardItem::BigGold,
+            }
         }
         /// One character per kind for the textual view of the grid (see [`Minigame::view`]).
         pub fn symbol(self) -> char {
@@ -440,7 +455,31 @@ pub mod minigame {
             out
         }
 
-        /// What the screen shows: 11 rows (y) of 11 characters (x) joined by `/`: `#` fog, `.` an
+        /// What the screen shows, as the request's structured board (`ChoiceRequest::board`).
+        pub fn board(&self) -> Board {
+            let mut cells = Vec::with_capacity(N * N);
+            for y in 0..N {
+                for x in 0..N {
+                    cells.push(if self.hidden[x][y] {
+                        BoardCell::Hidden
+                    } else {
+                        match self.cell_item[x][y] {
+                            Some(i) => BoardCell::Item(self.items[i].kind.board_item()),
+                            None => BoardCell::Empty,
+                        }
+                    });
+                }
+            }
+            Board {
+                width: N as u8,
+                height: N as u8,
+                cells,
+                divinations_left: self.divination_count,
+                tool: if self.tool == Tool::Big { BoardTool::Big } else { BoardTool::Small },
+            }
+        }
+
+        /// A textual rendering of the grid (tests, debugging): 11 rows (y) of 11 characters (x) joined by `/`: `#` fog, `.` an
         /// uncovered empty cell, otherwise the [`ItemKind::symbol`] of the item lying there.
         pub fn view(&self) -> String {
             let mut s = String::new();
@@ -463,6 +502,8 @@ pub mod minigame {
         }
     }
 
+    /// Page key of the minigame screen.
+    pub const PAGE: &str = "CRYSTAL_SPHERE.minigame";
     /// Label of the option that switches to the small divination tool (`SetSmallDivination`).
     pub const TOOL_SMALL: &str = "CRYSTAL_SPHERE.minigame.TOOL_SMALL";
     /// Label of the option that switches to the big divination tool (`SetBigDivination`).
@@ -470,7 +511,7 @@ pub mod minigame {
 
     /// `PlayMinigame()`: the screen. Each decision is either a switch to the other divination tool
     /// (option 0) or a click on a hidden cell (`ChoiceItem::Cell`, in `cells[x, y]` order). The page key
-    /// carries the screen's state: `CRYSTAL_SPHERE.minigame|<divinations left>|<BIG or SMALL>|<view>`.
+    /// is [`PAGE`]; the screen's state (grid, divinations left, tool) is the request's `board`.
     /// When the last divination is spent the uncovered items are offered as rewards.
     pub fn play_minigame(cx: &mut Cx, game: &mut Minigame) -> R {
         while !game.is_finished() {
@@ -480,7 +521,6 @@ pub mod minigame {
             for (x, y) in &cells {
                 items.push(ChoiceItem::Cell { x: *x as u8, y: *y as u8 });
             }
-            let tool = if game.tool == Tool::Big { "BIG" } else { "SMALL" };
             // `NCrystalSphereScreen.UpdateDivinationsLeft`: `_divinationsRemainLoc.Add("Count", DivinationCount)`
             // (`CRYSTAL_SPHERE.minigame.divinationsRemain`). Display only.
             event::set_str_var(cx.g, "Count", game.divination_count.to_string());
@@ -496,7 +536,8 @@ pub mod minigame {
                 pile: PileType::None,
                 groups: Vec::new(),
                 items,
-                page: Some(format!("CRYSTAL_SPHERE.minigame|{}|{}|{}", game.divination_count, tool, game.view())),
+                page: Some(PAGE.to_string()),
+                board: Some(Box::new(game.board())),
             };
             let pick = cx.choose(req)?[0] as usize;
             if pick == 0 {

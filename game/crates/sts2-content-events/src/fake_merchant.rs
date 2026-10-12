@@ -252,6 +252,7 @@ impl EventBehavior for FakeMerchant {
                 groups: Vec::new(),
                 items,
                 page: Some("FAKE_MERCHANT".to_string()),
+                board: None,
             };
             // Skip: the proceed button (`HideScreen` opens the map).
             let Some(&pick) = cx.choose(req)?.first() else { break };

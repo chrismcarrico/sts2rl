@@ -273,6 +273,24 @@ impl Hooks<CardUid> for MadScience {}
 // DROPPED: `_mockedChaosCard` / `MockChaosCard` (test injection only), portrait paths,
 // `AddExtraArgsToDescription`.
 impl CardBehavior for MadScience {
+    /// `AddExtraArgsToDescription`: `HasRider` and one flag per `TinkerTime.RiderEffect`.
+    fn text_vars(&self, g: &Game, me: CardUid) -> Vec<(&'static str, sts2_core::view::TextVar)> {
+        const RIDERS: [(&str, i32); 9] = [
+            ("Sapping", RIDER_SAPPING),
+            ("Violence", RIDER_VIOLENCE),
+            ("Choking", RIDER_CHOKING),
+            ("Energized", RIDER_ENERGIZED),
+            ("Wisdom", RIDER_WISDOM),
+            ("Chaos", RIDER_CHAOS),
+            ("Expertise", RIDER_EXPERTISE),
+            ("Curious", RIDER_CURIOUS),
+            ("Improvement", RIDER_IMPROVEMENT),
+        ];
+        let rider = g.card(me).state[TINKER_TIME_RIDER];
+        let mut out = vec![("HasRider", sts2_core::view::TextVar::Flag(rider != RIDER_NONE))];
+        out.extend(RIDERS.iter().map(|(name, r)| (*name, sts2_core::view::TextVar::Flag(rider == *r))));
+        out
+    }
     /// `Type => TinkerTimeType`
     fn card_type(&self, card: &CardInst) -> CardType {
         match card.state[TINKER_TIME_TYPE] {

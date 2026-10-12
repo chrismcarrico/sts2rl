@@ -91,6 +91,10 @@ hooks! { impl Hooks<RelicRef> for BoneTea {
 }}
 
 impl RelicBehavior for BoneTea {
+    /// `DynamicVars["Combats"].BaseValue = _combatsLeft`
+    fn text_vars(&self, _g: &Game, inst: Option<&RelicInst>) -> Vec<(&'static str, sts2_core::view::TextVar)> {
+        vec![("Combats", sts2_core::view::TextVar::Int(INITIAL_COMBATS - inst.map_or(0, |r| r.state[COMBATS_USED])))]
+    }
     fn is_used_up(&self, g: &Game, me: RelicRef) -> bool {
         combats_left(g, me) <= 0
     }

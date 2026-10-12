@@ -39,6 +39,10 @@ pub struct RoyalStamp;
 impl Hooks<RelicRef> for RoyalStamp {}
 
 impl RelicBehavior for RoyalStamp {
+    /// The `Enchantment` StringVar.
+    fn text_vars(&self, _g: &Game, _inst: Option<&RelicInst>) -> Vec<(&'static str, sts2_core::view::TextVar)> {
+        vec![("Enchantment", sts2_core::view::TextVar::Enchantment(EnchantmentId::RoyallyApproved))]
+    }
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         let royal_stamp = EnchantmentId::RoyallyApproved;
         let mut list: Vec<CardUid> = cx.player.deck.iter().copied().filter(|c| CardCmd::can_enchant(cx.g, royal_stamp, *c)).collect();

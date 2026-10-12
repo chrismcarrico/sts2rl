@@ -156,7 +156,8 @@ fn shuffled_dolls(cx: &mut Cx) -> Vec<(RelicId, &'static str)> {
 /// `OptionFromChoice(choice)`: the option is titled after the relic (its text key is the relic's
 /// raw title, which has no stable form here; the relic is attached to the option instead).
 fn option_from_choice(choice: &(RelicId, &'static str)) -> EventOption {
-    EventOption::new("DOLL_ROOM.pages.TAKE.options.TAKE").with_relic(choice.0)
+    // `locString.Add("RelicName", choice.relic.Title)` on the description; the title is the relic's own.
+    EventOption::new("DOLL_ROOM.pages.TAKE.options.TAKE").with_relic(choice.0).with_description_var("RelicName", choice.0.title())
 }
 
 /// `ChooseDollAndShowDescription(choice)`

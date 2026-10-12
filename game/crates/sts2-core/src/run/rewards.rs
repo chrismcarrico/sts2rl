@@ -510,6 +510,7 @@ fn offer_generated(cx: &mut Cx, mut rewards: Vec<Reward>, disallow_skipping: boo
             groups: Vec::new(),
             items,
             page: None,
+            board: None,
         };
         let picks = cx.choose(req)?;
         let Some(&pick) = picks.first() else { break };
@@ -657,6 +658,7 @@ fn select_card_reward_inner(cx: &mut Cx, c: &mut CardReward) -> R<bool> {
             groups: Vec::new(),
             items,
             page: None,
+            board: None,
         };
         let pick = cx.choose(req)?.first().copied().map(|p| p as usize);
         let Some(num) = pick else {
@@ -751,6 +753,7 @@ pub fn make_room_for_potion(cx: &mut Cx) -> R<bool> {
         groups: Vec::new(),
         items: slots.iter().map(|i| ChoiceItem::Potion(cx.player.potions[*i as usize].as_ref().expect("potion").id)).collect(),
         page: None,
+        board: None,
     };
     let Some(&pick) = cx.choose(req)?.first() else { return Ok(false) };
     potion::discard(cx, slots[pick as usize])?;
