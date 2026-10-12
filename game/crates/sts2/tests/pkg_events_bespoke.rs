@@ -2,6 +2,7 @@
 //! `EndlessConveyor`, `FakeMerchant`, `CrystalSphere`.
 
 mod common;
+#[allow(unused_imports)]
 use common::*;
 use sts2::core::dotnet::{Dec, Rng};
 use sts2::core::exec::ChoiceItem;
@@ -740,4 +741,798 @@ fn the_architect_after_the_last_boss_wins_the_run() {
     assert_eq!(sim.context(), Context::RunOver { victory: true });
     assert_eq!(sim.g.run().phase, Phase::Finished { victory: true });
     assert!(sim.legal_actions().is_empty());
+}
+
+// ------------------------------------------------------------------ FakeMerchant
+
+const STARTED_FIGHT: usize = 6;
+const THROW_FOUL_POTION: &str = "FAKE_MERCHANT.THROW_FOUL_POTION";
+
+const INVENTORY_RELICS: [RelicId; 9] = [
+    RelicId::FakeAnchor,
+    RelicId::FakeBloodVial,
+    RelicId::FakeHappyFlower,
+    RelicId::FakeLeesWaffle,
+    RelicId::FakeMango,
+    RelicId::FakeOrichalcum,
+    RelicId::FakeSneckoEye,
+    RelicId::FakeStrikeDummy,
+    RelicId::FakeVenerableTeaSet,
+];
+
+/// The merchant screen's entries: (relic, cost, affordable); panics on anything else but the potion item.
+fn merchant_entries(sim: &Sim) -> Vec<(RelicId, i32, bool)> {
+    let (req, _) = sim.pending_choice().expect("a pending choice");
+    assert_eq!(req.kind, SelectKind::Shop);
+    assert!(req.can_skip);
+    assert_eq!(req.option_count as usize, req.items.len());
+    req.items
+        .iter()
+        .filter_map(|i| match i {
+            ChoiceItem::ShopEntry { entry: ShopEntryInfo::Relic(r), cost, affordable } => Some((*r, *cost, *affordable)),
+            ChoiceItem::Text(t) if t == THROW_FOUL_POTION => None,
+            other => panic!("unexpected item {other:?}"),
+        })
+        .collect()
+}
+
+fn can_throw(sim: &Sim) -> bool {
+    items(sim).last() == Some(&ChoiceItem::Text(THROW_FOUL_POTION.to_string()))
+}
+
+/// Enters the event with `gold`; returns the sim and the inventory the C# would build.
+fn fake_merchant(seed: &str, gold: i32, foul_potion: bool) -> (Sim, Vec<(RelicId, i32)>) {
+    let mut sim = ironclad(seed);
+    sim.g.player.gold = gold;
+    if foul_potion {
+        assert!(add_potion_silently(&mut sim.g, PotionId::FoulPotion));
+    }
+    // `_inventoryRelics.UnstableShuffle(Rng).Take(6)`, each priced `Round(50f * Shops.NextFloat(0.85f, 1.15f))`.
+    let mut list = INVENTORY_RELICS.to_vec();
+    Rng::new(run::event_seed(&sim.g, EventId::FakeMerchant)).shuffle(&mut list);
+    let mut shops = sim.g.player_rngs[PStream::Shops as usize].clone();
+    let expected: Vec<(RelicId, i32)> = list
+        .into_iter()
+        .take(6)
+        .map(|r| {
+            let roll = shops.next_float_range(0.85, 1.15);
+            (r, core::dotnet::round::round_half_even((50f32 * roll) as f64) as i32)
+        })
+        .collect();
+    sim.debug_enter_event(EventId::FakeMerchant);
+    assert_eq!(sim.g.player_rngs[PStream::Shops as usize].counter(), shops.counter());
+    (sim, expected)
+}
+
+#[test]
+fn fake_merchant_is_allowed() {
+    let mut sim = ironclad("FAKEA");
+    sim.g.player.gold = 500;
+    assert_eq!(sim.g.act_index, 0);
+    assert!(!allowed(&sim, EventId::FakeMerchant));
+    sim.g.act_index = 1;
+    assert!(allowed(&sim, EventId::FakeMerchant));
+    sim.g.player.gold = 100;
+    assert!(allowed(&sim, EventId::FakeMerchant));
+    sim.g.player.gold = 99;
+    assert!(!allowed(&sim, EventId::FakeMerchant));
+    // A Foul Potion is as good as gold.
+    assert!(add_potion_silently(&mut sim.g, PotionId::FoulPotion));
+    assert!(allowed(&sim, EventId::FakeMerchant));
+    sim.g.act_index = 0;
+    assert!(!allowed(&sim, EventId::FakeMerchant));
+}
+
+#[test]
+fn fake_merchant_inventory_is_six_shuffled_fakes_at_about_50_gold() {
+    for i in 0..8 {
+        let (sim, expected) = fake_merchant(&format!("FAKEI{i}"), 500, false);
+        let got = merchant_entries(&sim);
+        assert_eq!(got.len(), 6);
+        assert_eq!(got.iter().map(|e| (e.0, e.1)).collect::<Vec<_>>(), expected);
+        for (r, cost, affordable) in &got {
+            assert!(INVENTORY_RELICS.contains(r));
+            // 50 * [0.85, 1.15) rounded.
+            assert!((42..=58).contains(cost), "{cost}");
+            assert!(affordable);
+        }
+        assert!(!can_throw(&sim));
+        assert_eq!(event_state(&sim)[STARTED_FIGHT], 0);
+    }
+}
+
+#[test]
+fn fake_merchant_buying_relics_until_sold_out() {
+    let (mut sim, expected) = fake_merchant("FAKEB", 500, false);
+    let mut gold = 500;
+    for (n, (relic, cost)) in expected.iter().enumerate() {
+        assert_eq!(merchant_entries(&sim).len(), 6 - n);
+        assert_eq!(merchant_entries(&sim)[0], (*relic, *cost, true));
+        let (hp0, max0) = hp_of(&sim);
+        sel(&mut sim, 0);
+        gold -= cost;
+        assert_eq!(sim.g.player.gold, gold);
+        assert_eq!(sim.g.player.relics.last().unwrap().id, *relic);
+        // The fakes that act on pickup do so.
+        match relic {
+            RelicId::FakeMango => assert_eq!(hp_of(&sim), (hp0 + 3, max0 + 3)),
+            _ => assert_eq!(hp_of(&sim).1, max0),
+        }
+    }
+    // Sold out (never restocked): only leaving remains.
+    assert!(merchant_entries(&sim).is_empty());
+    assert_eq!(sim.legal_actions().to_vec(), [Action::Skip]);
+    sim.step(Action::Skip);
+    assert_eq!(sim.context(), Context::Map);
+    assert_eq!(relic_ids(&sim), expected.iter().map(|e| e.0).collect::<Vec<_>>());
+}
+
+#[test]
+fn fake_merchant_cannot_buy_without_gold_and_can_leave() {
+    let (mut sim, expected) = fake_merchant("FAKEP", 10, false);
+    assert!(merchant_entries(&sim).iter().all(|e| !e.2));
+    let before = sim.g.clone();
+    sel(&mut sim, 2);
+    // `PurchaseStatus.FailureGold`: nothing happened.
+    assert!(sim.g == before);
+    assert_eq!(merchant_entries(&sim).iter().map(|e| (e.0, e.1)).collect::<Vec<_>>(), expected);
+    sim.step(Action::Skip);
+    assert_eq!(sim.context(), Context::Map);
+    assert_eq!(sim.g.player.gold, 10);
+    assert!(relic_ids(&sim).is_empty());
+}
+
+#[test]
+fn fake_merchant_is_an_event_room_for_hooks() {
+    let mut sim = ironclad("FAKEH");
+    sim.g.player.gold = 500;
+    let maw = add_relic_silently(&mut sim.g, RelicId::MawBank);
+    add_relic_silently(&mut sim.g, RelicId::TheCourier);
+    add_relic_silently(&mut sim.g, RelicId::MembershipCard);
+    let mut shops = sim.g.player_rngs[PStream::Shops as usize].clone();
+    let first_cost = core::dotnet::round::round_half_even((50f32 * shops.next_float_range(0.85, 1.15)) as f64) as i32;
+    sim.debug_enter_event(EventId::FakeMerchant);
+    // Maw Bank (12 gold per room) pays on entering the room, before the screen opens.
+    assert_eq!(sim.g.player.gold, 512);
+    let entries = merchant_entries(&sim);
+    // Not a MerchantRoom: no `ModifyMerchantPrice` (The Courier, Membership Card) and no restock.
+    assert_eq!(entries[0].1, first_cost);
+    sel(&mut sim, 0);
+    assert_eq!(sim.g.player.gold, 512 - first_cost);
+    assert_eq!(merchant_entries(&sim).len(), 5);
+    // `Hook.AfterItemPurchased` fired: Maw Bank's `HasItemBeenBought`.
+    assert_eq!(sim.g.relic(maw).unwrap().state[0], 1);
+}
+
+/// Kills every enemy with Strikes (their HP is forced to 1 first).
+fn win_fight(sim: &mut Sim) {
+    let mut guard = 0;
+    while sim.context() == Context::CombatPlay {
+        for e in sim.g.combat().enemies.clone() {
+            if sim.g.is_alive(e) {
+                sim.g.creatures[e.0 as usize].hp = 1;
+                sim.g.creatures[e.0 as usize].block = 0;
+            }
+        }
+        let attack = sim.legal_actions().iter().copied().find(|a| matches!(a, Action::PlayCard { target: Some(_), .. }));
+        sim.step(attack.unwrap_or(Action::EndTurn));
+        guard += 1;
+        assert!(guard < 200);
+    }
+}
+
+fn foul_potion_fight(buy_first: bool) {
+    let (mut sim, expected) = fake_merchant("FAKEF", 500, true);
+    set_deck(&mut sim, &[(CardId::StrikeIronclad, 0); 5]);
+    assert!(can_throw(&sim));
+    let mut stocked: Vec<RelicId> = expected.iter().map(|e| e.0).collect();
+    let mut gold = 500;
+    if buy_first {
+        sel(&mut sim, 1);
+        gold -= expected[1].1;
+        stocked.remove(1);
+        assert!(can_throw(&sim));
+    }
+    let throw = items(&sim).len() as u16 - 1;
+    sel(&mut sim, throw);
+    // The potion is spent and the fight is on.
+    assert_eq!(sim.context(), Context::CombatPlay);
+    assert!(potion_ids(&sim).is_empty());
+    assert_eq!(sim.g.run().phase, Phase::Combat);
+    assert_eq!(event_state(&sim)[STARTED_FIGHT], 1);
+    let enemies = sim.g.combat().enemies.clone();
+    assert_eq!(enemies.len(), 1);
+    assert_eq!(sim.g.monster(enemies[0]).id, MonsterId::FakeMerchantMonster);
+    assert_eq!(hp(&sim, enemies[0]), 165);
+    win_fight(&mut sim);
+    // 300 gold, the rug, and whatever was still in stock.
+    assert_eq!(kind(&sim), SelectKind::Rewards);
+    let mut want = vec![ChoiceItem::Gold(300), ChoiceItem::Relic(RelicId::FakeMerchantsRug)];
+    want.extend(stocked.iter().map(|r| ChoiceItem::Relic(*r)));
+    let got = items(&sim);
+    assert_eq!(got[..want.len()], want[..]);
+    // Anything after that is the monster room's own card reward / potion.
+    assert!(got[want.len()..].iter().all(|i| matches!(i, ChoiceItem::CardPack(_) | ChoiceItem::Potion(_))));
+    for _ in 0..want.len() {
+        sel(&mut sim, 0);
+    }
+    assert_eq!(sim.g.player.gold, gold + 300);
+    let mut relics = relic_ids(&sim);
+    if buy_first {
+        assert_eq!(relics.remove(0), expected[1].0);
+    }
+    assert_eq!(relics[0], RelicId::FakeMerchantsRug);
+    assert_eq!(relics[1..], stocked[..]);
+    sim.step(Action::Skip);
+    // `shouldResumeAfterCombat: false`: straight back to the map.
+    assert_eq!(sim.context(), Context::Map);
+}
+
+#[test]
+fn fake_merchant_foul_potion_starts_the_fight_for_rug_and_stock() {
+    foul_potion_fight(false);
+}
+
+#[test]
+fn fake_merchant_foul_potion_after_a_purchase_leaves_out_the_bought_relic() {
+    foul_potion_fight(true);
+}
+
+#[test]
+fn fake_merchant_foul_potion_is_on_offer_without_gold() {
+    let (mut sim, _) = fake_merchant("FAKEF2", 0, true);
+    assert!(can_throw(&sim));
+    // Without gold the throw is still on offer.
+    assert_eq!(items(&sim).len(), 7);
+    sel(&mut sim, 6);
+    assert_eq!(sim.context(), Context::CombatPlay);
+    assert!(potion_ids(&sim).is_empty());
+    // The potion's own out-of-combat effects did not run: no merchant-room gold, no damage.
+    assert_eq!(sim.g.player.gold, 0);
+    let e = sim.g.combat().enemies[0];
+    assert_eq!(hp(&sim, e), 165);
+}
+
+// ------------------------------------------------------------------ CrystalSphere
+
+/// An independent model of `CrystalSphereMinigame`, written from the C#.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum K {
+    Relic,
+    Potion(PotionRarity),
+    Card(CardRarity),
+    Curse,
+    Gold(bool),
+}
+
+impl K {
+    fn size(self) -> (i32, i32) {
+        match self {
+            K::Relic => (4, 4),
+            K::Potion(PotionRarity::Rare) => (2, 2),
+            K::Potion(_) => (1, 3),
+            K::Card(_) | K::Curse => (2, 2),
+            K::Gold(false) => (1, 1),
+            K::Gold(true) => (2, 1),
+        }
+    }
+    fn symbol(self) -> char {
+        match self {
+            K::Relic => 'R',
+            K::Potion(PotionRarity::Rare) => 'O',
+            K::Potion(_) => 'o',
+            K::Card(CardRarity::Rare) => '3',
+            K::Card(CardRarity::Uncommon) => '2',
+            K::Card(_) => '1',
+            K::Curse => 'X',
+            K::Gold(false) => 'g',
+            K::Gold(true) => 'G',
+        }
+    }
+}
+
+struct Oracle {
+    hidden: [[bool; 11]; 11],
+    item: [[Option<usize>; 11]; 11],
+    items: Vec<(K, (i32, i32))>,
+    revealed: Vec<usize>,
+    rng: Rng,
+    divinations: i32,
+    big: bool,
+    /// Counter of the player's `Rewards` stream when the minigame started.
+    rewards_counter: i32,
+}
+
+impl Oracle {
+    fn new(mut rng: Rng, divinations: i32) -> Oracle {
+        let mut hidden = [[true; 11]; 11];
+        // Two rounds of orthogonal growth from each corner: Manhattan distance <= 2.
+        for x in 0..11i32 {
+            for y in 0..11i32 {
+                let d = [(0, 0), (10, 0), (10, 10), (0, 10)].iter().map(|(cx, cy)| (x - cx).abs() + (y - cy).abs()).min().unwrap();
+                if d <= 2 {
+                    hidden[x as usize][y as usize] = false;
+                }
+            }
+        }
+        let mut item = [[None; 11]; 11];
+        let mut items = Vec::new();
+        let kinds = [
+            K::Relic,
+            K::Potion(PotionRarity::Common),
+            K::Potion(PotionRarity::Common),
+            K::Potion(PotionRarity::Rare),
+            K::Card(CardRarity::Common),
+            K::Card(CardRarity::Uncommon),
+            K::Card(CardRarity::Rare),
+            K::Curse,
+            K::Gold(false),
+            K::Gold(false),
+            K::Gold(false),
+            K::Gold(false),
+            K::Gold(false),
+            K::Gold(true),
+            K::Gold(true),
+        ];
+        for k in kinds {
+            let (w, h) = k.size();
+            let mut spots = Vec::new();
+            for x in 0..11i32 {
+                for y in 0..11i32 {
+                    let fits = (0..w).all(|i| {
+                        (0..h).all(|j| {
+                            let (a, b) = (x + i, y + j);
+                            a < 11 && b < 11 && hidden[a as usize][b as usize] && item[a as usize][b as usize].is_none()
+                        })
+                    });
+                    if fits {
+                        spots.push((x, y));
+                    }
+                }
+            }
+            let pos = rng.next_item(&spots).expect("the oracle assumes every item fits");
+            for i in 0..w {
+                for j in 0..h {
+                    item[(pos.0 + i) as usize][(pos.1 + j) as usize] = Some(items.len());
+                }
+            }
+            items.push((k, pos));
+        }
+        Oracle { hidden, item, items, revealed: Vec::new(), rng, divinations, big: true, rewards_counter: 0 }
+    }
+
+    fn cells_of(&self, i: usize) -> Vec<(i32, i32)> {
+        let (k, pos) = self.items[i];
+        let (w, h) = k.size();
+        (0..w).flat_map(|a| (0..h).map(move |b| (pos.0 + a, pos.1 + b))).collect()
+    }
+
+    fn clear(&mut self, x: i32, y: i32) {
+        if !(0..11).contains(&x) || !(0..11).contains(&y) || !self.hidden[x as usize][y as usize] {
+            return;
+        }
+        self.hidden[x as usize][y as usize] = false;
+        if let Some(i) = self.item[x as usize][y as usize] {
+            if self.cells_of(i).iter().all(|(a, b)| !self.hidden[*a as usize][*b as usize]) {
+                self.revealed.push(i);
+            }
+        }
+    }
+
+    fn click(&mut self, x: i32, y: i32) {
+        assert!(self.hidden[x as usize][y as usize]);
+        self.divinations -= 1;
+        if self.big {
+            for (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1), (0, 0)] {
+                self.clear(x + dx, y + dy);
+            }
+        } else {
+            self.clear(x, y);
+        }
+    }
+
+    fn hidden_count(&self) -> usize {
+        self.hidden.iter().flatten().filter(|h| **h).count()
+    }
+
+    fn page(&self) -> String {
+        let mut rows = Vec::new();
+        for y in 0..11 {
+            let mut s = String::new();
+            for x in 0..11 {
+                s.push(if self.hidden[x][y] {
+                    '#'
+                } else {
+                    match self.item[x][y] {
+                        Some(i) => self.items[i].0.symbol(),
+                        None => '.',
+                    }
+                });
+            }
+            rows.push(s);
+        }
+        format!("CRYSTAL_SPHERE.minigame|{}|{}|{}", self.divinations, if self.big { "BIG" } else { "SMALL" }, rows.join("/"))
+    }
+
+    fn find(&self, k: K) -> (usize, (i32, i32)) {
+        let i = self.items.iter().position(|(x, _)| *x == k).unwrap();
+        (i, self.items[i].1)
+    }
+}
+
+/// Enters the event and picks `option` (0 uncover the future, 1 payment plan).
+fn sphere(seed: &str, option: u16) -> (Sim, Oracle) {
+    let mut sim = ironclad(seed);
+    sim.g.player.gold = 300;
+    sim.debug_enter_event(EventId::CrystalSphere);
+    let mut rng = Rng::new(run::event_seed(&sim.g, EventId::CrystalSphere));
+    // `UncoverFutureCost += Rng.NextInt(1, 50)`
+    let cost = 50 + rng.next_int_range(1, 50);
+    assert!((51..=99).contains(&cost));
+    assert_eq!(event_var(&sim, "UncoverFutureCost"), Dec::from_i32(cost));
+    assert_eq!(event_var(&sim, "UncoverFutureProphesizeCount"), Dec::from_i32(3));
+    assert_eq!(event_var(&sim, "PaymentPlanCount"), Dec::from_i32(6));
+    assert_eq!(page(&sim), "CRYSTAL_SPHERE.pages.INITIAL.description");
+    assert_eq!(option_keys(&sim), ["CRYSTAL_SPHERE.pages.INITIAL.options.UNCOVER_FUTURE", "CRYSTAL_SPHERE.pages.INITIAL.options.PAYMENT_PLAN"]);
+    sel(&mut sim, option);
+    let mut oracle = if option == 0 {
+        assert_eq!(sim.g.player.gold, 300 - cost);
+        assert_eq!(count(&sim, CardId::Debt), 0);
+        Oracle::new(rng, 3)
+    } else {
+        assert_eq!(sim.g.player.gold, 300);
+        assert_eq!(count(&sim, CardId::Debt), 1);
+        Oracle::new(rng, 6)
+    };
+    // Item placement drew exactly what the model drew.
+    assert_eq!(event_rng(&sim).counter(), oracle.rng.counter());
+    oracle.rewards_counter = sim.g.player_rngs[PStream::Rewards as usize].counter();
+    check_screen(&sim, &oracle);
+    (sim, oracle)
+}
+
+/// The pending minigame decision matches the model: page, tool option, one option per hidden cell.
+fn check_screen(sim: &Sim, o: &Oracle) {
+    let (req, _) = sim.pending_choice().expect("a pending choice");
+    assert_eq!(req.kind, SelectKind::Options);
+    assert!(!req.can_skip);
+    assert_eq!((req.min, req.max), (1, 1));
+    assert_eq!(req.page.as_deref(), Some(o.page().as_str()));
+    assert_eq!(req.items.len(), o.hidden_count() + 1);
+    assert_eq!(req.option_count as usize, req.items.len());
+    let tool = if o.big { "CRYSTAL_SPHERE.minigame.TOOL_SMALL" } else { "CRYSTAL_SPHERE.minigame.TOOL_BIG" };
+    assert_eq!(req.items[0], ChoiceItem::Text(tool.to_string()));
+    let mut n = 1;
+    for x in 0..11 {
+        for y in 0..11 {
+            if o.hidden[x][y] {
+                assert_eq!(req.items[n], ChoiceItem::Text(format!("CELL {x},{y}")));
+                n += 1;
+            }
+        }
+    }
+    // Every option is legal.
+    assert_eq!(sim.pending_choice().unwrap().0.items.len(), req.items.len());
+}
+
+fn toggle_tool(sim: &mut Sim, o: &mut Oracle) {
+    sel(sim, 0);
+    o.big = !o.big;
+    check_screen(sim, o);
+}
+
+fn click(sim: &mut Sim, o: &mut Oracle, x: i32, y: i32) {
+    let idx = items(sim).iter().position(|i| *i == ChoiceItem::Text(format!("CELL {x},{y}"))).unwrap_or_else(|| panic!("cell {x},{y} is not clickable")) as u16;
+    let doubt = count(sim, CardId::Doubt);
+    let curse_before = o.revealed.iter().any(|i| o.items[*i].0 == K::Curse);
+    sel(sim, idx);
+    o.click(x, y);
+    let curse_after = o.revealed.iter().any(|i| o.items[*i].0 == K::Curse);
+    // The curse strikes the moment it is uncovered.
+    assert_eq!(count(sim, CardId::Doubt), doubt + (curse_after && !curse_before) as usize);
+    if o.divinations > 0 {
+        check_screen(sim, o);
+    }
+}
+
+fn reward_index(i: &ChoiceItem) -> i32 {
+    match i {
+        ChoiceItem::Gold(_) => 1,
+        ChoiceItem::Potion(_) => 2,
+        ChoiceItem::Relic(_) => 3,
+        ChoiceItem::CardPack(_) => 5,
+        other => panic!("unexpected reward {other:?}"),
+    }
+}
+
+/// After the last divination: the uncovered items come up as rewards, in reveal order within each
+/// reward type. Takes them all and returns to the map.
+fn finish_sphere(sim: &mut Sim, o: &mut Oracle) {
+    assert_eq!(o.divinations, 0);
+    // `ToReward` in reveal order: only potions draw (their `NextItem`), before anything is populated.
+    #[derive(Debug)]
+    enum Want {
+        Gold(i32),
+        Potion(PotionId),
+        Relic,
+        Cards(CardRarity),
+    }
+    let mut want: Vec<(i32, Want)> = Vec::new();
+    for &i in &o.revealed {
+        match o.items[i].0 {
+            K::Relic => want.push((3, Want::Relic)),
+            K::Potion(r) => {
+                let options: Vec<PotionId> = relic_bag::potion_options(&sim.g, &[]).into_iter().filter(|p| p.def().rarity == r).collect();
+                want.push((2, Want::Potion(o.rng.next_item(&options).unwrap())));
+            }
+            K::Card(r) => want.push((5, Want::Cards(r))),
+            K::Curse => {}
+            K::Gold(big) => want.push((1, Want::Gold(if big { 30 } else { 10 }))),
+        }
+    }
+    want.sort_by_key(|w| w.0);
+    if want.is_empty() {
+        assert_eq!(sim.context(), Context::Map);
+        return;
+    }
+    assert_eq!(kind(sim), SelectKind::Rewards);
+    let got = items(sim);
+    assert_eq!(got.len(), want.len(), "{got:?} vs {want:?}");
+    let pool = sim.g.player.character.def().card_pool.unwrap();
+    for (g, (idx, w)) in got.iter().zip(&want) {
+        assert_eq!(reward_index(g), *idx);
+        match (g, w) {
+            (ChoiceItem::Gold(a), Want::Gold(b)) => assert_eq!(a, b),
+            (ChoiceItem::Potion(a), Want::Potion(b)) => assert_eq!(a, b),
+            (ChoiceItem::Relic(_), Want::Relic) => {}
+            (ChoiceItem::CardPack(cards), Want::Cards(r)) => {
+                assert_eq!(cards.len(), 3);
+                for c in cards {
+                    assert_eq!(sim.g.card(*c).id.def().rarity, *r);
+                    assert_eq!(sim.g.card(*c).id.def().pool, Some(pool));
+                }
+            }
+            other => panic!("mismatch {other:?}"),
+        }
+    }
+    // Every reward was rolled with the event's own Rng (`SetRng` / `WithRngOverride`), not the player's.
+    assert_eq!(sim.g.player_rngs[PStream::Rewards as usize].counter(), o.rewards_counter);
+    // Populating: one draw per gold pile (`NextInt(amount, amount + 1)`), one rarity roll per relic,
+    // a card pick and an upgrade roll for each of a pack's three cards; a given potion draws nothing more.
+    let populate: i32 = want
+        .iter()
+        .map(|w| match w.1 {
+            Want::Gold(_) | Want::Relic => 1,
+            Want::Potion(_) => 0,
+            Want::Cards(_) => 6,
+        })
+        .sum();
+    assert_eq!(event_rng(sim).counter(), o.rng.counter() + populate);
+    // Gold first (it sorts first), and it is exactly the item's amount.
+    let gold: i32 = want.iter().map(|w| if let Want::Gold(a) = w.1 { a } else { 0 }).sum();
+    let before = sim.g.player.gold;
+    for _ in want.iter().filter(|w| matches!(w.1, Want::Gold(_))) {
+        sel(sim, 0);
+    }
+    assert_eq!(sim.g.player.gold, before + gold);
+    let mut guard = 0;
+    while matches!(sim.context(), Context::Choice(_)) {
+        let n = items(sim).len();
+        if kind(sim) == SelectKind::Rewards && n > 0 {
+            sel(sim, 0);
+            if kind_opt(sim) == Some(SelectKind::Rewards) && items(sim).len() == n {
+                sim.step(Action::Skip);
+            }
+        } else {
+            let a = sim.legal_actions()[0];
+            sim.step(a);
+        }
+        guard += 1;
+        assert!(guard < 200);
+    }
+    assert_eq!(sim.context(), Context::Map);
+}
+
+fn kind_opt(sim: &Sim) -> Option<SelectKind> {
+    match sim.context() {
+        Context::Choice(k) => Some(k),
+        _ => None,
+    }
+}
+
+#[test]
+fn crystal_sphere_is_allowed() {
+    let mut sim = ironclad("ORBA");
+    sim.g.player.gold = 100;
+    assert!(!allowed(&sim, EventId::CrystalSphere));
+    sim.g.act_index = 1;
+    assert!(allowed(&sim, EventId::CrystalSphere));
+    sim.g.player.gold = 99;
+    assert!(!allowed(&sim, EventId::CrystalSphere));
+}
+
+#[test]
+fn crystal_sphere_board_layout() {
+    for i in 0..10 {
+        let (_, o) = sphere(&format!("ORBL{i}"), 0);
+        // 24 corner cells start uncovered and hold nothing.
+        assert_eq!(o.hidden_count(), 121 - 24);
+        for x in 0..11 {
+            for y in 0..11 {
+                if !o.hidden[x][y] {
+                    assert!(o.item[x][y].is_none());
+                }
+            }
+        }
+        // 15 items covering 16 + 3 + 3 + 4 + 12 + 4 + 5 + 4 cells, none overlapping.
+        assert_eq!(o.items.len(), 15);
+        assert_eq!(o.item.iter().flatten().filter(|c| c.is_some()).count(), 51);
+        assert!(o.page().ends_with("|3|BIG|...#####.../..#######../.#########./###########/###########/###########/###########/###########/.#########./..#######../...#####..."));
+    }
+}
+
+#[test]
+fn crystal_sphere_uncover_future_three_big_divinations() {
+    for i in 0..12 {
+        let (mut sim, mut o) = sphere(&format!("ORBU{i}"), 0);
+        // Always the first hidden cell: three clicks, each clearing its 3x3 neighbourhood.
+        for n in 0..3 {
+            assert_eq!(o.divinations, 3 - n);
+            let (x, y) = (0..11).flat_map(|x| (0..11).map(move |y| (x, y))).find(|(x, y)| o.hidden[*x as usize][*y as usize]).unwrap();
+            click(&mut sim, &mut o, x, y);
+        }
+        finish_sphere(&mut sim, &mut o);
+    }
+}
+
+#[test]
+fn crystal_sphere_random_playthroughs_with_tool_switches() {
+    let mut revealed_any = 0;
+    for i in 0..30 {
+        let option = (i % 2) as u16;
+        let (mut sim, mut o) = sphere(&format!("ORBR{i}"), option);
+        let mut picker = Rng::new(1000 + i);
+        let mut clicks = 0;
+        let mut steps = 0;
+        while o.divinations > 0 {
+            steps += 1;
+            assert!(steps < 100);
+            if picker.next_int(4) == 0 {
+                toggle_tool(&mut sim, &mut o);
+                continue;
+            }
+            let cells: Vec<(i32, i32)> = (0..11).flat_map(|x| (0..11).map(move |y| (x, y))).filter(|(x, y)| o.hidden[*x as usize][*y as usize]).collect();
+            let (x, y) = picker.next_item(&cells).unwrap();
+            let before = o.hidden_count();
+            let big = o.big;
+            click(&mut sim, &mut o, x, y);
+            clicks += 1;
+            let cleared = before - o.hidden_count();
+            assert!(if big { (1..=9).contains(&cleared) } else { cleared == 1 });
+        }
+        // Exactly as many clicks as divinations; switching tools is free.
+        assert_eq!(clicks, if option == 0 { 3 } else { 6 });
+        revealed_any += !o.revealed.is_empty() as i32;
+        finish_sphere(&mut sim, &mut o);
+    }
+    assert!(revealed_any > 10, "random play uncovers something in a good share of games");
+}
+
+#[test]
+fn crystal_sphere_small_tool_uncovers_single_gold_and_big_gold() {
+    let (mut sim, mut o) = sphere("ORBG", 0);
+    toggle_tool(&mut sim, &mut o);
+    // A 1x1 gold: one small divination.
+    let (i, (x, y)) = o.find(K::Gold(false));
+    click(&mut sim, &mut o, x, y);
+    assert_eq!(o.revealed, [i]);
+    // A 2x1 big gold: two small divinations, and only the second one reveals it.
+    let (j, (x, y)) = o.find(K::Gold(true));
+    click(&mut sim, &mut o, x, y);
+    assert_eq!(o.revealed, [i]);
+    click(&mut sim, &mut o, x + 1, y);
+    assert_eq!(o.revealed, [i, j]);
+    let gold = sim.g.player.gold;
+    assert_eq!(kind(&sim), SelectKind::Rewards);
+    assert_eq!(items(&sim), [ChoiceItem::Gold(10), ChoiceItem::Gold(30)]);
+    finish_sphere(&mut sim, &mut o);
+    assert_eq!(sim.g.player.gold, gold + 40);
+}
+
+#[test]
+fn crystal_sphere_payment_plan_relic_and_curse() {
+    let mut done = 0;
+    for i in 0..40 {
+        let (mut sim, mut o) = sphere(&format!("ORBP{i}"), 1);
+        let (relic, (rx, ry)) = o.find(K::Relic);
+        let (curse, (cx, cy)) = o.find(K::Curse);
+        // Four big divinations cover the 4x4 relic, a fifth the 2x2 curse - when each centre is still
+        // fogged at its turn (always true for the relic's own cells).
+        let centres = [(rx + 1, ry + 1), (rx + 3, ry + 1), (rx + 1, ry + 3), (rx + 3, ry + 3)];
+        for (n, (x, y)) in centres.iter().enumerate() {
+            assert!(!o.revealed.contains(&relic));
+            click(&mut sim, &mut o, *x, *y);
+            assert_eq!(o.revealed.contains(&relic), n == 3);
+        }
+        if !o.hidden[cx as usize][cy as usize] {
+            continue;
+        }
+        let had = o.revealed.contains(&curse);
+        click(&mut sim, &mut o, cx, cy);
+        assert!(o.revealed.contains(&curse));
+        // Debt from the payment plan, Doubt from the uncovered curse.
+        assert_eq!(count(&sim, CardId::Debt), 1);
+        assert_eq!(count(&sim, CardId::Doubt), 1);
+        let _ = had;
+        // The sixth divination anywhere.
+        let (x, y) = (0..11).flat_map(|x| (0..11).map(move |y| (x, y))).find(|(x, y)| o.hidden[*x as usize][*y as usize]).unwrap();
+        click(&mut sim, &mut o, x, y);
+        assert_eq!(kind(&sim), SelectKind::Rewards);
+        assert!(items(&sim).iter().any(|i| matches!(i, ChoiceItem::Relic(_))));
+        let relics = sim.g.player.relics.len();
+        finish_sphere(&mut sim, &mut o);
+        assert_eq!(sim.g.player.relics.len(), relics + 1);
+        done += 1;
+    }
+    assert!(done >= 10, "{done}");
+}
+
+#[test]
+fn crystal_sphere_is_deterministic() {
+    let play = |seed: &str| {
+        let (mut sim, mut o) = sphere(seed, 1);
+        let mut picker = Rng::new(7);
+        while o.divinations > 0 {
+            let cells: Vec<(i32, i32)> = (0..11).flat_map(|x| (0..11).map(move |y| (x, y))).filter(|(x, y)| o.hidden[*x as usize][*y as usize]).collect();
+            let (x, y) = picker.next_item(&cells).unwrap();
+            click(&mut sim, &mut o, x, y);
+        }
+        (sim.state_hash(), o.page())
+    };
+    assert_eq!(play("ORBD1"), play("ORBD1"));
+    assert_ne!(play("ORBD1").1, play("ORBD2").1);
+}
+
+#[test]
+fn crystal_sphere_failed_population_keeps_items_and_subscribes_them_again() {
+    use sts2_content_events::crystal_sphere::minigame::{ItemKind, Minigame, Tool};
+    let mut sim = ironclad("ORBX");
+    sim.g.player.gold = 300;
+    sim.debug_enter_event(EventId::CrystalSphere);
+    // A board with fog only over a 4x4 block: the relic fits (one candidate), nothing else does.
+    let mut hidden = [[false; 11]; 11];
+    for row in hidden.iter_mut().take(4) {
+        for cell in row.iter_mut().take(4) {
+            *cell = true;
+        }
+    }
+    let mut game = Minigame { hidden, cell_item: [[None; 11]; 11], items: Vec::new(), revealed: Vec::new(), divination_count: 16, placed_all_items: false, tool: Tool::Small };
+    let draws = event_rng(&sim).counter();
+    let (first, second) = sim.with_cx(|cx| {
+        let first = game.populate_items(cx);
+        let second = game.populate_items(cx);
+        Ok((first, second))
+    });
+    // `flag && PlaceItem`: after the first failure nothing more is placed (or drawn), but every item
+    // is still added to `_items`; the retry adds 15 more and subscribes all of them again.
+    assert!(!first && !second);
+    assert_eq!(event_rng(&sim).counter(), draws + 1);
+    assert_eq!(game.items.len(), 30);
+    assert_eq!(game.items[0].kind, ItemKind::Relic);
+    assert_eq!(game.items[0].position, (0, 0));
+    assert!(game.items[..15].iter().all(|i| i.subscriptions == 2));
+    assert!(game.items[15..].iter().all(|i| i.subscriptions == 1));
+    assert_eq!(game.cell_item.iter().flatten().filter(|c| **c == Some(0)).count(), 16);
+    // Uncovering the relic then reports it once per subscription: two rewards.
+    sim.with_cx(|cx| {
+        for x in 0..4 {
+            for y in 0..4 {
+                assert!(game.revealed.is_empty());
+                game.cell_clicked(cx, x, y)?;
+            }
+        }
+        Ok(())
+    });
+    assert_eq!(game.revealed, [0, 0]);
+    assert!(game.is_finished());
 }

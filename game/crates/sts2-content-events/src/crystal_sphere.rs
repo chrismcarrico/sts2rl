@@ -252,7 +252,7 @@ pub mod minigame {
         }
 
         /// `PopulateItems()`
-        fn populate_items(&mut self, cx: &mut Cx) -> bool {
+        pub fn populate_items(&mut self, cx: &mut Cx) -> bool {
             let mut kinds: Vec<ItemKind> = vec![ItemKind::Relic];
             for _ in 0..2 {
                 kinds.push(ItemKind::Potion(PotionRarity::Common));

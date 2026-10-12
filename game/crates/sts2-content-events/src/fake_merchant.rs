@@ -122,7 +122,7 @@ use sts2_core::dotnet::round::round_half_even;
 
 pub struct FakeMerchant;
 
-/// `relicCost`
+/// `relicCost` (never read by the C#: each fake relic's `MerchantCost` is already 50).
 pub const RELIC_COST: i32 = 50;
 
 /// `_inventoryRelics`
