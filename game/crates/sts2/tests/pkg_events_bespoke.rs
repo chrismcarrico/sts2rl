@@ -746,7 +746,6 @@ fn the_architect_after_the_last_boss_wins_the_run() {
 // ------------------------------------------------------------------ FakeMerchant
 
 const STARTED_FIGHT: usize = 6;
-const THROW_FOUL_POTION: &str = "FAKE_MERCHANT.THROW_FOUL_POTION";
 
 const INVENTORY_RELICS: [RelicId; 9] = [
     RelicId::FakeAnchor,
@@ -770,14 +769,18 @@ fn merchant_entries(sim: &Sim) -> Vec<(RelicId, i32, bool)> {
         .iter()
         .filter_map(|i| match i {
             ChoiceItem::ShopEntry { entry: ShopEntryInfo::Relic(r), cost, affordable } => Some((*r, *cost, *affordable)),
-            ChoiceItem::Text(t) if t == THROW_FOUL_POTION => None,
             other => panic!("unexpected item {other:?}"),
         })
         .collect()
 }
 
+/// The Foul Potion is thrown from the belt while the merchant's screen is open.
+fn throw_action(sim: &Sim) -> Option<Action> {
+    sim.clone().legal_actions().iter().copied().find(|a| matches!(a, Action::UsePotion { .. }))
+}
+
 fn can_throw(sim: &Sim) -> bool {
-    items(sim).last() == Some(&ChoiceItem::Text(THROW_FOUL_POTION.to_string()))
+    throw_action(sim).is_some()
 }
 
 /// Enters the event with `gold`; returns the sim and the inventory the C# would build.
@@ -933,8 +936,8 @@ fn foul_potion_fight(buy_first: bool) {
         stocked.remove(1);
         assert!(can_throw(&sim));
     }
-    let throw = items(&sim).len() as u16 - 1;
-    sel(&mut sim, throw);
+    let throw = throw_action(&sim).expect("foul potion usable");
+    sim.step(throw);
     // The potion is spent and the fight is on.
     assert_eq!(sim.context(), Context::CombatPlay);
     assert!(potion_ids(&sim).is_empty());
@@ -983,8 +986,9 @@ fn fake_merchant_foul_potion_is_on_offer_without_gold() {
     let (mut sim, _) = fake_merchant("FAKEF2", 0, true);
     assert!(can_throw(&sim));
     // Without gold the throw is still on offer.
-    assert_eq!(items(&sim).len(), 7);
-    sel(&mut sim, 6);
+    assert_eq!(items(&sim).len(), 6);
+    let throw = throw_action(&sim).expect("foul potion usable");
+    sim.step(throw);
     assert_eq!(sim.context(), Context::CombatPlay);
     assert!(potion_ids(&sim).is_empty());
     // The potion's own out-of-combat effects did not run: no merchant-room gold, no damage.

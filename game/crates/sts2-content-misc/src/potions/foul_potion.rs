@@ -179,9 +179,8 @@ impl PotionBehavior for FoulPotion {
             if !in_fake_merchant_event(cx.g) {
                 return Ok(());
             }
-            // DESIGN: the Foul Potion throw at the Fake Merchant is an option of the event's own screen
-            // `FakeMerchant.FoulPotionThrown(this)` is a method of an event class (it starts the
-            // FakeMerchantEventEncounter fight with the rug and the stocked relics as rewards).
+            // `FakeMerchant.FoulPotionThrown(this)`: starts the fight with the rug and the stocked relics as rewards.
+            event::foul_potion_thrown(cx)?;
         }
         Ok(())
     }

@@ -167,6 +167,10 @@ pub trait EventBehavior: Sync + 'static {
     /// The event from its first page (`GenerateInitialOptions`) through to `SetEventFinished`,
     /// or up to `run::event::enter_combat`.
     fn run(&self, cx: &mut Cx) -> R;
+    /// `FakeMerchant.FoulPotionThrown(potion)`: a Foul Potion was thrown during this event.
+    fn foul_potion_thrown(&self, cx: &mut Cx) -> R {
+        Ok(())
+    }
     /// `Resume(exitedRoom)`: continues after a combat the event started.
     fn resume(&self, cx: &mut Cx) -> R {
         Ok(())

@@ -224,3 +224,9 @@ pub fn resume(cx: &mut Cx, id: EventId) -> R {
     }
     event_b(id).resume(cx)
 }
+
+/// `FakeMerchant.FoulPotionThrown(potion)`, called by the Foul Potion: forwarded to the event in progress.
+pub fn foul_potion_thrown(cx: &mut Cx) -> R {
+    let Some(id) = cx.run().event.as_ref().map(|e| e.id) else { return Ok(()) };
+    event_b(id).foul_potion_thrown(cx)
+}

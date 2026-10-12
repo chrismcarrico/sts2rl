@@ -42,7 +42,7 @@ pub fn legal_potion_actions(g: &Game, out: &mut Vec<Action>) {
         let def = p.id.def();
         let usable = match def.usage {
             PotionUsage::CombatOnly => in_play,
-            PotionUsage::AnyTime => in_play || !g.in_combat(),
+            PotionUsage::AnyTime => in_play || !hook::in_progress(g),
             _ => false,
         };
         if usable && potion_b(p.id).passes_custom_usability_check(g, p.uid) {
@@ -156,7 +156,7 @@ pub fn has_open_potion_slots(g: &Game) -> bool {
 /// own usability check), as `(slot, id)`. Room screens offer these as `ChoiceItem::Potion` entries
 /// after their own options, because the belt stays usable in shops and at rest sites.
 pub fn usable_belt_potions(g: &Game) -> Vec<(u8, PotionId)> {
-    if g.in_combat() {
+    if hook::in_progress(g) {
         return Vec::new();
     }
     g.player

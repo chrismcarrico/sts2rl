@@ -125,6 +125,23 @@ pub struct Answer {
     pub picks: Vec<u16>,
     /// Hash of the request this answers, checked on replay.
     pub fingerprint: u64,
+    /// Not an answer but a potion-belt action taken while the request was on screen; the same
+    /// request is asked again afterwards.
+    pub belt: Option<BeltAction>,
+}
+
+/// Using the potion belt while a room screen (rewards, shop, rest site, treasure, event) is open.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+pub enum BeltAction {
+    Use { slot: u8, target: Option<CreatureId> },
+    Discard { slot: u8 },
+}
+
+impl SelectKind {
+    /// Screens on which the potion belt stays usable.
+    pub fn is_room_screen(self) -> bool {
+        matches!(self, SelectKind::Rewards | SelectKind::CardReward | SelectKind::Shop | SelectKind::RestSite | SelectKind::Treasure | SelectKind::Event)
+    }
 }
 
 /// Structured log of what happened, for agents (reward shaping), debugging and the TUI.
@@ -236,11 +253,32 @@ impl<'a> Cx<'a> {
                 return Ok(Vec::new());
             }
         }
-        if self.x.cursor < self.x.answers.len() {
-            let a = &self.x.answers[self.x.cursor];
-            debug_assert_eq!(a.fingerprint, fingerprint(&req), "replay diverged at choice {}: {:?}", self.x.cursor, req);
+        let mut req = req;
+        while self.x.cursor < self.x.answers.len() {
+            let a = self.x.answers[self.x.cursor].clone();
             self.x.cursor += 1;
-            return Ok(a.picks.clone());
+            let Some(belt) = a.belt else {
+                debug_assert_eq!(a.fingerprint, fingerprint(&req), "replay diverged at choice {}: {:?}", self.x.cursor - 1, req);
+                return Ok(a.picks);
+            };
+            // A belt action taken while this screen was open: do it, then ask again.
+            let was_combat = self.g.run.as_deref().is_some_and(|r| r.phase == crate::run::types::Phase::Combat);
+            match belt {
+                BeltAction::Use { slot, target } => crate::potion::use_potion_action(self, slot, target)?,
+                BeltAction::Discard { slot } => crate::potion::discard(self, slot)?,
+            }
+            let now_combat = self.g.run.as_deref().is_some_and(|r| r.phase == crate::run::types::Phase::Combat);
+            if (now_combat && !was_combat) || self.is_dead(CreatureId::PLAYER) {
+                // The potion changed the room (a fight started) or killed the player: this screen is gone.
+                return Err(Interrupt::Abort);
+            }
+            // The request was built before the potion took effect; refresh what the potion can change.
+            let gold = self.player.gold;
+            for item in req.items.iter_mut() {
+                if let ChoiceItem::ShopEntry { cost, affordable, .. } = item {
+                    *affordable = *cost <= gold;
+                }
+            }
         }
         self.x.request = Some(req);
         Err(Interrupt::Suspend)

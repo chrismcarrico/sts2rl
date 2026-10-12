@@ -144,8 +144,6 @@ pub const INVENTORY_SIZE: usize = 6;
 /// `_startedFight`
 pub const STARTED_FIGHT: usize = 6;
 
-/// Label of the choice item that throws the Foul Potion at the merchant.
-pub const THROW_FOUL_POTION: &str = "FAKE_MERCHANT.THROW_FOUL_POTION";
 
 fn pack(relic: RelicId, cost: i32) -> i32 {
     (relic.idx() as i32 + 1) | (cost << 16)
@@ -203,6 +201,12 @@ impl FakeMerchant {
 
 // DROPPED: `Dialogue` (merchant talk lines), `LayoutType`, `GameInfoOptions`, the `NFakeMerchant` node.
 impl EventBehavior for FakeMerchant {
+    /// The Foul Potion is thrown from the belt while the merchant's screen is open
+    /// (`FoulPotion.OnUse` -> `FoulPotionThrown`); the screen then gives way to the fight.
+    fn foul_potion_thrown(&self, cx: &mut Cx) -> R {
+        FakeMerchant::foul_potion_thrown(cx)
+    }
+
     fn is_allowed(&self, g: &Game) -> bool {
         if g.act_index < 1 {
             return false;
@@ -233,12 +237,8 @@ impl EventBehavior for FakeMerchant {
         loop {
             let list = stocked_entries(cx.g);
             let gold = cx.player.gold;
-            let mut items: Vec<ChoiceItem> =
+            let items: Vec<ChoiceItem> =
                 list.iter().map(|(_, relic, cost)| ChoiceItem::ShopEntry { entry: ShopEntryInfo::Relic(*relic), cost: *cost, affordable: *cost <= gold }).collect();
-            let foul_potion = cx.player.potions.iter().flatten().find(|p| p.id == PotionId::FoulPotion).map(|p| p.uid);
-            if foul_potion.is_some() {
-                items.push(ChoiceItem::Text(THROW_FOUL_POTION.to_string()));
-            }
             let req = ChoiceRequest {
                 kind: SelectKind::Shop,
                 cards: Vec::new(),
@@ -256,21 +256,11 @@ impl EventBehavior for FakeMerchant {
             // Skip: the proceed button (`HideScreen` opens the map).
             let Some(&pick) = cx.choose(req)?.first() else { break };
             let pick = pick as usize;
-            if pick < list.len() {
-                let (slot, relic, cost) = list[pick];
-                try_purchase(cx, slot, relic, cost)?;
-                if cx.lost {
-                    break;
-                }
-                continue;
+            let (slot, relic, cost) = list[pick];
+            try_purchase(cx, slot, relic, cost)?;
+            if cx.lost {
+                break;
             }
-            // The Foul Potion: `PotionModel.OnUseWrapper` -> `FoulPotion.OnUse` -> `FoulPotionThrown(potion)`.
-            // DESIGN: the Foul Potion throw at the Fake Merchant is an option of the event's own screen
-            // `FoulPotion.on_use` cannot call into this crate, and potions cannot be used at all while a
-            // room choice is pending, so the throw is offered here and `FoulPotionThrown` runs right
-            // after the potion's use wrapper (whose FakeMerchant branch does nothing yet).
-            PotionCmd::on_use_wrapper(cx, foul_potion.expect("foul potion"), None)?;
-            return FakeMerchant::foul_potion_thrown(cx);
         }
         event::finish(cx, "FAKE_MERCHANT")
     }

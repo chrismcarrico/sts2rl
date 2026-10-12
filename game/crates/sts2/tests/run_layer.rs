@@ -62,3 +62,52 @@ fn dying_during_an_event_ends_the_run() {
     assert_eq!(sim.context(), Context::RunOver { victory: false });
     assert!(sim.legal_actions().is_empty());
 }
+
+/// The potion belt works on room screens: drinking and discarding while rewards are on offer,
+/// and a Foul Potion thrown in a real merchant room pays 100 gold.
+#[test]
+fn potion_belt_is_usable_on_room_screens() {
+    use sts2::core::api::add_potion_silently;
+    use sts2::core::gen::PotionId;
+    use sts2::core::map::MapPointType;
+    let mut sim = at_map("BELT");
+    assert!(add_potion_silently(&mut sim.g, PotionId::BloodPotion));
+    assert!(add_potion_silently(&mut sim.g, PotionId::BlockPotion));
+    sim.g.creatures[0].hp = 10;
+    sim.debug_offer_rewards(vec![Reward::gold(5), Reward::gold(7)]);
+    assert_eq!(sim.context(), Context::Choice(SelectKind::Rewards));
+    let legal = sim.legal_actions().to_vec();
+    // Blood Potion (any time) can be drunk; Block Potion (combat only) can only be discarded.
+    let drink = legal.iter().copied().find(|a| matches!(a, Action::UsePotion { slot: 0, .. })).expect("drink");
+    assert!(!legal.iter().any(|a| matches!(a, Action::UsePotion { slot: 1, .. })));
+    assert!(legal.contains(&Action::DiscardPotion { slot: 1 }));
+    sim.step(drink);
+    assert_eq!(sim.g.creatures[0].hp, 10 + 16, "20% of 80 max HP");
+    assert_eq!(sim.context(), Context::Choice(SelectKind::Rewards));
+    sim.step(Action::DiscardPotion { slot: 1 });
+    assert!(sim.g.player.potions.iter().all(|p| p.is_none()));
+    // The screen is still there and still works.
+    let gold = sim.g.player.gold;
+    sim.step(Action::Select { idx: 0 });
+    assert_eq!(sim.g.player.gold, gold + 5);
+    sim.step(Action::Skip);
+    assert_eq!(sim.context(), Context::Map);
+
+    // Foul Potion in a merchant room.
+    assert!(add_potion_silently(&mut sim.g, PotionId::FoulPotion));
+    let next = run::travelable_coords(&sim.g);
+    {
+        let map = sim.g.run_mut().map.as_mut().unwrap();
+        for c in &next {
+            let p = map.get_point(c.col, c.row).unwrap();
+            map.points[p as usize].ty = MapPointType::Shop;
+        }
+    }
+    sim.step(Action::Travel { col: next[0].col as i8, row: next[0].row as i8 });
+    assert_eq!(sim.context(), Context::Choice(SelectKind::Shop));
+    let gold = sim.g.player.gold;
+    let throw = sim.legal_actions().iter().copied().find(|a| matches!(a, Action::UsePotion { .. })).expect("foul potion usable in a shop");
+    sim.step(throw);
+    assert_eq!(sim.g.player.gold, gold + 100);
+    assert_eq!(sim.context(), Context::Choice(SelectKind::Shop));
+}

@@ -408,6 +408,10 @@ impl Sim {
             if p.request.can_skip && picked == 0 {
                 self.legal.push(Action::Skip);
             }
+            // The potion belt stays usable on room screens.
+            if p.request.kind.is_room_screen() && picked == 0 {
+                crate::potion::legal_potion_actions(&self.g, &mut self.legal);
+            }
             return;
         }
         let g = &self.g;
@@ -482,6 +486,8 @@ impl Sim {
                 let card = self.g.combat().hand[hand as usize];
                 self.run_root(Root::PlayCard { card, target });
             }
+            Action::UsePotion { slot, target } if self.pending.is_some() => self.belt_pending(crate::exec::BeltAction::Use { slot, target }),
+            Action::DiscardPotion { slot } if self.pending.is_some() => self.belt_pending(crate::exec::BeltAction::Discard { slot }),
             Action::UsePotion { slot, target } => self.run_root(Root::UsePotion { slot, target }),
             Action::DiscardPotion { slot } => {
                 let mut x = Exec { log_enabled: self.log_enabled, ..Default::default() };
@@ -569,7 +575,21 @@ impl Sim {
         self.legal_valid = false;
         let mut p = self.pending.take().expect("no pending choice");
         let fp = fingerprint(&p.request);
-        p.answers.push(Answer { picks: std::mem::take(&mut p.partial), fingerprint: fp });
+        p.answers.push(Answer { picks: std::mem::take(&mut p.partial), fingerprint: fp, belt: None });
+        self.replay(p);
+    }
+
+    /// A potion-belt action taken while a room screen is open: recorded in the answer list and
+    /// performed by the choice primitive on replay, which then asks the same screen again.
+    fn belt_pending(&mut self, action: crate::exec::BeltAction) {
+        self.legal_valid = false;
+        let mut p = self.pending.take().expect("no pending choice");
+        p.partial.clear();
+        p.answers.push(Answer { picks: Vec::new(), fingerprint: 0, belt: Some(action) });
+        self.replay(p);
+    }
+
+    fn replay(&mut self, mut p: Box<Pending>) {
         self.g.clone_from(&p.base);
         let mut x = Exec { log_enabled: self.log_enabled, answers: std::mem::take(&mut p.answers), log_skip: p.delivered, ..Default::default() };
         let r = Self::execute(&mut Cx::new(&mut self.g, &mut x), &p.root);
