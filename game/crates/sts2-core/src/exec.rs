@@ -201,6 +201,9 @@ pub struct Exec {
     /// An orb that left the queue while the turn-start / turn-end orb loop still holds it
     /// (`OrbQueue.BeforeTurnEnd` iterates `Orbs.ToList()`): set only while its triggers run.
     pub detached_orb: Option<OrbInst>,
+    /// `RunManager.EnterAct(0)` is entering the starting room: `Hook.AfterActEntered` is due as
+    /// soon as that room has been entered (for Neow: before the first option is picked).
+    pub act_entered_pending: bool,
 }
 
 pub struct Cx<'a> {
