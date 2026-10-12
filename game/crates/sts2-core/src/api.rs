@@ -219,6 +219,7 @@ pub fn new_game(seed: &str, character: CharacterId, ascension: u8) -> Game {
 pub fn add_relic_silently(g: &mut Game, id: RelicId) -> RelicRef {
     let uid = RelicRef(g.player.next_relic_uid);
     g.player.next_relic_uid += 1;
+    crate::coverage::hit(crate::coverage::Kind::Relic, id as usize);
     g.note_listener(crate::registry::reg().relic_masks[id as usize]);
     g.player.relics.push(RelicInst { id, uid, is_wax: false, is_melted: false, stack_count: 1, floor_added: g.total_floor, state: [0; 6] });
     uid

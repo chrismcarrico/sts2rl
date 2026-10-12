@@ -373,6 +373,7 @@ pub fn start_combat(cx: &mut Cx, setup: CombatSetup) -> R {
         CombatSetup::Encounter(e) => {
             let seed = (cx.seed as i32).wrapping_add(cx.total_floor).wrapping_add(crate::dotnet::hash::deterministic_hash_code(e.slug())) as u32;
             let mut rng = crate::dotnet::Rng::new(seed);
+            crate::coverage::hit(crate::coverage::Kind::Encounter, e as usize);
             encounter_b(e).generate_monsters(cx.g, &mut rng)
         }
         CombatSetup::Monsters(v) => v,

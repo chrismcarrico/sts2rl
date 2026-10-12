@@ -93,6 +93,26 @@ fn main() {
         }
     }
     println!("fingerprint {rolling:016x}");
+    if sts2::core::coverage::enabled() {
+        use sts2::core::coverage::{count, Kind};
+        use sts2::core::gen::*;
+        macro_rules! report {
+            ($kind:expr, $id:ident, $label:literal) => {{
+                let missing: Vec<String> = $id::ALL.iter().filter(|x| count($kind, **x as usize) == 0).map(|x| format!("{x:?}")).collect();
+                println!("coverage {:12} {:4}/{:4} exercised; never: {}", $label, $id::ALL.len() - missing.len(), $id::ALL.len(), missing.join(" "));
+            }};
+        }
+        report!(Kind::Card, CardId, "cards");
+        report!(Kind::Power, PowerId, "powers");
+        report!(Kind::Relic, RelicId, "relics");
+        report!(Kind::Potion, PotionId, "potions");
+        report!(Kind::Orb, OrbId, "orbs");
+        report!(Kind::Enchantment, EnchantmentId, "enchantments");
+        report!(Kind::Affliction, AfflictionId, "afflictions");
+        report!(Kind::Monster, MonsterId, "monsters");
+        report!(Kind::Encounter, EncounterId, "encounters");
+        report!(Kind::Event, EventId, "events");
+    }
     let secs = start.elapsed().as_secs_f64();
     println!(
         "{runs} runs, {steps} steps, {wins} wins, {truncated} truncated, max floor {max_floor}, avg floor {:.1}, {:.0} runs/s, {:.2} us/step",

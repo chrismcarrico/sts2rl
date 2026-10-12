@@ -14,3 +14,7 @@ bincode.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true
+
+[features]
+# Count how often each content class is exercised (see `coverage.rs`).
+coverage = []

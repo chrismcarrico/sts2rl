@@ -73,6 +73,7 @@ pub fn channel(cx: &mut Cx, id: OrbId) -> R {
         return Ok(());
     }
     assert!((cx.combat().orbs.len() as i32) < cx.combat().orb_capacity, "OrbQueue is full");
+    crate::coverage::hit(crate::coverage::Kind::Orb, id as usize);
     cx.g.note_listener(crate::registry::reg().orb_masks[id as usize]);
     let uid = {
         let c = cx.combat_mut();

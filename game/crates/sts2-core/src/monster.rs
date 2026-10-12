@@ -471,6 +471,7 @@ pub fn perform_move(cx: &mut Cx, me: CreatureId) -> R {
     }
     let graph = graph_of(cx.g, me);
     let mv = cx.monster(me).next_move.expect("No move has been set for the monster");
+    crate::coverage::hit(crate::coverage::Kind::Monster, cx.monster(me).id as usize);
     {
         let m = cx.monster_mut(me);
         m.is_performing_move = true;

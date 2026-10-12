@@ -11,6 +11,7 @@ pub mod dotnet;
 pub mod exec;
 pub mod factory;
 pub mod gen;
+pub mod coverage;
 pub mod hooks;
 pub mod invariants;
 pub mod map;

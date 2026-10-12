@@ -194,6 +194,7 @@ fn ancient_before_event_started(cx: &mut Cx, id: EventId) -> R {
 
 /// `EventRoom.EnterInternal` -> `EventModel.BeginEvent`, then the event runs to completion or to a combat.
 pub fn visit(cx: &mut Cx, id: EventId) -> R {
+    crate::coverage::hit(crate::coverage::Kind::Event, id as usize);
     let rng = Rng::new(event_seed(cx.g, id));
     cx.run_mut().event = Some(EventState { id, rng, vars: Vec::new(), state: [0; 8], cards: Vec::new(), finished: false, page: 0, state_pending_enter: true });
     let b = event_b(id);

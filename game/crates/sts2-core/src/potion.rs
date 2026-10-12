@@ -97,6 +97,7 @@ pub fn on_use_wrapper(cx: &mut Cx, me: PotionRef, target: Option<CreatureId>) ->
     if in_combat {
         combat::begin_card_or_potion_effect(cx.g);
     }
+    crate::coverage::hit(crate::coverage::Kind::Potion, p.id as usize);
     let r = potion_b(p.id).on_use(cx, p.uid, p.id, target);
     if !matches!(r, Err(crate::exec::Interrupt::Suspend)) && cx.in_combat() {
         combat::end_card_or_potion_effect(cx.g);

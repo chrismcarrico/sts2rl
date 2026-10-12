@@ -479,6 +479,7 @@ fn play_loop(cx: &mut Cx, card: CardUid, target: Option<CreatureId>, is_auto_pla
         let play = CardPlay { card, target, result_pile, resources, is_auto_play, play_index: i, play_count, serial };
         hook::before_card_played(cx, &play)?;
         cx.history_add(Some(CreatureId::PLAYER), HistoryKind::CardPlayStarted { play });
+        crate::coverage::hit(crate::coverage::Kind::Card, id as usize);
         card_b(id).on_play(cx, card, &play)?;
         if cx.is_dead(CreatureId::PLAYER) {
             return Ok(false);

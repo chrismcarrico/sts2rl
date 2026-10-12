@@ -160,6 +160,7 @@ pub fn can_enchant(g: &Game, id: EnchantmentId, c: CardUid) -> bool {
 
 /// `CardCmd.Enchant<T>(card, amount)`
 pub fn enchant(g: &mut Game, id: EnchantmentId, c: CardUid, amount: Dec) {
+    crate::coverage::hit(crate::coverage::Kind::Enchantment, id as usize);
     assert!(can_enchant(g, id, c), "Cannot enchant {:?} with {id:?}.", g.card(c).id);
     if g.card(c).enchant.is_none() {
         g.card_mut(c).enchant = Some(EnchantInst { id, amount: amount.trunc_i32(), disabled: false, state: [0; 2] });
@@ -210,6 +211,7 @@ pub fn recalculate_card_values(g: &mut Game) {
 
 /// `CardCmd.Afflict<T>(card, amount)`: returns whether the card now carries the affliction.
 pub fn afflict(cx: &mut Cx, id: AfflictionId, c: CardUid, amount: Dec) -> R<bool> {
+    crate::coverage::hit(crate::coverage::Kind::Affliction, id as usize);
     if hook::is_over_or_ending(cx.g) && cx.card(c).pile.is_combat_pile() {
         return Ok(false);
     }
