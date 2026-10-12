@@ -518,7 +518,7 @@ impl Sim {
     }
 
     /// Runs `root` on a game whose state before the root is `base`.
-    fn execute(cx: &mut Cx, root: &Root, base: &Game) -> R {
+    fn execute(cx: &mut Cx, root: &Root, base: &mut Game) -> R {
         // A player action is what a parked hook listener waits behind.
         cx.x.parking.enabled = matches!(root, Root::PlayCard { .. } | Root::UsePotion { .. });
         let r = Self::execute_root(cx, root);
@@ -546,9 +546,23 @@ impl Sim {
         }
     }
 
+    /// Fills in the combat history that the root's snapshot was taken without.
+    fn complete_base(cx: &mut Cx, base: &mut Game) {
+        let Some((n, m)) = cx.x.hist_base.take() else { return };
+        let h = &mut base.combat.as_deref_mut().expect("a snapshot without history has a combat").history;
+        match cx.x.hist_prefix.take() {
+            Some(prefix) => *h = prefix,
+            None => {
+                let live = &cx.g.combat.as_deref().expect("the combat whose history the snapshot left out").history;
+                h.entries.extend_from_slice(&live.entries[..n]);
+                h.attack_results.extend_from_slice(&live.attack_results[..m]);
+            }
+        }
+    }
+
     /// The original's queued hook actions: continues, one after another, the listeners that were
     /// parked at a choice while the action ran (`exec::Parking`). `r` is the action's own result.
-    fn resume_parked(cx: &mut Cx, root: &Root, base: &Game, mut r: R) -> R {
+    fn resume_parked(cx: &mut Cx, root: &Root, base: &mut Game, mut r: R) -> R {
         use crate::exec::ParkStep;
         if cx.x.parking.parked.is_empty() {
             return r;
@@ -570,6 +584,7 @@ impl Sim {
                 return Ok(());
             }
             script.push(ParkStep { ord, state: Box::new(cx.g.clone()), cursor: cx.x.cursor });
+            Self::complete_base(cx, base);
             cx.g.clone_from(base);
             cx.x.cursor = 0;
             cx.x.on_pause = None;
@@ -616,11 +631,26 @@ impl Sim {
 
     fn run_root(&mut self, root: Root) {
         self.legal_valid = false;
-        // Snapshot before the root so a mid-effect choice can replay it.
-        let mut base = self.scratch.take().unwrap_or_else(|| Box::new(self.g.clone()));
-        Game::clone_from(&mut base, &self.g);
+        // Snapshot before the root so a mid-effect choice can replay it. The combat history is left
+        // out (moved aside while copying) and only filled in if the snapshot is needed.
+        let mut base = match self.scratch.take() {
+            Some(b) => b,
+            None => Box::new(self.g.clone()),
+        };
+        #[cfg(debug_assertions)]
+        let full = self.g.clone();
         let mut x = Exec { log_enabled: self.log_enabled, ..Default::default() };
-        let r = Self::execute(&mut Cx::new(&mut self.g, &mut x), &root, &base);
+        match self.g.combat.as_deref_mut() {
+            Some(c) => {
+                let h = std::mem::take(&mut c.history);
+                x.hist_base = Some((h.entries.len(), h.attack_results.len()));
+                Game::clone_from(&mut base, &self.g);
+                self.g.combat.as_deref_mut().expect("combat").history = h;
+            }
+            None => Game::clone_from(&mut base, &self.g),
+        }
+        let mut cx = Cx::new(&mut self.g, &mut x);
+        let r = Self::execute(&mut cx, &root, &mut base);
         let delivered = x.log.len();
         self.log.append(&mut x.log);
         match r {
@@ -630,6 +660,9 @@ impl Sim {
             }
             Err(Interrupt::Abort | Interrupt::Park | Interrupt::Resumed) => unreachable!("execute() only lets Suspend out"),
             Err(Interrupt::Suspend) => {
+                Self::complete_base(&mut Cx::new(&mut self.g, &mut x), &mut base);
+                #[cfg(debug_assertions)]
+                assert!(*base == full, "the completed snapshot differs from the state before {root:?}");
                 let request = x.request.take().expect("suspended without a request");
                 self.pending = Some(Box::new(Pending { base: *base, root, answers: Vec::new(), request, partial: Vec::new(), delivered }));
             }
@@ -664,7 +697,7 @@ impl Sim {
     fn replay(&mut self, mut p: Box<Pending>) {
         self.g.clone_from(&p.base);
         let mut x = Exec { log_enabled: self.log_enabled, answers: std::mem::take(&mut p.answers), log_skip: p.delivered, ..Default::default() };
-        let r = Self::execute(&mut Cx::new(&mut self.g, &mut x), &p.root, &p.base);
+        let r = Self::execute(&mut Cx::new(&mut self.g, &mut x), &p.root, &mut p.base);
         p.delivered += x.log.len();
         self.log.append(&mut x.log);
         match r {
@@ -674,7 +707,7 @@ impl Sim {
                     // the same game as the suspend-and-resume path just did.
                     let mut g2 = p.base.clone();
                     let mut x2 = Exec { log_enabled: false, answers: std::mem::take(&mut x.answers), ..Default::default() };
-                    let r2 = Self::execute(&mut Cx::new(&mut g2, &mut x2), &p.root, &p.base);
+                    let r2 = Self::execute(&mut Cx::new(&mut g2, &mut x2), &p.root, &mut p.base);
                     assert!(matches!(r2, Ok(())), "replay check: second execution did not complete ({:?})", p.root);
                     assert!(g2 == self.g, "replay check: executing {:?} twice with the same answers gave different states", p.root);
                 }

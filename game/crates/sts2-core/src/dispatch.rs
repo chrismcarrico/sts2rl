@@ -90,17 +90,25 @@ fn stage_count(scope: Scope) -> u8 {
     }
 }
 
+/// The listeners of one stage. Nearly every dispatch finds that no model which has ever been in
+/// this game implements the hook; that case is inlined at the call site and builds nothing.
+#[inline(always)]
 fn stage_listeners(g: &Game, scope: Scope, stage: u8, hook: HookId) -> Listeners {
-    let mut out = Listeners::new();
-    // Fast path: no model that has ever been in this game implements the hook.
     if !(g.other_hooks.has(hook) || g.card_hooks.has(hook) || crate::registry::reg().card_attachment_mask.has(hook)) {
         #[cfg(debug_assertions)]
         {
+            let mut out = Listeners::new();
             stage_listeners_walk(g, scope, stage, hook, &mut out);
             assert!(out.is_empty(), "listener summary mask missed {:?} for {:?}", out, hook);
         }
-        return out;
+        return Listeners::new();
     }
+    stage_listeners_full(g, scope, stage, hook)
+}
+
+#[inline(never)]
+fn stage_listeners_full(g: &Game, scope: Scope, stage: u8, hook: HookId) -> Listeners {
+    let mut out = Listeners::new();
     stage_listeners_walk(g, scope, stage, hook, &mut out);
     out
 }

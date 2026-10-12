@@ -128,7 +128,7 @@ pub struct EnergyCost {
     pub mods: SmallVec<[CostMod; 2]>,
 }
 
-#[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub struct EnchantInst {
     pub id: EnchantmentId,
     pub amount: i32,
@@ -311,7 +311,7 @@ pub struct PowerInst {
     pub cards: Vec<(CardUid, i32)>,
 }
 
-#[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub struct RelicInst {
     pub id: RelicId,
     pub uid: RelicRef,
@@ -323,7 +323,7 @@ pub struct RelicInst {
     pub state: [i32; 6],
 }
 
-#[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub struct PotionInst {
     pub id: PotionId,
     pub uid: PotionRef,
@@ -639,7 +639,7 @@ pub enum PStream {
 }
 pub const PSTREAM_NAMES: [&str; 3] = ["rewards", "shops", "transformations"];
 
-#[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+#[derive(PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub struct Player {
     pub character: CharacterId,
     pub gold: i32,
@@ -808,7 +808,153 @@ macro_rules! clone_reusing {
     };
 }
 pub(crate) use clone_reusing;
-clone_reusing!(Game { seed_string, seed, ascension, rngs, player_rngs, player, creatures, cards, card_hooks, other_hooks, free_cards, combat, act_index, total_floor, lost, removed_relic, run });
+impl Clone for Game {
+    fn clone(&self) -> Self {
+        let Game { seed_string, seed, ascension, rngs, player_rngs, player, creatures, cards, card_hooks, other_hooks, free_cards, combat, act_index, total_floor, lost, removed_relic, run } = self;
+        Game {
+            seed_string: seed_string.clone(),
+            seed: *seed,
+            ascension: *ascension,
+            rngs: rngs.clone(),
+            player_rngs: player_rngs.clone(),
+            player: player.clone(),
+            creatures: creatures.clone(),
+            cards: cards.clone(),
+            card_hooks: *card_hooks,
+            other_hooks: *other_hooks,
+            free_cards: free_cards.clone(),
+            combat: combat.clone(),
+            act_index: *act_index,
+            total_floor: *total_floor,
+            lost: *lost,
+            removed_relic: removed_relic.clone(),
+            run: run.clone(),
+        }
+    }
+    /// Field-wise, reusing allocations (see `clone_reusing!`); the card arena is the bulk of a
+    /// snapshot and is copied bitwise where that is possible.
+    fn clone_from(&mut self, source: &Self) {
+        let Game { seed_string, seed, ascension, rngs, player_rngs, player, creatures, cards, card_hooks, other_hooks, free_cards, combat, act_index, total_floor, lost, removed_relic, run } = source;
+        self.seed_string.clone_from(seed_string);
+        self.seed.clone_from(seed);
+        self.ascension.clone_from(ascension);
+        self.rngs.clone_from(rngs);
+        self.player_rngs.clone_from(player_rngs);
+        self.player.clone_from(player);
+        self.creatures.clone_from(creatures);
+        clone_cards_from(&mut self.cards, cards);
+        self.card_hooks.clone_from(card_hooks);
+        self.other_hooks.clone_from(other_hooks);
+        self.free_cards.clone_from(free_cards);
+        self.combat.clone_from(combat);
+        self.act_index.clone_from(act_index);
+        self.total_floor.clone_from(total_floor);
+        self.lost.clone_from(lost);
+        self.removed_relic.clone_from(removed_relic);
+        self.run.clone_from(run);
+    }
+}
+
+impl CardInst {
+    /// True when the card owns no heap memory, so its bytes are the whole value. The destructuring
+    /// is exhaustive and every field other than the three small vectors must be `Copy`: a new field
+    /// that owns memory fails to compile here.
+    #[inline]
+    fn is_plain(&self) -> bool {
+        fn plain<T: Copy>(_: &T) {}
+        fn plain_items<A: smallvec::Array>(v: &SmallVec<A>) -> bool
+        where
+            A::Item: Copy,
+        {
+            !v.spilled()
+        }
+        let CardInst {
+            id,
+            live,
+            upgrade,
+            pile,
+            removed,
+            cost: EnergyCost { canonical, costs_x, base, captured_x, mods },
+            base_star_cost,
+            temp_star_costs,
+            last_stars_spent,
+            base_replay_count,
+            keywords,
+            vars,
+            exhaust_on_next_play,
+            single_turn_retain,
+            single_turn_sly,
+            clone_of,
+            is_dupe,
+            enchant,
+            afflict,
+            current_target,
+            current_play_index,
+            deck_version,
+            floor_added,
+            state,
+            dec_state,
+        } = self;
+        plain(id);
+        plain(live);
+        plain(upgrade);
+        plain(pile);
+        plain(removed);
+        plain(canonical);
+        plain(costs_x);
+        plain(base);
+        plain(captured_x);
+        plain(base_star_cost);
+        plain(last_stars_spent);
+        plain(base_replay_count);
+        plain(keywords);
+        plain(exhaust_on_next_play);
+        plain(single_turn_retain);
+        plain(single_turn_sly);
+        plain(clone_of);
+        plain(is_dupe);
+        plain(enchant);
+        plain(afflict);
+        plain(current_target);
+        plain(current_play_index);
+        plain(deck_version);
+        plain(floor_added);
+        plain(state);
+        plain(dec_state);
+        plain_items(mods) && plain_items(temp_star_costs) && plain_items(vars)
+    }
+}
+
+/// `dst.clone_from(src)` for the card arena.
+fn clone_cards_from(dst: &mut Vec<CardInst>, src: &[CardInst]) {
+    if dst.len() != src.len() {
+        dst.clone_from_slice_or_resize(src);
+        return;
+    }
+    for (d, s) in dst.iter_mut().zip(src) {
+        if d.is_plain() && s.is_plain() {
+            // SAFETY: neither value owns heap memory (`is_plain`), so overwriting `d` without
+            // dropping it leaks nothing and the copied bytes of `s` alias nothing. Both are valid,
+            // distinct `CardInst`s.
+            unsafe { std::ptr::copy_nonoverlapping(s as *const CardInst, d as *mut CardInst, 1) }
+        } else {
+            d.clone_from(s);
+        }
+    }
+}
+
+trait CloneFromSliceOrResize<T> {
+    fn clone_from_slice_or_resize(&mut self, src: &[T]);
+}
+impl<T: Clone> CloneFromSliceOrResize<T> for Vec<T> {
+    fn clone_from_slice_or_resize(&mut self, src: &[T]) {
+        self.truncate(src.len());
+        let n = self.len();
+        self.clone_from_slice(&src[..n]);
+        self.extend_from_slice(&src[n..]);
+    }
+}
+clone_reusing!(Player { character, gold, max_energy, base_orb_slots, relics, potions, deck, active_for_hooks, can_remove_potions, next_relic_uid, next_potion_uid });
 clone_reusing!(Combat { encounter, room_type, allies, enemies, escaped, next_combat_id, next_play_serial, round, side, powers, hand, draw, discard, exhaust, play, all_cards, shuffle_scratch, energy, stars, turn_number, phase, pets, orbs, orb_capacity, next_orb_uid, in_progress, is_starting, pending_loss, ready_to_end_turn, is_enemy_turn_started, taking_extra_turn, effect_depth, history, encounter_state, spawned_enemy_count, spawned_enemy_types, gold_proportion, ended, victory });
 
 impl Clone for History {

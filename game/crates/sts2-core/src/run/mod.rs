@@ -329,7 +329,7 @@ pub fn generate_map(cx: &mut Cx) -> R {
 
 /// `RunManager.EnterAct(index)`
 pub fn enter_act(cx: &mut Cx, index: i32) -> R {
-    exit_current_rooms(cx.g);
+    exit_current_rooms(cx);
     // SetActInternal
     cx.act_index = index;
     cx.run_mut().visited.clear();
@@ -468,8 +468,9 @@ fn mark_room_visited(g: &mut Game, room_type: RoomType) {
     }
 }
 
-fn exit_current_rooms(g: &mut Game) {
-    combat::dispose(g);
+fn exit_current_rooms(cx: &mut Cx) {
+    combat::dispose_in(cx);
+    let g = &mut *cx.g;
     if let Some(run) = g.run.as_deref_mut() {
         run.event = None;
         run.prerolled_monster_hp.clear();
@@ -492,7 +493,7 @@ enum Room {
 /// `RunManager.EnterMapPointInternal(actFloor, pointType, null, saveGame)`
 fn enter_map_point(cx: &mut Cx, act_floor: i32, point_type: MapPointType) -> R {
     cx.run_mut().act_floor = act_floor;
-    exit_current_rooms(cx.g);
+    exit_current_rooms(cx);
     let blacklist = room_type_blacklist(cx.g);
     // RollRoomTypeFor
     let room_type = match point_type {
@@ -605,12 +606,12 @@ pub fn pump(cx: &mut Cx) -> R {
         AfterCombat::RoomRewards => {
             let extra = std::mem::take(&mut cx.run_mut().extra_rewards);
             rewards::offer_for_combat_room_end(cx, &room, gives, gold_proportion, extra)?;
-            combat::dispose(cx.g);
+            combat::dispose_in(cx);
             proceed_from_room(cx)
         }
         AfterCombat::Event { event, extra_rewards, resume } => {
             rewards::offer_for_combat_room_end(cx, &room, gives, gold_proportion, extra_rewards)?;
-            combat::dispose(cx.g);
+            combat::dispose_in(cx);
             if resume && !cx.lost {
                 event::resume(cx, event)?;
                 if cx.run().phase == Phase::Room {
@@ -649,7 +650,7 @@ pub fn enter_next_act(cx: &mut Cx) -> R {
     let last = cx.act_index >= cx.run().acts.len() as i32 - 1;
     if last {
         // The Architect: the final event; finishing it wins the run.
-        exit_current_rooms(cx.g);
+        exit_current_rooms(cx);
         cx.run_mut().room_type = RoomType::Event;
         cx.run_mut().phase = Phase::Room;
         event::visit(cx, EventId::TheArchitect)?;
@@ -694,7 +695,7 @@ pub fn spoils_act_map(g: &Game) -> crate::map::ActMap {
 
 /// Enters `id` as an event room without travelling (tests and tools).
 pub fn debug_enter_event(cx: &mut Cx, id: EventId) -> R {
-    exit_current_rooms(cx.g);
+    exit_current_rooms(cx);
     cx.run_mut().room_type = RoomType::Event;
     cx.run_mut().phase = Phase::Room;
     let info = room_info_for(RoomType::Event);

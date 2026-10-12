@@ -256,6 +256,12 @@ pub struct Exec {
     /// The pass is re-running a prefix whose log was already produced.
     pub log_muted: bool,
     pub parking: Parking,
+    /// The root's snapshot was taken without the combat history (the largest part of a long
+    /// fight's state, and append-only): the lengths the history had at that moment. The snapshot
+    /// is completed from the live history only if it turns out to be needed.
+    pub hist_base: Option<(usize, usize)>,
+    /// That part of the history, saved because the live one was about to be discarded.
+    pub hist_prefix: Option<History>,
 }
 
 pub struct Cx<'a> {

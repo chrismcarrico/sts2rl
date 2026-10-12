@@ -363,7 +363,7 @@ pub fn start_combat(cx: &mut Cx, setup: CombatSetup) -> R {
         CombatSetup::Monsters(_) => (None, RoomType::Monster),
     };
     // Drop anything left over from a previous combat.
-    dispose(cx.g);
+    dispose_in(cx);
     cx.g.combat = Some(Box::new(new_combat(encounter, room_type)));
     // Fields the caller set on the mutable encounter before the combat (events).
     if let Some(state) = cx.g.run.as_deref_mut().and_then(|r| r.pending_encounter_state.take()) {
@@ -809,6 +809,7 @@ fn end_combat_internal(cx: &mut Cx) -> R {
         creature::heal(cx, CreatureId::PLAYER, Dec::ONE)?;
     }
     hook::after_combat_end(cx, &room)?;
+    retire_history(cx);
     cx.combat_mut().history.entries.clear();
     // CombatRoom.OnCombatEnded
     if let Some(e) = room.encounter {
@@ -843,6 +844,22 @@ pub fn default_gold_proportion(g: &Game) -> f32 {
 }
 
 /// `CombatManager.Reset` / `CombatRoom.Exit`: releases everything the combat owned.
+/// The combat history is about to be discarded: keeps the part that the running root's snapshot
+/// was taken without (`Exec::hist_base`).
+pub fn retire_history(cx: &mut Cx) {
+    if let (Some((n, m)), None) = (cx.x.hist_base, &cx.x.hist_prefix) {
+        if let Some(c) = cx.g.combat.as_deref() {
+            cx.x.hist_prefix = Some(History { entries: c.history.entries[..n].to_vec(), attack_results: c.history.attack_results[..m].to_vec() });
+        }
+    }
+}
+
+/// [`dispose`] from inside a root.
+pub fn dispose_in(cx: &mut Cx) {
+    retire_history(cx);
+    dispose(cx.g);
+}
+
 pub fn dispose(g: &mut Game) {
     let Some(cb) = g.combat.take() else { return };
     for c in &cb.all_cards {
