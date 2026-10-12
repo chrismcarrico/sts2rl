@@ -425,6 +425,24 @@ impl Sim {
             // The potion belt stays usable on room screens.
             if p.request.kind.is_room_screen() && picked == 0 {
                 crate::potion::legal_potion_actions(&self.g, &mut self.legal);
+            } else if p.request.kind.is_selection_overlay() && picked == 0 && !hook::in_progress(&self.g) {
+                // ...and, outside combat, under a selection overlay opened from one. A potion that
+                // is thrown at something in the room (Foul Potion at the merchant) is left out:
+                // its target is behind the overlay.
+                let start = self.legal.len();
+                crate::potion::legal_potion_actions(&self.g, &mut self.legal);
+                let g = &self.g;
+                let mut i = 0;
+                self.legal.retain(|a| {
+                    i += 1;
+                    let thrown = match a {
+                        Action::UsePotion { slot, .. } => {
+                            g.player.potions[*slot as usize].as_ref().is_some_and(|p| crate::registry::potion_b(p.id).target_type(g, p.id) == TargetType::TargetedNoCreature)
+                        }
+                        _ => false,
+                    };
+                    i <= start || !thrown
+                });
             }
             return;
         }

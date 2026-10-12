@@ -178,3 +178,95 @@ fn grab_bag_refresh_of_a_rarity_without_a_deque_falls_through() {
     let pulled = relic_bag::pull_from_front(&mut sim.g, Bag::Shared, RelicRarity::Common, &|_, _| true).unwrap();
     assert_eq!(pulled.def().rarity, RelicRarity::Common);
 }
+
+fn at_map(seed: &str) -> Sim {
+    sts2::init();
+    let mut sim = Sim::new_run(seed, CharacterId::Ironclad, 0);
+    while sim.context() != Context::Map {
+        let a = sim.legal_actions()[0];
+        sim.step(a);
+    }
+    sim.g.player.relics.clear();
+    for p in sim.g.player.potions.iter_mut() {
+        *p = None;
+    }
+    sim
+}
+
+/// core-run L5: outside combat the belt stays usable under a card-selection overlay opened from
+/// a room screen (`NPotionPopup.RefreshButtons`: an `AnyTime` potion's Use and every potion's
+/// Discard are enabled whatever `InACardSelectScreen` says). In combat a card selection still
+/// offers no belt actions.
+#[test]
+fn potion_belt_is_usable_under_a_selection_overlay_outside_combat() {
+    use sts2::core::map::MapPointType;
+    use sts2::core::run;
+    use sts2::core::run::shop::ShopEntryInfo;
+    use sts2::core::run::types::Reward;
+    let mut sim = at_map("BELTNESTED");
+    assert!(add_potion_silently(&mut sim.g, PotionId::BloodPotion));
+    assert!(add_potion_silently(&mut sim.g, PotionId::BlockPotion));
+    sim.g.creatures[0].hp = 10;
+    let deck = sim.g.player.deck.len();
+    // Empty Cage: its pickup opens a deck selection (remove two cards) over the rewards screen.
+    sim.debug_offer_rewards(vec![Reward::relic(RelicId::EmptyCage)]);
+    sim.step(Action::Select { idx: 0 });
+    assert_eq!(sim.context(), Context::Choice(SelectKind::DeckForRemoval));
+    let legal = sim.legal_actions().to_vec();
+    let drink = legal.iter().copied().find(|a| matches!(a, Action::UsePotion { slot: 0, .. })).expect("Blood Potion is usable");
+    assert!(!legal.iter().any(|a| matches!(a, Action::UsePotion { slot: 1, .. })), "Block Potion is combat only");
+    assert!(legal.contains(&Action::DiscardPotion { slot: 0 }) && legal.contains(&Action::DiscardPotion { slot: 1 }));
+    sim.step(drink);
+    assert_eq!(sim.g.creatures[0].hp, 10 + 16, "20% of 80 max HP");
+    assert_eq!(sim.context(), Context::Choice(SelectKind::DeckForRemoval), "the selection is still open");
+    // Once cards are being picked the belt is not offered until the picks are taken back.
+    sim.step(Action::Select { idx: 0 });
+    assert!(!sim.legal_actions().iter().any(|a| matches!(a, Action::DiscardPotion { .. })));
+    sim.step(Action::Deselect { idx: 0 });
+    sim.step(Action::DiscardPotion { slot: 1 });
+    assert!(sim.g.player.potions.iter().all(|p| p.is_none()));
+    assert_eq!(sim.context(), Context::Choice(SelectKind::DeckForRemoval));
+    // The selection still completes.
+    sim.step(Action::Select { idx: 0 });
+    sim.step(Action::Select { idx: 1 });
+    if matches!(sim.context(), Context::Choice(SelectKind::DeckForRemoval)) {
+        sim.step(Action::Confirm);
+    }
+    assert_eq!(sim.g.player.deck.len(), deck - 2);
+    assert!(sim.g.player.relics.iter().any(|r| r.id == RelicId::EmptyCage));
+    while sim.context() != Context::Map {
+        sim.step(Action::Skip);
+    }
+
+    // A Foul Potion is thrown at the merchant, who is behind the card-removal overlay: it can be
+    // discarded there but not thrown.
+    assert!(add_potion_silently(&mut sim.g, PotionId::FoulPotion));
+    sim.g.player.gold = 999;
+    let next = run::travelable_coords(&sim.g);
+    {
+        let map = sim.g.run_mut().map.as_mut().unwrap();
+        for c in &next {
+            let p = map.get_point(c.col, c.row).unwrap();
+            map.points[p as usize].ty = MapPointType::Shop;
+        }
+    }
+    sim.step(Action::Travel { col: next[0].col as i8, row: next[0].row as i8 });
+    assert_eq!(sim.context(), Context::Choice(SelectKind::Shop));
+    assert!(sim.legal_actions().iter().any(|a| matches!(a, Action::UsePotion { .. })), "thrown from the shop screen");
+    let removal = sim.pending_choice().unwrap().0.items.iter().position(|i| matches!(i, ChoiceItem::ShopEntry { entry: ShopEntryInfo::CardRemoval, .. })).expect("card removal entry");
+    sim.step(Action::Select { idx: removal as u16 });
+    assert_eq!(sim.context(), Context::Choice(SelectKind::DeckForRemoval));
+    let legal = sim.legal_actions().to_vec();
+    assert!(!legal.iter().any(|a| matches!(a, Action::UsePotion { .. })));
+    assert!(legal.contains(&Action::DiscardPotion { slot: 0 }));
+
+    // In combat a card selection offers no belt actions.
+    let mut sim = sandbox("BELTCOMBAT", CharacterId::Ironclad, &[(CardId::StrikeIronclad, 0); 5], &[]);
+    assert!(add_potion_silently(&mut sim.g, PotionId::Ashwater));
+    assert!(add_potion_silently(&mut sim.g, PotionId::BloodPotion));
+    sim.start_combat(SandboxCombat::Monsters(vec![MonsterId::BigDummy]));
+    let ashwater = sim.legal_actions().iter().copied().find(|a| matches!(a, Action::UsePotion { slot: 0, .. })).unwrap();
+    sim.step(ashwater);
+    assert!(matches!(sim.context(), Context::Choice(_)));
+    assert!(!sim.legal_actions().iter().any(|a| matches!(a, Action::UsePotion { .. } | Action::DiscardPotion { .. })));
+}

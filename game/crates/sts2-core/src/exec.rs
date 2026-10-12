@@ -144,6 +144,14 @@ impl SelectKind {
     pub fn is_room_screen(self) -> bool {
         matches!(self, SelectKind::Rewards | SelectKind::CardReward | SelectKind::Shop | SelectKind::RestSite | SelectKind::Treasure | SelectKind::Event)
     }
+    /// A selection overlay (deck card picks for smithing, removal, transformation, relic and event
+    /// effects, ...) as opposed to a room screen. Outside combat the belt stays usable while one
+    /// is open: `NPotionPopup.RefreshButtons` enables Use for an `AnyTime` potion and Discard for
+    /// any potion regardless of `InACardSelectScreen`, and both run as `NonCombat` actions.
+    /// `DiscardPotion` is this engine's own prompt for the belt and is not one of them.
+    pub fn is_selection_overlay(self) -> bool {
+        !self.is_room_screen() && self != SelectKind::DiscardPotion
+    }
 }
 
 /// Structured log of what happened, for agents (reward shaping), debugging and the TUI.
