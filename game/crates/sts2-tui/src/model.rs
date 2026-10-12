@@ -274,8 +274,9 @@ impl Screen {
                     buttons.push(Entry { thing: Thing::Button(skip_label(kind).into()), act: Act::Do(Action::Skip), picked: false });
                 }
                 regions.push(Region::new(RegionKind::Buttons, buttons));
-                // The potion belt stays usable on room screens.
-                if kind.is_room_screen() {
+                // The potion belt stays usable on room screens, and outside combat under the
+                // selection overlays they open.
+                if kind.is_room_screen() || legal.iter().any(|a| matches!(a, Action::UsePotion { .. } | Action::DiscardPotion { .. })) {
                     regions.push(Region::new(RegionKind::Potions, potion_entries(g, legal)));
                 }
                 ScreenKind::Choice(kind)
