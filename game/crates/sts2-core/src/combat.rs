@@ -570,8 +570,10 @@ pub fn run_deferred(cx: &mut Cx, d: Deferred) -> R {
         Deferred::RestOfStartTurn(creatures) => {
             rest_of_start_turn(cx, &creatures)?;
             check_win_condition(cx)?;
+            cx.x.deferred_done = true;
             Ok(())
         }
+        Deferred::RestOfHook => hook::rest_of_joined(cx),
     }
 }
 

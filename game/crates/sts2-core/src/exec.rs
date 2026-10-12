@@ -316,6 +316,9 @@ pub enum Deferred {
     /// `Hook.AfterSideTurnStart` + orb turn-start triggers + win check, normally run after `SetupPlayerTurn`.
     /// Carries `creaturesStartingTurn`, the list `StartTurn` captured at its top.
     RestOfStartTurn(Vec<CreatureId>),
+    /// The listeners of `Hook.BeforeFlush` / `BeforeTurnEnd` / `AfterTurnEnd` that follow the one
+    /// now running, up to the dispatcher's `Task.WhenAll` (the innermost `Exec::joined` frame).
+    RestOfHook,
 }
 
 /// One step of a resume script: when the parkable listener call number `ord` asks for its choice,
@@ -378,6 +381,8 @@ pub struct Exec {
     pub on_pause: Option<Deferred>,
     /// Set once a deferred stage has been run so the outer flow skips it.
     pub deferred_done: bool,
+    /// The running passes of the dispatchers that join their listeners (`dispatch::JoinFrame`).
+    pub joined: Vec<crate::dispatch::JoinFrame>,
     pub log: Vec<LogEvent>,
     /// Log entries to drop because they were already delivered before a replay.
     pub log_skip: usize,
@@ -514,7 +519,6 @@ impl<'a> Cx<'a> {
         self.begin_choice()?;
         if let Some(d) = self.x.on_pause.take() {
             crate::combat::run_deferred(self, d)?;
-            self.x.deferred_done = true;
             // The turn flow ran ahead of this choice; if it ended the combat there is nothing to choose.
             if crate::dispatch::is_over_or_ending(self.g) {
                 return Ok(Vec::new());

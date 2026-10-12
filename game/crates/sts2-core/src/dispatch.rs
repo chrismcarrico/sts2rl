@@ -191,6 +191,109 @@ macro_rules! notify_parkable {
     }};
 }
 
+/// A dispatcher that gives every listener its own `HookPlayerChoiceContext` and awaits them all
+/// together (`tasksToAwait` + `Task.WhenAll`): a listener that stops at a choice does not hold up
+/// the listeners after it, which run before the choice is answered.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum JoinedHook {
+    BeforeFlush,
+    BeforeTurnEnd(CombatSide, Vec<CreatureId>),
+    AfterTurnEnd(CombatSide, Vec<CreatureId>),
+}
+
+impl JoinedHook {
+    fn hook_id(&self, pass: u8) -> HookId {
+        match (self, pass) {
+            (JoinedHook::BeforeFlush, 0) => HookId::before_flush,
+            (JoinedHook::BeforeFlush, _) => HookId::before_flush_late,
+            (JoinedHook::BeforeTurnEnd(..), 0) => HookId::before_side_turn_end_very_early,
+            (JoinedHook::BeforeTurnEnd(..), 1) => HookId::before_side_turn_end_early,
+            (JoinedHook::BeforeTurnEnd(..), _) => HookId::before_side_turn_end,
+            (JoinedHook::AfterTurnEnd(..), 0) => HookId::after_side_turn_end,
+            (JoinedHook::AfterTurnEnd(..), _) => HookId::after_side_turn_end_late,
+        }
+    }
+
+    fn call(&self, cx: &mut Cx, pass: u8, l: ModelRef) -> R {
+        match (self, pass) {
+            (JoinedHook::BeforeFlush, 0) => call_hook!(cx, l, before_flush()),
+            (JoinedHook::BeforeFlush, _) => call_hook!(cx, l, before_flush_late()),
+            (JoinedHook::BeforeTurnEnd(side, p), 0) => call_hook!(cx, l, before_side_turn_end_very_early(*side, p)),
+            (JoinedHook::BeforeTurnEnd(side, p), 1) => call_hook!(cx, l, before_side_turn_end_early(*side, p)),
+            (JoinedHook::BeforeTurnEnd(side, p), _) => call_hook!(cx, l, before_side_turn_end(*side, p)),
+            (JoinedHook::AfterTurnEnd(side, p), 0) => call_hook!(cx, l, after_side_turn_end(*side, p)),
+            (JoinedHook::AfterTurnEnd(side, p), _) => call_hook!(cx, l, after_side_turn_end_late(*side, p)),
+        }
+    }
+}
+
+/// One running pass of a [`JoinedHook`]: what `Deferred::RestOfHook` needs to run the listeners
+/// that follow the current one.
+pub struct JoinFrame {
+    hook: std::rc::Rc<JoinedHook>,
+    pass: u8,
+    /// The passes `pass..end` are awaited together.
+    end: u8,
+    ls: Listeners,
+    /// The next listener of `ls` to run.
+    pos: usize,
+    epoch: u32,
+}
+
+/// Runs the passes `pass..end` of `hook`, which share one `Task.WhenAll`. `resume` is what is left
+/// of the snapshot of `pass` when the passes are continued ahead of a listener's choice.
+fn joined(cx: &mut Cx, hook: &std::rc::Rc<JoinedHook>, mut pass: u8, end: u8, mut resume: Option<(Listeners, usize, u32)>) -> R {
+    while pass < end {
+        let (ls, pos, epoch) = match resume.take() {
+            Some(r) => r,
+            None => (stage_listeners(cx.g, Scope::G, 0, hook.hook_id(pass)), 0, card_epoch(cx.g)),
+        };
+        if pos < ls.len() {
+            let depth = cx.x.joined.len();
+            cx.x.joined.push(JoinFrame { hook: hook.clone(), pass, end, ls, pos, epoch });
+            let r = joined_pass(cx, hook, pass, depth);
+            cx.x.joined.truncate(depth);
+            if r? {
+                // A listener's choice already ran everything up to the join.
+                return Ok(());
+            }
+        }
+        pass += 1;
+    }
+    Ok(())
+}
+
+/// The listeners of the frame at `depth`. Returns whether one of them asked for a choice, which
+/// ran the rest of the frame's passes ahead of it.
+fn joined_pass(cx: &mut Cx, hook: &JoinedHook, pass: u8, depth: usize) -> R<bool> {
+    loop {
+        let f = &mut cx.x.joined[depth];
+        let Some(&l) = f.ls.get(f.pos) else { return Ok(false) };
+        f.pos += 1;
+        let epoch = f.epoch;
+        if !still_listening_at(cx.g, l, epoch) {
+            continue;
+        }
+        let outer = cx.x.on_pause.replace(crate::exec::Deferred::RestOfHook);
+        let r = hook.call(cx, pass, l);
+        let ran_ahead = cx.x.on_pause.is_none();
+        cx.x.on_pause = outer;
+        r?;
+        if ran_ahead {
+            return Ok(true);
+        }
+    }
+}
+
+/// `Deferred::RestOfHook`: the listener that is running asked for a choice; the listeners after it
+/// run first, up to the join.
+pub fn rest_of_joined(cx: &mut Cx) -> R {
+    let f = cx.x.joined.last_mut().expect("a joined dispatcher is running");
+    let (hook, pass, end) = (f.hook.clone(), f.pass, f.end);
+    let resume = (std::mem::take(&mut f.ls), f.pos, f.epoch);
+    joined(cx, &hook, pass, end, Some(resume))
+}
+
 /// Query iteration: runs `$body` with `$l` bound to each listener in order.
 macro_rules! each {
     ($g:ident, $scope:ident, $hook:ident, |$l:ident| $body:block) => {{
@@ -371,9 +474,7 @@ pub fn after_energy_spent(cx: &mut Cx, card: CardUid, amount: i32) -> R {
     Ok(())
 }
 pub fn before_flush(cx: &mut Cx) -> R {
-    notify!(cx, G, before_flush());
-    notify!(cx, G, before_flush_late());
-    Ok(())
+    joined(cx, &std::rc::Rc::new(JoinedHook::BeforeFlush), 0, 2, None)
 }
 pub fn after_flush(cx: &mut Cx, flushed: &[CardUid], retained: &[CardUid]) -> R {
     notify!(cx, G, after_flush(flushed, retained));
@@ -564,16 +665,13 @@ pub fn after_taking_extra_turn(cx: &mut Cx) -> R {
 }
 /// `Hook.BeforeTurnEnd`
 pub fn before_turn_end(cx: &mut Cx, side: CombatSide, participants: &[CreatureId]) -> R {
-    notify!(cx, G, before_side_turn_end_very_early(side, participants));
-    notify!(cx, G, before_side_turn_end_early(side, participants));
-    notify!(cx, G, before_side_turn_end(side, participants));
-    Ok(())
+    joined(cx, &std::rc::Rc::new(JoinedHook::BeforeTurnEnd(side, participants.to_vec())), 0, 3, None)
 }
-/// `Hook.AfterTurnEnd`
+/// `Hook.AfterTurnEnd`: each pass has its own `Task.WhenAll`.
 pub fn after_turn_end(cx: &mut Cx, side: CombatSide, participants: &[CreatureId]) -> R {
-    notify!(cx, G, after_side_turn_end(side, participants));
-    notify!(cx, G, after_side_turn_end_late(side, participants));
-    Ok(())
+    let hook = std::rc::Rc::new(JoinedHook::AfterTurnEnd(side, participants.to_vec()));
+    joined(cx, &hook, 0, 1, None)?;
+    joined(cx, &hook, 1, 2, None)
 }
 pub fn modify_shuffle_order(cx: &mut Cx, is_initial_shuffle: bool) -> R {
     notify!(cx, G, modify_shuffle_order(is_initial_shuffle));

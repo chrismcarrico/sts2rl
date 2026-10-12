@@ -16,7 +16,7 @@
 | core-combat | enemy list not re-sorted for slot names outside `Encounter.Slots` | LOW | fixed (`combat::SLOT_UNLISTED`), test `review_low::enemy_with_an_unlisted_slot_name_sorts_to_the_front` |
 | core-combat | `CreatureId` was 8 bits | LOW | fixed (16 bits) |
 | core-dispatch | choices raised inside `AfterDeath` / `AfterDiedToDoom` / `BeforeSideTurnStart` resolve inline; C# defers them | MEDIUM | fixed for card plays and potion uses (`exec::Parking`), tests `pkg_relics_combat::choice_raised_in_a_death_hook_*`, `parked_death_hook_choice_*`. Not done: the same deferral during the first turn's `StartTurn` (no content reaches it). Enemy-turn and later turn-start cases start at once in the original, as here |
-| core-dispatch | later listeners run before an earlier listener's pending choice in `BeforeFlush`/`BeforeTurnEnd`/`AfterTurnEnd` | LOW | open (no listener after a choosing one reads the hand or draw pile) |
+| core-dispatch | later listeners run before an earlier listener's pending choice in `BeforeFlush`/`BeforeTurnEnd`/`AfterTurnEnd` | LOW | fixed (`dispatch::joined`, `Deferred::RestOfHook`), test `review_low::turn_end_listeners_after_a_choosing_one_run_before_its_choice_is_answered`. Not modelled: two listeners of one dispatch that both ask a choice are asked inner first (no content does this) |
 | core-dispatch | RC scope keyed on combat existence, not the card's combat state | LOW | fixed for `AfterCardChangedPiles` (`dispatch::after_card_changed_piles_in`); no test: the only gameplay listeners are four relics, notified in the same order either way |
 | core-dispatch | arena slot reuse can revive a stale card listener within one dispatch | LOW | fixed (`Game::reused_cards` / `hooks::still_listening_at`), test `review_low::listener_snapshot_does_not_revive_a_reused_card_slot`. Not covered: an affliction/enchantment replaced by another on the same card within one dispatch |
 | core-run | reward hooks ran after encounters that give no rewards | MEDIUM | fixed |
@@ -46,8 +46,8 @@
 | content-events | Wongo badge unreachable (cross-run profile points are taken as 0) | LOW | left: needs a player profile |
 | notes | `LastingCandy.is_allowed` omits the `Ironclad && NumberOfRuns == 0` exclusion | LOW | left: needs a player profile |
 | notes | `CubexConstruct` starts without its 13 block: matches the decompiled code, not confirmed against the running game | LOW | unverified |
-| notes | `CardCmd::enchant` skips `FinalizeUpgradeInternal` and the `CardsEnchanted` history entry | LOW | left: preview and run history only |
-| notes | Foul Potion is usable in a merchant room while the inventory screen is open (C# requires it closed) | LOW | left: the simulator has no separate inventory screen state |
+| notes | `CardCmd::enchant` skips `FinalizeUpgradeInternal` and the `CardsEnchanted` history entry | LOW | not applicable: the engine has no upgrade-preview state, and `MapHistoryEntry` keeps only what gameplay reads |
+| notes | Foul Potion is usable in a merchant room while the inventory screen is open (C# requires it closed) | LOW | equivalent: the inventory is a screen the player opens and closes freely, so the same game states are reachable |
 | notes | `PossessStrengthPower` / `PossessSpeedPower` truncate the stolen amount to an integer | LOW | left: power amounts are whole |
 | notes | `SandboxCombat::Monsters` takes ids, so `Exoskeleton` / `Myte` (slot-dependent) can only be fought through their encounters | LOW | open (sandbox convenience) |
 | core-dispatch | deferral of a death-hook choice during the first turn's `StartTurn` | LOW | open (no content reaches it) |

@@ -270,3 +270,42 @@ fn potion_belt_is_usable_under_a_selection_overlay_outside_combat() {
     assert!(matches!(sim.context(), Context::Choice(_)));
     assert!(!sim.legal_actions().iter().any(|a| matches!(a, Action::UsePotion { .. } | Action::DiscardPotion { .. })));
 }
+
+/// `Hook.AfterTurnEnd` gives each listener its own choice context and awaits them together
+/// (`Task.WhenAll`): a listener that stops at a choice does not hold up the ones after it.
+/// Dark Embrace's turn-end draw shuffles, Stratagem asks for a card; Rage, a later listener of
+/// the same pass, is already gone while the pick is open.
+#[test]
+fn turn_end_listeners_after_a_choosing_one_run_before_its_choice_is_answered() {
+    use sts2::core::cmd::power;
+    let mut sim = sandbox("JOINED", CharacterId::Ironclad, &[(CardId::DefendIronclad, 0); 5], &[]);
+    sim.start_combat(SandboxCombat::Monsters(vec![MonsterId::BigDummy]));
+    assert!(sim.g.combat().draw.is_empty(), "the whole deck is in hand");
+    sim.with_cx(|cx| {
+        let p = CreatureId::PLAYER;
+        power::apply(cx, PowerId::DarkEmbracePower, p, Dec::from_i32(1), None, None)?;
+        power::apply(cx, PowerId::StratagemPower, p, Dec::from_i32(1), None, None)?;
+        power::apply(cx, PowerId::RagePower, p, Dec::from_i32(3), None, None)?;
+        // One ethereal card was exhausted this turn.
+        let de = cx.creature(p).powers.iter().copied().find(|u| cx.combat().powers[u.idx()].id == PowerId::DarkEmbracePower).expect("Dark Embrace");
+        cx.combat_mut().powers[de.idx()].data[0] = 1;
+        Ok(())
+    });
+    sim.step(Action::EndTurn);
+    assert_eq!(sim.context(), Context::Choice(SelectKind::CombatPile));
+    let (req, _) = sim.pending_choice().unwrap();
+    assert_eq!(req.cards.len(), 5, "the flushed hand was shuffled into the draw pile");
+    assert!(!sim.g.has_power(CreatureId::PLAYER, PowerId::RagePower), "Rage ended its turn ahead of the pick");
+    let mut loaded = Sim::from_bytes(&sim.to_bytes()).expect("load");
+    for s in [&mut sim, &mut loaded] {
+        s.step(Action::Select { idx: 0 });
+        if s.context() != Context::CombatPlay {
+            s.step(Action::Confirm);
+        }
+        assert_eq!(s.context(), Context::CombatPlay);
+        assert!(!s.g.has_power(CreatureId::PLAYER, PowerId::RagePower));
+        // Only five cards exist: the pick, Dark Embrace's draw and the next turn's draw take them all.
+        assert_eq!(s.g.combat().hand.len(), 5);
+    }
+    assert_eq!(sim.state_hash(), loaded.state_hash());
+}
