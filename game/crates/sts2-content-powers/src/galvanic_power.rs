@@ -46,7 +46,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_powers_shared::{all_cards, has_affliction};
+use crate::helpers_powers_shared::has_affliction;
 
 pub struct GalvanicPower;
 
@@ -58,7 +58,7 @@ hooks! { impl Hooks<PowerRef> for GalvanicPower {
                 continue;
             }
             // LAZY: `AllCards.Where(Type == Power)` is enumerated while afflicting; afflicting moves no card.
-            for c in all_cards(cx.g) {
+            for c in cx.g.all_combat_cards() {
                 if cx.card(c).ty() != CardType::Power {
                     continue;
                 }

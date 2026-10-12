@@ -145,11 +145,6 @@ pub struct TheFutureOfPotions;
 // DROPPED: `GameInfoOptions` (text). `ChoiceTitle` / `ChoiceDescription`'s `Rarity` / `Potion` / `Type`
 // variables are display data on each option (`with_title_var` / `with_description_var`).
 
-/// `OnEventFinished`
-fn on_event_finished(cx: &mut Cx) {
-    cx.player.can_remove_potions = true;
-}
-
 /// `GetCardRarity(potion)`
 fn get_card_rarity(potion: PotionId) -> CardRarity {
     match potion.def().rarity {
@@ -209,6 +204,11 @@ impl EventBehavior for TheFutureOfPotions {
         Ok(())
     }
 
+    fn on_event_finished(&self, cx: &mut Cx) -> R {
+        cx.player.can_remove_potions = true;
+        Ok(())
+    }
+
     fn is_allowed(&self, g: &Game) -> bool {
         potions(g).len() >= 2
     }
@@ -219,7 +219,6 @@ impl EventBehavior for TheFutureOfPotions {
         let num = list2.len().min(3);
         if num == 0 {
             // `SetEventState` with no options: the event is finished (`PotionToCardType` is never built).
-            on_event_finished(cx);
             return event::finish(cx, "THE_FUTURE_OF_POTIONS.pages.INITIAL.description");
         }
         // The first option's description reads `PotionToCardType[potion]`, which rolls a type for every potion.
@@ -247,7 +246,6 @@ impl EventBehavior for TheFutureOfPotions {
         let reward = Reward::cards(options, 3).upgrading_after_generated();
         rewards::offer_custom(cx, vec![reward])?;
         // Done
-        on_event_finished(cx);
         event::finish(cx, "THE_FUTURE_OF_POTIONS.pages.DONE.description")
     }
 }

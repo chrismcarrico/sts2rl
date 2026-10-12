@@ -89,7 +89,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_monsters_hive::{attack, slot_name};
+use sts2_core::monster::multi_attack;
 
 pub struct Myte;
 
@@ -101,16 +101,16 @@ const SUCK_STRENGTH: AscValue = AscValue::new(Ascension::DeadlyEnemies, 3, 2);
 impl Hooks<CreatureId> for Myte {}
 
 fn in_first(g: &Game, me: CreatureId) -> bool {
-    slot_name(g, me) == Some("first")
+    monster::slot_name(g, me) == Some("first")
 }
 fn in_second(g: &Game, me: CreatureId) -> bool {
-    slot_name(g, me) == Some("second")
+    monster::slot_name(g, me) == Some("second")
 }
 
 impl MonsterBehavior for Myte {
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
         graph!(|b| {
-            let toxic = b.mv("TOXIC_MOVE", toxic_move, vec![Intent::Status(TOXIC_COUNT)]);
+            let toxic = b.mv("TOXIC_MOVE", toxic_move, vec![Intent::Status(TOXIC_COUNT.into())]);
             let bite = b.mv("BITE_MOVE", bite_move, vec![Intent::SingleAttack(BITE_DAMAGE.into())]);
             let suck = b.mv("SUCK_MOVE", suck_move, vec![Intent::SingleAttack(SUCK_DAMAGE.into()), Intent::Buff]);
             // The C# never adds INIT_MOVE to the state list; it is only the initial state.
@@ -134,11 +134,11 @@ fn toxic_move(cx: &mut Cx, _me: CreatureId, targets: &[CreatureId]) -> R {
 }
 
 fn bite_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(BITE_DAMAGE), 1)
+    multi_attack(cx, me, cx.asc(BITE_DAMAGE), 1)
 }
 
 fn suck_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(SUCK_DAMAGE), 1)?;
+    multi_attack(cx, me, cx.asc(SUCK_DAMAGE), 1)?;
     PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(cx.asc(SUCK_STRENGTH)), Some(me), None)?;
     Ok(())
 }

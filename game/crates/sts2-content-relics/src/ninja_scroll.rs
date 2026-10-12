@@ -30,7 +30,7 @@ hooks! { impl Hooks<RelicRef> for NinjaScroll {
     fn before_hand_draw(&self, cx: &mut Cx, _me: RelicRef) -> R {
         if cx.combat().turn_number <= 1 {
             let count = cx.relic_var(RelicId::NinjaScroll, Var::Shivs).trunc_i32();
-            crate::helpers_silent::create_shivs_in_hand(cx, count)?;
+            shared::shiv::create_in_hand(cx, count)?;
         }
         Ok(())
     }

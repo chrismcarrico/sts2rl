@@ -170,7 +170,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_monsters_hive::attack;
+use sts2_core::monster::multi_attack;
 
 pub struct ToughEgg;
 
@@ -205,12 +205,9 @@ impl MonsterBehavior for ToughEgg {
         } else {
             // Unreachable in v0.107.1: nothing sets `IsHatched` before the egg is added.
             hatch(cx, me)?;
-            // `MoveStateMachine?.ForceCurrentState(AfterHatchedState)` (`SetCurrentState`: the state
-            // being left forgets that it was performed).
+            // `MoveStateMachine?.ForceCurrentState(AfterHatchedState)`
             let nibble = monster::graph_of(cx.g, me).index_of("NIBBLE_MOVE").expect("NIBBLE_MOVE");
-            let m = cx.monster_mut(me);
-            m.performed_at_least_once = false;
-            m.current = Some(nibble);
+            monster::force_current_state(cx.g, me, nibble);
         }
         Ok(())
     }
@@ -236,5 +233,5 @@ fn hatch(cx: &mut Cx, me: CreatureId) -> R {
 }
 
 fn nibble_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(NIBBLE_DAMAGE), 1)
+    multi_attack(cx, me, cx.asc(NIBBLE_DAMAGE), 1)
 }

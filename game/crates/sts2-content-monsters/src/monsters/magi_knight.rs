@@ -138,7 +138,8 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_monsters_glory::{attack, dampen_add_caster};
+use sts2_core::shared::dampen::add_caster as dampen_add_caster;
+use sts2_core::monster::attack;
 
 pub struct MagiKnight;
 

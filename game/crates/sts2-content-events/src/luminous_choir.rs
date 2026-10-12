@@ -52,7 +52,6 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_events_a::has_available_relics;
 
 pub struct LuminousChoir;
 
@@ -70,10 +69,7 @@ impl EventBehavior for LuminousChoir {
 
     fn is_allowed(&self, g: &Game) -> bool {
         // Evaluated on the canonical event, whose `Gold` var is still the base value.
-        // NOTE(core helper duplicated locally): relic-grab-bag-has-available-relics
-        // `RelicGrabBag.HasAvailableRelics(runState)` is not in the engine; a read-only copy lives in
-        // `helpers_events_a::has_available_relics` until it is, so the condition is live.
-        g.player.gold >= BASE_GOLD && has_available_relics(g)
+        g.player.gold >= BASE_GOLD && relic_bag::has_available_relics(g)
     }
 
     fn run(&self, cx: &mut Cx) -> R {

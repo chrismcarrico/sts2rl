@@ -27,11 +27,11 @@ pub struct Disintegration;
 impl Hooks<CardUid> for Disintegration {}
 
 // No `OnPlay`: the card is only offered by `KnowledgeDemon` (`KnowledgeDemon.IChoosable`).
-impl CardBehavior for Disintegration {}
-
-/// `OnChosen()` (`KnowledgeDemon.IChoosable`); see `port/core_requests/cards-shared.md` (`ichoosable-on-chosen`).
-pub fn on_chosen(cx: &mut Cx, me: CardUid) -> R {
-    let amount = cx.card(me).var(Var::DisintegrationPower);
-    crate::helpers_cards_shared::apply_self(cx, me, PowerId::DisintegrationPower, amount)?;
-    Ok(())
+impl CardBehavior for Disintegration {
+    /// `OnChosen()` (`KnowledgeDemon.IChoosable`)
+    fn on_chosen(&self, cx: &mut Cx, me: CardUid) -> R {
+        let amount = cx.card(me).var(Var::DisintegrationPower);
+        PowerCmd::apply_self(cx, me, PowerId::DisintegrationPower, amount)?;
+        Ok(())
+    }
 }

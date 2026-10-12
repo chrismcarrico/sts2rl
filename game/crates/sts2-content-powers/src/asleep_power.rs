@@ -51,8 +51,7 @@ use sts2_core::prelude::*;
 
 pub struct AsleepPower;
 
-/// `LagavulinMatriarch.IsAwake` (the Matriarch's `IS_AWAKE` slot).
-const MATRIARCH_IS_AWAKE: usize = 0;
+use sts2_core::shared::monsters::lagavulin_matriarch::{IS_AWAKE as MATRIARCH_IS_AWAKE, WAKE_UP_MOVE as MATRIARCH_WAKE_UP_MOVE};
 
 hooks! { impl Hooks<PowerRef> for AsleepPower {
     fn after_damage_received(&self, cx: &mut Cx, me: PowerRef, target: CreatureId, result: &DamageResult, _props: ValueProp, _dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
@@ -63,7 +62,7 @@ hooks! { impl Hooks<PowerRef> for AsleepPower {
             // `monster.IsAwake = true`
             cx.monster_mut(me.owner).state[MATRIARCH_IS_AWAKE] = 1;
             // `CreatureCmd.Stun(Owner, monster.WakeUpMove, "SLASH_MOVE")`
-            monster::stun_internal_with(cx.g, me.owner, Some("LagavulinMatriarch.WakeUpMove"), Some("SLASH_MOVE"));
+            monster::stun_internal_with(cx.g, me.owner, Some(MATRIARCH_WAKE_UP_MOVE), Some("SLASH_MOVE"));
             PowerCmd::remove(cx, me)?;
         }
         Ok(())

@@ -181,6 +181,23 @@ impl HistoryEntry {
 }
 
 impl Game {
+    /// `dealer == owner || owner.Pets.Contains(dealer)` (`Creature.Pets` is empty for a monster).
+    pub fn is_owner_or_pet(&self, owner: CreatureId, dealer: Option<CreatureId>) -> bool {
+        if dealer == Some(owner) {
+            return true;
+        }
+        match dealer {
+            Some(d) => self.creature(owner).is_player && self.combat().pets.contains(&d),
+            None => false,
+        }
+    }
+
+    /// `PlayerCombatState.AllCards` as a snapshot (hand, draw, discard, exhaust, play); empty outside combat.
+    pub fn all_combat_cards(&self) -> Vec<CardUid> {
+        let Some(cb) = self.combat.as_deref() else { return Vec::new() };
+        ALL_PILES.iter().flat_map(|p| cb.pile(*p).iter().copied()).collect()
+    }
+
     /// `creature.PetOwner?.Creature`: the player's creature for a pet, else `None`.
     pub fn pet_owner_creature(&self, creature: CreatureId) -> Option<CreatureId> {
         if self.creature(creature).is_pet {

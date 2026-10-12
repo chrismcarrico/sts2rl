@@ -6,15 +6,6 @@ use sts2_core::prelude::*;
 /// Extra registrations (custom stun moves, ...).
 pub fn register(_r: &mut Registry) {}
 
-/// `ArchaicTooth.TranscendenceUpgrades` (starter card -> ancient card), in dictionary order.
-pub const TRANSCENDENCE_UPGRADES: [(CardId, CardId); 5] = [
-    (CardId::Bash, CardId::Break),
-    (CardId::Neutralize, CardId::Suppress),
-    (CardId::Unleash, CardId::Protector),
-    (CardId::FallingStar, CardId::MeteorShower),
-    (CardId::Dualcast, CardId::Quadcast),
-];
-
 /// `(EnchantmentModel)original.Enchantment.MutableClone()` followed by
 /// `CardCmd.Enchant(clone, card, clone.Amount)`: the clone keeps the original's fields.
 pub fn enchant_with_clone_of(g: &mut Game, original: CardUid, card: CardUid) {
@@ -24,9 +15,4 @@ pub fn enchant_with_clone_of(g: &mut Game, original: CardUid, card: CardUid) {
         n.state = e.state;
         n.disabled = e.disabled;
     }
-}
-
-/// `CardCmd.TransformTo<T>(original)`: the replacement is created in the original's `CardScope`.
-pub fn transform_to(cx: &mut Cx, original: CardUid, id: CardId) -> R {
-    CardCmd::transform_to(cx, original, id)
 }

@@ -44,7 +44,7 @@ impl Hooks<CardUid> for BladeOfInk {}
 impl CardBehavior for BladeOfInk {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         let count = cx.card(me).var_int(Var::Cards);
-        for item in crate::helpers_silent::create_shivs_in_hand(cx, count)? {
+        for item in shared::shiv::create_in_hand(cx, count)? {
             CardCmd::enchant(cx.g, EnchantmentId::Inky, item, Dec::from_i32(1));
         }
 

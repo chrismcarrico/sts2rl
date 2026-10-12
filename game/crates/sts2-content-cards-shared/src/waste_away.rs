@@ -28,11 +28,11 @@ pub struct WasteAway;
 impl Hooks<CardUid> for WasteAway {}
 
 // No `OnPlay`: the card is only offered by `KnowledgeDemon` (`KnowledgeDemon.IChoosable`).
-impl CardBehavior for WasteAway {}
-
-/// `OnChosen()` (`KnowledgeDemon.IChoosable`); see `port/core_requests/cards-shared.md` (`ichoosable-on-chosen`).
-pub fn on_chosen(cx: &mut Cx, me: CardUid) -> R {
-    let amount = Dec::from_i32(cx.card(me).var_int(Var::WasteAwayPower));
-    crate::helpers_cards_shared::apply_self(cx, me, PowerId::WasteAwayPower, amount)?;
-    Ok(())
+impl CardBehavior for WasteAway {
+    /// `OnChosen()` (`KnowledgeDemon.IChoosable`)
+    fn on_chosen(&self, cx: &mut Cx, me: CardUid) -> R {
+        let amount = Dec::from_i32(cx.card(me).var_int(Var::WasteAwayPower));
+        PowerCmd::apply_self(cx, me, PowerId::WasteAwayPower, amount)?;
+        Ok(())
+    }
 }

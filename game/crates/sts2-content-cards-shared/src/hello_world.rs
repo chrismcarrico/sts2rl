@@ -31,7 +31,7 @@ impl Hooks<CardUid> for HelloWorld {}
 
 impl CardBehavior for HelloWorld {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        crate::helpers_cards_shared::apply_self(cx, me, PowerId::HelloWorldPower, Dec::ONE)?;
+        PowerCmd::apply_self(cx, me, PowerId::HelloWorldPower, Dec::ONE)?;
         Ok(())
     }
 }

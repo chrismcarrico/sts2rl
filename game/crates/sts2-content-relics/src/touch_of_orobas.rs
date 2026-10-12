@@ -137,22 +137,7 @@ use sts2_core::prelude::*;
 
 pub struct TouchOfOrobas;
 
-/// `StarterRelic` (`[SavedProperty]`): `RelicId as i32 + 1`, 0 = null (set by `SetupForPlayer`).
-pub const STARTER_RELIC: usize = 0;
-/// `UpgradedRelic` (`[SavedProperty]`): `RelicId as i32 + 1`, 0 = null.
-pub const UPGRADED_RELIC: usize = 1;
-
-/// `GetUpgradedStarterRelic(starterRelic)` (`RefinementUpgrades`, Circlet otherwise).
-pub fn get_upgraded_starter_relic(starter_relic: RelicId) -> RelicId {
-    match starter_relic {
-        RelicId::BurningBlood => RelicId::BlackBlood,
-        RelicId::RingOfTheSnake => RelicId::RingOfTheDrake,
-        RelicId::DivineRight => RelicId::DivineDestiny,
-        RelicId::BoundPhylactery => RelicId::PhylacteryUnbound,
-        RelicId::CrackedCore => RelicId::InfusedCore,
-        _ => RelicId::Circlet,
-    }
-}
+use sts2_core::shared::relics::touch_of_orobas::{upgraded_starter_relic as get_upgraded_starter_relic, STARTER_RELIC, UPGRADED_RELIC};
 
 fn slot(g: &Game, me: RelicRef, i: usize) -> Option<RelicId> {
     match g.relic(me).unwrap().state[i] {

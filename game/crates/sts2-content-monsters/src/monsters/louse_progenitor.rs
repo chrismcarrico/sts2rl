@@ -124,12 +124,12 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_monsters_hive::attack;
+use sts2_core::monster::multi_attack;
 
 pub struct LouseProgenitor;
 
 /// `_curled` (also set by `CurlUpPower`).
-pub const CURLED: usize = 0;
+pub use sts2_core::shared::hive::LOUSE_PROGENITOR_CURLED as CURLED;
 
 const WEB_FRAIL: i32 = 2;
 const GROW_STRENGTH: i32 = 5;
@@ -162,7 +162,7 @@ fn web_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
     if cx.monster(me).state[CURLED] != 0 {
         cx.monster_mut(me).state[CURLED] = 0;
     }
-    attack(cx, me, cx.asc(WEB_DAMAGE), 1)?;
+    multi_attack(cx, me, cx.asc(WEB_DAMAGE), 1)?;
     PowerCmd::apply_all(cx, PowerId::FrailPower, targets, Dec::from_i32(WEB_FRAIL), Some(me), None)?;
     Ok(())
 }
@@ -178,5 +178,5 @@ fn pounce_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
     if cx.monster(me).state[CURLED] != 0 {
         cx.monster_mut(me).state[CURLED] = 0;
     }
-    attack(cx, me, cx.asc(POUNCE_DAMAGE), 1)
+    multi_attack(cx, me, cx.asc(POUNCE_DAMAGE), 1)
 }

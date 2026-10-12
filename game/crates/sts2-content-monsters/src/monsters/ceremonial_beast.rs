@@ -262,18 +262,16 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_monsters_overgrowth::attack;
+use sts2_core::monster::attack;
 
 pub struct CeremonialBeast;
 
-/// `IsInSecondPhase` (public getter; set by `SetStunned()`, which `PlowPower` calls).
-pub const IS_IN_SECOND_PHASE: usize = 0;
+// `IsInSecondPhase` (public getter; set by `SetStunned()`, which `PlowPower` calls), the registered name of
+// `StunnedMove` (the custom stun move `PlowPower` passes to `CreatureCmd.Stun`) and `BeastCryState.StateId`
+// (the follow-up it passes).
+pub use sts2_core::shared::monsters::ceremonial_beast::{BEAST_CRY_STATE_ID, IS_IN_SECOND_PHASE, STUNNED_MOVE};
 // DROPPED: `_isStunnedByPlowRemoval`, `_inMidCharge`: only read by `ShouldPlayRegularHurtAnim` (animator).
 
-/// Registered name of `StunnedMove`, the custom stun move `PlowPower` passes to `CreatureCmd.Stun`.
-pub const STUNNED_MOVE: &str = "CeremonialBeast.StunnedMove";
-/// `BeastCryState.StateId`: the follow-up `PlowPower` passes to `CreatureCmd.Stun`.
-pub const BEAST_CRY_STATE_ID: &str = "BEAST_CRY_MOVE";
 
 const PLOW_AMOUNT: AscValue = AscValue::new(Ascension::DeadlyEnemies, 160, 150);
 const PLOW_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 20, 18);

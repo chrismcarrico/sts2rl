@@ -41,7 +41,7 @@ impl CardBehavior for PanicButton {
         let p = cx.player_creature();
         CreatureCmd::gain_block_var(cx, p, me, Var::Block, Some(play))?;
         let amount = cx.card(me).var(Var::Turns);
-        crate::helpers_cards_shared::apply_self(cx, me, PowerId::NoBlockPower, amount)?;
+        PowerCmd::apply_self(cx, me, PowerId::NoBlockPower, amount)?;
         Ok(())
     }
 }

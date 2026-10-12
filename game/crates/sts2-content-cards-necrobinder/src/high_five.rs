@@ -49,7 +49,7 @@ impl CardBehavior for HighFive {
     }
 
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        if !crate::helpers_necrobinder::osty_check_missing(cx.g) {
+        if !cx.g.is_osty_missing() {
             let osty = cx.osty().expect("Owner.Osty");
             DamageCmd::attack(cx.card(me).var(Var::OstyDamage)).from_osty(osty, me).targeting_all_opponents(cx.g).execute(cx)?;
             let enemies = cx.hittable_enemies();

@@ -117,12 +117,11 @@ use sts2_core::prelude::*;
 
 pub struct PaelsTooth;
 
-/// `SerializableCards` (`[SavedProperty]`, at most `cardsCount` = 5 entries): slots 0.. hold, in list order,
-/// `uid + 1` of a pile-less run copy of each removed card (0 = no entry).
-const MAX_CARDS: usize = 6;
+use sts2_core::shared::relics::paels_tooth::MAX_CARDS;
 
+/// `SerializableCards`
 fn stored(g: &Game, me: RelicRef) -> Vec<CardUid> {
-    g.relic(me).unwrap().state.iter().take_while(|v| **v != 0).map(|v| CardUid((*v - 1) as u32)).collect()
+    shared::relics::paels_tooth::stored(&g.relic(me).unwrap().state)
 }
 
 fn store(g: &mut Game, me: RelicRef, cards: &[CardUid]) {

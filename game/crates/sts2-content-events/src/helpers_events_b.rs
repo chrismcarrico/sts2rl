@@ -12,51 +12,12 @@ pub fn hp_loss(cx: &mut Cx, amount: Dec) -> R {
     Ok(())
 }
 
-/// `CardCmd.TransformToRandom(card, Rng, style)` with the event's own `Rng`:
-/// `new CardTransformation(original).GetReplacement(rng)` (out of combat), then `CardCmd.Transform`.
-pub fn transform_to_random(cx: &mut Cx, original: CardUid) -> R {
-    CardCmd::transform_to_random(cx, original, RngSel::Event)
-}
-
-/// `CardCmd.TransformTo<T>(card, style)`: a new `T` created through the run state replaces `card`.
-pub fn transform_to(cx: &mut Cx, original: CardUid, id: CardId) -> R {
-    CardCmd::transform_to(cx, original, id)
-}
-
 /// `Owner.Potions`: the potions in the belt, in slot order, with their slot index.
 pub fn potions(g: &Game) -> Vec<(u8, PotionId)> {
     g.player.potions.iter().enumerate().filter_map(|(i, p)| p.as_ref().map(|p| (i as u8, p.id))).collect()
 }
 
-/// `RelicModel.SpawnsPets` (true for `Byrdpip`, `BoundPhylactery` and `PhylacteryUnbound` only).
-fn spawns_pets(r: RelicId) -> bool {
-    matches!(r, RelicId::Byrdpip | RelicId::BoundPhylactery | RelicId::PhylacteryUnbound)
-}
-
-/// `RelicModel.IsTradable`
-pub fn is_tradable(g: &Game, r: &RelicInst) -> bool {
-    if relic_b(r.id).is_used_up(g, r.uid) {
-        return false;
-    }
-    // HasUponPickupEffect
-    if r.id.def().upon_pickup {
-        return false;
-    }
-    if r.is_melted {
-        return false;
-    }
-    if spawns_pets(r.id) {
-        return false;
-    }
-    !matches!(r.id.def().rarity, RelicRarity::Starter | RelicRarity::Event | RelicRarity::Ancient)
-}
-
 /// `GetValidRelics(player)`: `player.Relics.Where(r => r.IsTradable)` (`RanwidTheElder`, `RelicTrader`).
 pub fn valid_relics(g: &Game) -> Vec<(RelicRef, RelicId)> {
-    g.player.relics.iter().filter(|r| is_tradable(g, r)).map(|r| (r.uid, r.id)).collect()
-}
-
-/// `Owner.Character.PotionPool.GetUnlockedPotions(..).Concat(ModelDb.PotionPool<SharedPotionPool>().GetUnlockedPotions(..))`
-pub fn character_and_shared_potions(g: &Game) -> Vec<PotionId> {
-    relic_bag::potion_options(g, &[])
+    g.player.relics.iter().filter(|r| shared::relics::is_tradable(g, r)).map(|r| (r.uid, r.id)).collect()
 }

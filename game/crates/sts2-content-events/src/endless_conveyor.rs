@@ -340,9 +340,7 @@ fn dish_action(cx: &mut Cx, dish: Dish) -> R {
         Dish::JellyLiver => {
             let card_model = CardSelectCmd::from_deck_for_transformation(cx, Prefs::transform(1))?.first().copied();
             if let Some(c) = card_model {
-                // CardCmd.TransformToRandom(card, Rng)
-                let replacement = run::with_rng(cx.g, RngSel::Event, |g, r| CardFactory::create_random_card_for_transform(g, c, false, r));
-                CardCmd::transform(cx, c, replacement)?;
+                CardCmd::transform_to_random(cx, c, RngSel::Event)?;
             }
         }
         Dish::SeapunkSalad => {

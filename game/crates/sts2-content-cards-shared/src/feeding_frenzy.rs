@@ -34,7 +34,7 @@ impl Hooks<CardUid> for FeedingFrenzy {}
 impl CardBehavior for FeedingFrenzy {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         let base_value = cx.card(me).var(Var::StrengthPower);
-        crate::helpers_cards_shared::apply_self(cx, me, PowerId::FeedingFrenzyPower, base_value)?;
+        PowerCmd::apply_self(cx, me, PowerId::FeedingFrenzyPower, base_value)?;
         Ok(())
     }
 }

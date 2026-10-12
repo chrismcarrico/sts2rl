@@ -11,23 +11,10 @@ pub fn var_props(id: RelicId, key: Var) -> ValueProp {
     id.def().vars.iter().find(|v| v.key == key).unwrap_or_else(|| panic!("relic {id:?} has no var {key:?}")).props
 }
 
-/// `CardPoolModel.IsColorless` (true for the Colorless, Token, Event and Deprecated pools).
-pub fn is_colorless_pool(pool: CardPoolId) -> bool {
-    matches!(pool, CardPoolId::ColorlessCardPool | CardPoolId::TokenCardPool | CardPoolId::EventCardPool)
-}
-
-/// `CardModel.CanBeGeneratedByModifiers`: false for these curses, true for every other card.
-fn can_be_generated_by_modifiers(c: CardId) -> bool {
-    !matches!(
-        c,
-        CardId::Folly | CardId::Enthralled | CardId::CurseOfTheBell | CardId::Greed | CardId::PoorSleep | CardId::BadLuck | CardId::SporeMind | CardId::AscendersBane
-    )
-}
-
 /// `from c in ModelDb.CardPool<CurseCardPool>().GetUnlockedCards(..) where c.CanBeGeneratedByModifiers orderby c.Id select c`
 /// (NeowsBones, SereTalon).
 pub fn available_curses() -> Vec<CardId> {
-    let mut list: Vec<CardId> = CardFactory::unlocked_cards(CardPoolId::CurseCardPool).into_iter().filter(|c| can_be_generated_by_modifiers(*c)).collect();
+    let mut list: Vec<CardId> = CardFactory::unlocked_cards(CardPoolId::CurseCardPool).into_iter().filter(|c| c.def().can_be_generated_by_modifiers).collect();
     // `OrderBy` is a stable sort.
     list.sort_by_key(|c| c.sort_rank());
     list

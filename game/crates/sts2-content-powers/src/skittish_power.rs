@@ -75,7 +75,7 @@ const HAS_GAINED_BLOCK_THIS_TURN: usize = 0;
 
 // DROPPED: GetScaledAmountForMultiplayer: multiplayer only (factor 1 with one player).
 hooks! { impl Hooks<PowerRef> for SkittishPower {
-    fn after_attack(&self, cx: &mut Cx, me: PowerRef, command: &DamageCmd::AttackCommand) -> R {
+    fn after_attack(&self, cx: &mut Cx, me: PowerRef, command: &mut DamageCmd::AttackCommand) -> R {
         if cx.power(me).data[HAS_GAINED_BLOCK_THIS_TURN] == 0 && command.damage_props.contains(ValueProp::MOVE) && matches!(command.model_source, Some(ModelRef::Card(_))) {
             let damage_result = command.all_results().find(|r| r.receiver == me.owner);
             if let Some(r) = damage_result {

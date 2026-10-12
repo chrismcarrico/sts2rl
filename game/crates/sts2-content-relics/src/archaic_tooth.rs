@@ -145,18 +145,14 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_relics_event_a::{enchant_with_clone_of, TRANSCENDENCE_UPGRADES};
+use crate::helpers_relics_event_a::enchant_with_clone_of;
+use sts2_core::shared::relics::TRANSCENDENCE_UPGRADES;
 
 pub struct ArchaicTooth;
 
 // DROPPED: StarterCard / AncientCard / SetupForPlayer / SetupForTests: they only feed the description's
 // StringVars; AfterObtained recomputes both cards from the deck. (`SetupForPlayer`'s bool result is the
 // Orobas event's offer condition: "the deck has a card in TRANSCENDENCE_UPGRADES".)
-
-/// `GetTranscendenceStarterCard(player)`
-fn transcendence_starter_card(g: &Game) -> Option<CardUid> {
-    g.player.deck.iter().copied().find(|c| TRANSCENDENCE_UPGRADES.iter().any(|(s, _)| *s == g.card(*c).id))
-}
 
 /// `GetTranscendenceTransformedCard(starterCard)`
 fn transcendence_transformed_card(g: &mut Game, starter: CardUid) -> CardUid {
@@ -191,7 +187,7 @@ impl RelicBehavior for ArchaicTooth {
         }
     }
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        let starter = transcendence_starter_card(cx.g).expect("GetTranscendenceStarterCard(Owner)");
+        let starter = shared::relics::archaic_tooth::transcendence_starter_card(cx.g).expect("GetTranscendenceStarterCard(Owner)");
         let replacement = transcendence_transformed_card(cx.g, starter);
         CardCmd::transform(cx, starter, replacement)?;
         Ok(())

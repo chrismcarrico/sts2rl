@@ -33,7 +33,7 @@ impl Hooks<CardUid> for BeaconOfHope {}
 // Multiplayer only (`MultiplayerConstraint`): cannot appear in single player; ported literally.
 impl CardBehavior for BeaconOfHope {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        crate::helpers_cards_shared::apply_self(cx, me, PowerId::BeaconOfHopePower, Dec::ONE)?;
+        PowerCmd::apply_self(cx, me, PowerId::BeaconOfHopePower, Dec::ONE)?;
         Ok(())
     }
 }

@@ -55,7 +55,7 @@ impl Hooks<CardUid> for UpMySleeve {}
 impl CardBehavior for UpMySleeve {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         for _ in 0..cx.card(me).var_int(Var::Cards) {
-            crate::helpers_silent::create_shiv_in_hand(cx)?;
+            shared::shiv::create_one_in_hand(cx)?;
         }
         cx.card_mut(me).state[TIMES_PLAYED_THIS_COMBAT] += 1;
         cx.card_mut(me).cost.add_this_combat(-1);

@@ -65,7 +65,7 @@ pub struct PhantomBladesPower;
 
 hooks! { impl Hooks<PowerRef> for PhantomBladesPower {
     fn after_card_entered_combat(&self, cx: &mut Cx, me: PowerRef, card: CardUid) -> R {
-        if !crate::helpers_silent::is_shiv(cx.g, card) {
+        if !shared::shiv::is_shiv(cx.g, card) {
             return Ok(());
         }
         // card.Owner != Owner.Player
@@ -81,13 +81,13 @@ hooks! { impl Hooks<PowerRef> for PhantomBladesPower {
             return Dec::ZERO;
         }
         let Some(card) = card_source else { return Dec::ZERO };
-        if !crate::helpers_silent::is_shiv(g, card) {
+        if !shared::shiv::is_shiv(g, card) {
             return Dec::ZERO;
         }
         if dealer != Some(me.owner) {
             return Dec::ZERO;
         }
-        let num = g.card_plays_finished().filter(|(e, p)| e.happened_this_turn(g) && crate::helpers_silent::is_shiv(g, p.card) && g.player_creature() == me.owner).count();
+        let num = g.card_plays_finished().filter(|(e, p)| e.happened_this_turn(g) && shared::shiv::is_shiv(g, p.card) && g.player_creature() == me.owner).count();
         if num > 0 {
             return Dec::ZERO;
         }
@@ -101,7 +101,7 @@ impl PowerBehavior for PhantomBladesPower {
         // Owner.Player.PlayerCombatState.AllCards
         for pile in ALL_PILES {
             for c in cx.combat().pile(pile).clone() {
-                if crate::helpers_silent::is_shiv(cx.g, c) {
+                if shared::shiv::is_shiv(cx.g, c) {
                     CardCmd::apply_keyword(cx.g, c, Keywords::RETAIN);
                 }
             }

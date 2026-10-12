@@ -92,7 +92,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_monsters_glory::{attack, multi_attack};
+use sts2_core::monster::{attack, multi_attack};
 
 pub struct SlimedBerserker;
 
@@ -107,7 +107,7 @@ impl Hooks<CreatureId> for SlimedBerserker {}
 impl MonsterBehavior for SlimedBerserker {
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
         graph!(|b| {
-            let vomit_ichor = b.mv("VOMIT_ICHOR_MOVE", vomit_ichor_move, vec![Intent::Status(VOMIT_SLIME_IN_DISCARD)]);
+            let vomit_ichor = b.mv("VOMIT_ICHOR_MOVE", vomit_ichor_move, vec![Intent::Status(VOMIT_SLIME_IN_DISCARD.into())]);
             let leeching_hug = b.mv("LEECHING_HUG_MOVE", leeching_hug_move, vec![Intent::Debuff, Intent::Buff]);
             let smother = b.mv("SMOTHER_MOVE", smother_move, vec![Intent::SingleAttack(SMOTHER_DAMAGE.into())]);
             let pummeling = b.mv("FURIOUS_PUMMELING_MOVE", furious_pummeling_move, vec![Intent::MultiAttack(PUMMELING_DAMAGE.into(), PUMMELING_REPEAT.into())]);

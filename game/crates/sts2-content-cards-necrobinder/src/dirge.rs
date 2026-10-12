@@ -55,7 +55,7 @@ impl CardBehavior for Dirge {
         for _ in 0..x_value {
             OstyCmd::summon(cx, cx.card(me).var(Var::Summon), Some(ModelRef::Card(me)))?;
         }
-        let list = crate::helpers_necrobinder::soul_create(cx.g, x_value);
+        let list = shared::soul::create(cx.g, x_value);
         if cx.card(me).is_upgraded() {
             for &item in &list {
                 CardCmd::upgrade(cx.g, item);

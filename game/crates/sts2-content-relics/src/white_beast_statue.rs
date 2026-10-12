@@ -41,6 +41,6 @@ hooks! { impl Hooks<RelicRef> for WhiteBeastStatue {
 
 impl RelicBehavior for WhiteBeastStatue {
     fn is_allowed(&self, g: &Game) -> bool {
-        helpers::is_before_act3_treasure_chest(g)
+        run::is_before_act3_treasure_chest(g)
     }
 }

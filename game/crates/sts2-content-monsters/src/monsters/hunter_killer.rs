@@ -76,7 +76,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_monsters_hive::attack;
+use sts2_core::monster::multi_attack;
 
 pub struct HunterKiller;
 
@@ -109,9 +109,9 @@ fn goop_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
 }
 
 fn bite_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(BITE_DAMAGE), 1)
+    multi_attack(cx, me, cx.asc(BITE_DAMAGE), 1)
 }
 
 fn puncture_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(PUNCTURE_DAMAGE), PUNCTURE_REPEAT)
+    multi_attack(cx, me, cx.asc(PUNCTURE_DAMAGE), PUNCTURE_REPEAT)
 }

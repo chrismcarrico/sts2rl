@@ -81,6 +81,6 @@ hooks! { impl Hooks<RelicRef> for ToxicEgg {
 
 impl RelicBehavior for ToxicEgg {
     fn is_allowed(&self, g: &Game) -> bool {
-        helpers::is_before_act3_treasure_chest(g)
+        run::is_before_act3_treasure_chest(g)
     }
 }

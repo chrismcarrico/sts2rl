@@ -38,7 +38,7 @@ impl Hooks<CardUid> for Apparition {}
 impl CardBehavior for Apparition {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         let amount = cx.card(me).var(Var::IntangiblePower);
-        crate::helpers_cards_shared::apply_self(cx, me, PowerId::IntangiblePower, amount)?;
+        PowerCmd::apply_self(cx, me, PowerId::IntangiblePower, amount)?;
         Ok(())
     }
 }

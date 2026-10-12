@@ -78,9 +78,7 @@ use sts2_core::prelude::*;
 
 pub struct SeaGlass;
 
-/// `CharacterId` (`[SavedProperty]`): `CharacterId as i32 + 1`, 0 = null. Whoever creates the relic
-/// (Orobas) sets it before the relic is obtained.
-pub const CHARACTER_ID: usize = 0;
+use sts2_core::shared::relics::sea_glass::CHARACTER_ID;
 
 // DROPPED: `Title`, the `Character` StringVar (text only).
 

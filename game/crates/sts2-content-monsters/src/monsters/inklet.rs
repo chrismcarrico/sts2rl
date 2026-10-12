@@ -109,7 +109,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_monsters_overgrowth::{attack, multi_attack};
+use sts2_core::monster::{attack, multi_attack};
 
 pub struct Inklet;
 

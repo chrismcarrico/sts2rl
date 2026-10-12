@@ -45,7 +45,7 @@ hooks! { impl Hooks<PowerRef> for AccuracyPower {
             return Dec::ZERO;
         }
         let Some(card) = card_source else { return Dec::ZERO };
-        if !crate::helpers_silent::is_shiv(g, card) {
+        if !shared::shiv::is_shiv(g, card) {
             return Dec::ZERO;
         }
         Dec::from_i32(g.power(me).amount)

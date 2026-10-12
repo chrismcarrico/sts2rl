@@ -449,9 +449,9 @@ fn burn_decay_infection_toxic_wither_deal_blockable_damage() {
 fn wither_fake_upgrade_adds_three_damage() {
     let mut s = solo(CardId::Wither, 0);
     let u = find(&s, PileType::Hand, CardId::Wither);
-    sts2_content_cards_shared::wither::fake_upgrade(&mut s.g, u);
-    sts2_content_cards_shared::wither::fake_upgrade(&mut s.g, u);
-    assert_eq!(s.g.card(u).state[sts2_content_cards_shared::wither::FAKE_UPGRADE_LEVEL], 2);
+    sts2::core::shared::wither::fake_upgrade(&mut s.g, u);
+    sts2::core::shared::wither::fake_upgrade(&mut s.g, u);
+    assert_eq!(s.g.card(u).state[sts2::core::shared::wither::FAKE_UPGRADE_LEVEL], 2);
     let h = player_hp(&s);
     end_turns(&mut s, 1);
     assert_eq!(h - player_hp(&s), 9);
@@ -744,18 +744,16 @@ fn discovery_can_be_skipped_and_upgrade_keeps_it() {
 
 #[test]
 fn knowledge_demon_curses_apply_their_power_when_chosen() {
-    use sts2_content_cards_shared as cs;
-    type F = fn(&mut sts2::core::exec::Cx, CardUid) -> sts2::core::exec::R;
-    let table: [(CardId, PowerId, i32, F); 4] = [
-        (CardId::Disintegration, PowerId::DisintegrationPower, 6, cs::disintegration::on_chosen),
-        (CardId::MindRot, PowerId::MindRotPower, 1, cs::mind_rot::on_chosen),
-        (CardId::Sloth, PowerId::SlothPower, 3, cs::sloth::on_chosen),
-        (CardId::WasteAway, PowerId::WasteAwayPower, 1, cs::waste_away::on_chosen),
+    let table: [(CardId, PowerId, i32); 4] = [
+        (CardId::Disintegration, PowerId::DisintegrationPower, 6),
+        (CardId::MindRot, PowerId::MindRotPower, 1),
+        (CardId::Sloth, PowerId::SlothPower, 3),
+        (CardId::WasteAway, PowerId::WasteAwayPower, 1),
     ];
-    for (id, pw, n, f) in table {
+    for (id, pw, n) in table {
         let mut s = solo(STRIKE, 0);
         let c = s.with_cx(|cx| Ok(combat::create_card(cx.g, id)));
-        s.with_cx(|cx| f(cx, c));
+        s.with_cx(|cx| sts2::core::registry::card_b(id).on_chosen(cx, c));
         assert_eq!(power(&s, P, pw), n, "{id:?}");
         assert_eq!(id.def().max_upgrade, 0);
         assert!(!id.def().gen_in_combat);
@@ -2172,7 +2170,7 @@ fn toric_toughness_remembers_the_block_actually_gained() {
     go(&mut s, CardId::ToricToughness);
     assert_eq!(block(&s, P), 3);
     let p = s.g.get_power(P, PowerId::ToricToughnessPower).unwrap();
-    assert_eq!(s.g.power(p).data[0], 37500);
+    assert_eq!(s.g.power(p).dec, Dec::parse_const("3.75", false));
     end_turns(&mut s, 1);
     assert_eq!(block(&s, P), 3);
     // Two plays: two instances, each with its own block.

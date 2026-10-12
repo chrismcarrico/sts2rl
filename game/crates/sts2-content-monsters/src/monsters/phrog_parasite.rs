@@ -60,7 +60,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_monsters_overgrowth::multi_attack;
+use sts2_core::monster::multi_attack;
 
 pub struct PhrogParasite;
 
@@ -75,7 +75,7 @@ impl Hooks<CreatureId> for PhrogParasite {}
 impl MonsterBehavior for PhrogParasite {
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
         graph!(|b| {
-            let infect = b.mv("INFECT_MOVE", infect_move, vec![Intent::Status(INFEST_AMT)]);
+            let infect = b.mv("INFECT_MOVE", infect_move, vec![Intent::Status(INFEST_AMT.into())]);
             let lash = b.mv("LASH_MOVE", lash_move, vec![Intent::MultiAttack(LASH_DAMAGE.into(), LASH_REPEAT.into())]);
             // The C# also builds a "RAND" state (both moves, CannotRepeat) that nothing leads to.
             let rand = b.random("RAND");

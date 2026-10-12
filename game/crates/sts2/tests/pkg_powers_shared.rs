@@ -382,10 +382,9 @@ fn vigor_gained_during_the_attack_stays_bound_to_that_command() {
     // the command only removes the amount it saw when it started.
     let first = find(&s, PileType::Hand, STRIKE);
     s.with_cx(|cx| {
-        let cmd = sts2::core::cmd::attack::attack(Dec::from_i32(6)).from_card(first).targeting(cx.g, en);
-        hook::before_attack(cx, &cmd)?;
+        let cmd = sts2::core::cmd::attack::create_context(cx, first)?;
         PowerCmd::apply(cx, PowerId::VigorPower, P, Dec::from_i32(2), None, None)?;
-        hook::after_attack(cx, &cmd)
+        sts2::core::cmd::attack::dispose_context(cx, cmd).map(|_| ())
     });
     assert_eq!(power(&s, P, PowerId::VigorPower), 2);
     // `commandToModify` is never cleared: other cards get nothing, and nothing consumes the rest.

@@ -46,7 +46,7 @@ impl CardBehavior for FanOfKnives {
         let p = cx.player_creature();
         PowerCmd::apply(cx, PowerId::FanOfKnivesPower, p, Dec::from_i32(1), Some(p), Some(me))?;
         for _ in 0..cx.card(me).var_int(Var::Shivs) {
-            crate::helpers_silent::create_shiv_in_hand(cx)?;
+            shared::shiv::create_one_in_hand(cx)?;
         }
         Ok(())
     }

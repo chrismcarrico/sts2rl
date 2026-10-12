@@ -144,8 +144,12 @@ pub struct CardDef {
     pub star_x: bool,
     pub max_upgrade: u8,
     pub pool: Option<CardPoolId>,
+    /// `VisualCardPool` (`Pool` unless the class overrides it).
+    pub visual_pool: Option<CardPoolId>,
     pub mp: MpConstraint,
     pub gen_in_combat: bool,
+    /// `CanBeGeneratedByModifiers`
+    pub can_be_generated_by_modifiers: bool,
     pub gains_block: bool,
     pub turn_end_in_hand: bool,
     pub orb_evoke: OrbEvokeType,
@@ -176,6 +180,10 @@ pub struct RelicDef {
     pub allowed_in_shops: bool,
     pub upon_pickup: bool,
     pub stackable: bool,
+    /// `AddsPet`
+    pub adds_pet: bool,
+    /// `SpawnsPets`
+    pub spawns_pets: bool,
     /// `MerchantCost` override, or -1 for the rarity default.
     pub merchant_cost: i32,
     pub vars: &'static [VarDef],

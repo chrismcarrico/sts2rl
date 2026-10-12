@@ -29,7 +29,7 @@ impl Hooks<CardUid> for Calamity {}
 
 impl CardBehavior for Calamity {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        crate::helpers_cards_shared::apply_self(cx, me, PowerId::CalamityPower, Dec::ONE)?;
+        PowerCmd::apply_self(cx, me, PowerId::CalamityPower, Dec::ONE)?;
         Ok(())
     }
 }

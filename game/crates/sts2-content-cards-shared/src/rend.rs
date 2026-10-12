@@ -45,18 +45,8 @@ pub struct Rend;
 
 /// `ShouldCountPower(power)`: `TypeForCurrentAmount == Debuff && !(power is ITemporaryPower)`.
 fn should_count_power(g: &Game, p: PowerRef) -> bool {
-    let inst = g.power(p);
-    let def = inst.id.def();
-    // `PowerModel.GetTypeForAmount(Amount)`
-    let ty = power_b(inst.id).power_type(g, p);
-    let type_for_current_amount = if def.stack == PowerStackType::Counter && def.allow_negative && inst.amount < 0 {
-        PowerType::Debuff
-    } else if !def.allow_negative && ty == PowerType::Debuff && inst.amount < 0 {
-        PowerType::Buff
-    } else {
-        ty
-    };
-    if type_for_current_amount == PowerType::Debuff {
+    let def = g.power(p).id.def();
+    if PowerCmd::type_for_current_amount(g, p) == PowerType::Debuff {
         // `ITemporaryPower` is implemented by the three `Temporary*Power` families only.
         return def.base == PowerBase::None;
     }

@@ -41,7 +41,7 @@ impl Hooks<CardUid> for TheBomb {}
 impl CardBehavior for TheBomb {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         let (turns, bomb_damage) = (cx.card(me).var(Var::Turns), cx.card(me).var(Var::BombDamage));
-        let power = crate::helpers_cards_shared::apply_self(cx, me, PowerId::TheBombPower, turns)?;
+        let power = PowerCmd::apply_self(cx, me, PowerId::TheBombPower, turns)?;
         // C# dereferences the result unconditionally; `None` only happens while the combat is ending.
         if let Some(p) = power {
             let delta = (bomb_damage - cx.power_var(PowerId::TheBombPower, Var::Damage)).trunc_i32();

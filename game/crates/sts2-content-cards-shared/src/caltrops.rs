@@ -34,7 +34,7 @@ impl Hooks<CardUid> for Caltrops {}
 impl CardBehavior for Caltrops {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         let amount = cx.card(me).var(Var::ThornsPower);
-        crate::helpers_cards_shared::apply_self(cx, me, PowerId::ThornsPower, amount)?;
+        PowerCmd::apply_self(cx, me, PowerId::ThornsPower, amount)?;
         Ok(())
     }
 }

@@ -25,6 +25,7 @@ pub fn new_instance(g: &mut Game, id: PowerId, target: CreatureId) -> PowerRef {
         target: None,
         attached: false,
         data: [0; 4],
+        dec: Dec::ZERO,
         card: None,
         cards: Vec::new(),
     });
@@ -227,6 +228,13 @@ pub fn remove_by_id(cx: &mut Cx, creature: CreatureId, id: PowerId) -> R {
         remove(cx, p)?;
     }
     Ok(())
+}
+
+/// `PowerCmd.Apply<T>(ctx, Owner.Creature, amount, Owner.Creature, this)` in a card: the card's owner
+/// applies the power to themselves, with the card as its source.
+pub fn apply_self(cx: &mut Cx, card: CardUid, id: PowerId, amount: Dec) -> R<Option<PowerRef>> {
+    let p = cx.player_creature();
+    apply(cx, id, p, amount, Some(p), Some(card))
 }
 
 /// `PowerModel.GetTypeForAmount(amount)` for a canonical power (no instance).

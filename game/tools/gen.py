@@ -275,12 +275,15 @@ for k in keys("cards"):
     kwa = " | ".join(f"Keywords::{x.upper()}.bits()" for x in up.get("keywords_added", [])) or "0"
     kwr = " | ".join(f"Keywords::{x.upper()}.bits()" for x in up.get("keywords_removed", [])) or "0"
     pool = c["pools"][0] if c["pools"] else None
+    # `VisualCardPool => Pool` unless the class overrides it (event cards drawn with a class frame).
+    vpool = ((c.get("properties") or {}).get("VisualCardPool") or {}).get("value") or pool
+    assert vpool is None or vpool in D["card_pools"], (k, vpool)
     rows.append(
         f"    CardDef {{ id: CardId::{k}, cost: {c['energy_cost']}, cost_x: {str(bool(c['has_energy_cost_x'])).lower()}, ty: CardType::{c['card_type']}, "
         f"rarity: CardRarity::{c['rarity']}, target: TargetType::{tt_name(c["target_type"])}, keywords: Keywords::from_bits_retain({kw}), tags: Tags::from_bits_retain({tags}), "
         f"star_cost: {c.get('star_cost', -1)}, star_x: {str(bool(c.get('has_star_cost_x'))).lower()}, max_upgrade: {c.get('max_upgrade_level', 1)}, "
-        f"pool: {('Some(CardPoolId::' + pool + ')') if pool else 'None'}, mp: MpConstraint::{c['multiplayer_constraint']}, "
-        f"gen_in_combat: {str(bool(c.get('can_be_generated_in_combat', True))).lower()}, gains_block: {str(bool(c.get('gains_block'))).lower()}, "
+        f"pool: {('Some(CardPoolId::' + pool + ')') if pool else 'None'}, visual_pool: {('Some(CardPoolId::' + vpool + ')') if vpool else 'None'}, mp: MpConstraint::{c['multiplayer_constraint']}, "
+        f"gen_in_combat: {str(bool(c.get('can_be_generated_in_combat', True))).lower()}, can_be_generated_by_modifiers: {str(bool(c.get('can_be_generated_by_modifiers', True))).lower()}, gains_block: {str(bool(c.get('gains_block'))).lower()}, "
         f"turn_end_in_hand: {str(bool(c.get('has_turn_end_in_hand_effect'))).lower()}, orb_evoke: OrbEvokeType::{c.get('orb_evoke_type', 'None')}, vars: {var_defs(c['canonical_vars'], k)}, "
         f"up_vars: &[{deltas}], up_cost: {up.get('cost_delta', 0) or 0}, up_kw_add: Keywords::from_bits_retain({kwa}), up_kw_remove: Keywords::from_bits_retain({kwr}) }},")
 o.append(f"pub static CARDS: [CardDef; {len(rows)}] = [\n" + "\n".join(rows) + "\n];\n")
@@ -318,7 +321,7 @@ for k in keys("relics"):
     rows.append(
         f"    RelicDef {{ id: RelicId::{k}, rarity: RelicRarity::{r.get('rarity', 'None')}, pool: {('Some(RelicPoolId::' + pool + ')') if pool else 'None'}, "
         f"allowed_in_shops: {str(bool(r.get('is_allowed_in_shops', True))).lower()}, upon_pickup: {str(bool(r.get('has_upon_pickup_effect'))).lower()}, "
-        f"stackable: {str(bool(r.get('is_stackable'))).lower()}, merchant_cost: {mc if isinstance(mc, int) else -1}, vars: {var_defs(r.get('canonical_vars'), k)} }},")
+        f"stackable: {str(bool(r.get('is_stackable'))).lower()}, adds_pet: {str(bool(r.get('adds_pet'))).lower()}, spawns_pets: {str(bool(r.get('spawns_pets'))).lower()}, merchant_cost: {mc if isinstance(mc, int) else -1}, vars: {var_defs(r.get('canonical_vars'), k)} }},")
 o.append(f"pub static RELICS: [RelicDef; {len(rows)}] = [\n" + "\n".join(rows) + "\n];\n")
 
 rows = []
@@ -387,6 +390,8 @@ for en, cat, item, itemcat in [("CardPoolId", "card_pools", "CardId", "cards"), 
         mem = ", ".join(f"{item}::{m}" for m in D[cat][k].get("members") or [] if m in D[itemcat])
         o.append(f"        {en}::{k} => &[{mem}],")
     o.append("    }\n}\n")
+colorless = " | ".join(f"CardPoolId::{k}" for k in keys("card_pools") if D["card_pools"][k].get("is_colorless"))
+o.append(f"impl CardPoolId {{\n    /// `CardPoolModel.IsColorless`\n    pub fn is_colorless(self) -> bool {{\n        matches!(self, {colorless})\n    }}\n}}\n")
 write("tables.rs", "\n".join(o))
 write("mod.rs", HDR + "pub mod acts;\npub mod cards;\npub mod ids;\npub mod tables;\n\npub use acts::*;\npub use cards::CARDS;\npub use ids::*;\npub use tables::*;\n")
 print("gen: ok", {cat: len(D[cat]) for _, cat in CATS}, "vars", len(VARS))

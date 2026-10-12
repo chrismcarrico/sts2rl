@@ -31,7 +31,8 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_regent::{apply_self, forge_var};
+use crate::helpers_regent::forge_var;
+use sts2_core::cmd::power::apply_self;
 
 pub struct RefineBlade;
 

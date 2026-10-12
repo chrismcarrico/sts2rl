@@ -138,7 +138,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_monsters_glory::attack;
+use sts2_core::monster::attack;
 
 pub struct MechaKnight;
 
@@ -154,7 +154,7 @@ impl MonsterBehavior for MechaKnight {
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
         graph!(|b| {
             let charge = b.mv("CHARGE_MOVE", charge_move, vec![Intent::SingleAttack(CHARGE_DAMAGE.into())]);
-            let flamethrower = b.mv("FLAMETHROWER_MOVE", flamethrower_move, vec![Intent::Status(FLAMETHROWER_CARD_COUNT)]);
+            let flamethrower = b.mv("FLAMETHROWER_MOVE", flamethrower_move, vec![Intent::Status(FLAMETHROWER_CARD_COUNT.into())]);
             let windup = b.mv("WINDUP_MOVE", windup_move, vec![Intent::Defend, Intent::Buff]);
             let heavy_cleave = b.mv("HEAVY_CLEAVE_MOVE", heavy_cleave_move, vec![Intent::SingleAttack(HEAVY_CLEAVE_DAMAGE.into())]);
             b.follow(charge, flamethrower);

@@ -182,7 +182,8 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_events_ancient::{dusty_tome_setup_for_player, relic_options};
+use crate::helpers_events_ancient::relic_options;
+use sts2_core::shared::relics::dusty_tome;
 
 pub struct Darv;
 
@@ -231,7 +232,7 @@ impl EventBehavior for Darv {
         let options = if event::with_rng(cx, |r| r.next_bool()) {
             let mut list = relic_options(EventId::Darv, &source[..2]);
             // `dustyTome.SetupForPlayer(Owner)` draws from `PlayerRng.Rewards` here, when the options are built.
-            let state = dusty_tome_setup_for_player(cx);
+            let state = dusty_tome::state_for(dusty_tome::setup_for_player(cx.g));
             list.push(event::relic_option(EventId::Darv, RelicId::DustyTome, "INITIAL").with_relic_state(state));
             list
         } else {

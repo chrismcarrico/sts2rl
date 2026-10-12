@@ -90,7 +90,7 @@ hooks! { impl Hooks<CardUid> for Flatten {
         Ok(())
     }
 
-    fn after_attack(&self, cx: &mut Cx, me: CardUid, command: &DamageCmd::AttackCommand) -> R {
+    fn after_attack(&self, cx: &mut Cx, me: CardUid, command: &mut DamageCmd::AttackCommand) -> R {
         if command.attacker.is_none() {
             return Ok(());
         }
@@ -105,7 +105,7 @@ hooks! { impl Hooks<CardUid> for Flatten {
 impl CardBehavior for Flatten {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
-        if !crate::helpers_necrobinder::osty_check_missing(cx.g) {
+        if !cx.g.is_osty_missing() {
             let osty = cx.osty().expect("Owner.Osty");
             DamageCmd::attack(cx.card(me).var(Var::OstyDamage)).from_osty(osty, me).targeting(cx.g, target).execute(cx)?;
         }

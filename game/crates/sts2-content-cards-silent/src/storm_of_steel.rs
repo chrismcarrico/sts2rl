@@ -41,7 +41,7 @@ impl CardBehavior for StormOfSteel {
         let hand = cx.combat().hand.clone();
         let hand_size = hand.len() as i32;
         CardCmd::discard_many(cx, &hand)?;
-        let shivs = crate::helpers_silent::create_shivs_in_hand(cx, hand_size)?;
+        let shivs = shared::shiv::create_in_hand(cx, hand_size)?;
         if !cx.card(me).is_upgraded() {
             return Ok(());
         }

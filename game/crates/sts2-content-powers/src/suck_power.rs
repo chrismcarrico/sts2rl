@@ -44,22 +44,19 @@ use sts2_core::prelude::*;
 pub struct SuckPower;
 
 hooks! { impl Hooks<PowerRef> for SuckPower {
-    fn after_attack(&self, cx: &mut Cx, me: PowerRef, command: &DamageCmd::AttackCommand) -> R {
+    fn after_attack(&self, cx: &mut Cx, me: PowerRef, command: &mut DamageCmd::AttackCommand) -> R {
         if command.attacker != Some(me.owner) || command.target_side == cx.creature(me.owner).side || !command.damage_props.is_powered_attack() {
             return Ok(());
         }
-        // NOTE: the C# removes the pet owner's result from the command's own per-hit lists
-        // (`item.RemoveAll` on the lists inside `command.Results`), so later AfterAttack listeners see
-        // the pruned results. The hook only gets `&AttackCommand` here, so the pruning is done on a copy
-        // (core request `after-attack-mutable-results`).
-        let list: Vec<Vec<DamageResult>> = command.results.clone();
+        // `command.Results.ToList()` copies the outer list only: each `item` is the command's own per-hit
+        // list, so the `RemoveAll` below prunes the command's results for later `AfterAttack` listeners
+        // and for whoever called `Execute`.
         let mut num = 0;
-        for mut item in list {
+        for item in command.results.iter_mut() {
             let list2: Vec<DamageResult> = item.iter().copied().filter(|r| cx.creature(r.receiver).is_pet).collect();
             for pet_hit in &list2 {
-                // `petHit.Receiver.PetOwner?.Creature`: every pet belongs to the single player.
-                let _ = pet_hit;
-                item.retain(|r| r.receiver != CreatureId::PLAYER);
+                let pet_owner = cx.g.pet_owner_creature(pet_hit.receiver);
+                item.retain(|r| Some(r.receiver) != pet_owner);
             }
             if item.iter().any(|r| r.unblocked_damage > 0) {
                 num += 1;

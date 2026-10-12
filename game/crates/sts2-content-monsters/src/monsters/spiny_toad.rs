@@ -106,7 +106,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_monsters_hive::attack;
+use sts2_core::monster::multi_attack;
 
 pub struct SpinyToad;
 
@@ -140,11 +140,11 @@ fn spikes_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
 
 fn explosion_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
     cx.monster_mut(me).state[IS_SPINY] = 0;
-    attack(cx, me, cx.asc(EXPLOSION_DAMAGE), 1)?;
+    multi_attack(cx, me, cx.asc(EXPLOSION_DAMAGE), 1)?;
     PowerCmd::apply(cx, PowerId::ThornsPower, me, dec!(-5), Some(me), None)?;
     Ok(())
 }
 
 fn lash_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(LASH_DAMAGE), 1)
+    multi_attack(cx, me, cx.asc(LASH_DAMAGE), 1)
 }

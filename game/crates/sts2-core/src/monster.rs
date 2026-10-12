@@ -59,7 +59,8 @@ pub enum Intent {
     Buff,
     Debuff,
     Defend,
-    Status(i32),
+    /// `StatusIntent(cardCount)`
+    Status(Amt),
     Summon,
     Stun,
     Sleep,
@@ -315,6 +316,19 @@ fn next_state(g: &mut Game, me: CreatureId, graph: &MoveGraph, s: u8) -> u8 {
     }
 }
 
+/// `MonsterState.GetNextState(owner, owner.Monster.RunRng.MonsterAi)` of `state`, as a state id
+/// (a random branch draws from the MonsterAi stream; a move returns its follow-up).
+pub fn next_state_id(g: &mut Game, me: CreatureId, state: u8) -> &'static str {
+    let graph = graph_of(g, me);
+    let next = next_state(g, me, graph, state);
+    graph.id(next)
+}
+
+/// `MonsterMoveStateMachine.ForceCurrentState(state)`
+pub fn force_current_state(g: &mut Game, me: CreatureId, state: u8) {
+    set_current_state(g, me, state);
+}
+
 /// `MonsterMoveStateMachine.SetCurrentState` (`OnExitState` resets the per-state performed flag).
 fn set_current_state(g: &mut Game, me: CreatureId, s: u8) {
     let m = g.monster_mut(me);
@@ -518,4 +532,16 @@ pub fn slot_name(g: &Game, c: CreatureId) -> Option<&'static str> {
         return None;
     }
     g.combat().encounter.and_then(|e| e.def().slots.get(slot as usize).copied())
+}
+
+/// `DamageCmd.Attack(damage).FromMonster(this).Execute(null)`
+pub fn attack(cx: &mut Cx, me: CreatureId, damage: i32) -> R {
+    crate::cmd::attack::attack(crate::dotnet::Dec::from_i32(damage)).from_monster(me).execute(cx)?;
+    Ok(())
+}
+
+/// `DamageCmd.Attack(damage).WithHitCount(hits).FromMonster(this).Execute(null)`
+pub fn multi_attack(cx: &mut Cx, me: CreatureId, damage: i32, hits: i32) -> R {
+    crate::cmd::attack::attack(crate::dotnet::Dec::from_i32(damage)).with_hit_count(hits).from_monster(me).execute(cx)?;
+    Ok(())
 }

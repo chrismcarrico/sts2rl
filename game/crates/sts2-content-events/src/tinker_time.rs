@@ -178,27 +178,8 @@ use sts2_core::prelude::*;
 
 pub struct TinkerTime;
 
-// Slots of `MadScience` (`crates/sts2-content-cards-shared/src/mad_science.rs`), repeated here because
-// the events crate cannot import the cards crate: `TINKER_TIME_TYPE`, `TINKER_TIME_RIDER`.
-/// `MadScience.TinkerTimeType`: a `CardType` discriminant.
-const TINKER_TIME_TYPE: usize = 0;
-/// `MadScience.TinkerTimeRider`: a `TinkerTime.RiderEffect` discriminant.
-const TINKER_TIME_RIDER: usize = 1;
-
-/// `TinkerTime.RiderEffect` (same discriminants as `mad_science::RIDER_*`).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum RiderEffect {
-    None = 0,
-    Sapping = 1,
-    Violence = 2,
-    Choking = 3,
-    Energized = 4,
-    Wisdom = 5,
-    Chaos = 6,
-    Expertise = 7,
-    Curious = 8,
-    Improvement = 9,
-}
+pub use sts2_core::shared::mad_science::RiderEffect;
+use sts2_core::shared::mad_science::{TINKER_TIME_RIDER, TINKER_TIME_TYPE};
 
 /// `GetRiderLocKey(rider)`
 fn rider_loc_key(rider: RiderEffect) -> &'static str {
@@ -239,26 +220,27 @@ impl EventBehavior for TinkerTime {
         let options = [EventOption::new("TINKER_TIME.pages.INITIAL.options.CHOOSE_CARD_TYPE")];
         event::choose_option(cx, "TINKER_TIME.pages.INITIAL.description", &options)?;
 
-        // ChooseCardType: `collection.TakeRandom(2, Rng)` = `ToList().UnstableShuffle(rng).Take(2)`.
-        let mut types = [
+        // ChooseCardType: `collection.TakeRandom(2, Rng)`
+        let types = vec![
             (CardType::Attack, "TINKER_TIME.pages.CHOOSE_CARD_TYPE.options.ATTACK"),
             (CardType::Skill, "TINKER_TIME.pages.CHOOSE_CARD_TYPE.options.SKILL"),
             (CardType::Power, "TINKER_TIME.pages.CHOOSE_CARD_TYPE.options.POWER"),
         ];
-        event::with_rng(cx, |r| r.shuffle(&mut types));
-        let options: Vec<EventOption> = types.iter().take(2).map(|(_, key)| EventOption::new(*key)).collect();
+        let types = event::with_rng(cx, |r| r.take_random(types, 2));
+        let options: Vec<EventOption> = types.iter().map(|(_, key)| EventOption::new(*key)).collect();
         let pick = event::choose_option(cx, "TINKER_TIME.pages.CHOOSE_CARD_TYPE.description", &options)?;
         // Attack / Skill / Power: `ChosenCardType = ..`
         let chosen_card_type = types[pick].0;
 
         // ChooseRiderEffect
-        let mut riders = match chosen_card_type {
+        let riders = match chosen_card_type {
             CardType::Attack => [RiderEffect::Sapping, RiderEffect::Violence, RiderEffect::Choking],
             CardType::Skill => [RiderEffect::Energized, RiderEffect::Wisdom, RiderEffect::Chaos],
             CardType::Power => [RiderEffect::Expertise, RiderEffect::Curious, RiderEffect::Improvement],
             _ => panic!("ArgumentOutOfRangeException"),
         };
-        event::with_rng(cx, |r| r.shuffle(&mut riders));
+        // `.TakeRandom(2, Rng).ToList()`
+        let riders = event::with_rng(cx, |r| r.take_random(riders.to_vec(), 2));
         let options = [EventOption::new(rider_loc_key(riders[0])), EventOption::new(rider_loc_key(riders[1]))];
         let pick = event::choose_option(cx, "TINKER_TIME.pages.CHOOSE_RIDER.description", &options)?;
 

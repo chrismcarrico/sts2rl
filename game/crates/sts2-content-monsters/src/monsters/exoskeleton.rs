@@ -98,7 +98,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_monsters_hive::{attack, slot_name};
+use sts2_core::monster::multi_attack;
 
 pub struct Exoskeleton;
 
@@ -110,16 +110,16 @@ const MANDIBLES_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 9, 8)
 impl Hooks<CreatureId> for Exoskeleton {}
 
 fn in_first(g: &Game, me: CreatureId) -> bool {
-    slot_name(g, me) == Some("first")
+    monster::slot_name(g, me) == Some("first")
 }
 fn in_second(g: &Game, me: CreatureId) -> bool {
-    slot_name(g, me) == Some("second")
+    monster::slot_name(g, me) == Some("second")
 }
 fn in_third(g: &Game, me: CreatureId) -> bool {
-    slot_name(g, me) == Some("third")
+    monster::slot_name(g, me) == Some("third")
 }
 fn in_fourth(g: &Game, me: CreatureId) -> bool {
-    slot_name(g, me) == Some("fourth")
+    monster::slot_name(g, me) == Some("fourth")
 }
 
 impl MonsterBehavior for Exoskeleton {
@@ -150,11 +150,11 @@ impl MonsterBehavior for Exoskeleton {
 }
 
 fn skitter_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, SKITTER_DAMAGE, cx.asc(SKITTER_REPEATS))
+    multi_attack(cx, me, SKITTER_DAMAGE, cx.asc(SKITTER_REPEATS))
 }
 
 fn mandibles_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(MANDIBLES_DAMAGE), 1)
+    multi_attack(cx, me, cx.asc(MANDIBLES_DAMAGE), 1)
 }
 
 fn enrage_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {

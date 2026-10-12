@@ -202,9 +202,8 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_events_ancient::{
-    archaic_tooth_setup_for_player, relic_options, sea_glass_for, touch_of_orobas_setup_for_player, UNLOCKED_CHARACTERS,
-};
+use crate::helpers_events_ancient::relic_options;
+use sts2_core::shared::relics::{archaic_tooth, sea_glass, touch_of_orobas};
 
 pub struct Orobas;
 
@@ -221,10 +220,13 @@ const OPTION_POOL_2: [RelicId; 3] = [RelicId::AlchemicalCoffer, RelicId::Driftwo
 /// `OptionPool3`
 fn option_pool_3(g: &Game) -> Vec<EventOption> {
     let mut list = Vec::new();
-    if let Some(state) = touch_of_orobas_setup_for_player(g) {
+    if let Some(state) = touch_of_orobas::setup_for_player(g) {
         list.push(event::relic_option(EventId::Orobas, RelicId::TouchOfOrobas, "INITIAL").with_relic_state(state));
     }
-    if archaic_tooth_setup_for_player(g) {
+    // `ArchaicTooth.SetupForPlayer(player)`: true when the deck has a transcendence starter card.
+    // The C# also builds the transformed card to fill `StarterCard` / `AncientCard`, which only feed
+    // the relic's description (the relic's port keeps no slots and recomputes both when obtained).
+    if archaic_tooth::transcendence_starter_card(g).is_some() {
         list.push(event::relic_option(EventId::Orobas, RelicId::ArchaicTooth, "INITIAL"));
     }
     if list.is_empty() {
@@ -238,13 +240,13 @@ impl EventBehavior for Orobas {
         // GenerateInitialOptions
         let character = cx.player.character;
         // `Owner.UnlockState.Characters.Where(c => c.Id != character.Id)`
-        let others: Vec<CharacterId> = UNLOCKED_CHARACTERS.iter().copied().filter(|c| *c != character).collect();
+        let others: Vec<CharacterId> = run::unlocked_characters().iter().copied().filter(|c| *c != character).collect();
         let character_model = event::with_rng(cx, |r| r.next_item(&others)).unwrap_or(character);
         let mut list = relic_options(EventId::Orobas, &OPTION_POOL_1);
         let item = if event::with_rng(cx, |r| r.next_float(1.0)) < PRISMATIC_ODDS {
             event::relic_option(EventId::Orobas, RelicId::PrismaticGem, "INITIAL")
         } else {
-            event::relic_option(EventId::Orobas, RelicId::SeaGlass, "INITIAL").with_relic_state(sea_glass_for(character_model))
+            event::relic_option(EventId::Orobas, RelicId::SeaGlass, "INITIAL").with_relic_state(sea_glass::state_for(character_model))
         };
         list.push(item);
         let i1 = event::with_rng(cx, |r| r.next_index(list.len())).expect("OptionPool1");

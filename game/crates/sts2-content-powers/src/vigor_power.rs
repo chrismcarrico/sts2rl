@@ -81,30 +81,21 @@ use sts2_core::prelude::*;
 
 pub struct VigorPower;
 
-// `Data.commandToModify` is an `AttackCommand` reference. The engine passes commands by value, so the reference
-// is kept as: a state flag, the command's `ModelSource` (null or a card, in `PowerInst::card`) and the nesting
-// depth at which it started. `BeforeAttack`/`AfterAttack` are strictly nested, so "the command at the recorded
-// depth, the first time that depth closes" is that command. Its `Attacker` is always the owner (guard below).
-
-/// 0: `commandToModify == null`; 1: set and still executing; 2: set, already finished (never matches again).
-const COMMAND: usize = 0;
+/// `Data.commandToModify`, as the command's `AttackCommand::serial` (0 = null). The command's `ModelSource`
+/// (null or a card) is kept in `PowerInst::card`; its `Attacker` is always the owner (guard in `BeforeAttack`).
+const COMMAND_TO_MODIFY: usize = 0;
 /// `Data.amountWhenAttackStarted`
 const AMOUNT_WHEN_ATTACK_STARTED: usize = 1;
-/// Number of attack commands currently executing (as seen by this power).
-const DEPTH: usize = 2;
-/// `DEPTH` of `commandToModify`.
-const COMMAND_DEPTH: usize = 3;
 
 hooks! { impl Hooks<PowerRef> for VigorPower {
     fn before_attack(&self, cx: &mut Cx, me: PowerRef, command: &DamageCmd::AttackCommand) -> R {
-        cx.power_mut(me).data[DEPTH] += 1;
         if command.attacker != Some(me.owner) {
             return Ok(());
         }
         if !command.damage_props.is_powered_attack() {
             return Ok(());
         }
-        if cx.power(me).data[COMMAND] != 0 {
+        if cx.power(me).data[COMMAND_TO_MODIFY] != 0 {
             return Ok(());
         }
         let source_card = match command.model_source {
@@ -114,10 +105,9 @@ hooks! { impl Hooks<PowerRef> for VigorPower {
         };
         let amount = cx.power(me).amount;
         let p = cx.power_mut(me);
-        p.data[COMMAND] = 1;
+        p.data[COMMAND_TO_MODIFY] = command.serial() as i32;
         p.card = source_card;
         p.data[AMOUNT_WHEN_ATTACK_STARTED] = amount;
-        p.data[COMMAND_DEPTH] = p.data[DEPTH];
         Ok(())
     }
 
@@ -130,19 +120,17 @@ hooks! { impl Hooks<PowerRef> for VigorPower {
         }
         let p = g.power(me);
         // cardSource != commandToModify.ModelSource
-        if p.data[COMMAND] != 0 && card_source.is_some() && card_source != p.card {
+        if p.data[COMMAND_TO_MODIFY] != 0 && card_source.is_some() && card_source != p.card {
             return Dec::ZERO;
         }
         // `commandToModify.Attacker != dealer` cannot hold: the attacker is the owner, and so is the dealer.
         Dec::from_i32(p.amount)
     }
 
-    fn after_attack(&self, cx: &mut Cx, me: PowerRef, _command: &DamageCmd::AttackCommand) -> R {
-        let p = cx.power_mut(me);
-        let is_command = p.data[COMMAND] == 1 && p.data[DEPTH] == p.data[COMMAND_DEPTH];
-        p.data[DEPTH] -= 1;
-        if is_command {
-            p.data[COMMAND] = 2;
+    fn after_attack(&self, cx: &mut Cx, me: PowerRef, command: &mut DamageCmd::AttackCommand) -> R {
+        let p = cx.power(me);
+        // `command == internalData.commandToModify` (which is never reset)
+        if p.data[COMMAND_TO_MODIFY] != 0 && command.serial() as i32 == p.data[COMMAND_TO_MODIFY] {
             let amount = p.data[AMOUNT_WHEN_ATTACK_STARTED];
             PowerCmd::modify_amount(cx, me, Dec::from_i32(-amount), None, None)?;
         }

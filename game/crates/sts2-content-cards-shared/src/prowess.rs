@@ -42,8 +42,8 @@ impl Hooks<CardUid> for Prowess {}
 impl CardBehavior for Prowess {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         let (s, d) = (cx.card(me).var(Var::StrengthPower), cx.card(me).var(Var::DexterityPower));
-        crate::helpers_cards_shared::apply_self(cx, me, PowerId::StrengthPower, s)?;
-        crate::helpers_cards_shared::apply_self(cx, me, PowerId::DexterityPower, d)?;
+        PowerCmd::apply_self(cx, me, PowerId::StrengthPower, s)?;
+        PowerCmd::apply_self(cx, me, PowerId::DexterityPower, d)?;
         Ok(())
     }
 }

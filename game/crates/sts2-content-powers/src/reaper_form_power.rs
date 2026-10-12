@@ -27,7 +27,7 @@ pub struct ReaperFormPower;
 hooks! { impl Hooks<PowerRef> for ReaperFormPower {
     fn after_damage_given(&self, cx: &mut Cx, me: PowerRef, dealer: Option<CreatureId>, result: &DamageResult, props: ValueProp, target: CreatureId, _card_source: Option<CardUid>) -> R {
         let Some(dealer) = dealer else { return Ok(()) };
-        if (dealer == me.owner || crate::helpers_necrobinder::pet_owner_creature(cx.g, dealer) == Some(me.owner)) && props.is_powered_attack() && result.total_damage() > 0 {
+        if (dealer == me.owner || cx.g.pet_owner_creature(dealer) == Some(me.owner)) && props.is_powered_attack() && result.total_damage() > 0 {
             let amount = Dec::from_i32(result.total_damage() * cx.power(me).amount);
             PowerCmd::apply(cx, PowerId::DoomPower, target, amount, Some(me.owner), None)?;
         }

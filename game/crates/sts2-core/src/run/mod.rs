@@ -732,7 +732,18 @@ pub fn add_extra_reward(g: &mut Game, reward: Reward) {
 
 /// `Player.HasEventPet()`: a relic with `AddsPet` (Byrdpip, Pael's Legion) is owned, or a Byrdonis Egg is in the deck.
 pub fn has_event_pet(g: &Game) -> bool {
-    g.player.relics.iter().any(|r| matches!(r.id, RelicId::Byrdpip | RelicId::PaelsLegion)) || g.player.deck.iter().any(|c| g.card(*c).id == CardId::ByrdonisEgg)
+    g.player.relics.iter().any(|r| r.id.def().adds_pet) || g.player.deck.iter().any(|c| g.card(*c).id == CardId::ByrdonisEgg)
+}
+
+/// `RunManager.Abandon()`: the run ends as a loss (`GuaranteeKillAllPlayers`); the phase becomes
+/// `Finished` when the room in progress is left (`proceed_from_room`).
+pub fn abandon(g: &mut Game) {
+    g.lost = true;
+}
+
+/// `UnlockState.Characters` with every epoch revealed: `ModelDb.AllCharacters`, in its order.
+pub fn unlocked_characters() -> &'static [CharacterId] {
+    CHARACTER_ORDER
 }
 
 /// `RelicModel.IsBeforeAct3TreasureChest(runState)`

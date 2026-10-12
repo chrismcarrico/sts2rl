@@ -323,6 +323,7 @@ fn new_combat(encounter: Option<EncounterId>, room_type: RoomType) -> Combat {
         escaped: Vec::new(),
         next_combat_id: 0,
         next_play_serial: 0,
+        last_attack_serial: 0,
         round: 1,
         side: CombatSide::Player,
         powers: Vec::new(),

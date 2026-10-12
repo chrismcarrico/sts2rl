@@ -29,7 +29,6 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_monsters_glory::slot_name;
 
 pub struct StockPower;
 
@@ -45,7 +44,7 @@ hooks! { impl Hooks<PowerRef> for StockPower {
             // CreatureCmd.Add(axebot, CombatState, Owner.Side, Owner.SlotName): the fields are set before the
             // creature is added, so the new Axebot's graph starts with BOOT_UP_MOVE.
             let side = cx.creature(me.owner).side;
-            let slot = slot_name(cx.g, me.owner);
+            let slot = monster::slot_name(cx.g, me.owner);
             let amount = cx.power(me).amount;
             let axebot = combat::create_creature(cx.g, MonsterId::Axebot, side, slot);
             let m = cx.monster_mut(axebot);

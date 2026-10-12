@@ -57,7 +57,6 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_relics_run as helpers;
 
 pub struct Girya;
 
@@ -86,7 +85,7 @@ hooks! { impl Hooks<RelicRef> for Girya {
 
 impl RelicBehavior for Girya {
     fn is_allowed(&self, g: &Game) -> bool {
-        helpers::is_before_act3_treasure_chest(g)
+        run::is_before_act3_treasure_chest(g)
     }
     fn display_amount(&self, g: &Game, me: RelicRef) -> Option<i32> {
         g.relic(me).map(|r| r.state[TIMES_LIFTED])

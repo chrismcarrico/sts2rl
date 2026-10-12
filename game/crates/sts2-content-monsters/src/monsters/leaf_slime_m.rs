@@ -59,7 +59,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_monsters_overgrowth::attack;
+use sts2_core::monster::attack;
 
 pub struct LeafSlimeM;
 
@@ -73,7 +73,7 @@ impl MonsterBehavior for LeafSlimeM {
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
         graph!(|b| {
             let clump_shot = b.mv("CLUMP_SHOT", clump_shot_move, vec![Intent::SingleAttack(CLUMP_DAMAGE.into())]);
-            let sticky_shot = b.mv("STICKY_SHOT", sticky_shot_move, vec![Intent::Status(STICKY_AMOUNT)]);
+            let sticky_shot = b.mv("STICKY_SHOT", sticky_shot_move, vec![Intent::Status(STICKY_AMOUNT.into())]);
             b.follow(clump_shot, sticky_shot);
             b.follow(sticky_shot, clump_shot);
             b.initial(sticky_shot);

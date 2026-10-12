@@ -63,7 +63,7 @@ impl Hooks<CreatureId> for Noisebot {}
 impl MonsterBehavior for Noisebot {
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
         graph!(|b| {
-            let noise = b.mv("NOISE_MOVE", noise_move, vec![Intent::Status(NOISE_STATUS_COUNT)]);
+            let noise = b.mv("NOISE_MOVE", noise_move, vec![Intent::Status(NOISE_STATUS_COUNT.into())]);
             b.follow(noise, noise);
             b.initial(noise);
         })

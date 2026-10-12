@@ -184,14 +184,6 @@ pub struct Trial;
 // DROPPED: `CalculateVars` rolls `EntrantNumber` with `Rng.Chaotic` (display only); the var keeps its
 // canonical -1.
 
-/// `CardCmd.TransformToRandom(card, Rng)`: `new CardTransformation(original).GetReplacement(rng)`
-/// (not in combat), then `CardCmd.Transform`.
-fn transform_to_random(cx: &mut Cx, c: CardUid) -> R {
-    let replacement = run::with_rng(cx.g, RngSel::Event, |g, r| CardFactory::create_random_card_for_transform(g, c, false, r));
-    CardCmd::transform(cx, c, replacement)?;
-    Ok(())
-}
-
 /// `SetTrialFinished(trialResultLoc)`
 fn set_trial_finished(cx: &mut Cx, trial_result_loc: &str) -> R {
     // `locString.Add(new StringVar("TrialResult", L10NLookup(trialResultLoc).GetRawText()))` (display only)
@@ -264,7 +256,7 @@ impl Trial {
                         CardPileCmd::add_curse_to_deck(cx, CardId::Doubt)?;
                         let list = CardSelectCmd::from_deck_for_transformation(cx, Prefs::transform(2))?;
                         for item in list {
-                            transform_to_random(cx, item)?;
+                            CardCmd::transform_to_random(cx, item, RngSel::Event)?;
                         }
                         set_trial_finished(cx, "TRIAL.pages.NONDESCRIPT_INNOCENT.description")
                     }
@@ -294,7 +286,7 @@ impl EventBehavior for Trial {
                         // DoubleDown: `NAbandonRunConfirmPopup` -> `RunManager.Abandon()`. Choosing the
                         // option stands for confirming the popup (cancelling it returns to this same
                         // page, i.e. to not having chosen): the run ends as a loss.
-                        cx.g.lost = true;
+                        run::abandon(cx.g);
                         event::finish(cx, "TRIAL.pages.REJECT.description")
                     }
                 }

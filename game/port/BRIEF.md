@@ -317,7 +317,7 @@ impl PotionBehavior for X {
 | `ModelDb.CardPool<X>().GetUnlockedCards(..)` | `CardFactory::unlocked_cards(CardPoolId::X)` |
 | `Owner.Pets.Contains(c)` | pets exist only for the player: `g.creature(owner).is_player && g.combat().pets.contains(&c)` |
 | `DisplayAmount` (powers and relics with a counter) | `fn display_amount(..)` on the behaviour trait (an `Option` for relics: `None` when `ShowCounter` is false) |
-| static factory on another class built only from commands (`Shiv.CreateInHand`) | port it literally into your `helpers_<pkg>.rs` with a comment naming the C# method |
+| static factory on another class built only from commands (`Shiv.CreateInHand`) | `sts2_core::shared` (`shared::shiv::create_in_hand`, `shared::soul::create`, ...); if it is missing there, file a core request rather than copying it into `helpers_<pkg>.rs` |
 
 Orbs (`orbs.rs`): `OrbCmd::{channel, evoke_next, evoke_last, passive, add_slots, remove_slots, get_random_orb}`,
 `hook::modify_orb_value`, `cx.orb(r)` / `cx.orb_mut(r)` (`OrbInst::value`, `initial_value`),
@@ -419,12 +419,59 @@ Ancients and pre-configured relics: when the C# sets up a relic instance before 
 (`relic.SetupForPlayer(Owner)`, `seaGlass.CharacterId = ..`), compute the relic's initial slots in
 the event and offer it with `event::relic_option(..).with_relic_state([..; 6])`;
 `event::choose_ancient_relic` (or `RelicCmd::obtain_with_state(cx, id, state)`) then obtains it with
-those slots. The slot layout is defined by the relic's file (e.g. `dusty_tome::ANCIENT_CARD` = card id + 1,
-`sea_glass::CHARACTER_ID`, `touch_of_orobas::{STARTER_RELIC, UPGRADED_RELIC}` = id + 1): read it there and
-repeat the constant in your helper with a comment, since the events crate cannot import the relics crate.
+those slots. Slot layouts that more than one crate needs live in `sts2_core::shared::relics`
+(`dusty_tome::{ANCIENT_CARD, setup_for_player, state_for}`, `sea_glass::{CHARACTER_ID, state_for}`,
+`touch_of_orobas::{STARTER_RELIC, UPGRADED_RELIC, setup_for_player}`): the relic's file and the event both use
+those, since the events crate cannot import the relics crate.
 Other helpers: `rewards::offer_custom_unskippable`, `rewards::wax_relic_reward(g, id)`,
 `run::has_event_pet(g)`, `run::is_before_act3_treasure_chest(g)`, `shop::purchase(cx, info, cost, ignore_cost, cancelable)`,
 `shop::create_inventory` / `shop::browse` / `shop::entries`, `PotionCmd::try_to_procure_at`, `run::generate_map(cx)`.
+
+### Engine helpers that replaced per-package copies
+
+Use these instead of writing a local version in `helpers_<pkg>.rs` (a helper file is for compositions
+only one package uses):
+
+| C# | Rust |
+|---|---|
+| `AttackCommand.CreateContextAsync(CombatState, ctx, this)` (`await using`) | `let mut context = DamageCmd::create_context(cx, me)?;` (runs `Hook.BeforeAttack`) |
+| `attackContext.AddHit(results)` | `context.add_hit(results)` |
+| end of the `await using` scope (`AttackContext.DisposeAsync`) | `DamageCmd::dispose_context(cx, context)?` (runs `Hook.AfterAttack`) |
+| `AfterAttack(ctx, AttackCommand command)` | `fn after_attack(&self, cx, me, command: &mut DamageCmd::AttackCommand)`: the command itself, so `item.RemoveAll(..)` on `command.Results` is `command.results[i].retain(..)` |
+| keeping an `AttackCommand` reference between `BeforeAttack` and `AfterAttack` (`commandToModify == command`) | store `command.serial()` in a `data` slot (0 = null) and compare it |
+| `new DamageCmd.Attack(dmg).FromMonster(this).Execute(null)` / `.WithHitCount(n)` | `monster::attack(cx, me, dmg)` / `monster::multi_attack(cx, me, dmg, n)` |
+| `new StatusIntent(count)` | `Intent::Status(count.into())` (an `i32`, an `AscValue` or `Amt::Dyn`) |
+| `state.GetNextState(Owner, rng)` | `monster::next_state_id(cx.g, me, state)` |
+| `MoveStateMachine.ForceCurrentState(state)` | `monster::force_current_state(cx.g, me, state)` |
+| `Creature.SlotName` | `monster::slot_name(g, c)` |
+| `((KnowledgeDemon.IChoosable)card).OnChosen()` | `fn on_chosen` on `CardBehavior`; call with `card_b(id).on_chosen(cx, card)?` |
+| `OnEventFinished()` override | `fn on_event_finished` on `EventBehavior` (run once by `event::finish`) |
+| `RunManager.Abandon()` | `run::abandon(cx.g)` |
+| `list.TakeRandom(n, rng)` | `rng.take_random(vec, n)` (shuffles the whole list, then takes) |
+| `(decimal)someDouble` | `Dec::from_f64(x)` (`Dec::from_f32` for a `float`) |
+| `a % b` on decimals | `a % b` on `Dec` |
+| a power's fractional `decimal` field | `cx.power_mut(p).dec` (one `Dec` slot per instance) |
+| `card.CanBeGeneratedByModifiers` | `id.def().can_be_generated_by_modifiers` |
+| `card.VisualCardPool` | `id.def().visual_pool` |
+| `cardPool.IsColorless` | `pool.is_colorless()` (`CardPoolId`) |
+| `relic.AddsPet` / `relic.SpawnsPets` | `id.def().adds_pet` / `id.def().spawns_pets` |
+| `relic.IsTradable` | `shared::relics::is_tradable(g, &relic_inst)` |
+| `ArchaicTooth.TranscendenceUpgrades` | `shared::relics::TRANSCENDENCE_UPGRADES`; `GetTranscendenceStarterCard` is `shared::relics::archaic_tooth::transcendence_starter_card(g)` |
+| `TouchOfOrobas.GetUpgradedStarterRelic(r)` | `shared::relics::touch_of_orobas::upgraded_starter_relic(r)` |
+| `PaelsTooth.SerializableCards` slots | `shared::relics::paels_tooth::{MAX_CARDS, stored}` |
+| `MadScience.TinkerTimeType` / `TinkerTimeRider`, `TinkerTime.RiderEffect` | `shared::mad_science::{TINKER_TIME_TYPE, TINKER_TIME_RIDER, RiderEffect}` |
+| Hive monster members used by their powers (`tunneler.GetStunned()`, `slumberingBeetle.WakeUpMove`, ...) | `shared::hive::*` (slot constants, stun-move names, `slumbering_beetle_wake_up_move`) |
+| `Wither.FakeUpgrade()` (called by `Aeonglass`) | `shared::wither::fake_upgrade(g, card)` |
+| `DampenPower.AddCaster(creature)` (called by `MagiKnight`) | `shared::dampen::add_caster(g, power, creature)` |
+| `CeremonialBeast` / `LagavulinMatriarch` members used by `PlowPower` / `AsleepPower` | `shared::monsters::{ceremonial_beast, lagavulin_matriarch}::*` (slot constants, stun-move names) |
+| `PowerCmd.Apply<T>(ctx, Owner.Creature, amount, Owner.Creature, this)` in a card | `PowerCmd::apply_self(cx, me, PowerId::T, amount)?` |
+| `card.Tags.Contains(CardTag.Shiv)` | `shared::shiv::is_shiv(g, card)` |
+| `dealer == Owner \|\| Owner.Pets.Contains(dealer)` | `g.is_owner_or_pet(owner, dealer)` |
+| `PlayerCombatState.AllCards` (snapshot) | `g.all_combat_cards()` |
+| `UnlockState.Characters` | `run::unlocked_characters()` |
+| `RelicGrabBag.HasAvailableRelics(runState)` | `relic_bag::has_available_relics(g)` |
+| `CardCmd.TransformToRandom(card, rng)` / `TransformTo<T>(card)` on a deck card (out of combat) | `CardCmd::transform_to_random(cx, card, RngSel::..)` / `CardCmd::transform_to(cx, card, CardId::T)` |
+| `power.GetTypeForAmount(n)` / `TypeForCurrentAmount` | `PowerCmd::type_for_amount(g, p, n)` / `type_for_current_amount(g, p)` (`type_for_amount_of(id, ty, n)` without an instance) |
 
 ### Run-level hooks (relics, cards, powers outside combat)
 

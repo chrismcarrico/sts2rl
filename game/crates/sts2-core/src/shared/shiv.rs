@@ -28,3 +28,8 @@ pub fn create_in_hand(cx: &mut Cx, count: i32) -> R<Vec<CardUid>> {
 pub fn create_one_in_hand(cx: &mut Cx) -> R<Option<CardUid>> {
     Ok(create_in_hand(cx, 1)?.into_iter().next())
 }
+
+/// `card.Tags.Contains(CardTag.Shiv)`
+pub fn is_shiv(g: &Game, card: CardUid) -> bool {
+    g.card(card).tags().contains(Tags::SHIV)
+}

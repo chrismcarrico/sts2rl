@@ -41,7 +41,7 @@ use sts2_core::prelude::*;
 
 pub struct BurrowedPower;
 
-use crate::helpers_monsters_hive::{TUNNELER_IS_STUNNED, TUNNELER_STILL_DIZZY_MOVE};
+use sts2_core::shared::hive::{TUNNELER_IS_STUNNED, TUNNELER_STILL_DIZZY_MOVE};
 
 hooks! { impl Hooks<PowerRef> for BurrowedPower {
     fn should_clear_block(&self, _g: &Game, me: PowerRef, creature: CreatureId) -> bool {

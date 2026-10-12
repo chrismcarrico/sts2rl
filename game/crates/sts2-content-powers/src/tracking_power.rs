@@ -45,7 +45,7 @@ hooks! { impl Hooks<PowerRef> for TrackingPower {
         if card_source.is_none() {
             return Dec::ONE;
         }
-        if !crate::helpers_silent::is_owner_or_pet(g, me.owner, dealer) {
+        if !g.is_owner_or_pet(me.owner, dealer) {
             return Dec::ONE;
         }
         match target {

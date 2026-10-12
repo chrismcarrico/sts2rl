@@ -30,7 +30,7 @@ hooks! { impl Hooks<PowerRef> for InfiniteBladesPower {
         // player == Owner.Player
         if cx.creature(me.owner).is_player {
             let amount = cx.power(me).amount;
-            crate::helpers_silent::create_shivs_in_hand(cx, amount)?;
+            shared::shiv::create_in_hand(cx, amount)?;
         }
         Ok(())
     }

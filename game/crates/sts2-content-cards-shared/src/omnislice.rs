@@ -47,26 +47,20 @@ impl CardBehavior for Omnislice {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
         let owner = cx.player_creature();
-        // `AttackCommand.CreateContextAsync(CombatState, ctx, this)`:
-        // `new AttackCommand(0m).FromCard(this).TargetingAllOpponents(combatState)` + `Hook.BeforeAttack`.
-        let mut context = DamageCmd::attack(Dec::ZERO).from_card(me).targeting_all_opponents(cx.g);
-        hook::before_attack(cx, &context)?;
+        let mut context = DamageCmd::create_context(cx, me)?;
         let list = CreatureCmd::damage_one(cx, target, cx.card(me).var(Var::Damage), ValueProp::MOVE, Some(owner), Some(me))?;
-        // context.AddHit(list): IncrementHitsInternal + AddResultsInternal
-        context.increment_hits_internal();
-        context.results.push(list.clone());
+        context.add_hit(list.clone());
         if let Some(damage_result) = list.first() {
             let list2: Vec<CreatureId> =
                 cx.teammates_of(damage_result.receiver).into_iter().filter(|&e| e != target).filter(|&e| cx.is_hittable(e)).collect();
             if !list2.is_empty() {
                 let amount = Dec::from_i32(damage_result.total_damage() + damage_result.overkill_damage);
                 let results = CreatureCmd::damage(cx, &list2, amount, ValueProp::UNPOWERED | ValueProp::MOVE, Some(owner), Some(me))?;
-                context.increment_hits_internal();
-                context.results.push(results);
+                context.add_hit(results);
             }
         }
-        // `await using` disposal: `Hook.AfterAttack`.
-        hook::after_attack(cx, &context)?;
+        // `await using` disposal
+        DamageCmd::dispose_context(cx, context)?;
         Ok(())
     }
 }

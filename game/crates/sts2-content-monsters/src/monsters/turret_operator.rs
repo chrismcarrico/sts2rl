@@ -65,7 +65,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_monsters_glory::multi_attack;
+use sts2_core::monster::multi_attack;
 
 pub struct TurretOperator;
 

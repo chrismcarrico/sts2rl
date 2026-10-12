@@ -46,8 +46,8 @@ impl CardBehavior for Relax {
         let p = cx.player_creature();
         CreatureCmd::gain_block_var(cx, p, me, Var::Block, Some(play))?;
         let (cards, energy) = (cx.card(me).var(Var::Cards), cx.card(me).var(Var::Energy));
-        crate::helpers_cards_shared::apply_self(cx, me, PowerId::DrawCardsNextTurnPower, cards)?;
-        crate::helpers_cards_shared::apply_self(cx, me, PowerId::EnergyNextTurnPower, energy)?;
+        PowerCmd::apply_self(cx, me, PowerId::DrawCardsNextTurnPower, cards)?;
+        PowerCmd::apply_self(cx, me, PowerId::EnergyNextTurnPower, energy)?;
         Ok(())
     }
 }

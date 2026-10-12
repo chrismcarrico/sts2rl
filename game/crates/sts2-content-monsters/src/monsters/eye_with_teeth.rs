@@ -57,7 +57,7 @@ impl Hooks<CreatureId> for EyeWithTeeth {}
 impl MonsterBehavior for EyeWithTeeth {
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
         graph!(|b| {
-            let distract = b.mv("DISTRACT_MOVE", distract_move, vec![Intent::Status(DISTRACT_AMOUNT)]);
+            let distract = b.mv("DISTRACT_MOVE", distract_move, vec![Intent::Status(DISTRACT_AMOUNT.into())]);
             b.follow(distract, distract);
             b.initial(distract);
         })

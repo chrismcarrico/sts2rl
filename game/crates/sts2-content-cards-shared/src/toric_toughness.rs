@@ -34,10 +34,6 @@ use sts2_core::prelude::*;
 
 pub struct ToricToughness;
 
-/// `ToricToughnessPower.SetBlock(block)`: the power keeps its `Block` var in `data[0]`, in
-/// 1/10000ths (`toric_toughness_power::BLOCK_X10000`), because the block gained can be fractional.
-const TORIC_TOUGHNESS_POWER_BLOCK_X10000: usize = 0;
-
 impl Hooks<CardUid> for ToricToughness {}
 
 impl CardBehavior for ToricToughness {
@@ -45,9 +41,10 @@ impl CardBehavior for ToricToughness {
         let p = cx.player_creature();
         let block_amount = CreatureCmd::gain_block_var(cx, p, me, Var::Block, Some(play))?;
         let turns = cx.card(me).var(Var::Turns);
-        let power = crate::helpers_cards_shared::apply_self(cx, me, PowerId::ToricToughnessPower, turns)?;
+        let power = PowerCmd::apply_self(cx, me, PowerId::ToricToughnessPower, turns)?;
         if let Some(pw) = power {
-            cx.power_mut(pw).data[TORIC_TOUGHNESS_POWER_BLOCK_X10000] = (block_amount * dec!(10000)).trunc_i32();
+            // `ToricToughnessPower.SetBlock(block)`: the power's `Block` var is `PowerInst::dec`.
+            cx.power_mut(pw).dec = block_amount;
         }
         Ok(())
     }

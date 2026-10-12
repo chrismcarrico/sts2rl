@@ -222,3 +222,41 @@ fn rounding_and_sums() {
         assert_eq!(f32b(&case["linq_sum_selector"]).to_bits(), linq::sum_f32(w.iter().copied()).to_bits());
     }
 }
+
+/// `(decimal)double` keeps 15 significant digits (`VarDecFromR8`). Expected values worked out by hand
+/// from that algorithm (not produced by the oracle).
+#[test]
+fn dec_from_f64_rounds_to_15_significant_digits() {
+    assert_eq!(Dec::from_f64(0.0), Dec::ZERO);
+    assert_eq!(Dec::from_f64(8.0), parse_dec("8"));
+    assert_eq!(Dec::from_f64(0.5), parse_dec("0.5"));
+    assert_eq!(Dec::from_f64(-0.25), parse_dec("-0.25"));
+    assert_eq!(Dec::from_f64(0.1), parse_dec("0.1"));
+    assert_eq!(Dec::from_f64(1.0 / 3.0), parse_dec("0.333333333333333"));
+    assert_eq!(Dec::from_f64(2f64.powi(49)), parse_dec("562949953421312"));
+    // 2^50 has 16 digits: the last one is rounded away.
+    assert_eq!(Dec::from_f64(2f64.powi(50)), parse_dec("1125899906842620"));
+    assert_eq!(Dec::from_f64(123456789012345678.0), parse_dec("123456789012346000"));
+}
+
+/// `decimal % decimal`: the result takes the sign of the dividend.
+#[test]
+fn dec_remainder() {
+    assert_eq!(parse_dec("7") % parse_dec("2"), parse_dec("1"));
+    assert_eq!(parse_dec("8") % parse_dec("2"), Dec::ZERO);
+    assert_eq!(parse_dec("-7") % parse_dec("2"), parse_dec("-1"));
+    assert_eq!(parse_dec("7.5") % parse_dec("2"), parse_dec("1.5"));
+}
+
+/// `TakeRandom(count, rng)` is `ToList().UnstableShuffle(rng).Take(count)`: the same draws as a full shuffle.
+#[test]
+fn rng_take_random_shuffles_everything_then_takes() {
+    let mut a = Rng::new(42);
+    let mut b = Rng::new(42);
+    let mut full: Vec<i32> = (0..10).collect();
+    a.shuffle(&mut full);
+    let taken = b.take_random((0..10).collect::<Vec<i32>>(), 3);
+    assert_eq!(taken, full[..3]);
+    assert_eq!(a.counter(), b.counter());
+    assert!(b.take_random(vec![1, 2, 3], -1).is_empty());
+}

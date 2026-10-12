@@ -38,7 +38,7 @@
 | oracle | restock of a potion slot when another slot holds the same potion | MEDIUM | fixed (`shop::purchase_listed`) |
 | content-cards-shared | Nimble read the static `gains_block`, ignoring Mad Science's dynamic value | MEDIUM | fixed |
 | content-powers-overgrowth | 3 LOW, unreachable (null-dereference paths the port skips) | LOW | left: the original would crash there |
-| content-monsters-ud-hive | 1 LOW (SuckPower prunes a copy of attack results) | LOW | open |
+| content-monsters-ud-hive | 1 LOW (SuckPower prunes a copy of attack results) | LOW | fixed (`after_attack` gets the command itself), test `pkg_monsters_underdocks::suck_power_prunes_*` |
 | content-glory-misc | no findings (143 files) | - | - |
 | content-relics-cr | no findings (121 files) | - | - |
 | content-relics-ev | buying a potion with a full belt opened a discard prompt (C# just fails) | LOW | fixed |

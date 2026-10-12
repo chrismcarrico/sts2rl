@@ -141,12 +141,12 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_monsters_hive::attack;
+use sts2_core::monster::multi_attack;
 
 pub struct SlumberingBeetle;
 
 /// `_isAwake` (also set through `WakeUpMove` by `SlumberPower`).
-pub const IS_AWAKE: usize = 0;
+pub use sts2_core::shared::hive::SLUMBERING_BEETLE_IS_AWAKE as IS_AWAKE;
 
 const ROLLOUT_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 18, 16);
 const PLATING_AMOUNT: AscValue = AscValue::new(Ascension::ToughEnemies, 18, 15);
@@ -182,15 +182,9 @@ impl MonsterBehavior for SlumberingBeetle {
     }
 }
 
-/// `WakeUpMove`: the stun move `SlumberPower` uses (the powers crate carries the same body for
-/// the direct call in `SlumberPower.AfterSideTurnEnd`).
+/// `WakeUpMove`: the stun move `SlumberPower` uses (`SlumberPower.AfterSideTurnEnd` also calls it directly).
 pub fn wake_up_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    cx.monster_mut(me).state[IS_AWAKE] = 1;
-    if cx.has_power(me, PowerId::PlatingPower) {
-        let p = cx.get_power(me, PowerId::PlatingPower).expect("PlatingPower");
-        PowerCmd::remove(cx, p)?;
-    }
-    Ok(())
+    shared::hive::slumbering_beetle_wake_up_move(cx, me)
 }
 
 fn snore_move(_cx: &mut Cx, _me: CreatureId, _targets: &[CreatureId]) -> R {
@@ -198,7 +192,7 @@ fn snore_move(_cx: &mut Cx, _me: CreatureId, _targets: &[CreatureId]) -> R {
 }
 
 fn rollout_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(ROLLOUT_DAMAGE), 1)?;
+    multi_attack(cx, me, cx.asc(ROLLOUT_DAMAGE), 1)?;
     PowerCmd::apply(cx, PowerId::StrengthPower, me, dec!(2), Some(me), None)?;
     Ok(())
 }

@@ -36,7 +36,7 @@ impl Hooks<CardUid> for Salvo {}
 impl CardBehavior for Salvo {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         crate::helpers_cards_shared::attack_target(cx, me, play)?;
-        crate::helpers_cards_shared::apply_self(cx, me, PowerId::RetainHandPower, Dec::ONE)?;
+        PowerCmd::apply_self(cx, me, PowerId::RetainHandPower, Dec::ONE)?;
         Ok(())
     }
 }

@@ -115,7 +115,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_monsters_hive::attack;
+use sts2_core::monster::multi_attack;
 
 pub struct TheObscura;
 
@@ -156,7 +156,7 @@ fn illusion_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
 }
 
 fn piercing_gaze_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(PIERCING_GAZE_DAMAGE), 1)
+    multi_attack(cx, me, cx.asc(PIERCING_GAZE_DAMAGE), 1)
 }
 
 fn wail_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
@@ -166,7 +166,7 @@ fn wail_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
 }
 
 fn hardening_strike_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(HARDENING_STRIKE_DAMAGE), 1)?;
+    multi_attack(cx, me, cx.asc(HARDENING_STRIKE_DAMAGE), 1)?;
     CreatureCmd::gain_block(cx, me, Dec::from_i32(cx.asc(HARDENING_STRIKE_BLOCK)), ValueProp::MOVE, None)?;
     Ok(())
 }

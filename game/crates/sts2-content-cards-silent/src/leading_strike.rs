@@ -48,7 +48,7 @@ impl CardBehavior for LeadingStrike {
         let target = play.target.expect("cardPlay.Target");
         DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
         for _ in 0..cx.card(me).var_int(Var::Shivs) {
-            crate::helpers_silent::create_shiv_in_hand(cx)?;
+            shared::shiv::create_one_in_hand(cx)?;
         }
         Ok(())
     }

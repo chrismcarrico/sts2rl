@@ -114,12 +114,13 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_monsters_hive::{attack, BOWLBUG_ROCK_DIZZY_MOVE};
+use sts2_core::monster::multi_attack;
+use sts2_core::shared::hive::BOWLBUG_ROCK_DIZZY_MOVE;
 
 pub struct BowlbugRock;
 
 /// `_isOffBalance` (set by `ImbalancedPower`).
-pub const IS_OFF_BALANCE: usize = 0;
+pub use sts2_core::shared::hive::BOWLBUG_ROCK_IS_OFF_BALANCE as IS_OFF_BALANCE;
 
 pub const HEADBUTT_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 16, 15);
 
@@ -153,7 +154,7 @@ impl MonsterBehavior for BowlbugRock {
 }
 
 fn headbutt_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(HEADBUTT_DAMAGE), 1)?;
+    multi_attack(cx, me, cx.asc(HEADBUTT_DAMAGE), 1)?;
     if is_off_balance(cx.g, me) {
         // `Stun()`: `CreatureCmd.Stun(Creature, DizzyMove)`
         monster::stun_internal_with(cx.g, me, Some(BOWLBUG_ROCK_DIZZY_MOVE), None);

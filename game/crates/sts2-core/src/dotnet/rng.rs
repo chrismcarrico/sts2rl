@@ -181,6 +181,14 @@ impl Rng {
         weighted_index(r, weights)
     }
 
+    /// `IEnumerableExtensions.TakeRandom(count, rng)`: `ToList().UnstableShuffle(rng).Take(count)`.
+    /// The whole list is shuffled, whatever `count` is.
+    pub fn take_random<T>(&mut self, mut list: Vec<T>, count: i32) -> Vec<T> {
+        self.shuffle(&mut list);
+        list.truncate(count.max(0) as usize);
+        list
+    }
+
     /// `Rng.Shuffle(IList)` and `ListExtensions.UnstableShuffle` (identical Fisher-Yates).
     pub fn shuffle<T>(&mut self, list: &mut [T]) {
         let mut n = list.len();

@@ -168,7 +168,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_monsters_hive::attack;
+use sts2_core::monster::multi_attack;
 
 pub struct TheInsatiable;
 
@@ -188,7 +188,7 @@ impl Hooks<CreatureId> for TheInsatiable {}
 impl MonsterBehavior for TheInsatiable {
     fn graph(&self, _g: &Game, _me: CreatureId) -> &'static MoveGraph {
         graph!(|b| {
-            let liquify = b.mv("LIQUIFY_GROUND_MOVE", liquify_move, vec![Intent::Buff, Intent::Status(LIQUIFY_STATUS_DRAW_COUNT + LIQUIFY_STATUS_DISCARD_COUNT)]);
+            let liquify = b.mv("LIQUIFY_GROUND_MOVE", liquify_move, vec![Intent::Buff, Intent::Status((LIQUIFY_STATUS_DRAW_COUNT + LIQUIFY_STATUS_DISCARD_COUNT).into())]);
             let thrash = b.mv("THRASH_MOVE", thrash_move, vec![Intent::MultiAttack(THRASH_DAMAGE.into(), THRASH_REPEAT.into())]);
             let thrash2 = b.mv("THRASH_MOVE_2", thrash_move, vec![Intent::MultiAttack(THRASH_DAMAGE.into(), THRASH_REPEAT.into())]);
             let bite = b.mv("LUNGING_BITE_MOVE", bite_move, vec![Intent::SingleAttack(BITE_DAMAGE.into())]);
@@ -223,11 +223,11 @@ fn liquify_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
 }
 
 fn thrash_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(THRASH_DAMAGE), THRASH_REPEAT)
+    multi_attack(cx, me, cx.asc(THRASH_DAMAGE), THRASH_REPEAT)
 }
 
 fn bite_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    attack(cx, me, cx.asc(BITE_DAMAGE), 1)
+    multi_attack(cx, me, cx.asc(BITE_DAMAGE), 1)
 }
 
 fn salivate_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {

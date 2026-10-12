@@ -34,6 +34,10 @@ pub struct AttackCommand {
     pub is_randomly_targeted: bool,
     /// One list of results per hit.
     pub results: Vec<Vec<DamageResult>>,
+    /// Identity of this `AttackCommand` object within the combat (C# listeners keep the reference
+    /// from `BeforeAttack` and compare it in `AfterAttack`): assigned, starting at 1, just before
+    /// `Hook.BeforeAttack`; 0 for a command no listener has seen.
+    serial: u32,
 }
 
 /// `DamageCmd.Attack(decimal damagePerHit)`
@@ -52,6 +56,7 @@ pub fn attack(damage_per_hit: Dec) -> AttackCommand {
         damage_props: ValueProp::MOVE,
         is_randomly_targeted: false,
         results: Vec::new(),
+        serial: 0,
     }
 }
 
@@ -62,7 +67,41 @@ pub fn attack_calculated(card: CardUid, key: Var) -> AttackCommand {
     a
 }
 
+/// `AttackCommand.CreateContextAsync(combatState, choiceContext, cardSource)` (`AttackContext.CreateAsync`):
+/// an attack made of separate `CreatureCmd.Damage` calls. `new AttackCommand(0m).FromCard(card)
+/// .TargetingAllOpponents(combatState)` followed by `Hook.BeforeAttack`. Report each damage call
+/// with [`AttackCommand::add_hit`] and finish with [`dispose_context`]. No `CreatureAttacked`
+/// history entry is recorded (only `Execute` records one).
+pub fn create_context(cx: &mut Cx, card_source: CardUid) -> R<AttackCommand> {
+    let mut context = attack(Dec::ZERO).from_card(card_source).targeting_all_opponents(cx.g);
+    context.assign_serial(cx);
+    hook::before_attack(cx, &context)?;
+    Ok(context)
+}
+
+/// `AttackContext.DisposeAsync()` (the end of the `await using` scope): `Hook.AfterAttack`.
+pub fn dispose_context(cx: &mut Cx, mut context: AttackCommand) -> R<AttackCommand> {
+    hook::after_attack(cx, &mut context)?;
+    Ok(context)
+}
+
 impl AttackCommand {
+    /// `AttackContext.AddHit(results)`: `IncrementHitsInternal()` + `AddResultsInternal(results)`.
+    pub fn add_hit(&mut self, results: Vec<DamageResult>) {
+        self.increment_hits_internal();
+        self.results.push(results);
+    }
+
+    /// See the `serial` field: 0 until the command has been announced with `Hook.BeforeAttack`.
+    pub fn serial(&self) -> u32 {
+        self.serial
+    }
+    fn assign_serial(&mut self, cx: &mut Cx) {
+        let c = cx.combat_mut();
+        c.last_attack_serial += 1;
+        self.serial = c.last_attack_serial;
+    }
+
     pub fn is_single_targeted(&self) -> bool {
         self.single_target.is_some()
     }
@@ -179,6 +218,7 @@ impl AttackCommand {
             return Ok(self);
         }
         assert!(self.is_single_targeted() || self.is_multi_targeted(), "No targets set.");
+        self.assign_serial(cx);
         hook::before_attack(cx, &self)?;
         let attack_count = hook::modify_attack_hit_count(cx.g, &self, self.hit_count);
         for _ in 0..attack_count {
@@ -222,7 +262,7 @@ impl AttackCommand {
             (start, all.len() as u32)
         };
         cx.history_add(Some(attacker), HistoryKind::CreatureAttacked { attacker: Some(attacker), results_start, results_len });
-        hook::after_attack(cx, &self)?;
+        hook::after_attack(cx, &mut self)?;
         Ok(self)
     }
 }

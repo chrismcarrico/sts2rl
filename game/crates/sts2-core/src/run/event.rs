@@ -198,13 +198,18 @@ pub fn choose_option(cx: &mut Cx, page_key: &str, options: &[EventOption]) -> R<
     Ok(pick)
 }
 
-/// `SetEventFinished(description)`. The page key is kept as display state ([`closing_page`]): the
-/// finished event stays in `Run::event`, with its vars, until the next room is entered.
+/// `SetEventFinished(description)`: `IsFinished = true`, then `EnsureCleanup()` (`OnEventFinished`
+/// runs once per event). The page key is kept as display state ([`closing_page`]): the finished
+/// event stays in `Run::event`, with its vars, until the next room is entered.
 pub fn finish(cx: &mut Cx, page_key: &str) -> R {
     flush_enter_hooks(cx)?;
     let s = state_mut(cx.g);
-    s.finished = true;
+    let was_finished = std::mem::replace(&mut s.finished, true);
     s.closing_page = Some(page_key.to_string());
+    if !was_finished {
+        let id = state(cx.g).id;
+        event_b(id).on_event_finished(cx)?;
+    }
     Ok(())
 }
 

@@ -48,7 +48,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_events_b::{character_and_shared_potions, hp_loss};
+use crate::helpers_events_b::hp_loss;
 
 pub struct TheLegendsWereTrue;
 
@@ -81,7 +81,7 @@ impl EventBehavior for TheLegendsWereTrue {
                 // SlowlyFindAnExit
                 let damage = event::var(cx.g, "Damage");
                 hp_loss(cx, damage)?;
-                let items = character_and_shared_potions(cx.g);
+                let items = relic_bag::potion_options(cx.g, &[]);
                 let potion_model = cx.player_rng(PStream::Rewards).next_item(&items);
                 if let Some(p) = potion_model {
                     rewards::offer_custom(cx, vec![Reward::potion(p)])?;
