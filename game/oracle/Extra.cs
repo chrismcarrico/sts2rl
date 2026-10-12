@@ -37,7 +37,7 @@ public static partial class Extra
                         if (replace && asc != 0) continue;
                         bool secondBoss = asc >= 10 && actIndex == 2;
                         AscensionHelper.Level = asc;
-                        var act = new ActModel { Name = name, BaseRooms = rooms, SecondBoss = secondBoss };
+                        var act = MapAct(name, rooms, secondBoss);
                         var rng = new Rng(seed, $"act_{actIndex + 1}_map");
                         var map = new StandardActMap(rng, act, false, replace, secondBoss);
                         list.Add(Dump(map, seedString, name, actIndex, asc, replace, secondBoss, rng.Counter));
@@ -63,14 +63,22 @@ public static partial class Extra
                 foreach (int asc in new[] { 0, 10 })
                 {
                     AscensionHelper.Level = asc;
-                    var rs = new MegaCrit.Sts2.Core.Runs.SpoilsRunState { Act = new ActModel { Name = name, BaseRooms = rooms } };
-                    rs.Rng.Seed = seed;
+                    var rs = MegaCrit.Sts2.Core.Runs.RunState.ForMap(seedString, MapAct(name, rooms, false));
                     var map = new SpoilsActMap(rs);
                     list.Add(Dump(map, seedString, name, actIndex, asc, false, false, 0));
                 }
             }
         }
         return list;
+    }
+
+    // A mutable act for map generation; a second boss only needs to exist (`ActModel.HasSecondBoss`).
+    static ActModel MapAct(string name, int rooms, bool secondBoss)
+    {
+        var act = ModelDb.ActByName(name).ToMutable();
+        if (act.BaseNumberOfRooms != rooms) throw new InvalidOperationException("room count of " + name);
+        if (secondBoss) act.SetSecondBossEncounter(act.AllBossEncounters.First());
+        return act;
     }
 
     static int[] C(MapPoint p) => new[] { p.coord.col, p.coord.row };

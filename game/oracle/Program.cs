@@ -29,11 +29,15 @@ public static class Program
     {
         string outDir = args.Length > 0 ? args[0] : ".";
         Directory.CreateDirectory(outDir);
+        MegaCrit.Sts2.Core.Models.ModelDb.EnsureLoaded();
         var opts = new JsonSerializerOptions { WriteIndented = false };
+        // `--run-only`: regenerate only run_setup.json / rolls.json (the map goldens take about a minute).
+        if (args.Contains("--run-only")) { RunGolden.Run(outDir, opts); Console.WriteLine("oracle: wrote run goldens to " + outDir); return; }
         File.WriteAllText(Path.Combine(outDir, "rng.json"), JsonSerializer.Serialize(RngGolden(), opts));
         File.WriteAllText(Path.Combine(outDir, "strings.json"), JsonSerializer.Serialize(StringGolden(), opts));
         File.WriteAllText(Path.Combine(outDir, "bcl.json"), JsonSerializer.Serialize(BclGolden(), opts));
         Extra.Run(outDir, opts);
+        RunGolden.Run(outDir, opts);
         Console.WriteLine("oracle: wrote goldens to " + outDir);
     }
 
