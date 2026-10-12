@@ -1,0 +1,272 @@
+//! Regression tests for the LOW findings of the engine review (`port/review/core-*.md`).
+//! Most of these states cannot be reached by current content, so several tests drive the
+//! engine directly.
+#![allow(unused_imports)]
+
+use sts2::core::api::{add_potion_silently, Action, Context, SandboxCombat, SandboxSpec, Sim};
+use sts2::core::dotnet::Dec;
+use sts2::core::exec::{ChoiceItem, SelectKind};
+use sts2::core::gen::{CardId, CharacterId, EnchantmentId, EventId, MonsterId, OrbId, PotionId, PowerId, RelicId};
+use sts2::core::state::{CardUid, CreatureId};
+
+fn sandbox(seed: &str, character: CharacterId, deck: &[(CardId, u8)], relics: &[RelicId]) -> Sim {
+    sts2::init();
+    let mut spec = SandboxSpec::new(seed, character);
+    spec.deck = Some(deck.to_vec());
+    spec.relics = Some(relics.to_vec());
+    Sim::sandbox(&spec)
+}
+
+/// `OrbQueue.BeforeTurnEnd` iterates `Orbs.ToList()` and triggers each orb object, queued or not:
+/// an orb removed by an earlier trigger of the same loop still fires its passive.
+#[test]
+fn orb_removed_during_the_orb_loop_still_fires_its_passive() {
+    use sts2::core::orbs;
+    let mut sim = sandbox("ORBLOOP", CharacterId::Defect, &[(CardId::StrikeDefect, 0); 5], &[]);
+    sim.start_combat(SandboxCombat::Monsters(vec![MonsterId::BigDummy]));
+    sim.with_cx(|cx| {
+        orbs::channel(cx, OrbId::FrostOrb)?;
+        orbs::channel(cx, OrbId::GlassOrb)
+    });
+    let enemy = sim.g.combat().enemies[0];
+    let hp = sim.g.creature(enemy).hp;
+    let snapshot = sim.g.combat().orbs.clone();
+    // Both orbs leave the queue after the snapshot was taken (what `RemoveSlots` or an evoke
+    // from inside an earlier orb's trigger would do).
+    sim.g.combat_mut().orbs.clear();
+    sim.with_cx(|cx| orbs::trigger_snapshot(cx, &snapshot, false));
+    assert_eq!(sim.g.creature(CreatureId::PLAYER).block, 2, "Frost passive");
+    assert_eq!(sim.g.creature(enemy).hp, hp - 4, "Glass passive");
+    assert!(sim.g.combat().orbs.is_empty());
+}
+
+/// `CombatManager.StartTurn` passes the `creaturesStartingTurn` list it captured at its top to
+/// `Hook.AfterSideTurnStart`: a creature that joined the side later in `StartTurn` is not a
+/// participant, so its Plating does not tick this turn.
+#[test]
+fn after_side_turn_start_uses_the_start_turn_snapshot() {
+    use sts2::core::cmd::power;
+    use sts2::core::combat;
+    use sts2::core::types::CombatSide;
+    let mut sim = sandbox("PARTICIPANTS", CharacterId::Ironclad, &[(CardId::StrikeIronclad, 0); 5], &[]);
+    sim.start_combat(SandboxCombat::Monsters(vec![MonsterId::BigDummy, MonsterId::BigDummy]));
+    let (old, joined) = (sim.g.combat().enemies[0], sim.g.combat().enemies[1]);
+    sim.with_cx(|cx| {
+        power::apply(cx, PowerId::PlatingPower, old, Dec::from_i32(5), None, None)?;
+        power::apply(cx, PowerId::PlatingPower, joined, Dec::from_i32(5), None, None)?;
+        // The enemy side's second turn; `joined` was added after the snapshot was taken.
+        cx.combat_mut().side = CombatSide::Enemy;
+        cx.combat_mut().round = 2;
+        combat::rest_of_start_turn(cx, &[old])
+    });
+    assert_eq!(sim.g.power_amount(old, PowerId::PlatingPower), 4);
+    assert_eq!(sim.g.power_amount(joined, PowerId::PlatingPower), 5);
+}
+
+/// `CombatManager.AddCreature` re-sorts the enemies whenever `SlotName != null`; a name that is
+/// not in `Encounter.Slots` (the `""` of `GetNextSlot` with every slot taken) has sort key -1 and
+/// moves to the front. A creature without a slot name stays where it was appended.
+#[test]
+fn enemy_with_an_unlisted_slot_name_sorts_to_the_front() {
+    use sts2::core::cmd::creature;
+    use sts2::core::combat;
+    use sts2::core::gen::EncounterId;
+    let mut sim = sandbox("SLOTS", CharacterId::Ironclad, &[(CardId::StrikeIronclad, 0); 5], &[]);
+    sim.start_combat(SandboxCombat::Encounter(EncounterId::DecimillipedeElite));
+    let before = sim.g.combat().enemies.clone();
+    assert_eq!(before.len(), 3);
+    assert_eq!(combat::next_free_slot(&sim.g), "");
+    let no_name = sim.with_cx(|cx| creature::add(cx, MonsterId::BigDummy, None));
+    assert_eq!(sim.g.combat().enemies, [before[0], before[1], before[2], no_name]);
+    let unlisted = sim.with_cx(|cx| {
+        let slot = combat::next_free_slot(cx.g);
+        creature::add(cx, MonsterId::BigDummy, Some(slot))
+    });
+    // `List.Sort` on keys [0, 1, 2, -1, -1]: both key -1 creatures precede the segments.
+    let enemies = &sim.g.combat().enemies;
+    assert_eq!(enemies.len(), 5);
+    assert!(enemies[..2].contains(&unlisted) && enemies[..2].contains(&no_name), "{enemies:?}");
+    assert_eq!(enemies[2..], before[..]);
+}
+
+/// core-cards L2: C# creates the replacement of a deck card transformed during combat through the
+/// combat state (`CardScope`), which there only changes which `_allCards` list holds it. The card
+/// goes into the deck and must outlive the combat.
+#[test]
+fn deck_card_transformed_during_combat_survives_the_combat() {
+    use sts2::core::cmd::card as card_cmd;
+    use sts2::core::factory;
+    use sts2::core::state::Stream;
+    use sts2::core::types::PileType;
+    let mut sim = sandbox("DECKTRANSFORM", CharacterId::Ironclad, &[(CardId::StrikeIronclad, 0); 5], &[]);
+    sim.start_combat(SandboxCombat::Monsters(vec![MonsterId::BigDummy]));
+    let original = sim.g.player.deck[2];
+    assert_eq!(sim.g.card(original).pile, PileType::Deck);
+    let replacement = sim.with_cx(|cx| {
+        let mut rng = cx.rngs[Stream::Niche as usize].clone();
+        let replacement = factory::create_random_card_for_transform(cx.g, original, false, &mut rng);
+        card_cmd::transform(cx, original, replacement)?;
+        Ok(replacement)
+    });
+    // `pile.AddInternal(replacement)`: a deck replacement goes to the end of the deck.
+    assert_eq!(sim.g.player.deck.last(), Some(&replacement));
+    assert!(!sim.g.combat().all_cards.contains(&replacement));
+    sim.end_combat();
+    let card = sim.g.card(replacement);
+    assert!(card.live && !card.removed);
+    assert_eq!(card.pile, PileType::Deck);
+    assert_ne!(card.id, CardId::StrikeIronclad);
+}
+
+/// core-dispatch #4: a listener snapshot holds card objects in C#, so a card removed during a
+/// dispatch is skipped even when its arena slot has been given to a new card in the meantime.
+#[test]
+fn listener_snapshot_does_not_revive_a_reused_card_slot() {
+    use sts2::core::cmd::card_pile;
+    use sts2::core::hooks::{still_listening, still_listening_at};
+    use sts2::core::state::ModelRef;
+    use sts2::core::run;
+    let mut sim = sandbox("SLOTREUSE", CharacterId::Ironclad, &[(CardId::StrikeIronclad, 0); 5], &[]);
+    let (kept, removed) = (sim.g.player.deck[0], sim.g.player.deck[3]);
+    // A dispatch snapshots its listeners here...
+    let epoch = sim.g.reused_cards.0.len() as u32;
+    assert!(still_listening_at(&sim.g, ModelRef::Card(removed), epoch));
+    // ...one of them removes a deck card and creates another, which takes over the arena slot.
+    let created = sim.with_cx(|cx| {
+        card_pile::remove_from_deck(cx, &[removed])?;
+        Ok(run::create_card(cx.g, CardId::DefendIronclad))
+    });
+    assert_eq!(created, removed, "the freed slot is reused");
+    // Looking only at the slot, the snapshot entry seems alive again; with the snapshot's serial it is not.
+    assert!(still_listening(&sim.g, ModelRef::Card(removed)));
+    assert!(!still_listening_at(&sim.g, ModelRef::Card(removed), epoch));
+    assert!(!still_listening_at(&sim.g, ModelRef::Enchantment(removed), epoch));
+    assert!(still_listening_at(&sim.g, ModelRef::Card(kept), epoch));
+    // A snapshot taken now does contain the new card.
+    assert!(still_listening_at(&sim.g, ModelRef::Card(created), sim.g.reused_cards.0.len() as u32));
+    // The log is bookkeeping: it does not take part in state identity.
+    let mut other = sim.clone();
+    other.g.reused_cards.0.clear();
+    assert_eq!(other.state_hash(), sim.state_hash());
+}
+
+/// `RelicGrabBag.GetAvailableDeque`: for a rarity that has no deque at all, `GetDeque` hands out
+/// a detached empty list; `RefreshRarity` then creates the real deque, but the pull still looks
+/// at the detached list and falls through to the next rarity.
+#[test]
+fn grab_bag_refresh_of_a_rarity_without_a_deque_falls_through() {
+    use sts2::core::run::relic_bag::{self, Bag};
+    use sts2::core::types::RelicRarity;
+    sts2::init();
+    let mut sim = Sim::new_run("GRABBAG", CharacterId::Ironclad, 0);
+    let commons = |sim: &Sim| sim.g.run().shared_bag.deques.iter().find(|(r, _)| *r == RelicRarity::Common).map(|(_, d)| d.len());
+    assert!(sim.g.run().shared_bag.refresh_allowed);
+    let original_commons = sim.g.run().shared_bag.original.iter().filter(|r| r.def().rarity == RelicRarity::Common).count();
+    assert!(original_commons > 0);
+
+    // The deque exists but is empty: the refresh fills the very list the pull is looking at.
+    sim.g.run_mut().shared_bag.deques.iter_mut().find(|(r, _)| *r == RelicRarity::Common).unwrap().1.clear();
+    let pulled = relic_bag::pull_from_front(&mut sim.g, Bag::Shared, RelicRarity::Common, &|_, _| true).unwrap();
+    assert_eq!(pulled.def().rarity, RelicRarity::Common);
+
+    // No deque for the rarity: the refresh creates one, this pull moves on to Uncommon.
+    sim.g.run_mut().shared_bag.deques.retain(|(r, _)| *r != RelicRarity::Common);
+    let pulled = relic_bag::pull_from_front(&mut sim.g, Bag::Shared, RelicRarity::Common, &|_, _| true).unwrap();
+    assert_eq!(pulled.def().rarity, RelicRarity::Uncommon);
+    assert_eq!(commons(&sim), Some(original_commons), "RefreshRarity did run");
+    // The next pull finds the refreshed deque.
+    let pulled = relic_bag::pull_from_front(&mut sim.g, Bag::Shared, RelicRarity::Common, &|_, _| true).unwrap();
+    assert_eq!(pulled.def().rarity, RelicRarity::Common);
+}
+
+fn at_map(seed: &str) -> Sim {
+    sts2::init();
+    let mut sim = Sim::new_run(seed, CharacterId::Ironclad, 0);
+    while sim.context() != Context::Map {
+        let a = sim.legal_actions()[0];
+        sim.step(a);
+    }
+    sim.g.player.relics.clear();
+    for p in sim.g.player.potions.iter_mut() {
+        *p = None;
+    }
+    sim
+}
+
+/// core-run L5: outside combat the belt stays usable under a card-selection overlay opened from
+/// a room screen (`NPotionPopup.RefreshButtons`: an `AnyTime` potion's Use and every potion's
+/// Discard are enabled whatever `InACardSelectScreen` says). In combat a card selection still
+/// offers no belt actions.
+#[test]
+fn potion_belt_is_usable_under_a_selection_overlay_outside_combat() {
+    use sts2::core::map::MapPointType;
+    use sts2::core::run;
+    use sts2::core::run::shop::ShopEntryInfo;
+    use sts2::core::run::types::Reward;
+    let mut sim = at_map("BELTNESTED");
+    assert!(add_potion_silently(&mut sim.g, PotionId::BloodPotion));
+    assert!(add_potion_silently(&mut sim.g, PotionId::BlockPotion));
+    sim.g.creatures[0].hp = 10;
+    let deck = sim.g.player.deck.len();
+    // Empty Cage: its pickup opens a deck selection (remove two cards) over the rewards screen.
+    sim.debug_offer_rewards(vec![Reward::relic(RelicId::EmptyCage)]);
+    sim.step(Action::Select { idx: 0 });
+    assert_eq!(sim.context(), Context::Choice(SelectKind::DeckForRemoval));
+    let legal = sim.legal_actions().to_vec();
+    let drink = legal.iter().copied().find(|a| matches!(a, Action::UsePotion { slot: 0, .. })).expect("Blood Potion is usable");
+    assert!(!legal.iter().any(|a| matches!(a, Action::UsePotion { slot: 1, .. })), "Block Potion is combat only");
+    assert!(legal.contains(&Action::DiscardPotion { slot: 0 }) && legal.contains(&Action::DiscardPotion { slot: 1 }));
+    sim.step(drink);
+    assert_eq!(sim.g.creatures[0].hp, 10 + 16, "20% of 80 max HP");
+    assert_eq!(sim.context(), Context::Choice(SelectKind::DeckForRemoval), "the selection is still open");
+    // Once cards are being picked the belt is not offered until the picks are taken back.
+    sim.step(Action::Select { idx: 0 });
+    assert!(!sim.legal_actions().iter().any(|a| matches!(a, Action::DiscardPotion { .. })));
+    sim.step(Action::Deselect { idx: 0 });
+    sim.step(Action::DiscardPotion { slot: 1 });
+    assert!(sim.g.player.potions.iter().all(|p| p.is_none()));
+    assert_eq!(sim.context(), Context::Choice(SelectKind::DeckForRemoval));
+    // The selection still completes.
+    sim.step(Action::Select { idx: 0 });
+    sim.step(Action::Select { idx: 1 });
+    if matches!(sim.context(), Context::Choice(SelectKind::DeckForRemoval)) {
+        sim.step(Action::Confirm);
+    }
+    assert_eq!(sim.g.player.deck.len(), deck - 2);
+    assert!(sim.g.player.relics.iter().any(|r| r.id == RelicId::EmptyCage));
+    while sim.context() != Context::Map {
+        sim.step(Action::Skip);
+    }
+
+    // A Foul Potion is thrown at the merchant, who is behind the card-removal overlay: it can be
+    // discarded there but not thrown.
+    assert!(add_potion_silently(&mut sim.g, PotionId::FoulPotion));
+    sim.g.player.gold = 999;
+    let next = run::travelable_coords(&sim.g);
+    {
+        let map = sim.g.run_mut().map.as_mut().unwrap();
+        for c in &next {
+            let p = map.get_point(c.col, c.row).unwrap();
+            map.points[p as usize].ty = MapPointType::Shop;
+        }
+    }
+    sim.step(Action::Travel { col: next[0].col as i8, row: next[0].row as i8 });
+    assert_eq!(sim.context(), Context::Choice(SelectKind::Shop));
+    assert!(sim.legal_actions().iter().any(|a| matches!(a, Action::UsePotion { .. })), "thrown from the shop screen");
+    let removal = sim.pending_choice().unwrap().0.items.iter().position(|i| matches!(i, ChoiceItem::ShopEntry { entry: ShopEntryInfo::CardRemoval, .. })).expect("card removal entry");
+    sim.step(Action::Select { idx: removal as u16 });
+    assert_eq!(sim.context(), Context::Choice(SelectKind::DeckForRemoval));
+    let legal = sim.legal_actions().to_vec();
+    assert!(!legal.iter().any(|a| matches!(a, Action::UsePotion { .. })));
+    assert!(legal.contains(&Action::DiscardPotion { slot: 0 }));
+
+    // In combat a card selection offers no belt actions.
+    let mut sim = sandbox("BELTCOMBAT", CharacterId::Ironclad, &[(CardId::StrikeIronclad, 0); 5], &[]);
+    assert!(add_potion_silently(&mut sim.g, PotionId::Ashwater));
+    assert!(add_potion_silently(&mut sim.g, PotionId::BloodPotion));
+    sim.start_combat(SandboxCombat::Monsters(vec![MonsterId::BigDummy]));
+    let ashwater = sim.legal_actions().iter().copied().find(|a| matches!(a, Action::UsePotion { slot: 0, .. })).unwrap();
+    sim.step(ashwater);
+    assert!(matches!(sim.context(), Context::Choice(_)));
+    assert!(!sim.legal_actions().iter().any(|a| matches!(a, Action::UsePotion { .. } | Action::DiscardPotion { .. })));
+}

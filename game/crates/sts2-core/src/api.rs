@@ -206,6 +206,7 @@ pub fn new_game(seed: &str, character: CharacterId, ascension: u8) -> Game {
         card_hooks: Default::default(),
         other_hooks: Default::default(),
         free_cards: Vec::new(),
+        reused_cards: Default::default(),
         combat: None,
         act_index: 0,
         total_floor: 0,
@@ -468,6 +469,24 @@ impl Sim {
             // The potion belt stays usable on room screens.
             if p.request.kind.is_room_screen() && picked == 0 {
                 crate::potion::legal_potion_actions(&self.g, out);
+            } else if p.request.kind.is_selection_overlay() && picked == 0 && !hook::in_progress(&self.g) {
+                // ...and, outside combat, under a selection overlay opened from one. A potion that
+                // is thrown at something in the room (Foul Potion at the merchant) is left out:
+                // its target is behind the overlay.
+                let start = out.len();
+                crate::potion::legal_potion_actions(&self.g, out);
+                let g = &self.g;
+                let mut i = 0;
+                out.retain(|a| {
+                    i += 1;
+                    let thrown = match a {
+                        Action::UsePotion { slot, .. } => {
+                            g.player.potions[*slot as usize].as_ref().is_some_and(|p| crate::registry::potion_b(p.id).target_type(g, p.id) == TargetType::TargetedNoCreature)
+                        }
+                        _ => false,
+                    };
+                    i <= start || !thrown
+                });
             }
             return;
         }

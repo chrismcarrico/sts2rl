@@ -347,13 +347,26 @@ pub fn enter_act(cx: &mut Cx, index: i32) -> R {
 }
 
 /// The tail of `RunManager.EnterAct(0)`: enter the starting (Neow) room, then `AfterActEntered`.
+///
+/// `EnterMapCoord` returns once the event room has been entered (its first page is up), so the
+/// hook runs before the player picks an option; here the whole room runs inside
+/// `enter_map_coord`, and the event flow fires the hook at that point (`flush_act_entered`).
 pub fn enter_act_start_room(cx: &mut Cx) -> R {
     let start = {
         let m = cx.run().map.as_ref().expect("map");
         m.p(m.start).coord
     };
+    cx.x.act_entered_pending = true;
     enter_map_coord(cx, start)?;
-    hook::after_act_entered(cx)
+    flush_act_entered(cx)
+}
+
+/// `Hook.AfterActEntered` for act 1, once: called when the starting room has been entered.
+pub(crate) fn flush_act_entered(cx: &mut Cx) -> R {
+    if std::mem::take(&mut cx.x.act_entered_pending) {
+        hook::after_act_entered(cx)?;
+    }
+    Ok(())
 }
 
 /// `RunState.CurrentMapPoint`

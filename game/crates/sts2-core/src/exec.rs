@@ -265,6 +265,14 @@ impl SelectKind {
     pub fn is_room_screen(self) -> bool {
         matches!(self, SelectKind::Rewards | SelectKind::CardReward | SelectKind::Shop | SelectKind::RestSite | SelectKind::Treasure | SelectKind::Event)
     }
+    /// A selection overlay (deck card picks for smithing, removal, transformation, relic and event
+    /// effects, ...) as opposed to a room screen. Outside combat the belt stays usable while one
+    /// is open: `NPotionPopup.RefreshButtons` enables Use for an `AnyTime` potion and Discard for
+    /// any potion regardless of `InACardSelectScreen`, and both run as `NonCombat` actions.
+    /// `DiscardPotion` is this engine's own prompt for the belt and is not one of them.
+    pub fn is_selection_overlay(self) -> bool {
+        !self.is_room_screen() && self != SelectKind::DiscardPotion
+    }
 }
 
 /// Structured log of what happened, for agents (reward shaping), debugging and the TUI.
@@ -303,10 +311,11 @@ pub enum LogEvent {
 
 /// Stages of a root that are run early when a choice pauses a hook-context flow
 /// (mirrors the live game, where the turn flow continues while the choice is open).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Deferred {
     /// `Hook.AfterSideTurnStart` + orb turn-start triggers + win check, normally run after `SetupPlayerTurn`.
-    RestOfStartTurn,
+    /// Carries `creaturesStartingTurn`, the list `StartTurn` captured at its top.
+    RestOfStartTurn(Vec<CreatureId>),
 }
 
 /// One step of a resume script: when the parkable listener call number `ord` asks for its choice,
@@ -382,6 +391,12 @@ pub struct Exec {
     pub hist_base: Option<(usize, usize)>,
     /// That part of the history, saved because the live one was about to be discarded.
     pub hist_prefix: Option<History>,
+    /// An orb that left the queue while the turn-start / turn-end orb loop still holds it
+    /// (`OrbQueue.BeforeTurnEnd` iterates `Orbs.ToList()`): set only while its triggers run.
+    pub detached_orb: Option<OrbInst>,
+    /// `RunManager.EnterAct(0)` is entering the starting room: `Hook.AfterActEntered` is due as
+    /// soon as that room has been entered (for Neow: before the first option is picked).
+    pub act_entered_pending: bool,
 }
 
 pub struct Cx<'a> {
@@ -412,6 +427,8 @@ pub fn fingerprint(req: &ChoiceRequest) -> u64 {
 
 impl<'a> Cx<'a> {
     pub fn new(g: &'a mut Game, x: &'a mut Exec) -> Cx<'a> {
+        // A root begins: no listener snapshot is alive, so the slot-reuse log can start over.
+        g.reused_cards.0.clear();
         Cx { g, x }
     }
 

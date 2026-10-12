@@ -162,6 +162,8 @@ fn flush_enter_hooks(cx: &mut Cx) -> R {
         hook::after_room_entered(cx, &room)?;
         let id = state(cx.g).id;
         event_b(id).after_event_started(cx)?;
+        // `RunManager.EnterAct(0)`: `EnterMapCoord` has returned; `Hook.AfterActEntered` follows.
+        super::flush_act_entered(cx)?;
     }
     Ok(())
 }

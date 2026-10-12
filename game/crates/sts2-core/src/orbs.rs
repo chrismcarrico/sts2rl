@@ -18,6 +18,21 @@ impl Game {
     }
 }
 
+/// The orb an `OrbRef` names during execution: a queued orb, or the one whose loop trigger is
+/// running after it left the queue (`Exec::detached_orb`).
+impl Cx<'_> {
+    pub fn orb(&self, o: OrbRef) -> Option<&OrbInst> {
+        self.g.orb(o).or_else(|| self.x.detached_orb.as_ref().filter(|x| x.uid == o))
+    }
+    pub fn orb_mut(&mut self, o: OrbRef) -> Option<&mut OrbInst> {
+        if self.g.orb(o).is_some() {
+            self.g.orb_mut(o)
+        } else {
+            self.x.detached_orb.as_mut().filter(|x| x.uid == o)
+        }
+    }
+}
+
 /// `OrbModel.PassiveVal`
 pub fn passive_val(g: &Game, orb: &OrbInst) -> crate::dotnet::Dec {
     orb_b(orb.id).passive_val(g, orb)
@@ -133,8 +148,18 @@ pub fn passive(cx: &mut Cx, orb: OrbRef, target: Option<CreatureId>) -> R {
 }
 
 fn trigger_all(cx: &mut Cx, turn_start: bool) -> R {
-    let orbs: Vec<(OrbRef, OrbId)> = cx.combat().orbs.iter().map(|o| (o.uid, o.id)).collect();
-    for (orb, id) in orbs {
+    // `Orbs.ToList()`
+    let orbs: Vec<OrbInst> = cx.combat().orbs.clone();
+    trigger_snapshot(cx, &orbs, turn_start)
+}
+
+/// The body of `OrbQueue.BeforeTurnEnd` / `AfterTurnStart` over the `Orbs.ToList()` snapshot. An
+/// orb that an earlier trigger removed from the queue still gets its own trigger (C# calls it on
+/// the object): it is held in `Exec::detached_orb` meanwhile so the behaviour can find it.
+#[doc(hidden)]
+pub fn trigger_snapshot(cx: &mut Cx, orbs: &[OrbInst], turn_start: bool) -> R {
+    for snap in orbs {
+        let (orb, id) = (snap.uid, snap.id);
         if !cx.creature(CreatureId::PLAYER).in_combat {
             return Ok(());
         }
@@ -143,13 +168,18 @@ fn trigger_all(cx: &mut Cx, turn_start: bool) -> R {
         if !cx.creature(CreatureId::PLAYER).in_combat {
             return Ok(());
         }
+        let mut r = Ok(());
         for _ in 0..count {
-            if turn_start {
-                orb_b(id).after_turn_start_orb_trigger(cx, orb)?;
-            } else {
-                orb_b(id).before_turn_end_orb_trigger(cx, orb)?;
+            if cx.x.detached_orb.is_none() && cx.g.orb(orb).is_none() {
+                cx.x.detached_orb = Some(snap.clone());
+            }
+            r = if turn_start { orb_b(id).after_turn_start_orb_trigger(cx, orb) } else { orb_b(id).before_turn_end_orb_trigger(cx, orb) };
+            if r.is_err() {
+                break;
             }
         }
+        cx.x.detached_orb = None;
+        r?;
     }
     Ok(())
 }

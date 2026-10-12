@@ -90,6 +90,13 @@ fn stage_count(scope: Scope) -> u8 {
     }
 }
 
+/// The position in the slot-reuse log at the time a listener snapshot is taken: a card that is
+/// given the arena slot of a card from the snapshot later on is not one of its listeners.
+#[inline(always)]
+fn card_epoch(g: &Game) -> u32 {
+    g.reused_cards.0.len() as u32
+}
+
 /// The listeners of one stage. Nearly every dispatch finds that no model which has ever been in
 /// this game implements the hook; that case is inlined at the call site and builds nothing.
 #[inline(always)]
@@ -152,8 +159,9 @@ macro_rules! notify {
     ($cx:ident, $scope:ident, $hook:ident ( $($a:expr),* )) => {{
         for stage in 0..stage_count(Scope::$scope) {
             let ls = stage_listeners($cx.g, Scope::$scope, stage, HookId::$hook);
+            let epoch = card_epoch($cx.g);
             for l in ls {
-                if still_listening($cx.g, l) {
+                if still_listening_at($cx.g, l, epoch) {
                     call_hook!($cx, l, $hook($($a),*))?;
                 }
             }
@@ -170,8 +178,9 @@ macro_rules! notify_parkable {
         } else {
             for stage in 0..stage_count(Scope::$scope) {
                 let ls = stage_listeners($cx.g, Scope::$scope, stage, HookId::$hook);
+                let epoch = card_epoch($cx.g);
                 for l in ls {
-                    if still_listening($cx.g, l) {
+                    if still_listening_at($cx.g, l, epoch) {
                         $cx.park_enter();
                         let r = call_hook!($cx, l, $hook($($a),*));
                         $cx.park_leave(r)?;
@@ -187,8 +196,9 @@ macro_rules! each {
     ($g:ident, $scope:ident, $hook:ident, |$l:ident| $body:block) => {{
         for stage in 0..stage_count(Scope::$scope) {
             let ls = stage_listeners($g, Scope::$scope, stage, HookId::$hook);
+            let epoch = card_epoch($g);
             for $l in ls {
-                if still_listening($g, $l) $body
+                if still_listening_at($g, $l, epoch) $body
             }
         }
     }};
@@ -200,8 +210,9 @@ macro_rules! notify_modifiers {
         if !$mods.is_empty() {
             for stage in 0..stage_count(Scope::$scope) {
                 let ls = stage_listeners($cx.g, Scope::$scope, stage, HookId::$hook);
+                let epoch = card_epoch($cx.g);
                 for l in ls {
-                    if still_listening($cx.g, l) && $mods.contains(&l) {
+                    if still_listening_at($cx.g, l, epoch) && $mods.contains(&l) {
                         call_hook!($cx, l, $hook($($a),*))?;
                     }
                 }
@@ -244,9 +255,23 @@ pub fn before_card_auto_played(cx: &mut Cx, card: CardUid, target: Option<Creatu
     notify!(cx, G, before_card_auto_played(card, target, ty));
     Ok(())
 }
+/// `Hook.AfterCardChangedPiles(runState, card.CombatState, ..)`: the combat state is the card's
+/// own, which is null for a card that is not in a combat pile (a deck card, even mid-combat).
 pub fn after_card_changed_piles(cx: &mut Cx, card: CardUid, old_pile: PileType, cloned_by: Option<ModelRef>) -> R {
-    notify!(cx, RC, after_card_changed_piles(card, old_pile, cloned_by));
-    notify!(cx, RC, after_card_changed_piles_late(card, old_pile, cloned_by));
+    let combat_state = cx.card(card).pile.is_combat_pile();
+    after_card_changed_piles_in(cx, combat_state, card, old_pile, cloned_by)
+}
+/// `Hook.AfterCardChangedPiles(runState, combatState, ..)` with `combatState` given by the
+/// caller (`combat_state`: it is non-null). With a null combat state only the run-level
+/// listeners (deck cards, relics, potions) are notified, whether or not a combat exists.
+pub fn after_card_changed_piles_in(cx: &mut Cx, combat_state: bool, card: CardUid, old_pile: PileType, cloned_by: Option<ModelRef>) -> R {
+    if combat_state {
+        notify!(cx, RC, after_card_changed_piles(card, old_pile, cloned_by));
+        notify!(cx, RC, after_card_changed_piles_late(card, old_pile, cloned_by));
+    } else {
+        notify!(cx, RN, after_card_changed_piles(card, old_pile, cloned_by));
+        notify!(cx, RN, after_card_changed_piles_late(card, old_pile, cloned_by));
+    }
     Ok(())
 }
 pub fn after_card_discarded(cx: &mut Cx, card: CardUid) -> R {
@@ -962,8 +987,9 @@ macro_rules! should_all {
         let mut preventer: Option<ModelRef> = None;
         'outer: for stage in 0..stage_count(Scope::$scope) {
             let ls = stage_listeners($g, Scope::$scope, stage, HookId::$hook);
+            let epoch = card_epoch($g);
             for l in ls {
-                if still_listening($g, l) && !call_hook!($g, l, $hook($($a),*)) {
+                if still_listening_at($g, l, epoch) && !call_hook!($g, l, $hook($($a),*)) {
                     preventer = Some(l);
                     break 'outer;
                 }
@@ -979,8 +1005,9 @@ macro_rules! should_any {
         let mut found = false;
         'outer: for stage in 0..stage_count(Scope::$scope) {
             let ls = stage_listeners($g, Scope::$scope, stage, HookId::$hook);
+            let epoch = card_epoch($g);
             for l in ls {
-                if still_listening($g, l) && call_hook!($g, l, $hook($($a),*)) {
+                if still_listening_at($g, l, epoch) && call_hook!($g, l, $hook($($a),*)) {
                     found = true;
                     break 'outer;
                 }
@@ -1104,8 +1131,9 @@ macro_rules! notify_collect {
     ($cx:ident, $scope:ident, $mods:ident, $hook:ident ( $($a:expr),* )) => {{
         for stage in 0..stage_count(Scope::$scope) {
             let ls = stage_listeners($cx.g, Scope::$scope, stage, HookId::$hook);
+            let epoch = card_epoch($cx.g);
             for l in ls {
-                if still_listening($cx.g, l) {
+                if still_listening_at($cx.g, l, epoch) {
                     let mut modified = false;
                     call_hook!($cx, l, $hook($($a,)* &mut modified))?;
                     if modified {
@@ -1153,8 +1181,9 @@ pub fn modify_card_being_added_to_deck(cx: &mut Cx, card: CardUid) -> R<CardUid>
     for late in [false, true] {
         let hook_id = if late { HookId::try_modify_card_being_added_to_deck_late } else { HookId::try_modify_card_being_added_to_deck };
         let ls = stage_listeners(cx.g, Scope::RN, 0, hook_id);
+        let epoch = card_epoch(cx.g);
         for l in ls {
-            if still_listening(cx.g, l) {
+            if still_listening_at(cx.g, l, epoch) {
                 let mut replacement = None;
                 if late {
                     call_hook!(cx, l, try_modify_card_being_added_to_deck_late(card, &mut replacement))?;

@@ -142,6 +142,43 @@ pub struct AfflictInst {
     pub amount: i32,
 }
 
+/// Card arena slots that were given to a new card since the current root began (cleared by
+/// `Cx::new`), in order. A listener snapshot remembers the length at the time it was taken: a
+/// slot that appears after that position no longer holds the card the snapshot saw.
+///
+/// Bookkeeping, not part of a state's identity (it only matters to dispatches that are running),
+/// so it always compares equal and does not contribute to hashes.
+#[derive(Default, Debug, Serialize, Deserialize)]
+pub struct ReuseLog(pub Vec<u32>);
+
+impl ReuseLog {
+    /// Whether slot `c` was reused after the log had `epoch` entries.
+    #[inline]
+    pub fn reused_since(&self, c: CardUid, epoch: u32) -> bool {
+        (epoch as usize) < self.0.len() && self.0[epoch as usize..].contains(&c.0)
+    }
+}
+impl Clone for ReuseLog {
+    fn clone(&self) -> ReuseLog {
+        ReuseLog(self.0.clone())
+    }
+    #[inline]
+    fn clone_from(&mut self, source: &ReuseLog) {
+        self.0.clone_from(&source.0);
+    }
+}
+impl PartialEq for ReuseLog {
+    #[inline]
+    fn eq(&self, _: &ReuseLog) -> bool {
+        true
+    }
+}
+impl Eq for ReuseLog {}
+impl std::hash::Hash for ReuseLog {
+    #[inline]
+    fn hash<H: std::hash::Hasher>(&self, _: &mut H) {}
+}
+
 #[derive(PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub struct CardInst {
     pub id: CardId,
@@ -376,7 +413,8 @@ pub struct Creature {
     pub in_combat: bool,
     /// `CombatId`
     pub combat_id: u32,
-    /// Index into the encounter's slot list (`Encounter.Slots.IndexOf(SlotName)`), or -1.
+    /// Index into the encounter's slot list (`Encounter.Slots.IndexOf(SlotName)`); -1 for a null
+    /// `SlotName`, `combat::SLOT_UNLISTED` for a name that is not in the list.
     pub slot: i8,
     pub monster: Option<MonsterInst>,
     pub is_player: bool,
@@ -676,6 +714,8 @@ pub struct Game {
     /// that adds such a model calls [`Game::note_listener`]; debug builds verify the skip.
     pub other_hooks: crate::hooks::HookMask,
     pub free_cards: Vec<u32>,
+    /// Slots reused during the current root; see `ReuseLog`.
+    pub reused_cards: ReuseLog,
     pub combat: Option<Box<Combat>>,
     pub act_index: i32,
     pub total_floor: i32,
@@ -781,6 +821,7 @@ impl Game {
             self.card_hooks = self.card_hooks.union(r.affliction_masks[a.id as usize]);
         }
         if let Some(i) = self.free_cards.pop() {
+            self.reused_cards.0.push(i);
             self.cards[i as usize] = inst;
             CardUid(i)
         } else {
@@ -819,7 +860,7 @@ macro_rules! clone_reusing {
 pub(crate) use clone_reusing;
 impl Clone for Game {
     fn clone(&self) -> Self {
-        let Game { seed_string, seed, ascension, rngs, player_rngs, player, creatures, cards, card_hooks, other_hooks, free_cards, combat, act_index, total_floor, lost, removed_relic, run } = self;
+        let Game { seed_string, seed, ascension, rngs, player_rngs, player, creatures, cards, card_hooks, other_hooks, free_cards, reused_cards, combat, act_index, total_floor, lost, removed_relic, run } = self;
         Game {
             seed_string: seed_string.clone(),
             seed: *seed,
@@ -832,6 +873,7 @@ impl Clone for Game {
             card_hooks: *card_hooks,
             other_hooks: *other_hooks,
             free_cards: free_cards.clone(),
+            reused_cards: reused_cards.clone(),
             combat: combat.clone(),
             act_index: *act_index,
             total_floor: *total_floor,
@@ -843,7 +885,7 @@ impl Clone for Game {
     /// Field-wise, reusing allocations (see `clone_reusing!`); the card arena is the bulk of a
     /// snapshot and is copied bitwise where that is possible.
     fn clone_from(&mut self, source: &Self) {
-        let Game { seed_string, seed, ascension, rngs, player_rngs, player, creatures, cards, card_hooks, other_hooks, free_cards, combat, act_index, total_floor, lost, removed_relic, run } = source;
+        let Game { seed_string, seed, ascension, rngs, player_rngs, player, creatures, cards, card_hooks, other_hooks, free_cards, reused_cards, combat, act_index, total_floor, lost, removed_relic, run } = source;
         self.seed_string.clone_from(seed_string);
         self.seed.clone_from(seed);
         self.ascension.clone_from(ascension);
@@ -855,6 +897,7 @@ impl Clone for Game {
         self.card_hooks.clone_from(card_hooks);
         self.other_hooks.clone_from(other_hooks);
         self.free_cards.clone_from(free_cards);
+        self.reused_cards.clone_from(reused_cards);
         self.combat.clone_from(combat);
         self.act_index.clone_from(act_index);
         self.total_floor.clone_from(total_floor);

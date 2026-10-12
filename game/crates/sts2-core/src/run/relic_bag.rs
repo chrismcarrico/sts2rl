@@ -104,17 +104,26 @@ fn remove_disallowed(g: &mut Game, which: Bag) {
 fn available_rarity(g: &mut Game, which: Bag, rarity: RelicRarity, filter: &dyn Fn(&Game, RelicId) -> bool) -> Option<RelicRarity> {
     remove_disallowed(g, which);
     let mut rarity = rarity;
+    // `list = GetDeque(rarity)`: a rarity without a dictionary entry yields a detached empty list.
+    let mut detached = !bag(g, which).deques.iter().any(|(r, _)| *r == rarity);
     if bag(g, which).deque(rarity).is_empty() && bag(g, which).refresh_allowed {
-        // RefreshRarity
+        // RefreshRarity (creates the entry only when an original relic has this rarity)
         let original: Vec<RelicId> = bag(g, which).original.iter().copied().filter(|r| r.def().rarity == rarity).collect();
-        bag_mut(g, which).deque_mut(rarity).extend(original);
+        if !original.is_empty() {
+            bag_mut(g, which).deque_mut(rarity).extend(original);
+        }
         remove_disallowed(g, which);
     }
     loop {
-        let d = bag(g, which).deque(rarity);
-        if d.iter().any(|r| filter(g, *r)) {
-            return Some(rarity);
+        // After a refresh `list` still is the detached list, never the new dictionary entry:
+        // the refreshed relics are not seen by this pull, which moves on to the next rarity.
+        if !detached {
+            let d = bag(g, which).deque(rarity);
+            if d.iter().any(|r| filter(g, *r)) {
+                return Some(rarity);
+            }
         }
+        detached = false;
         rarity = match rarity {
             RelicRarity::Shop => RelicRarity::Common,
             RelicRarity::Common => RelicRarity::Uncommon,

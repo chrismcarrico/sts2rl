@@ -122,10 +122,15 @@ pub fn clone_card(g: &mut Game, card: CardUid) -> CardUid {
     uid
 }
 
+/// A non-null `SlotName` that is not in `Encounter.Slots` (e.g. the `""` of `GetNextSlot` when
+/// every slot is taken): sorts like "no slot", but `CombatManager.AddCreature` still re-sorts.
+pub const SLOT_UNLISTED: i8 = -2;
+
 fn slot_index(g: &Game, slot: Option<&str>) -> i8 {
     match (slot, g.combat().encounter) {
-        (Some(s), Some(e)) => e.def().slots.iter().position(|x| *x == s).map_or(-1, |i| i as i8),
-        _ => -1,
+        (Some(s), Some(e)) => e.def().slots.iter().position(|x| *x == s).map_or(SLOT_UNLISTED, |i| i as i8),
+        (Some(_), None) => SLOT_UNLISTED,
+        (None, _) => -1,
     }
 }
 
@@ -244,7 +249,9 @@ fn sort_enemies_by_slot(g: &mut Game) {
     let mut enemies = std::mem::take(&mut g.combat_mut().enemies);
     {
         let creatures = &g.creatures;
-        crate::dotnet::introsort::sort_by(&mut enemies, |a, b| creatures[a.idx()].slot.cmp(&creatures[b.idx()].slot));
+        // `Slots.IndexOf(SlotName)`: -1 for a null or unlisted name.
+        let key = |c: &CreatureId| creatures[c.idx()].slot.max(-1);
+        crate::dotnet::introsort::sort_by(&mut enemies, |a, b| key(a).cmp(&key(b)));
     }
     g.combat_mut().enemies = enemies;
 }
@@ -254,7 +261,8 @@ pub fn manager_add_creature(g: &mut Game, c: CreatureId) {
     if g.creature(c).monster.is_some() {
         monster::set_up_for_combat(g, c);
     }
-    if g.creature(c).slot >= 0 {
+    // `creature.SlotName != null`
+    if g.creature(c).slot != -1 {
         sort_enemies_by_slot(g);
     }
 }
@@ -466,7 +474,7 @@ pub fn start_turn(cx: &mut Cx) -> R {
         cx.combat_mut().ready_to_end_turn = false;
     }
     let is_extra = cx.combat().taking_extra_turn;
-    let creatures: Vec<CreatureId> = if side == CombatSide::Player && is_extra { vec![CreatureId::PLAYER] } else { cx.creatures_on_side(side).to_vec() };
+    let mut creatures: Vec<CreatureId> = if side == CombatSide::Player && is_extra { vec![CreatureId::PLAYER] } else { cx.creatures_on_side(side).to_vec() };
     let player_starting = side == CombatSide::Player;
     {
         let (round, s) = (cx.combat().round, side);
@@ -499,13 +507,16 @@ pub fn start_turn(cx: &mut Cx) -> R {
     cx.x.deferred_done = false;
     if player_starting {
         // In the live game a choice raised here lets the rest of StartTurn proceed first.
-        cx.x.on_pause = Some(Deferred::RestOfStartTurn);
+        // The snapshot travels with the deferred stage and comes back if no choice paused the flow.
+        cx.x.on_pause = Some(Deferred::RestOfStartTurn(std::mem::take(&mut creatures)));
         let r = setup_player_turn(cx);
-        cx.x.on_pause = None;
+        if let Some(Deferred::RestOfStartTurn(c)) = cx.x.on_pause.take() {
+            creatures = c;
+        }
         r?;
     }
     if !cx.x.deferred_done {
-        rest_of_start_turn(cx)?;
+        rest_of_start_turn(cx, &creatures)?;
     }
     cx.x.deferred_done = false;
     if !hook::in_progress(cx.g) {
@@ -539,11 +550,13 @@ pub fn start_turn(cx: &mut Cx) -> R {
 
 /// The part of `StartTurn` that follows `SetupPlayerTurn`: `Hook.AfterSideTurnStart`, orb
 /// turn-start triggers and (when it runs early, ahead of a pending choice) the win check.
-fn rest_of_start_turn(cx: &mut Cx) -> R {
+///
+/// `creatures` is `creaturesStartingTurn`, captured once at the top of `StartTurn`: a creature
+/// that joined the side since then is not a participant.
+#[doc(hidden)]
+pub fn rest_of_start_turn(cx: &mut Cx, creatures: &[CreatureId]) -> R {
     let side = cx.combat().side;
-    let is_extra = cx.combat().taking_extra_turn;
-    let creatures: Vec<CreatureId> = if side == CombatSide::Player && is_extra { vec![CreatureId::PLAYER] } else { cx.creatures_on_side(side).to_vec() };
-    hook::after_side_turn_start(cx, side, &creatures)?;
+    hook::after_side_turn_start(cx, side, creatures)?;
     if side == CombatSide::Player && hook::in_progress(cx.g) {
         crate::orbs::after_turn_start(cx)?;
     }
@@ -553,8 +566,8 @@ fn rest_of_start_turn(cx: &mut Cx) -> R {
 /// Runs a stage early because a hook-context choice paused the flow that precedes it.
 pub fn run_deferred(cx: &mut Cx, d: Deferred) -> R {
     match d {
-        Deferred::RestOfStartTurn => {
-            rest_of_start_turn(cx)?;
+        Deferred::RestOfStartTurn(creatures) => {
+            rest_of_start_turn(cx, &creatures)?;
             check_win_condition(cx)?;
             Ok(())
         }

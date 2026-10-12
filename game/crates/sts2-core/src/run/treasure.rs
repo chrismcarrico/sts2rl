@@ -31,6 +31,12 @@ pub fn visit(cx: &mut Cx) -> R {
         player_cmd::gain_gold(cx, Dec::from_i32(gold as i32))?;
         crate::run::treasure_extra_gold(cx)?;
     }
+    // TreasureRoom.DoExtraRewardsIfNeeded: `NTreasureRoom.OpenChest` awaits it before the relic
+    // collection is shown, so hook-added rewards are offered ahead of the relic pick.
+    let generated = rewards::generate(cx, Vec::new(), Some(&room))?;
+    if !generated.is_empty() {
+        rewards::offer_already_generated(cx, generated)?;
+    }
     if let Some(r) = relic {
         let req = ChoiceRequest {
             kind: SelectKind::Treasure,
@@ -50,11 +56,6 @@ pub fn visit(cx: &mut Cx) -> R {
         if !cx.choose(req)?.is_empty() {
             relic_cmd::obtain(cx, r)?;
         }
-    }
-    // TreasureRoom.DoExtraRewardsIfNeeded
-    let generated = rewards::generate(cx, Vec::new(), Some(&room))?;
-    if !generated.is_empty() {
-        rewards::offer_already_generated(cx, generated)?;
     }
     Ok(())
 }

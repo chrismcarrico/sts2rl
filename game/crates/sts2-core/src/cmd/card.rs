@@ -294,6 +294,8 @@ pub fn transform_many(cx: &mut Cx, pairs: &[(CardUid, CardUid)]) -> R<Vec<AddRes
     if hook::is_ending(cx.g) || pairs.is_empty() {
         return Ok(Vec::new());
     }
+    // `combatState = transformationsArr[0].Original.CombatState`
+    let combat_state = cx.card(pairs[0].0).pile.is_combat_pile();
     // (original, pile, index, replacement)
     let mut data: Vec<(CardUid, PileType, usize, CardUid)> = Vec::with_capacity(pairs.len());
     for &(original, replacement) in pairs {
@@ -318,7 +320,7 @@ pub fn transform_many(cx: &mut Cx, pairs: &[(CardUid, CardUid)]) -> R<Vec<AddRes
             cx.history_add(Some(CreatureId::PLAYER), HistoryKind::CardGenerated { card: replacement, by_player: true });
             hook::after_card_entered_combat(cx, replacement)?;
         }
-        hook::after_card_changed_piles(cx, replacement, pile, None)?;
+        hook::after_card_changed_piles_in(cx, combat_state, replacement, pile, None)?;
         let rid = cx.card(replacement).id;
         card_b(rid).after_transformed_to(cx.g, replacement);
         let _ = original;
