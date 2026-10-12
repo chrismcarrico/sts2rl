@@ -68,6 +68,14 @@ fn setup_for_player(g: &mut Game) -> CardId {
 impl Hooks<RelicRef> for DustyTome {}
 
 impl RelicBehavior for DustyTome {
+    /// The `AncientCard` StringVar (the card's title), empty until `SetupForPlayer`.
+    fn text_vars(&self, _g: &Game, inst: Option<&RelicInst>) -> Vec<(&'static str, sts2_core::view::TextVar)> {
+        let card = inst.and_then(|r| match r.state[ANCIENT_CARD] {
+            0 => None,
+            v => CardId::ALL.get((v - 1) as usize).copied(),
+        });
+        vec![("AncientCard", card.map_or(sts2_core::view::TextVar::Empty, sts2_core::view::TextVar::Card))]
+    }
     fn after_obtained(&self, cx: &mut Cx, me: RelicRef) -> R {
         // In C# the Darv event calls `SetupForPlayer` when it builds its options and offers the
         // configured instance (`EventOption::with_relic_state`, slot `ANCIENT_CARD` = card id + 1).

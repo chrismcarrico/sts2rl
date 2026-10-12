@@ -407,6 +407,7 @@ pub fn browse(cx: &mut Cx) -> R {
             groups: Vec::new(),
             items: list.iter().map(|(info, cost)| ChoiceItem::ShopEntry { entry: *info, cost: *cost, affordable: *cost <= gold }).collect(),
             page: None,
+            board: None,
         };
         let Some(&pick) = cx.choose(req)?.first() else { break };
         let (info, cost) = list[pick as usize];

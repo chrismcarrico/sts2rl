@@ -7,7 +7,7 @@
 use crate::cmd::creature;
 use crate::dispatch as hook;
 use crate::dotnet::{Dec, Rng};
-use crate::exec::{ChoiceItem, ChoiceRequest, Cx, Prompt, SelectKind, R};
+use crate::exec::{ChoiceItem, ChoiceRequest, Cx, OptionText, Prompt, SelectKind, VarValue, R};
 use crate::gen::*;
 use crate::registry::event_b;
 use crate::state::*;
@@ -27,16 +27,20 @@ pub struct EventOption {
     pub relic: Option<RelicId>,
     /// Initial slot contents of a relic the event configured before offering it (`SetupForPlayer`).
     pub relic_state: Option<[i32; 6]>,
+    /// Variables of this option's own title (`title.Add(..)` on the option's `LocString`). Display only.
+    pub title_vars: Vec<(String, VarValue)>,
+    /// Variables of this option's own description. Display only.
+    pub description_vars: Vec<(String, VarValue)>,
 }
 
 impl EventOption {
     /// `new EventOption(this, handler, textKey)`
     pub fn new(key: impl Into<String>) -> EventOption {
-        EventOption { key: key.into(), locked: false, relic: None, relic_state: None }
+        EventOption { key: key.into(), locked: false, relic: None, relic_state: None, title_vars: Vec::new(), description_vars: Vec::new() }
     }
     /// `new EventOption(this, null, textKey)`
     pub fn locked(key: impl Into<String>) -> EventOption {
-        EventOption { key: key.into(), locked: true, relic: None, relic_state: None }
+        EventOption { key: key.into(), locked: true, relic: None, relic_state: None, title_vars: Vec::new(), description_vars: Vec::new() }
     }
     /// `RelicOption<T>(...)` / `.WithRelic<T>()`
     pub fn with_relic(mut self, r: RelicId) -> EventOption {
@@ -47,6 +51,26 @@ impl EventOption {
     pub fn with_relic_state(mut self, state: [i32; 6]) -> EventOption {
         self.relic_state = Some(state);
         self
+    }
+    /// `title.Add(key, value)` on this option's title: a number, plain text, or `@<table>:<key>`
+    /// naming a localization entry. Display only.
+    pub fn with_title_var(mut self, key: &str, value: impl Into<VarValue>) -> EventOption {
+        self.title_vars.push((key.to_string(), value.into()));
+        self
+    }
+    /// `description.Add(key, value)` on this option's description. Display only.
+    pub fn with_description_var(mut self, key: &str, value: impl Into<VarValue>) -> EventOption {
+        self.description_vars.push((key.to_string(), value.into()));
+        self
+    }
+    /// The same variable in both the title and the description.
+    pub fn with_var(self, key: &str, value: impl Into<VarValue>) -> EventOption {
+        let value = value.into();
+        self.with_title_var(key, value.clone()).with_description_var(key, value)
+    }
+    /// What the option's choice item carries for display.
+    pub fn text(&self) -> OptionText {
+        OptionText { title_vars: self.title_vars.clone(), description_vars: self.description_vars.clone(), relic_state: self.relic_state }
     }
 }
 
@@ -163,19 +187,33 @@ pub fn choose_option(cx: &mut Cx, page_key: &str, options: &[EventOption]) -> R<
         prompt: Prompt::None,
         pile: PileType::None,
         groups: Vec::new(),
-        items: options.iter().map(|o| ChoiceItem::EventOption { key: o.key.clone(), locked: o.locked, relic: o.relic }).collect(),
+        items: options.iter().map(|o| ChoiceItem::EventOption { key: o.key.clone(), locked: o.locked, relic: o.relic, text: o.text() }).collect(),
         page: Some(page_key.to_string()),
+        board: None,
     };
     let pick = cx.choose(req)?[0] as usize;
     assert!(!options[pick].locked, "locked event option chosen");
     Ok(pick)
 }
 
-/// `SetEventFinished(description)`
-pub fn finish(cx: &mut Cx, _page_key: &str) -> R {
+/// `SetEventFinished(description)`. The page key is kept as display state ([`closing_page`]): the
+/// finished event stays in `Run::event`, with its vars, until the next room is entered.
+pub fn finish(cx: &mut Cx, page_key: &str) -> R {
     flush_enter_hooks(cx)?;
-    state_mut(cx.g).finished = true;
+    let s = state_mut(cx.g);
+    s.finished = true;
+    s.closing_page = Some(page_key.to_string());
     Ok(())
+}
+
+/// The event that has just finished and the localization key of its closing description
+/// (`SetEventFinished`), until the next room is entered. Display only.
+pub fn closing_page(g: &Game) -> Option<(EventId, &str)> {
+    let ev = g.run.as_deref()?.event.as_ref()?;
+    if !ev.finished {
+        return None;
+    }
+    Some((ev.id, ev.closing_page.as_deref()?))
 }
 
 /// `EnterCombatWithoutExitingEvent<T>(extraRewards, shouldResumeAfterCombat)`: the event's
@@ -218,7 +256,7 @@ fn ancient_before_event_started(cx: &mut Cx, id: EventId) -> R {
 pub fn visit(cx: &mut Cx, id: EventId) -> R {
     crate::coverage::hit(crate::coverage::Kind::Event, id as usize);
     let rng = Rng::new(event_seed(cx.g, id));
-    cx.run_mut().event = Some(EventState { id, rng, vars: Vec::new(), str_vars: Vec::new(), state: [0; 8], cards: Vec::new(), finished: false, page: 0, state_pending_enter: true });
+    cx.run_mut().event = Some(EventState { id, rng, vars: Vec::new(), str_vars: Vec::new(), state: [0; 8], cards: Vec::new(), finished: false, page: 0, closing_page: None, state_pending_enter: true });
     let b = event_b(id);
     if id.is_ancient() {
         ancient_before_event_started(cx, id)?;

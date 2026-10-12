@@ -142,8 +142,8 @@ use crate::helpers_events_b::potions;
 
 pub struct TheFutureOfPotions;
 
-// DROPPED: `GameInfoOptions` (text), `ChoiceTitle` / `ChoiceDescription` and their `Rarity` / `Potion` /
-// `Type` variables (option text).
+// DROPPED: `GameInfoOptions` (text). `ChoiceTitle` / `ChoiceDescription`'s `Rarity` / `Potion` / `Type`
+// variables are display data on each option (`with_title_var` / `with_description_var`).
 
 /// `OnEventFinished`
 fn on_event_finished(cx: &mut Cx) {
@@ -158,6 +158,35 @@ fn get_card_rarity(potion: PotionId) -> CardRarity {
         PotionRarity::Common | PotionRarity::Token => CardRarity::Common,
         #[allow(unreachable_patterns)]
         other => panic!("Potion {potion:?} has invalid rarity {other:?}"),
+    }
+}
+
+/// `PotionRarity.ToLocString()`: the `gameplay_ui` entry `POTION_RARITY.<this>`.
+fn potion_rarity_key(r: PotionRarity) -> &'static str {
+    match r {
+        PotionRarity::Common => "COMMON",
+        PotionRarity::Uncommon => "UNCOMMON",
+        PotionRarity::Rare => "RARE",
+        PotionRarity::Event => "EVENT",
+        _ => "TOKEN",
+    }
+}
+
+/// `CardRarity.ToLocString()` for the rarities `GetCardRarity` returns: `CARD_RARITY.<this>`.
+fn card_rarity_key(r: CardRarity) -> &'static str {
+    match r {
+        CardRarity::Rare => "RARE",
+        CardRarity::Uncommon => "UNCOMMON",
+        _ => "COMMON",
+    }
+}
+
+/// `CardType.ToLocString()` for the types `PotionToCardType` rolls: `CARD_TYPE.<this>`.
+fn card_type_key(t: CardType) -> &'static str {
+    match t {
+        CardType::Attack => "ATTACK",
+        CardType::Skill => "SKILL",
+        _ => "POWER",
     }
 }
 
@@ -195,7 +224,17 @@ impl EventBehavior for TheFutureOfPotions {
         }
         // The first option's description reads `PotionToCardType[potion]`, which rolls a type for every potion.
         let card_types = potion_to_card_type(cx, &list2);
-        let list: Vec<EventOption> = (0..num).map(|_| EventOption::new("THE_FUTURE_OF_POTIONS.pages.INITIAL.options.POTION")).collect();
+        let list: Vec<EventOption> = (0..num)
+            .map(|i| {
+                let potion = list2[i].1;
+                // `choiceTitle.Add("Rarity", potion.Rarity.ToLocString())`, `choiceDescription.Add("Potion" / "Rarity" / "Type", ..)`
+                EventOption::new("THE_FUTURE_OF_POTIONS.pages.INITIAL.options.POTION")
+                    .with_title_var("Rarity", format!("@gameplay_ui:POTION_RARITY.{}", potion_rarity_key(potion.def().rarity)))
+                    .with_description_var("Potion", potion.title())
+                    .with_description_var("Rarity", format!("@gameplay_ui:CARD_RARITY.{}", card_rarity_key(get_card_rarity(potion))))
+                    .with_description_var("Type", format!("@gameplay_ui:CARD_TYPE.{}", card_type_key(card_types[i])))
+            })
+            .collect();
         let pick = event::choose_option(cx, "THE_FUTURE_OF_POTIONS.pages.INITIAL.description", &list)?;
         // Trade(potion)
         let (slot, potion) = list2[pick];

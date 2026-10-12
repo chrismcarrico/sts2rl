@@ -234,6 +234,8 @@ pub struct EventState {
     pub finished: bool,
     /// Localization key of the current page description.
     pub page: u16,
+    /// The page key given to `event::finish` (`SetEventFinished`): the closing description. Display only.
+    pub closing_page: Option<String>,
     /// True until the room-entered hook has fired (it fires once the first page exists).
     pub state_pending_enter: bool,
 }

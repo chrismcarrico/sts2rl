@@ -95,6 +95,14 @@ fn character(g: &Game, me: RelicRef) -> Option<CharacterId> {
 impl Hooks<RelicRef> for SeaGlass {}
 
 impl RelicBehavior for SeaGlass {
+    /// The `Character` StringVar (`Character.Title`), empty until a character is assigned.
+    fn text_vars(&self, _g: &Game, inst: Option<&RelicInst>) -> Vec<(&'static str, sts2_core::view::TextVar)> {
+        let character = inst.and_then(|r| match r.state[CHARACTER_ID] {
+            0 => None,
+            v => CharacterId::ALL.get((v - 1) as usize).copied(),
+        });
+        vec![("Character", character.map_or(sts2_core::view::TextVar::Empty, sts2_core::view::TextVar::Character))]
+    }
     fn after_obtained(&self, cx: &mut Cx, me: RelicRef) -> R {
         if character(cx.g, me).is_none() {
             // "Sea Glass was obtained without a character ID assigned! ... Defaulting to Ironclad"

@@ -164,6 +164,17 @@ fn slot(g: &Game, me: RelicRef, i: usize) -> Option<RelicId> {
 impl Hooks<RelicRef> for TouchOfOrobas {}
 
 impl RelicBehavior for TouchOfOrobas {
+    /// The `StarterRelic` / `UpgradedRelic` StringVars (relic titles), empty until `SetupForPlayer`.
+    fn text_vars(&self, _g: &Game, inst: Option<&RelicInst>) -> Vec<(&'static str, sts2_core::view::TextVar)> {
+        let relic = |i: usize| {
+            inst.and_then(|r| match r.state[i] {
+                0 => None,
+                v => RelicId::ALL.get((v - 1) as usize).copied(),
+            })
+            .map_or(sts2_core::view::TextVar::Empty, sts2_core::view::TextVar::Relic)
+        };
+        vec![("StarterRelic", relic(STARTER_RELIC)), ("UpgradedRelic", relic(UPGRADED_RELIC))]
+    }
     fn after_obtained(&self, cx: &mut Cx, me: RelicRef) -> R {
         let id = slot(cx.g, me, STARTER_RELIC)
             .unwrap_or_else(|| cx.player.relics.iter().find(|r| r.id.def().rarity == RelicRarity::Starter).expect("Sequence contains no matching element").id);

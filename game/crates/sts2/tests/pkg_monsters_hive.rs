@@ -62,7 +62,7 @@ fn collect(sim: &mut Sim) -> (Vec<(CreatureId, &'static str)>, i32) {
     let mut dmg = 0;
     for e in sim.drain_events() {
         match e {
-            LogEvent::MonsterMove { creature, move_idx } => moves.push((creature, move_id(sim, creature, move_idx))),
+            LogEvent::MonsterMove { creature, move_idx, .. } => moves.push((creature, move_id(sim, creature, move_idx))),
             LogEvent::Damage { target, unblocked, dealer: Some(d), .. } if target == P && d != P => dmg += unblocked,
             _ => {}
         }

@@ -135,6 +135,11 @@ hooks! { impl Hooks<RelicRef> for WongosMysteryTicket {
 }}
 
 impl RelicBehavior for WongosMysteryTicket {
+    /// `DynamicVars["RemainingCombats"].BaseValue = decimal.Max(5 - CombatsFinished, 0m)`
+    fn text_vars(&self, _g: &Game, inst: Option<&RelicInst>) -> Vec<(&'static str, sts2_core::view::TextVar)> {
+        let finished = inst.map_or(0, |r| r.state[COMBATS_FINISHED]);
+        vec![("RemainingCombats", sts2_core::view::TextVar::Int((COMBATS_TO_ACTIVATE - finished).max(0)))]
+    }
     fn is_used_up(&self, g: &Game, me: RelicRef) -> bool {
         g.relic(me).unwrap().state[GAVE_RELIC] != 0
     }

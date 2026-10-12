@@ -478,7 +478,11 @@ pub fn perform_move(cx: &mut Cx, me: CreatureId) -> R {
         // MoveState.PerformMove sets `_performedAtLeastOnce` before running the move.
         m.performed_at_least_once = true;
     }
-    cx.log(LogEvent::MonsterMove { creature: me, move_idx: mv });
+    if cx.x.log_enabled {
+        let move_id = if mv == STUNNED { "STUNNED" } else { graph.states[mv as usize].id };
+        let monster = cx.monster(me).id;
+        cx.log(LogEvent::MonsterMove { creature: me, move_idx: mv, monster, move_id: std::borrow::Cow::Borrowed(move_id) });
+    }
     let targets = cx.player_creatures();
     if mv == STUNNED {
         if let Some(key) = cx.monster(me).stun_move {

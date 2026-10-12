@@ -381,6 +381,9 @@ pub fn set_max_hp(cx: &mut Cx, creature: CreatureId, amount: Dec) -> R<Dec> {
     let old = cx.creature(creature).max_hp;
     set_max_hp_internal(cx.g, creature, amount.max(Dec::ZERO));
     let new = cx.creature(creature).max_hp;
+    if new != old {
+        cx.log(LogEvent::MaxHpChanged { target: creature, delta: new - old });
+    }
     if new <= 0 {
         kill(cx, creature, false)?;
     }

@@ -155,6 +155,13 @@ hooks! { impl Hooks<RelicRef> for PaelsTooth {
 }}
 
 impl RelicBehavior for PaelsTooth {
+    /// The `CardTitles` StringVar: the titles of the cards still held.
+    fn text_vars(&self, g: &Game, inst: Option<&RelicInst>) -> Vec<(&'static str, sts2_core::view::TextVar)> {
+        let cards: Vec<CardUid> = inst
+            .map(|r| r.state.iter().take_while(|v| **v != 0).map(|v| CardUid((*v - 1) as u32)).filter(|c| c.idx() < g.cards.len()).collect())
+            .unwrap_or_default();
+        vec![("CardTitles", if cards.is_empty() { sts2_core::view::TextVar::Empty } else { sts2_core::view::TextVar::Cards(cards) })]
+    }
     fn after_obtained(&self, cx: &mut Cx, me: RelicRef) -> R {
         let n = cx.relic_var(RelicId::PaelsTooth, Var::Cards).trunc_i32();
         let filter = |g: &Game, c: CardUid| g.card(c).is_upgradable();

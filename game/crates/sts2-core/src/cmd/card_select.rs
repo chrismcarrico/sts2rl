@@ -6,7 +6,7 @@
 use crate::card;
 use crate::cmd::card as card_cmd;
 use crate::dispatch as hook;
-use crate::exec::{ChoiceRequest, Cx, Prompt, SelectKind, R};
+use crate::exec::{ChoiceItem, ChoiceRequest, Cx, Prompt, SelectKind, R};
 use crate::gen::*;
 use crate::state::*;
 use crate::types::*;
@@ -86,6 +86,7 @@ fn ask(cx: &mut Cx, kind: SelectKind, options: &[CardUid], prefs: &Prefs, source
         groups: Vec::new(),
         items: Vec::new(),
         page: None,
+        board: None,
     };
     let picks = cx.choose(req)?;
     Ok(picks.into_iter().map(|i| options[i as usize]).collect())
@@ -212,6 +213,7 @@ pub fn from_choose_a_bundle_screen(cx: &mut Cx, bundles: &[Vec<CardUid>]) -> R<O
         groups: bundles.iter().map(|b| b.len() as u16).collect(),
         items: Vec::new(),
         page: None,
+        board: None,
     };
     Ok(cx.choose(req)?.first().map(|i| *i as usize))
 }
@@ -306,7 +308,23 @@ fn deck_generic_tail(cx: &mut Cx, kind: SelectKind, list: Vec<CardUid>, prefs: P
 }
 
 /// A plain indexed choice among `n` options (`RelicSelectCmd.FromChooseARelicScreen` and similar).
+/// The request has nothing to show; use [`choose_index_of`] when the options are known things.
 pub fn choose_index(cx: &mut Cx, kind: SelectKind, n: usize, can_skip: bool, source: Option<ModelRef>) -> R<Option<usize>> {
+    choose_index_impl(cx, kind, n, Vec::new(), can_skip, source)
+}
+
+/// [`choose_index`] among `items`, which the request carries so a UI can show them
+/// (`ChoiceItem::Relic` for a relic selection, `ChoiceItem::Text` for a labelled option, ...).
+pub fn choose_index_of(cx: &mut Cx, kind: SelectKind, items: Vec<ChoiceItem>, can_skip: bool, source: Option<ModelRef>) -> R<Option<usize>> {
+    choose_index_impl(cx, kind, items.len(), items, can_skip, source)
+}
+
+/// `RelicSelectCmd.FromChooseARelicScreen(player, relics)`: the index of the chosen relic.
+pub fn choose_relic(cx: &mut Cx, relics: &[RelicId], can_skip: bool, source: Option<ModelRef>) -> R<Option<usize>> {
+    choose_index_of(cx, SelectKind::ChooseARelic, relics.iter().map(|r| ChoiceItem::Relic(*r)).collect(), can_skip, source)
+}
+
+fn choose_index_impl(cx: &mut Cx, kind: SelectKind, n: usize, items: Vec<ChoiceItem>, can_skip: bool, source: Option<ModelRef>) -> R<Option<usize>> {
     if n == 0 {
         return Ok(None);
     }
@@ -321,8 +339,9 @@ pub fn choose_index(cx: &mut Cx, kind: SelectKind, n: usize, can_skip: bool, sou
         prompt: Prompt::None,
         pile: PileType::None,
         groups: Vec::new(),
-        items: Vec::new(),
+        items,
         page: None,
+        board: None,
     };
     Ok(cx.choose(req)?.first().map(|i| *i as usize))
 }

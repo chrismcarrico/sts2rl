@@ -485,6 +485,16 @@ fn program_arguments() {
     let o = parse_args(args("--sandbox BigDummy")).unwrap();
     assert_eq!(new_sim(&o).unwrap().g.combat().enemies.len(), 1);
     assert!(new_sim(&parse_args(args("--sandbox nothing")).unwrap()).is_err());
+    // --hp: a debug start with plenty of health, in a run and in a sandbox fight.
+    let o = parse_args(args("--seed ABC --hp 5000")).unwrap();
+    let sim = new_sim(&o).unwrap();
+    assert_eq!((sim.g.creatures[0].hp, sim.g.creatures[0].max_hp), (5000, 5000));
+    let mut same = new_sim(&parse_args(args("--seed ABC")).unwrap()).unwrap();
+    assert_eq!(sim.pending_choice().map(|(r, _)| r.clone()), same.pending_choice().map(|(r, _)| r.clone()));
+    assert_eq!(sim.list_legal_actions(), same.legal_actions().to_vec());
+    let o = parse_args(args("--sandbox BigDummy --hp 300")).unwrap();
+    assert_eq!(new_sim(&o).unwrap().g.creatures[0].hp, 300);
+    assert!(parse_args(args("--hp 0")).is_err() && parse_args(args("--hp x")).is_err());
 }
 
 #[test]
@@ -570,7 +580,7 @@ fn card_reward_alternatives_are_selectable() {
 
 // ------------------------------------------------------------------ engine features added after the first version
 
-use sts2::core::exec::{ChoiceItem, SelectKind as SK};
+use sts2::core::exec::{Board, BoardCell, BoardTool, ChoiceItem, SelectKind as SK};
 use sts2::core::run::types::Reward;
 use sts2_tui::model::{Act, RegionKind, Thing};
 
@@ -586,14 +596,9 @@ fn run_at_map(seed: &str, ch: CharacterId) -> App {
     App::new(sim, "unused.save".into())
 }
 
-/// Puts `p` on the belt, also in the snapshot a pending choice replays from.
+/// Puts `p` on the belt, also while a choice is pending.
 fn give_potion(app: &mut App, p: PotionId) {
-    assert!(sts2::core::api::add_potion_silently(&mut app.sim.g, p), "no free potion slot");
-    if let Some(pending) = app.sim.pending.as_mut() {
-        assert!(sts2::core::api::add_potion_silently(&mut pending.base, p));
-    }
-    // Invalidates the cached legal actions.
-    app.sim.with_cx(|_| Ok(()));
+    assert!(app.sim.debug_give_potion(p), "no free potion slot");
     app.ui.sync(&mut app.sim);
 }
 
@@ -816,8 +821,8 @@ fn fake_merchant_screen() {
     render_all(&app, "fake merchant fight");
 }
 
-fn sphere(app: &App) -> Option<sts2_tui::text::Sphere> {
-    app.sim.pending_choice().and_then(|(req, _)| sts2_tui::text::sphere_of(req))
+fn sphere(app: &App) -> Option<Board> {
+    app.sim.pending_choice().and_then(|(req, _)| sts2_tui::text::sphere_of(req)).cloned()
 }
 
 #[test]
@@ -835,7 +840,7 @@ fn crystal_sphere_is_played_on_a_board() {
     assert_eq!(a, Some(Action::Select { idx: 1 }));
     app.apply(a.unwrap());
     let s = sphere(&app).expect("the minigame");
-    assert_eq!((s.divinations, s.big, s.rows.len(), s.rows[0].len()), (6, true, 11, 11));
+    assert_eq!((s.divinations_left, s.tool, s.height, s.width), (6, BoardTool::Big, 11, 11));
     let (ri, grid) = app.ui.screen.region(RegionKind::Grid).expect("a board region");
     assert_eq!((ri, grid.cols, grid.entries.len()), (0, 11, 121));
     assert!(app.ui.screen.region(RegionKind::Options).is_none() && app.ui.screen.region(RegionKind::Other).is_none());
@@ -855,7 +860,7 @@ fn crystal_sphere_is_played_on_a_board() {
         assert_eq!(app.ui.handle_key(&app.sim, Key::Up), None);
     }
     assert_eq!(app.ui.nav.entry(&app.ui.screen).map(|e| e.thing.clone()), Some(Thing::Cell { x: 0, y: 0 }));
-    assert_eq!(s.rows[0][0], '.');
+    assert_eq!(s.cell(0, 0), Some(BoardCell::Empty));
     assert_eq!(app.ui.handle_key(&app.sim, Key::Enter), None);
     assert_eq!(app.ui.message.as_deref(), Some("Already uncovered."));
     // `t` switches to the small tool and back; number keys do not pick cells.
@@ -864,7 +869,7 @@ fn crystal_sphere_is_played_on_a_board() {
     assert_eq!(a, Some(Action::Select { idx: 0 }));
     app.apply(a.unwrap());
     let s2 = sphere(&app).unwrap();
-    assert!(!s2.big && s2.divinations == 6 && s2.rows == s.rows);
+    assert!(s2.tool == BoardTool::Small && s2.divinations_left == 6 && s2.cells == s.cells);
     assert!(app.frame_text(120, 40).contains("Small Divination"));
     // The cursor stays where it was across decisions.
     assert_eq!(app.ui.nav.entry(&app.ui.screen).map(|e| e.thing.clone()), Some(Thing::Cell { x: 0, y: 0 }));
@@ -874,7 +879,7 @@ fn crystal_sphere_is_played_on_a_board() {
         app.ui.handle_key(&app.sim, Key::Char('j'));
     }
     assert_eq!(app.ui.nav.entry(&app.ui.screen).map(|e| e.thing.clone()), Some(Thing::Cell { x: 5, y: 5 }));
-    let fog = |s: &sts2_tui::text::Sphere| s.rows.iter().flatten().filter(|c| **c == '#').count();
+    let fog = |s: &Board| s.cells.iter().filter(|c| **c == BoardCell::Hidden).count();
     let a = app.ui.handle_key(&app.sim, Key::Enter).expect("a fogged cell is divined with enter");
     let (req, _) = app.sim.pending_choice().unwrap();
     assert_eq!(req.items[match a {
@@ -883,19 +888,19 @@ fn crystal_sphere_is_played_on_a_board() {
     }], ChoiceItem::Cell { x: 5, y: 5 });
     app.apply(a);
     let s3 = sphere(&app).unwrap();
-    assert_eq!((s3.divinations, fog(&s3)), (5, fog(&s2) - 1));
-    assert_ne!(s3.rows[5][5], '#');
+    assert_eq!((s3.divinations_left, fog(&s3)), (5, fog(&s2) - 1));
+    assert_ne!(s3.cell(5, 5), Some(BoardCell::Hidden));
     // Back to the big tool through the button row (tab, enter), then spend the rest.
     assert_eq!(app.ui.handle_key(&app.sim, Key::Tab), None);
     let a = app.ui.handle_key(&app.sim, Key::Enter);
     assert_eq!(a, Some(Action::Select { idx: 0 }));
     app.apply(a.unwrap());
-    assert!(sphere(&app).unwrap().big);
+    assert_eq!(sphere(&app).unwrap().tool, BoardTool::Big);
     assert_eq!(app.ui.handle_key(&app.sim, Key::BackTab), None);
     let targets = [(2u8, 5u8), (8, 5), (5, 2), (5, 8), (8, 8)];
     for (n, (x, y)) in targets.into_iter().enumerate() {
         let before = sphere(&app).expect("still divining");
-        assert_eq!(before.divinations, 5 - n as i32);
+        assert_eq!(before.divinations_left, 5 - n as i32);
         // Move the cursor to (x, y).
         for _ in 0..11 {
             app.ui.handle_key(&app.sim, Key::Left);
@@ -920,7 +925,7 @@ fn crystal_sphere_is_played_on_a_board() {
             // The big tool clears the whole 3x3 around the cursor.
             for dy in -1i32..=1 {
                 for dx in -1i32..=1 {
-                    assert_ne!(after.rows[(y as i32 + dy) as usize][(x as i32 + dx) as usize], '#');
+                    assert_ne!(after.cell((x as i32 + dx) as usize, (y as i32 + dy) as usize), Some(BoardCell::Hidden));
                 }
             }
             assert!(fog(&after) < fog(&before));
@@ -971,8 +976,8 @@ fn every_event_renders_with_its_text_and_locked_options_are_inert() {
                     let (req, _) = app.sim.pending_choice().unwrap();
                     let frame = app.frame_text(200, 60);
                     for (i, item) in req.items.iter().enumerate() {
-                        let ChoiceItem::EventOption { key, locked, relic } = item else { panic!("{what}: {item:?}") };
-                        let (title, _) = sts2_tui::text::event_option(&app.sim.g, key, *relic);
+                        let ChoiceItem::EventOption { key, locked, relic, text: own } = item else { panic!("{what}: {item:?}") };
+                        let (title, _) = sts2_tui::text::event_option(&app.sim.g, key, *relic, own);
                         assert!(frame.contains(title.trim()), "{what}: option {key} ({title}) is not on screen\n{frame}");
                         if sts2_tui::loc::get("events", &format!("{key}.title")).or(sts2_tui::loc::get("ancients", &format!("{key}.title"))).is_none() && relic.is_none() && !key.contains(".dialogue.") {
                             untitled.insert(key.clone());
@@ -1009,8 +1014,6 @@ fn every_event_renders_with_its_text_and_locked_options_are_inert() {
     }
     eprintln!("locked options seen: {locked_seen}; unresolved text variables: {unresolved:?}; options without a title entry: {untitled:?}");
     assert!(locked_seen > 0, "no event page with a locked option was reached");
-    // The Future of Potions needs per-option text the engine does not carry (see core_requests).
-    unresolved.retain(|u| !u.starts_with("TheFutureOfPotions:"));
     assert!(unresolved.is_empty(), "event text with unfilled variables: {unresolved:?}");
 }
 
@@ -1185,5 +1188,490 @@ fn model_specific_description_variables_are_filled() {
         let d = plain_text(&text::relic_desc(g, id));
         let tpl = sts2_tui::loc::raw("relics", &format!("{}.description", id.slug()));
         assert!(!d.contains("with 0.") && (!d.contains('?') || tpl.contains('?')), "{id:?}: {d}");
+    }
+}
+
+fn event_app(seed: &str, ch: CharacterId, potions: &[PotionId], id: EventId) -> App {
+    let mut app = run_at_map(seed, ch);
+    for p in potions {
+        assert!(sts2::core::api::add_potion_silently(&mut app.sim.g, *p));
+    }
+    app.sim.debug_enter_event(id);
+    app.ui.sync(&mut app.sim);
+    app
+}
+
+fn option_texts(app: &App) -> Vec<(String, String)> {
+    let (req, _) = app.sim.pending_choice().expect("a pending choice");
+    req.items
+        .iter()
+        .map(|i| match i {
+            ChoiceItem::EventOption { key, relic, text: own, .. } => {
+                let (title, desc) = sts2_tui::text::event_option(&app.sim.g, key, *relic, own);
+                (title, sts2_tui::fmt::plain_text(&desc))
+            }
+            other => panic!("{other:?}"),
+        })
+        .collect()
+}
+
+#[test]
+fn event_options_show_their_own_variables() {
+    // The Future of Potions: one option per potion, each with its own rarity, potion and card type.
+    let app = event_app("OPTVARS", CharacterId::Ironclad, &[PotionId::FairyInABottle, PotionId::FirePotion, PotionId::CureAll], EventId::TheFutureOfPotions);
+    let opts = option_texts(&app);
+    assert_eq!(opts.iter().map(|o| o.0.as_str()).collect::<Vec<_>>(), ["Insert Rare Potion", "Insert Common Potion", "Insert Uncommon Potion"]);
+    for ((_, desc), (potion, rarity)) in opts.iter().zip([("Fairy in a Bottle", "Rare"), ("Fire Potion", "Common"), ("Cure All", "Uncommon")]) {
+        let head = format!("Lose {potion}. Obtain an Upgraded {rarity} ");
+        assert!(desc.starts_with(&head), "{desc}");
+        let ty = desc[head.len()..].trim_end_matches('.');
+        assert!(["Attack", "Skill", "Power"].contains(&ty), "{desc}");
+    }
+    for (w, h) in SIZES {
+        let (frame, missing) = sts2_tui::fmt::unresolved_in(|| app.frame_text(w, h));
+        assert!(missing.is_empty(), "{w}x{h}: unfilled variables {missing:?}");
+        for (title, _) in &opts {
+            assert!(frame.contains(title.as_str()), "{w}x{h}: {title} is not on screen\n{frame}");
+        }
+        assert!(!frame.contains("Insert ? Potion") && !frame.contains("Insert  Potion"), "{w}x{h}:\n{frame}");
+    }
+    // The focused option's description is in the detail pane where there is room for one.
+    let frame = app.frame_text(200, 60);
+    assert!(frame.contains("Lose Fairy in a Bottle."), "{frame}");
+    render_all(&app, "future of potions");
+
+    // The Doll Room: each doll's option names its relic.
+    let mut app = event_app("OPTVARS2", CharacterId::Silent, &[], EventId::DollRoom);
+    app.apply(Action::Select { idx: 2 });
+    let opts = option_texts(&app);
+    assert_eq!(opts.len(), 3);
+    for (title, desc) in &opts {
+        assert_eq!(*desc, format!("Receive {title}."));
+    }
+    for (w, h) in SIZES {
+        let (frame, missing) = sts2_tui::fmt::unresolved_in(|| app.frame_text(w, h));
+        assert!(missing.is_empty(), "{w}x{h}: unfilled variables {missing:?}");
+        for (title, _) in &opts {
+            assert!(frame.contains(title.as_str()), "{w}x{h}: {title} is not on screen\n{frame}");
+        }
+    }
+    render_all(&app, "doll room");
+}
+
+#[test]
+fn ancients_offer_configured_relics_with_their_text() {
+    // Orobas' Sea Glass shows whose cards it holds; Darv's Dusty Tome names its card.
+    let mut seen = (false, false);
+    for i in 0..40 {
+        for (ev, relic) in [(EventId::Orobas, RelicId::SeaGlass), (EventId::Darv, RelicId::DustyTome)] {
+            let base = run_at_map(&format!("ANCIENT{i}"), CharacterId::Ironclad);
+            let entered = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let mut sim = base.sim.clone();
+                sim.debug_enter_event(ev);
+                sim
+            }));
+            let Ok(sim) = entered else { continue };
+            let mut app = App::new(sim, "unused.save".into());
+            app.ui.sync(&mut app.sim);
+            let Some((req, _)) = app.sim.pending_choice() else { continue };
+            let Some(idx) = req.items.iter().position(|it| matches!(it, ChoiceItem::EventOption { relic: Some(r), text: own, .. } if *r == relic && own.relic_state.is_some())) else { continue };
+            let (_, desc) = &option_texts(&app)[idx];
+            if relic == RelicId::SeaGlass {
+                assert!(desc.contains("cards from The ") && !desc.contains("another character"), "{desc}");
+                seen.0 = true;
+            } else {
+                assert!(desc.starts_with("Obtain ") && desc.ends_with("+.") && !desc.contains("an Ancient Card"), "{desc}");
+                seen.1 = true;
+            }
+            // Focus the option: its detail pane uses the same instance.
+            for _ in 0..idx {
+                app.ui.handle_key(&app.sim, Key::Down);
+            }
+            for (w, h) in SIZES {
+                let (frame, missing) = sts2_tui::fmt::unresolved_in(|| app.frame_text(w, h));
+                assert!(missing.is_empty(), "{w}x{h}: {missing:?}");
+                assert!(!frame.contains("another character") && !frame.contains("an Ancient Card"), "{w}x{h}:\n{frame}");
+            }
+            render_all(&app, "ancient offer");
+        }
+        if seen == (true, true) {
+            break;
+        }
+    }
+    assert_eq!(seen, (true, true), "no ancient offered a configured Sea Glass / Dusty Tome");
+}
+
+#[test]
+fn a_finished_event_says_its_last_words_on_the_map() {
+    let mut app = event_app("CLOSING", CharacterId::Ironclad, &[], EventId::DollRoom);
+    // Nothing of the kind while the event is open.
+    assert!(sts2_tui::text::event_closing(&app.sim.g).is_none());
+    app.apply(Action::Select { idx: 0 }); // a random doll; the event is over
+    assert_eq!(app.ui.screen.kind, ScreenKind::Map);
+    let legal_before = app.ui.legal.clone();
+    let (title, segs) = sts2_tui::text::event_closing(&app.sim.g).expect("closing text");
+    let body = sts2_tui::fmt::plain_text(&segs);
+    assert_eq!(title, sts2_tui::text::event_title(EventId::DollRoom));
+    assert!(body.len() > 20 && !body.contains('{') && !body.contains('['), "{body}");
+    let needle: String = body.split_whitespace().take(3).collect::<Vec<_>>().join(" ");
+    for (w, h) in SIZES {
+        let frame = app.frame_text(w, h);
+        assert!(frame.contains(&title), "{w}x{h}: no title\n{frame}");
+        assert!(frame.contains(&needle), "{w}x{h}: no closing text ({needle})\n{frame}");
+        // The map is still there below it.
+        assert!(frame.contains("Legend") || w < 70, "{w}x{h}:\n{frame}");
+    }
+    render_all(&app, "closing page on the map");
+    // It is display only: the same actions, reachable through the same keys.
+    assert_eq!(app.sim.legal_actions().to_vec(), legal_before);
+    let found = reachable(&app.sim, &app.ui.screen, &app.ui.nav);
+    assert_eq!(found.len(), legal_before.len());
+    // The log has the full text, once.
+    let lines: Vec<String> = app.ui.log.iter().map(|l| sts2_tui::fmt::plain_text(l)).collect();
+    let logged: Vec<&String> = lines.iter().filter(|l| l.starts_with(&format!("{title}: "))).collect();
+    assert_eq!(logged.len(), 1, "{lines:?}");
+    assert!(logged[0].ends_with(body.split('\n').last().unwrap().trim()), "{logged:?}");
+    app.ui.sync(&mut app.sim);
+    assert_eq!(app.ui.log.iter().filter(|l| sts2_tui::fmt::plain_text(l).starts_with(&format!("{title}: "))).count(), 1);
+    // Neow has no page text: nothing is shown for her.
+    let neow = run_at_map("CLOSING2", CharacterId::Silent);
+    assert!(sts2::core::run::event::closing_page(&neow.sim.g).is_some());
+    assert!(sts2_tui::text::event_closing(&neow.sim.g).is_none());
+    // Travelling on drops it.
+    let travel = app.ui.legal.iter().copied().find(|a| matches!(a, Action::Travel { .. })).unwrap();
+    app.apply(travel);
+    assert!(sts2_tui::text::event_closing(&app.sim.g).is_none());
+    render_all(&app, "after the closing page");
+}
+
+#[test]
+fn every_event_closing_page_renders() {
+    // Random walks through every event; whenever one finishes back on the map its closing text
+    // must be free of markup and unfilled variables.
+    let base = run_at_map("CLOSINGS", CharacterId::Regent);
+    let mut rng = Rng::new(3);
+    let mut shown: BTreeSet<String> = BTreeSet::new();
+    let mut unresolved: BTreeSet<String> = BTreeSet::new();
+    for &id in EventId::ALL.iter() {
+        for round in 0..4 {
+            let mut app = App::new(base.sim.clone(), "unused.save".into());
+            app.sim.g.player.gold = 200 * round;
+            for p in [PotionId::FirePotion, PotionId::BlockPotion] {
+                sts2::core::api::add_potion_silently(&mut app.sim.g, p);
+            }
+            let entered = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let mut sim = app.sim.clone();
+                sim.debug_enter_event(id);
+                sim
+            }));
+            let Ok(sim) = entered else { continue };
+            app.sim = sim;
+            app.ui.sync(&mut app.sim);
+            for _ in 0..80 {
+                if app.ui.screen.kind == ScreenKind::Map || app.ui.legal.is_empty() {
+                    break;
+                }
+                if app.sim.g.combat.as_deref().is_some_and(|c| c.in_progress) {
+                    break;
+                }
+                let picks: Vec<Action> = app.ui.legal.iter().copied().filter(|a| !matches!(a, Action::UsePotion { .. } | Action::DiscardPotion { .. })).collect();
+                let pool = if picks.is_empty() { app.ui.legal.clone() } else { picks };
+                app.apply(pool[rng.next_int(pool.len() as i32) as usize]);
+            }
+            if app.ui.screen.kind != ScreenKind::Map {
+                continue;
+            }
+            let Some((ev, key)) = sts2::core::run::event::closing_page(&app.sim.g).map(|(e, k)| (e, k.to_string())) else { continue };
+            assert_eq!(ev, id);
+            let (closing, missing) = sts2_tui::fmt::unresolved_in(|| sts2_tui::text::event_closing(&app.sim.g));
+            for m in missing {
+                unresolved.insert(format!("{key}:{m}"));
+            }
+            if let Some((_, segs)) = closing {
+                let body = sts2_tui::fmt::plain_text(&segs);
+                assert!(!sts2_tui::fmt::has_markup(&body) && !body.contains('{') && !body.contains('}'), "{key}: {body}");
+                shown.insert(key.clone());
+                render_all(&app, &format!("closing page {key}"));
+            }
+        }
+    }
+    eprintln!("closing pages shown: {}; unresolved: {unresolved:?}", shown.len());
+    assert!(shown.len() >= 40, "only {} closing pages were reached", shown.len());
+    assert!(unresolved.is_empty(), "closing text with unfilled variables: {unresolved:?}");
+}
+
+#[test]
+fn the_log_names_a_monsters_move_after_it_is_gone() {
+    let mut app = sandbox(CharacterId::Ironclad, "LOGMOVE", None, vec![], SandboxCombat::Monsters(vec![MonsterId::SingleAttackMoveMonster]));
+    let enemy = app.sim.g.combat().enemies[0];
+    let move_id = sts2::core::view::monster_move_id(&app.sim.g, enemy).expect("a next move");
+    let want = format!("{} uses {}", sts2_tui::text::monster_name(MonsterId::SingleAttackMoveMonster), sts2_tui::text::move_name(MonsterId::SingleAttackMoveMonster, move_id));
+    // The monster moves, dies and the combat is torn down before the UI reads the events.
+    app.sim.step(Action::EndTurn);
+    app.sim.with_cx(|cx| sts2::core::cmd::creature::kill(cx, enemy, true));
+    app.sim.end_combat();
+    app.ui.sync(&mut app.sim);
+    let lines: Vec<String> = app.ui.log.iter().map(|l| sts2_tui::fmt::plain_text(l)).collect();
+    assert!(lines.contains(&want), "{want:?} not in {lines:?}");
+    assert!(!lines.iter().any(|l| l.ends_with(" acts") || l.contains('?')), "{lines:?}");
+    for (w, h) in SIZES {
+        // The log popup shows it.
+        let mut probe = App::new(app.sim.clone(), "unused.save".into());
+        probe.ui.log = app.ui.log.clone();
+        probe.ui.handle_key(&probe.sim, Key::Char('o'));
+        let frame = probe.frame_text(w, h);
+        assert!(frame.contains(&want), "{w}x{h}: {want}\n{frame}");
+    }
+    // Max HP changes and created cards are logged too.
+    let mut app = sandbox(CharacterId::Ironclad, "LOGMISC", None, vec![], SandboxCombat::Monsters(vec![MonsterId::BigDummy]));
+    app.sim.with_cx(|cx| sts2::core::cmd::creature::gain_max_hp(cx, CreatureId::PLAYER, sts2::core::dotnet::Dec::from_i32(7)));
+    app.sim.with_cx(|cx| sts2::core::cmd::creature::lose_max_hp(cx, CreatureId::PLAYER, sts2::core::dotnet::Dec::from_i32(3), false));
+    app.sim.with_cx(|cx| {
+        sts2::core::cmd::card_pile::add_to_combat_and_preview(cx, CardId::Dazed, PileType::Draw, 1, true, sts2::core::types::CardPilePosition::Bottom)?;
+        Ok(())
+    });
+    app.ui.sync(&mut app.sim);
+    let lines: Vec<String> = app.ui.log.iter().map(|l| sts2_tui::fmt::plain_text(l)).collect();
+    for want in ["Max HP +7", "Max HP -3", "Dazed added to Draw Pile"] {
+        assert!(lines.iter().any(|l| l == want), "{want:?} not in {lines:?}");
+    }
+}
+
+#[test]
+fn rest_site_options_use_the_engine_numbers() {
+    use sts2::core::run::rest::{self, RestOption};
+    use sts2_tui::fmt::plain_text;
+    let mut app = run_at_map("RESTNUM", CharacterId::Ironclad);
+    for r in [RelicId::Girya, RelicId::PumpkinCandle] {
+        sts2::core::api::add_relic_silently(&mut app.sim.g, r);
+    }
+    let g = &app.sim.g;
+    let desc = |o| plain_text(&sts2_tui::text::rest_option(g, o).1);
+    assert_eq!(desc(RestOption::Cook), format!("Remove {} cards from your Deck and gain {} Max HP.", rest::COOK_CARDS_TO_REMOVE, rest::COOK_MAX_HP_GAIN));
+    assert_eq!(desc(RestOption::Kindle), format!("Add {} charges to Pumpkin Candle.", rest::KINDLE_AMOUNT));
+    assert_eq!(desc(RestOption::Lift), format!("Start battles with +1 Strength. ({} Left)", rest::MAX_LIFTS));
+    let _ = desc(RestOption::Heal);
+    {
+        // 30% of the Ironclad's 80 Max HP.
+        let plain = Sim::sandbox(&SandboxSpec::new("RESTNUM", CharacterId::Ironclad));
+        assert!(plain_text(&sts2_tui::text::rest_option(&plain.g, RestOption::Heal).1).contains("24"));
+    }
+    // On a real rest site, at every size.
+    assert!(advance_until(&mut app, |a| a.ui.screen.kind == ScreenKind::Choice(SK::RestSite)), "no rest site reached");
+    let (req, _) = app.sim.pending_choice().unwrap();
+    assert!(req.items.contains(&ChoiceItem::RestOption(RestOption::Lift)) && req.items.contains(&ChoiceItem::RestOption(RestOption::Kindle)));
+    let lifts = rest::option_text_vars(&app.sim.g, RestOption::Lift)[0].1;
+    for (w, h) in SIZES {
+        let (frame, missing) = sts2_tui::fmt::unresolved_in(|| app.frame_text(w, h));
+        assert!(missing.is_empty(), "{w}x{h}: {missing:?}");
+        assert!(frame.contains("Train") && frame.contains("Kindle"), "{w}x{h}:\n{frame}");
+        if w >= 120 {
+            assert!(frame.contains(&format!("({lifts} Left)")), "{w}x{h}:\n{frame}");
+            assert!(frame.contains(&format!("Add {} charges", rest::KINDLE_AMOUNT)), "{w}x{h}:\n{frame}");
+        }
+    }
+    render_all(&app, "rest site with Girya and Pumpkin Candle");
+}
+
+#[test]
+fn relic_descriptions_show_the_instance_values() {
+    use sts2_tui::fmt::plain_text;
+    use sts2_tui::text;
+    sts2::init();
+    let mut spec = SandboxSpec::new("RELVARS", CharacterId::Ironclad);
+    spec.relics = Some(vec![RelicId::WongosMysteryTicket, RelicId::WingedBoots, RelicId::EmberTea, RelicId::BoneTea]);
+    let mut sim = Sim::sandbox(&spec);
+    let d = |sim: &Sim, id| plain_text(&text::relic_desc(&sim.g, id));
+    assert!(d(&sim, RelicId::WongosMysteryTicket).ends_with("after 5 combats."), "{}", d(&sim, RelicId::WongosMysteryTicket));
+    assert!(d(&sim, RelicId::EmberTea).starts_with("At the start of the next 5 combats,"));
+    assert!(d(&sim, RelicId::BoneTea).starts_with("At the start of the next combat,"));
+    sim.g.player.relics[0].state[0] = 4;
+    sim.g.player.relics[1].state[0] = 1;
+    sim.g.player.relics[2].state[0] = 3;
+    assert!(d(&sim, RelicId::WongosMysteryTicket).ends_with("after 1 combat."), "{}", d(&sim, RelicId::WongosMysteryTicket));
+    assert!(d(&sim, RelicId::WingedBoots).ends_with("travel to 2 times."), "{}", d(&sim, RelicId::WingedBoots));
+    assert!(d(&sim, RelicId::EmberTea).starts_with("At the start of the next 2 combats,"), "{}", d(&sim, RelicId::EmberTea));
+    // Archaic Tooth names the cards: on offer from the deck's starter card, held from the ancient one.
+    assert_eq!(d(&sim, RelicId::ArchaicTooth), "Upon pickup, Transform Bash into Break.");
+    let mut spec = SandboxSpec::new("RELVARS", CharacterId::Defect);
+    spec.relics = Some(vec![RelicId::ArchaicTooth]);
+    spec.deck = Some(vec![(CardId::Quadcast, 0)]);
+    let held = Sim::sandbox(&spec);
+    assert_eq!(d(&held, RelicId::ArchaicTooth), "Upon pickup, Transform Dualcast into Quadcast.");
+    // The relic inspector shows them at every size.
+    let mut app = App::new(sim, "unused.save".into());
+    app.ui.handle_key(&app.sim, Key::Char('r'));
+    for (w, h) in SIZES {
+        let (frame, missing) = sts2_tui::fmt::unresolved_in(|| app.frame_text(w, h));
+        assert!(missing.is_empty(), "{w}x{h}: {missing:?}");
+        assert!(frame.contains("Wongo's Mystery Ticket"), "{w}x{h}:\n{frame}");
+        if w >= 120 {
+            assert!(frame.contains("after 1 combat."), "{w}x{h}:\n{frame}");
+        }
+    }
+}
+
+/// The first and last row of a frame.
+fn bars(frame: &str) -> (String, String) {
+    let lines: Vec<&str> = frame.lines().collect();
+    (lines[0].trim_end().to_string(), lines[lines.len() - 1].trim_end().to_string())
+}
+
+#[test]
+fn top_bar_and_hints_are_never_cut_off() {
+    // Found in a real terminal: at 80 columns a ten-character seed and the hint line ran past
+    // the right edge and were cut mid-word.
+    sts2::init();
+    for ch in CHARACTERS {
+        for hp in [None, Some(100_000)] {
+            let mut sim = Sim::new_run("0123456789", ch, 10);
+            if let Some(hp) = hp {
+                sim.debug_set_player_hp(hp);
+            }
+            let mut app = App::new(sim, "unused.save".into());
+            app.ui.agent = true;
+            for step in 0..400 {
+                for (w, h) in SIZES {
+                    let frame = app.frame_text(w, h);
+                    let (top, hint) = bars(&frame);
+                    let what = format!("{ch:?} step {step} at {w}x{h}");
+                    // The top bar ends with a whole field, and the essentials are always there.
+                    assert!(sts2_tui::fmt::text_width(&top) <= w as usize, "{what}: {top}");
+                    let last = if top.contains(" | ") { top.rsplit(" | ").next().unwrap() } else { top.rsplit("  ").next().unwrap() };
+                    let whole = last == "AGENT" || last == "Seed 0123456789" || last.starts_with("Floor ") || last.starts_with("Act ") || last == "A10" || last.starts_with("Rel") || last.starts_with("Pot") || last == "Sandbox";
+                    assert!(whole, "{what}: the top bar ends in a cut field: {top:?}");
+                    assert!(top.contains("HP ") && top.contains("Floor "), "{what}: {top}");
+                    if hp.is_none() {
+                        assert!(top.contains("Seed 0123456789"), "{what}: the seed is not shown: {top}");
+                    }
+                    // The hint line is a run of whole items of the long or the short form.
+                    if app.ui.message.is_none() {
+                        let ok = [true, false].iter().any(|wide| {
+                            let full = render::hint_text(&app.ui, *wide);
+                            full.strip_prefix(hint.as_str()).is_some_and(|rest| rest.is_empty() || rest.starts_with("  "))
+                        });
+                        assert!(ok, "{what}: the hint line is cut inside an item: {hint:?}");
+                        assert!(!hint.is_empty(), "{what}: no hints");
+                    }
+                }
+                if !app.agent_step() {
+                    break;
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_selection_in_combat_keeps_the_fight_in_view() {
+    // Found in a real terminal: the selection was a centred overlay whose boxes cut the combat
+    // panels underneath into fragments ("┌ Yo│", "cid│").
+    let deck = vec![(CardId::Purity, 0), (CardId::StrikeIronclad, 0), (CardId::StrikeIronclad, 0), (CardId::DefendIronclad, 0), (CardId::Bash, 0)];
+    let mut app = sandbox(CharacterId::Ironclad, "OVERLAY", Some(deck), vec![], SandboxCombat::Monsters(vec![MonsterId::BigDummy]));
+    let purity = app.sim.g.combat().hand.iter().position(|c| app.sim.g.card(*c).id == CardId::Purity).unwrap();
+    app.apply(Action::PlayCard { hand: purity as u8, target: None });
+    assert_eq!(app.ui.screen.kind, ScreenKind::Choice(SK::Hand));
+    for (w, h) in SIZES {
+        let (frame, missing) = sts2_tui::fmt::unresolved_in(|| app.frame_text(w, h));
+        // Purity's own prompt uses the card's `Cards` variable.
+        assert!(missing.is_empty(), "{w}x{h}: unfilled variables {missing:?}");
+        assert!(frame.contains("Choose up to 3 cards to Exhaust."), "{w}x{h}:\n{frame}");
+        assert!(frame.contains("Picked 0/3"), "{w}x{h}:\n{frame}");
+        // The enemy and the player stay on screen, whole.
+        let lines: Vec<&str> = frame.lines().collect();
+        assert!(lines.iter().any(|l| l.starts_with("┌ Enemies")), "{w}x{h}:\n{frame}");
+        assert!(lines.iter().any(|l| l.contains("Big Dummy") && l.contains("9999/9999")), "{w}x{h}:\n{frame}");
+        assert!(lines.iter().any(|l| l.starts_with("┌ You ")), "{w}x{h}:\n{frame}");
+        // The selection's boxes start at the left edge: nothing of the hand shows through beside them.
+        let prompt = lines.iter().find(|l| l.contains("Choose up to 3 cards")).unwrap();
+        assert!(prompt.starts_with("│Choose up to 3"), "{w}x{h}: {prompt}");
+        for l in &lines {
+            let cut = l.char_indices().any(|(i, c)| (c == '│' || c == '┌' || c == '└') && i > 0 && l[..i].chars().last().is_some_and(|p| p.is_alphanumeric()) && !l[..i].contains('│') && !l[..i].contains('┌'));
+            assert!(!cut, "{w}x{h}: a panel is cut by another: {l}\n{frame}");
+        }
+    }
+    render_all(&app, "selection in combat");
+    // Pick two, take one back, confirm.
+    for k in ['1', '3', '1'] {
+        if let Some(a) = app.ui.handle_key(&app.sim, Key::Char(k)) {
+            app.apply(a);
+        }
+    }
+    assert!(app.frame_text(120, 40).contains("Picked 1/3"));
+    let a = app.ui.handle_key(&app.sim, Key::Char('c')).expect("confirm");
+    app.apply(a);
+    assert_eq!(app.ui.screen.kind, ScreenKind::Combat);
+    let lines: Vec<String> = app.ui.log.iter().map(|l| sts2_tui::fmt::plain_text(l)).collect();
+    assert!(lines.iter().any(|l| l == "Purity is exhausted") && lines.iter().filter(|l| l.ends_with("is exhausted")).count() == 2, "{lines:?}");
+}
+
+#[test]
+fn every_source_prompt_fills_its_variables() {
+    // Each card whose class has its own selection prompt: the prompt formats with that card's vars.
+    sts2::init();
+    let mut n = 0;
+    for &id in CardId::ALL.iter() {
+        let Some(_) = sts2_tui::loc::get("cards", &format!("{}.selectionScreenPrompt", id.slug())) else { continue };
+        let mut spec = SandboxSpec::new("PROMPTS", CharacterId::Ironclad);
+        spec.deck = Some(vec![(id, 0)]);
+        let sim = Sim::sandbox(&spec);
+        let card = sim.g.player.deck[0];
+        let req = sts2::core::exec::ChoiceRequest {
+            kind: SK::Hand,
+            cards: vec![card],
+            option_count: 1,
+            min: 0,
+            max: 2,
+            can_skip: false,
+            source: Some(ModelRef::Card(card)),
+            prompt: sts2::core::exec::Prompt::Source,
+            pile: PileType::Hand,
+            groups: Vec::new(),
+            items: Vec::new(),
+            page: None,
+            board: None,
+        };
+        let (segs, missing) = sts2_tui::fmt::unresolved_in(|| sts2_tui::text::choice_prompt(&sim.g, &req));
+        let text = sts2_tui::fmt::plain_text(&segs);
+        assert!(missing.is_empty() && !text.contains('?') && !text.contains('{'), "{id:?}: {text} ({missing:?})");
+        n += 1;
+    }
+    assert!(n >= 5, "only {n} cards with a prompt of their own");
+}
+
+#[test]
+fn small_screen_fixes_from_the_real_terminal() {
+    // The legend is titled once.
+    let app = run_at_map("LEGEND", CharacterId::Ironclad);
+    for (w, h) in SIZES {
+        let frame = app.frame_text(w, h);
+        assert_eq!(frame.matches("Legend").count(), 1, "{w}x{h}:\n{frame}");
+    }
+    // An ancient's relic option is described once, not as option text plus relic text.
+    sts2::init();
+    let mut app = App::new(Sim::new_run("ONCE", CharacterId::Silent, 0), "unused.save".into());
+    let (req, _) = app.sim.pending_choice().unwrap();
+    let ChoiceItem::EventOption { relic: Some(first), .. } = &req.items[0] else { panic!("Neow offers relics") };
+    let name = sts2_tui::text::relic_name(*first);
+    for (w, h) in SIZES {
+        let frame = app.frame_text(w, h);
+        // Once in the option row, once heading the details.
+        assert_eq!(frame.matches(name.as_str()).count(), 2, "{w}x{h}:\n{frame}");
+        assert!(frame.contains("Ancient Relic"), "{w}x{h}:\n{frame}");
+    }
+    // An empty log says so.
+    app.ui.log.clear();
+    app.ui.handle_key(&app.sim, Key::Char('o'));
+    for (w, h) in SIZES {
+        assert!(app.frame_text(w, h).contains("Nothing has happened yet."));
+    }
+    app.ui.handle_key(&app.sim, Key::Esc);
+    // A potion that cannot be drunk here says why its menu only offers Discard.
+    let mut app = run_at_map("MENU", CharacterId::Ironclad);
+    give_potion(&mut app, PotionId::DexterityPotion);
+    open_potion_menu(&mut app, PotionId::DexterityPotion);
+    for (w, h) in SIZES {
+        let frame = app.frame_text(w, h);
+        assert!(frame.contains("Discard") && frame.contains("Combat only") && frame.contains("Gain 2 Dexterity."), "{w}x{h}:\n{frame}");
     }
 }

@@ -30,6 +30,32 @@ pub enum RestOption {
     Hatch,
 }
 
+/// `CookRestSiteOption._cardsToRemove`
+pub const COOK_CARDS_TO_REMOVE: i32 = 2;
+/// `CookRestSiteOption._maxHpGain`
+pub const COOK_MAX_HP_GAIN: i32 = 9;
+/// `KindleRestSiteOption.Description`'s `RekindleAmount` (`PumpkinCandle.kindleAmount`).
+pub const KINDLE_AMOUNT: i32 = 5;
+/// `LiftRestSiteOption.Description`: `3 - relic.TimesLifted` (`Girya.maxLifts`).
+pub const MAX_LIFTS: i32 = 3;
+
+/// The numbers a rest-site option's description shows (`RestSiteOption.Description`'s
+/// `description.Add(name, value)`), by variable name. Display only.
+pub fn option_text_vars(g: &Game, o: RestOption) -> Vec<(&'static str, i32)> {
+    match o {
+        RestOption::Heal => vec![("Heal", heal_amount(g).trunc_i32())],
+        RestOption::Smith { count } => vec![("Count", count)],
+        RestOption::Lift => {
+            // `Girya.TimesLifted` is what the relic's counter displays.
+            let lifted = g.get_relic(RelicId::Girya).and_then(|r| relic_b(RelicId::Girya).display_amount(g, r)).unwrap_or(0);
+            vec![("LiftsLeft", MAX_LIFTS - lifted)]
+        }
+        RestOption::Cook => vec![("Cards", COOK_CARDS_TO_REMOVE), ("MaxHp", COOK_MAX_HP_GAIN)],
+        RestOption::Kindle => vec![("RekindleAmount", KINDLE_AMOUNT)],
+        RestOption::Dig | RestOption::Clone | RestOption::Hatch => Vec::new(),
+    }
+}
+
 /// `HealRestSiteOption.GetBaseHealAmount(creature)`
 pub fn base_heal_amount(g: &Game) -> Dec {
     Dec::from_i32(g.creature(CreatureId::PLAYER).max_hp) * crate::dec!(0.3)
@@ -54,7 +80,7 @@ pub fn execute_rest_site_heal(cx: &mut Cx, is_mimicked: bool) -> R {
 pub fn is_enabled(g: &Game, o: RestOption) -> bool {
     match o {
         RestOption::Smith { .. } => g.player.deck.iter().any(|c| g.card(*c).is_upgradable()),
-        RestOption::Cook => g.player.deck.iter().filter(|c| card::is_removable(g, **c)).count() >= 2,
+        RestOption::Cook => g.player.deck.iter().filter(|c| card::is_removable(g, **c)).count() >= COOK_CARDS_TO_REMOVE as usize,
         _ => true,
     }
 }
@@ -92,7 +118,7 @@ fn on_select(cx: &mut Cx, o: RestOption) -> R<bool> {
             Ok(true)
         }
         RestOption::Cook => {
-            let prefs = card_select::Prefs::remove(2).cancelable().with_manual_confirmation();
+            let prefs = card_select::Prefs::remove(COOK_CARDS_TO_REMOVE).cancelable().with_manual_confirmation();
             let sel = card_select::from_deck_for_removal(cx, prefs, None)?;
             if sel.is_empty() {
                 return Ok(false);
@@ -100,7 +126,7 @@ fn on_select(cx: &mut Cx, o: RestOption) -> R<bool> {
             for c in sel {
                 card_pile::remove_from_deck(cx, &[c])?;
             }
-            creature::gain_max_hp(cx, CreatureId::PLAYER, Dec::from_i32(9))?;
+            creature::gain_max_hp(cx, CreatureId::PLAYER, Dec::from_i32(COOK_MAX_HP_GAIN))?;
             Ok(true)
         }
         RestOption::Clone => {
@@ -154,6 +180,7 @@ pub fn visit(cx: &mut Cx) -> R {
             groups: Vec::new(),
             items: selectable.iter().map(|i| ChoiceItem::RestOption(options[*i])).collect(),
             page: None,
+            board: None,
         };
         let Some(&pick) = cx.choose(req)?.first() else { break };
         let idx = selectable[pick as usize];

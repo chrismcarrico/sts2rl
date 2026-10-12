@@ -80,11 +80,105 @@ pub enum ChoiceItem {
     /// A shop entry with its current price.
     ShopEntry { entry: crate::run::shop::ShopEntryInfo, cost: i32, affordable: bool },
     RestOption(crate::run::rest::RestOption),
-    /// An event option: its localization key, whether it is locked, and the relic it grants if any.
-    EventOption { key: String, locked: bool, relic: Option<crate::gen::RelicId> },
+    /// An event option: its localization key, whether it is locked, the relic it grants if any, and
+    /// the text variables of this option alone (display data, see [`OptionText`]).
+    EventOption { key: String, locked: bool, relic: Option<crate::gen::RelicId>, text: OptionText },
     Text(String),
     /// A cell of a grid screen (the Crystal Sphere's fogged cells), by column and row.
     Cell { x: u8, y: u8 },
+}
+
+/// The value of a text variable: a number, or text. Text is plain (English) or `@<table>:<key>`
+/// naming a localization entry, like an event's string vars (`event::set_str_var`).
+#[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+pub enum VarValue {
+    Num(crate::dotnet::Dec),
+    Str(String),
+}
+
+impl From<crate::dotnet::Dec> for VarValue {
+    fn from(v: crate::dotnet::Dec) -> VarValue {
+        VarValue::Num(v)
+    }
+}
+impl From<i32> for VarValue {
+    fn from(v: i32) -> VarValue {
+        VarValue::Num(crate::dotnet::Dec::from_i32(v))
+    }
+}
+impl From<&str> for VarValue {
+    fn from(v: &str) -> VarValue {
+        VarValue::Str(v.to_string())
+    }
+}
+impl From<String> for VarValue {
+    fn from(v: String) -> VarValue {
+        VarValue::Str(v)
+    }
+}
+
+/// What one event option adds to its own texts (`LocString.Add` on the option's title and
+/// description, which the C# builds per option). Display only: never read by game logic.
+#[derive(Clone, PartialEq, Eq, Hash, Debug, Default, Serialize, Deserialize)]
+pub struct OptionText {
+    /// Variables of the option's `.title` entry.
+    pub title_vars: Vec<(String, VarValue)>,
+    /// Variables of the option's `.description` entry.
+    pub description_vars: Vec<(String, VarValue)>,
+    /// Slot contents of the option's relic when the event configured the instance before offering
+    /// it (`SetupForPlayer`), so its description can show them.
+    pub relic_state: Option<[i32; 6]>,
+}
+
+/// What lies on an uncovered cell of a [`Board`] (the Crystal Sphere's `CrystalSphereItem`s).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+pub enum BoardItem {
+    Relic,
+    RarePotion,
+    Potion,
+    RareCardReward,
+    UncommonCardReward,
+    CommonCardReward,
+    Curse,
+    BigGold,
+    Gold,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+pub enum BoardCell {
+    /// Still fogged (and offered as a `ChoiceItem::Cell`).
+    Hidden,
+    /// Uncovered, nothing there.
+    Empty,
+    /// Uncovered, part of an item.
+    Item(BoardItem),
+}
+
+/// The tool a click on a [`Board`] cell uses (`CrystalSphereMinigame.CrystalSphereToolType`).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+pub enum BoardTool {
+    /// Uncovers the clicked cell.
+    Small,
+    /// Uncovers the clicked cell and the eight around it.
+    Big,
+}
+
+/// A grid screen shown with a choice (the Crystal Sphere minigame). Display data.
+#[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+pub struct Board {
+    pub width: u8,
+    pub height: u8,
+    /// Row-major: the cell at column `x`, row `y` is `cells[y * width + x]`.
+    pub cells: Vec<BoardCell>,
+    /// Clicks left (`DivinationCount`).
+    pub divinations_left: i32,
+    pub tool: BoardTool,
+}
+
+impl Board {
+    pub fn cell(&self, x: usize, y: usize) -> Option<BoardCell> {
+        (x < self.width as usize && y < self.height as usize).then(|| self.cells.get(y * self.width as usize + x).copied()).flatten()
+    }
 }
 
 /// Which prompt text a selection shows (`CardSelectorPrefs.*SelectionPrompt` or a model's own).
@@ -124,6 +218,8 @@ pub struct ChoiceRequest {
     pub items: Vec<ChoiceItem>,
     /// Localization key of the page text shown with the choice (events).
     pub page: Option<String>,
+    /// The grid a grid screen shows (the Crystal Sphere).
+    pub board: Option<Box<Board>>,
 }
 
 /// The player's reply: indices into the request's option list, in selection order.
@@ -142,6 +238,26 @@ pub struct Answer {
 pub enum BeltAction {
     Use { slot: u8, target: Option<CreatureId> },
     Discard { slot: u8 },
+    /// Not a belt action: a tool's state edit made while the request was on screen (`Sim::debug_*`).
+    Debug(DebugEdit),
+}
+
+/// A direct state edit for tests and tools (`Sim::debug_add_gold`, `Sim::debug_give_potion`).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+pub enum DebugEdit {
+    AddGold(i32),
+    GivePotion(crate::gen::PotionId),
+}
+
+impl DebugEdit {
+    pub fn apply(self, g: &mut Game) {
+        match self {
+            DebugEdit::AddGold(n) => g.player.gold = (g.player.gold + n).max(0),
+            DebugEdit::GivePotion(id) => {
+                crate::api::add_potion_silently(g, id);
+            }
+        }
+    }
 }
 
 impl SelectKind {
@@ -166,7 +282,9 @@ pub enum LogEvent {
     CreatureDied { creature: CreatureId },
     /// `monster` is display data: the log outlives the creature it names.
     CreatureAdded { creature: CreatureId, monster: Option<crate::gen::MonsterId> },
-    MonsterMove { creature: CreatureId, move_idx: u8 },
+    /// `monster` and `move_id` (the move's state id in its graph, `"STUNNED"` for a stun) are display
+    /// data: the log outlives the creature.
+    MonsterMove { creature: CreatureId, move_idx: u8, monster: crate::gen::MonsterId, move_id: std::borrow::Cow<'static, str> },
     EnergyChanged { delta: i32 },
     StarsChanged { delta: i32 },
     GoldChanged { delta: i32 },
@@ -179,6 +297,8 @@ pub enum LogEvent {
     /// Display only: an orb was channeled / evoked.
     OrbChanneled { orb: crate::gen::OrbId },
     OrbEvoked { orb: crate::gen::OrbId },
+    /// Display only: a creature's maximum HP changed by `delta`.
+    MaxHpChanged { target: CreatureId, delta: i32 },
 }
 
 /// Stages of a root that are run early when a choice pauses a hook-context flow
@@ -396,6 +516,7 @@ impl<'a> Cx<'a> {
             match belt {
                 BeltAction::Use { slot, target } => crate::potion::use_potion_action(self, slot, target)?,
                 BeltAction::Discard { slot } => crate::potion::discard(self, slot)?,
+                BeltAction::Debug(edit) => edit.apply(self.g),
             }
             let now_combat = self.g.run.as_deref().is_some_and(|r| r.phase == crate::run::types::Phase::Combat);
             if (now_combat && !was_combat) || self.is_dead(CreatureId::PLAYER) {

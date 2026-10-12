@@ -1195,13 +1195,45 @@ fn sphere(seed: &str, option: u16) -> (Sim, Oracle) {
     (sim, oracle)
 }
 
+/// The request's structured board in the model's textual form
+/// (`CRYSTAL_SPHERE.minigame|<divinations>|<BIG or SMALL>|<rows joined by />`).
+fn board_page(req: &ChoiceRequest) -> String {
+    use sts2::core::exec::{BoardCell, BoardItem, BoardTool};
+    let b = req.board.as_deref().expect("the minigame request carries its board");
+    assert_eq!((b.width, b.height), (11, 11));
+    assert_eq!(b.cells.len(), 121);
+    let rows: Vec<String> = (0..11)
+        .map(|y| {
+            (0..11)
+                .map(|x| match b.cell(x, y).unwrap() {
+                    BoardCell::Hidden => '#',
+                    BoardCell::Empty => '.',
+                    BoardCell::Item(i) => match i {
+                        BoardItem::Relic => 'R',
+                        BoardItem::RarePotion => 'O',
+                        BoardItem::Potion => 'o',
+                        BoardItem::RareCardReward => '3',
+                        BoardItem::UncommonCardReward => '2',
+                        BoardItem::CommonCardReward => '1',
+                        BoardItem::Curse => 'X',
+                        BoardItem::BigGold => 'G',
+                        BoardItem::Gold => 'g',
+                    },
+                })
+                .collect()
+        })
+        .collect();
+    format!("CRYSTAL_SPHERE.minigame|{}|{}|{}", b.divinations_left, if b.tool == BoardTool::Big { "BIG" } else { "SMALL" }, rows.join("/"))
+}
+
 /// The pending minigame decision matches the model: page, tool option, one option per hidden cell.
 fn check_screen(sim: &Sim, o: &Oracle) {
     let (req, _) = sim.pending_choice().expect("a pending choice");
     assert_eq!(req.kind, SelectKind::Options);
     assert!(!req.can_skip);
     assert_eq!((req.min, req.max), (1, 1));
-    assert_eq!(req.page.as_deref(), Some(o.page().as_str()));
+    assert_eq!(req.page.as_deref(), Some("CRYSTAL_SPHERE.minigame"));
+    assert_eq!(board_page(req), o.page());
     assert_eq!(req.items.len(), o.hidden_count() + 1);
     assert_eq!(req.option_count as usize, req.items.len());
     let tool = if o.big { "CRYSTAL_SPHERE.minigame.TOOL_SMALL" } else { "CRYSTAL_SPHERE.minigame.TOOL_BIG" };

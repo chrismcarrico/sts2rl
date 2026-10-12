@@ -506,6 +506,8 @@ pub struct UiState {
     pub request: Option<Request>,
     /// Shown in the top bar when the random agent is playing.
     pub agent: bool,
+    /// The closing event page already copied into the log (event and page key).
+    closing_logged: Option<(EventId, String)>,
 }
 
 impl UiState {
@@ -519,6 +521,7 @@ impl UiState {
             message: None,
             request: None,
             agent: false,
+            closing_logged: None,
         };
         ui.sync(sim);
         ui
@@ -529,15 +532,29 @@ impl UiState {
         self.legal = sim.legal_actions().to_vec();
         for ev in sim.drain_events() {
             if let Some(line) = crate::text::log_line(&sim.g, &mut self.names, &ev) {
-                if self.log.len() >= LOG_CAP {
-                    self.log.pop_front();
-                }
-                self.log.push_back(line);
+                self.push_log(line);
             }
+        }
+        // An event's closing description goes into the log once, in full.
+        let closing = sts2::core::run::event::closing_page(&sim.g).map(|(id, key)| (id, key.to_string()));
+        if closing != self.closing_logged {
+            if let Some((title, segs)) = crate::text::event_closing(&sim.g) {
+                let mut line: Vec<Seg> = vec![(format!("{title}: "), ratatui::style::Style::default().fg(ratatui::style::Color::Yellow))];
+                line.extend(segs.into_iter().map(|(t, st)| (t.replace('\n', " "), st)));
+                self.push_log(line);
+            }
+            self.closing_logged = closing;
         }
         self.names.observe(&sim.g);
         self.screen = Screen::build(sim, &self.legal);
         self.nav.reconcile(&self.screen);
+    }
+
+    fn push_log(&mut self, line: Vec<Seg>) {
+        if self.log.len() >= LOG_CAP {
+            self.log.pop_front();
+        }
+        self.log.push_back(line);
     }
 
     /// Handles a key press; returns the simulator action it chose, if any.

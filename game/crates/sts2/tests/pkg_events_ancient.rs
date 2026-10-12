@@ -79,7 +79,7 @@ fn options(sim: &Sim) -> Vec<(String, bool, Option<RelicId>)> {
     req.items
         .iter()
         .map(|i| match i {
-            ChoiceItem::EventOption { key, locked, relic } => (key.clone(), *locked, *relic),
+            ChoiceItem::EventOption { key, locked, relic, .. } => (key.clone(), *locked, *relic),
             other => panic!("unexpected item {other:?}"),
         })
         .collect()

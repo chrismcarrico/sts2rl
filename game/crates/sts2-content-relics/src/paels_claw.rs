@@ -38,6 +38,10 @@ pub struct PaelsClaw;
 impl Hooks<RelicRef> for PaelsClaw {}
 
 impl RelicBehavior for PaelsClaw {
+    /// The `EnchantmentName` StringVar.
+    fn text_vars(&self, _g: &Game, _inst: Option<&RelicInst>) -> Vec<(&'static str, sts2_core::view::TextVar)> {
+        vec![("EnchantmentName", sts2_core::view::TextVar::Enchantment(EnchantmentId::Goopy))]
+    }
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         // As in C#: every enchantable deck card is enchanted (`cardsCount`/the Cards var are not read here).
         let enumerable: Vec<CardUid> = cx.player.deck.clone();

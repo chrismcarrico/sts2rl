@@ -45,6 +45,7 @@ pub fn visit(cx: &mut Cx) -> R {
             groups: Vec::new(),
             items: vec![ChoiceItem::Relic(r)],
             page: None,
+            board: None,
         };
         if !cx.choose(req)?.is_empty() {
             relic_cmd::obtain(cx, r)?;

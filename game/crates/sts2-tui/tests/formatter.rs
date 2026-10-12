@@ -140,8 +140,8 @@ fn every_relic_potion_power_and_misc_renders_clean() {
     for &id in RelicId::ALL.iter() {
         assert!(!text::relic_name(id).is_empty());
         assert_clean(&format!("relic {id:?}"), &fmt::plain_text(&text::relic_desc(g, id)));
-        assert_clean(&format!("relic row {id:?}"), &text::event_option(g, &format!("X.pages.INITIAL.options.{}", id.slug()), Some(id)).0);
-        assert_clean(&format!("relic event text {id:?}"), &fmt::plain_text(&text::event_option(g, "X.pages.INITIAL.options.NONE", Some(id)).1));
+        assert_clean(&format!("relic row {id:?}"), &text::event_option(g, &format!("X.pages.INITIAL.options.{}", id.slug()), Some(id), &Default::default()).0);
+        assert_clean(&format!("relic event text {id:?}"), &fmt::plain_text(&text::event_option(g, "X.pages.INITIAL.options.NONE", Some(id), &Default::default()).1));
     }
     for &id in PotionId::ALL.iter() {
         assert!(!text::potion_name(id).is_empty());
@@ -236,7 +236,7 @@ fn event_pages_and_options_render() {
     for k in loc::table("events").keys() {
         if k.contains(".options.") && k.ends_with(".title") {
             let key = k.trim_end_matches(".title");
-            let (title, desc) = text::event_option(g, key, None);
+            let (title, desc) = text::event_option(g, key, None, &Default::default());
             assert!(!title.is_empty(), "{key}");
             assert_clean(key, &title);
             assert_clean(key, &fmt::plain_text(&desc));
@@ -262,7 +262,7 @@ fn unknown_content_falls_back_to_the_slug() {
     sts2::init();
     let sim = Sim::new_run("EVT", CharacterId::Silent, 0);
     // An event option and page with no table entry.
-    let (title, desc) = text::event_option(&sim.g, "NEW_EVENT.pages.INITIAL.options.TAKE_THE_THING", None);
+    let (title, desc) = text::event_option(&sim.g, "NEW_EVENT.pages.INITIAL.options.TAKE_THE_THING", None, &Default::default());
     assert_eq!(title, "Take The Thing");
     assert!(desc.is_empty());
     assert!(loc::get("events", "NEW_EVENT.pages.INITIAL.description").is_none());

@@ -132,6 +132,10 @@ hooks! { impl Hooks<RelicRef> for WingedBoots {
 }}
 
 impl RelicBehavior for WingedBoots {
+    /// `DynamicVars["Rooms"].BaseValue = 3 - _timesUsed`
+    fn text_vars(&self, _g: &Game, inst: Option<&RelicInst>) -> Vec<(&'static str, sts2_core::view::TextVar)> {
+        vec![("Rooms", sts2_core::view::TextVar::Int(ROOM_COUNT - inst.map_or(0, |r| r.state[TIMES_USED])))]
+    }
     /// `runState.Players.Count == 1`: always true in single player.
     fn is_allowed(&self, _g: &Game) -> bool {
         true
