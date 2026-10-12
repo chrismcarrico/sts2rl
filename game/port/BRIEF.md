@@ -415,6 +415,17 @@ Rules specific to events:
   entering, then `sim.debug_enter_event(EventId::X)` and step `Action::Select { idx }`
   (see `events_basic.rs`). Assert numbers from the C#.
 
+Ancients and pre-configured relics: when the C# sets up a relic instance before offering it
+(`relic.SetupForPlayer(Owner)`, `seaGlass.CharacterId = ..`), compute the relic's initial slots in
+the event and offer it with `event::relic_option(..).with_relic_state([..; 6])`;
+`event::choose_ancient_relic` (or `RelicCmd::obtain_with_state(cx, id, state)`) then obtains it with
+those slots. The slot layout is defined by the relic's file (e.g. `dusty_tome::ANCIENT_CARD` = card id + 1,
+`sea_glass::CHARACTER_ID`, `touch_of_orobas::{STARTER_RELIC, UPGRADED_RELIC}` = id + 1): read it there and
+repeat the constant in your helper with a comment, since the events crate cannot import the relics crate.
+Other helpers: `rewards::offer_custom_unskippable`, `rewards::wax_relic_reward(g, id)`,
+`run::has_event_pet(g)`, `run::is_before_act3_treasure_chest(g)`, `shop::purchase(cx, info, cost, ignore_cost, cancelable)`,
+`shop::create_inventory` / `shop::browse` / `shop::entries`, `PotionCmd::try_to_procure_at`, `run::generate_map(cx)`.
+
 ### Run-level hooks (relics, cards, powers outside combat)
 
 Hooks whose C# form mutates a list or returns a model take a `&mut` argument and, where the C#
