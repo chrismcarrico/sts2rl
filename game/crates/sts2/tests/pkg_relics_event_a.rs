@@ -1471,7 +1471,8 @@ fn lords_parasol_buys_the_whole_shop_for_free() {
     // 5 character cards + 2 colorless cards bought, 1 card removed (pickup effects may add more).
     assert!(s.g.player.deck.len() >= deck + 7 - 1);
     let (req, _) = s.pending_choice().unwrap();
-    assert!(req.items.is_empty(), "the shop is empty: {:?}", req.items);
+    // Nothing is left for sale (drinkable belt potions may still be listed).
+    assert!(req.items.iter().all(|i| !matches!(i, ChoiceItem::ShopEntry { .. })), "the shop is empty: {:?}", req.items);
 }
 
 #[test]

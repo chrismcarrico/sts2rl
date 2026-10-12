@@ -383,11 +383,12 @@ pub fn visit(cx: &mut Cx) -> R {
 pub fn browse(cx: &mut Cx) -> R {
     loop {
         let list = entries(cx.g);
+        let belt = potion::usable_belt_potions(cx.g);
         let gold = cx.player.gold;
         let req = ChoiceRequest {
             kind: SelectKind::Shop,
             cards: Vec::new(),
-            option_count: list.len() as u16,
+            option_count: (list.len() + belt.len()) as u16,
             min: 1,
             max: 1,
             can_skip: true,
@@ -395,10 +396,22 @@ pub fn browse(cx: &mut Cx) -> R {
             prompt: Prompt::None,
             pile: PileType::None,
             groups: Vec::new(),
-            items: list.iter().map(|(info, cost)| ChoiceItem::ShopEntry { entry: *info, cost: *cost, affordable: *cost <= gold }).collect(),
+            items: list
+                .iter()
+                .map(|(info, cost)| ChoiceItem::ShopEntry { entry: *info, cost: *cost, affordable: *cost <= gold })
+                .chain(belt.iter().map(|(_, id)| ChoiceItem::Potion(*id)))
+                .collect(),
             page: None,
         };
         let Some(&pick) = cx.choose(req)?.first() else { break };
+        if pick as usize >= list.len() {
+            // A belt potion (listed after the entries as `ChoiceItem::Potion`): drink it.
+            potion::use_belt_potion(cx, belt[pick as usize - list.len()].0)?;
+            if cx.lost || cx.run().phase != Phase::Room {
+                break;
+            }
+            continue;
+        }
         let (info, cost) = list[pick as usize];
         try_purchase(cx, info, cost)?;
         if cx.lost {

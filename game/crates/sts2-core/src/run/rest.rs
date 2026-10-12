@@ -140,10 +140,11 @@ pub fn visit(cx: &mut Cx) -> R {
         if selectable.is_empty() {
             break;
         }
+        let belt = crate::potion::usable_belt_potions(cx.g);
         let req = ChoiceRequest {
             kind: SelectKind::RestSite,
             cards: Vec::new(),
-            option_count: selectable.len() as u16,
+            option_count: (selectable.len() + belt.len()) as u16,
             min: 1,
             max: 1,
             // Leaving is possible once an option has been used.
@@ -152,10 +153,18 @@ pub fn visit(cx: &mut Cx) -> R {
             prompt: Prompt::None,
             pile: PileType::None,
             groups: Vec::new(),
-            items: selectable.iter().map(|i| ChoiceItem::RestOption(options[*i])).collect(),
+            items: selectable.iter().map(|i| ChoiceItem::RestOption(options[*i])).chain(belt.iter().map(|(_, id)| ChoiceItem::Potion(*id))).collect(),
             page: None,
         };
         let Some(&pick) = cx.choose(req)?.first() else { break };
+        if pick as usize >= selectable.len() {
+            // A belt potion (listed after the options as `ChoiceItem::Potion`): drink it.
+            crate::potion::use_belt_potion(cx, belt[pick as usize - selectable.len()].0)?;
+            if cx.lost {
+                break;
+            }
+            continue;
+        }
         let idx = selectable[pick as usize];
         if !on_select(cx, options[idx])? {
             continue;

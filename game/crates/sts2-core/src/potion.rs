@@ -151,3 +151,30 @@ pub fn try_to_procure_at(cx: &mut Cx, id: PotionId, slot: Option<usize>) -> R<bo
 pub fn has_open_potion_slots(g: &Game) -> bool {
     g.player.potions.iter().any(|p| p.is_none())
 }
+
+/// Belt potions that can be drunk right now outside combat (`Usage == AnyTime` and the potion's
+/// own usability check), as `(slot, id)`. Room screens offer these as `ChoiceItem::Potion` entries
+/// after their own options, because the belt stays usable in shops and at rest sites.
+pub fn usable_belt_potions(g: &Game) -> Vec<(u8, PotionId)> {
+    if g.in_combat() {
+        return Vec::new();
+    }
+    g.player
+        .potions
+        .iter()
+        .enumerate()
+        .filter_map(|(slot, p)| p.as_ref().map(|p| (slot as u8, p)))
+        .filter(|(_, p)| p.id.def().usage == PotionUsage::AnyTime && potion_b(p.id).passes_custom_usability_check(g, p.uid))
+        .map(|(slot, p)| (slot, p.id))
+        .collect()
+}
+
+/// Drinks the belt potion in `slot` outside combat (targets the player where a target is needed).
+pub fn use_belt_potion(cx: &mut Cx, slot: u8) -> R {
+    let Some(p) = cx.player.potions.get(slot as usize).cloned().flatten() else { return Ok(()) };
+    let target = match potion_b(p.id).target_type(cx.g, p.id) {
+        TargetType::Self_ | TargetType::AnyPlayer => Some(CreatureId::PLAYER),
+        _ => None,
+    };
+    use_potion_action(cx, slot, target)
+}
