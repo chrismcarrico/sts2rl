@@ -131,6 +131,8 @@ pub struct CardReward {
     pub rerolled: bool,
     pub can_reroll: bool,
     pub can_skip: bool,
+    /// `AfterGenerated += UpgradeCardsInReward`: every freshly generated set of cards is upgraded.
+    pub upgrade_after_generated: bool,
 }
 
 /// `CardRewardAlternative`

@@ -211,14 +211,22 @@ impl Reward {
     /// `new CardReward(options, cardCount, player)`
     pub fn cards(options: CardCreationOptions, count: usize) -> Reward {
         let o = options.with_flags(CardCreationFlags::IS_CARD_REWARD);
-        Reward::Card(CardReward { reroll_options: o.clone(), options: o, option_count: count, cards: Vec::new(), manually_set: false, rerolled: false, can_reroll: false, can_skip: true })
+        Reward::Card(CardReward { reroll_options: o.clone(), options: o, option_count: count, cards: Vec::new(), manually_set: false, rerolled: false, can_reroll: false, can_skip: true, upgrade_after_generated: false })
     }
     /// `new CardReward(cardsToOffer, source, player, rerollOptions)`
     pub fn specific_cards(cards: Vec<CardUid>, source: CardCreationSource, reroll_options: CardCreationOptions) -> Reward {
         let options = CardCreationOptions::custom(Vec::new(), source, CardRarityOddsType::Uniform).with_flags(
             CardCreationFlags::NO_CARD_POOL_MODIFICATIONS | CardCreationFlags::NO_CARD_MODEL_MODIFICATIONS | CardCreationFlags::IS_CARD_REWARD,
         );
-        Reward::Card(CardReward { options, reroll_options, option_count: cards.len(), cards, manually_set: true, rerolled: false, can_reroll: false, can_skip: true })
+        Reward::Card(CardReward { options, reroll_options, option_count: cards.len(), cards, manually_set: true, rerolled: false, can_reroll: false, can_skip: true, upgrade_after_generated: false })
+    }
+    /// `reward.AfterGenerated += UpgradeCardsInReward` (a card reward whose cards are upgraded
+    /// whenever they are generated, rerolls included).
+    pub fn upgrading_after_generated(mut self) -> Reward {
+        if let Reward::Card(c) = &mut self {
+            c.upgrade_after_generated = true;
+        }
+        self
     }
     /// `reward.SetRng(rng)`
     pub fn with_rng(mut self, sel: RngSel) -> Reward {
@@ -309,6 +317,12 @@ fn populate_card_reward(cx: &mut Cx, c: &mut CardReward) -> R {
             c.reroll_options = options;
         } else {
             c.options = options;
+        }
+        // `AfterGenerated?.Invoke()`
+        if c.upgrade_after_generated {
+            for card in c.cards.clone() {
+                card_cmd::upgrade(cx.g, card);
+            }
         }
     }
     Ok(())

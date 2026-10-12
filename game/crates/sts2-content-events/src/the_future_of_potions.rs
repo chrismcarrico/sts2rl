@@ -1,4 +1,4 @@
-// PORT-STATUS: blocked
+// PORT-STATUS: done
 //! `TheFutureOfPotions` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/TheFutureOfPotions.cs`
 //
 //
@@ -204,17 +204,8 @@ impl EventBehavior for TheFutureOfPotions {
         let pool = cx.player.character.def().card_pool.expect("character has a card pool");
         let options = CardCreationOptions::for_non_combat_with_uniform_odds(vec![pool], CardFilter::TypeAndRarity(card_types[pick], target_rarity))
             .with_flags(CardCreationFlags::NO_RARITY_MODIFICATION | CardCreationFlags::NO_CARD_POOL_MODIFICATIONS);
-        let mut reward = Reward::cards(options, 3);
-        // BLOCKED(core): card-reward-after-generated
-        // `reward.AfterGenerated += UpgradeCardsInReward` fires inside every `CardReward.Populate()` that
-        // generates cards. The first generation is reproduced by populating the reward here (`OfferCustom`
-        // populates first as well, and leaves a populated card reward alone) and upgrading its cards; a
-        // reroll of the reward (Driftwood) regenerates the cards without upgrading them.
-        rewards::populate(cx, &mut reward)?;
-        // UpgradeCardsInReward
-        for card in rewards::reward_cards(&reward).to_vec() {
-            CardCmd::upgrade(cx.g, card);
-        }
+        // `reward.AfterGenerated += UpgradeCardsInReward`
+        let reward = Reward::cards(options, 3).upgrading_after_generated();
         rewards::offer_custom(cx, vec![reward])?;
         // Done
         on_event_finished(cx);
