@@ -474,7 +474,7 @@ pub fn start_turn(cx: &mut Cx) -> R {
         cx.combat_mut().ready_to_end_turn = false;
     }
     let is_extra = cx.combat().taking_extra_turn;
-    let creatures: Vec<CreatureId> = if side == CombatSide::Player && is_extra { vec![CreatureId::PLAYER] } else { cx.creatures_on_side(side).to_vec() };
+    let mut creatures: Vec<CreatureId> = if side == CombatSide::Player && is_extra { vec![CreatureId::PLAYER] } else { cx.creatures_on_side(side).to_vec() };
     let player_starting = side == CombatSide::Player;
     {
         let (round, s) = (cx.combat().round, side);
@@ -507,9 +507,12 @@ pub fn start_turn(cx: &mut Cx) -> R {
     cx.x.deferred_done = false;
     if player_starting {
         // In the live game a choice raised here lets the rest of StartTurn proceed first.
-        cx.x.on_pause = Some(Deferred::RestOfStartTurn(creatures.clone()));
+        // The snapshot travels with the deferred stage and comes back if no choice paused the flow.
+        cx.x.on_pause = Some(Deferred::RestOfStartTurn(std::mem::take(&mut creatures)));
         let r = setup_player_turn(cx);
-        cx.x.on_pause = None;
+        if let Some(Deferred::RestOfStartTurn(c)) = cx.x.on_pause.take() {
+            creatures = c;
+        }
         r?;
     }
     if !cx.x.deferred_done {
