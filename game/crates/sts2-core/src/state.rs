@@ -667,8 +667,9 @@ pub struct Game {
     /// Slot 0 is the player; monsters and pets are appended per combat.
     pub creatures: Vec<Creature>,
     pub cards: Vec<CardInst>,
-    /// Union of the hook masks of every card class ever allocated in this game (only grows): lets
-    /// hook dispatch skip the card piles for hooks no card here implements.
+    /// Union of the hook masks of every card class ever allocated in this game and of every
+    /// enchantment and affliction ever attached to one (only grows): lets hook dispatch skip the card
+    /// piles for hooks no card here implements. Debug builds verify the skip.
     pub card_hooks: crate::hooks::HookMask,
     /// The same for every other listener kind that has ever been present (powers, monsters, relics,
     /// potions, orbs): a hook outside `card_hooks | other_hooks` has no listener at all. Every place
@@ -770,7 +771,15 @@ impl Game {
     }
 
     pub fn alloc_card(&mut self, inst: CardInst) -> CardUid {
-        self.card_hooks = self.card_hooks.union(crate::registry::reg().card_masks[inst.id as usize]);
+        let r = crate::registry::reg();
+        self.card_hooks = self.card_hooks.union(r.card_masks[inst.id as usize]);
+        // A copy of an enchanted or afflicted card brings its attachments along.
+        if let Some(e) = &inst.enchant {
+            self.card_hooks = self.card_hooks.union(r.enchantment_masks[e.id as usize]);
+        }
+        if let Some(a) = &inst.afflict {
+            self.card_hooks = self.card_hooks.union(r.affliction_masks[a.id as usize]);
+        }
         if let Some(i) = self.free_cards.pop() {
             self.cards[i as usize] = inst;
             CardUid(i)

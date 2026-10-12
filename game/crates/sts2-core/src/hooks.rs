@@ -356,11 +356,22 @@ pub fn combat_listeners(g: &Game, hook: HookId, out: &mut Listeners) {
                 }
             }
             // Most hooks have no card listeners at all: skip the walk over every pile.
-            if g.card_hooks.has(hook) || r.card_attachment_mask.has(hook) {
+            if g.card_hooks.has(hook) {
                 for pile in ALL_PILES {
                     for &card in c.pile(pile) {
                         push_card(g, card, hook, out, true);
                     }
+                }
+            } else {
+                #[cfg(debug_assertions)]
+                {
+                    let n = out.len();
+                    for pile in ALL_PILES {
+                        for &card in c.pile(pile) {
+                            push_card(g, card, hook, out, true);
+                        }
+                    }
+                    assert!(out.len() == n, "card hook mask missed a listener of {hook:?}: {:?}", &out[n..]);
                 }
             }
         }
@@ -374,9 +385,18 @@ pub fn run_listeners(g: &Game, hook: HookId, with_relics_and_potions: bool, out:
         return;
     }
     let r = reg();
-    if g.card_hooks.has(hook) || r.card_attachment_mask.has(hook) {
+    if g.card_hooks.has(hook) {
         for &card in &g.player.deck {
             push_card(g, card, hook, out, false);
+        }
+    } else {
+        #[cfg(debug_assertions)]
+        {
+            let n = out.len();
+            for &card in &g.player.deck {
+                push_card(g, card, hook, out, false);
+            }
+            assert!(out.len() == n, "card hook mask missed a deck listener of {hook:?}: {:?}", &out[n..]);
         }
     }
     if with_relics_and_potions {

@@ -24,14 +24,22 @@ pub fn remove_from_current_pile(g: &mut Game, card: CardUid) {
     let pile = g.card(card).pile;
     match pile {
         PileType::None => {}
-        PileType::Deck => g.player.deck.retain(|c| *c != card),
+        // A pile holds a card at most once.
+        PileType::Deck => remove_first(&mut g.player.deck, card),
         p => {
             if let Some(c) = g.combat.as_deref_mut() {
-                c.pile_mut(p).retain(|x| *x != card);
+                remove_first(c.pile_mut(p), card);
             }
         }
     }
     g.card_mut(card).pile = PileType::None;
+}
+
+#[inline]
+fn remove_first(v: &mut Vec<CardUid>, card: CardUid) {
+    if let Some(i) = v.iter().position(|c| *c == card) {
+        v.remove(i);
+    }
 }
 
 /// `CardPile.AddInternal(card, index)`; `index < 0` appends (bottom), 0 is the top.
@@ -124,7 +132,10 @@ pub fn add_generated_card_to_combat(cx: &mut Cx, card: CardUid, new_pile: PileTy
 
 /// `CardPileCmd.Add(card, newPileType, position, clonedBy)`
 pub fn add(cx: &mut Cx, card: CardUid, new_pile: PileType, position: CardPilePosition, cloned_by: Option<ModelRef>) -> R<AddResult> {
-    Ok(add_many(cx, &[card], new_pile, position, cloned_by)?[0])
+    // One card: no result list to allocate.
+    let mut result = [AddResult { card, success: false, old_pile: PileType::None }];
+    add_core(cx, &[card], &mut result, new_pile, position, cloned_by)?;
+    Ok(result[0])
 }
 
 /// `CardPileCmd.Add(card, newPileType)` with the default position (bottom).
@@ -134,20 +145,29 @@ pub fn add_to(cx: &mut Cx, card: CardUid, new_pile: PileType) -> R<AddResult> {
 
 /// `CardPileCmd.Add(cards, newPile, position, clonedBy)`
 pub fn add_many(cx: &mut Cx, cards: &[CardUid], new_pile: PileType, position: CardPilePosition, cloned_by: Option<ModelRef>) -> R<Vec<AddResult>> {
+    let mut results: Vec<AddResult> = cards.iter().map(|&card| AddResult { card, success: false, old_pile: PileType::None }).collect();
+    add_core(cx, cards, &mut results, new_pile, position, cloned_by)?;
+    Ok(results)
+}
+
+/// The body of `CardPileCmd.Add`; `results` has one slot per card.
+fn add_core(cx: &mut Cx, cards: &[CardUid], results: &mut [AddResult], new_pile: PileType, position: CardPilePosition, cloned_by: Option<ModelRef>) -> R {
     if cards.is_empty() {
-        return Ok(Vec::new());
+        return Ok(());
     }
     if new_pile.is_combat_pile() && hook::is_ending(cx.g) {
-        return Ok(cards.iter().map(|&c| AddResult { card: c, success: false, old_pile: cx.card(c).pile }).collect());
+        for (r, &c) in results.iter_mut().zip(cards) {
+            *r = AddResult { card: c, success: false, old_pile: cx.card(c).pile };
+        }
+        return Ok(());
     }
-    let mut results: Vec<AddResult> = Vec::with_capacity(cards.len());
     let player_dead = cx.is_dead(CreatureId::PLAYER);
     let player_in_combat = cx.creature(CreatureId::PLAYER).in_combat;
-    for &c in cards {
+    for (r, &c) in results.iter_mut().zip(cards) {
         let ci = cx.card(c);
         let old_pile = ci.pile;
         let fail = ci.removed || player_dead || (old_pile.is_combat_pile() && !player_in_combat);
-        results.push(AddResult { card: c, success: !fail, old_pile });
+        *r = AddResult { card: c, success: !fail, old_pile };
     }
     let mut prevented: Vec<(ModelRef, CardUid)> = Vec::new();
     if new_pile == PileType::Deck {
@@ -171,10 +191,10 @@ pub fn add_many(cx: &mut Cx, cards: &[CardUid], new_pile: PileType, position: Ca
         hook::after_add_to_deck_prevented(cx, preventer, c)?;
     }
     if new_pile.is_combat_pile() && !hook::in_progress(cx.g) {
-        return Ok(results);
+        return Ok(());
     }
     if !results.iter().any(|r| r.success) {
-        return Ok(results);
+        return Ok(());
     }
     for i in 0..results.len() {
         let r = results[i];
@@ -208,12 +228,12 @@ pub fn add_many(cx: &mut Cx, cards: &[CardUid], new_pile: PileType, position: Ca
             hook::after_card_entered_combat(cx, card)?;
         }
     }
-    for r in &results {
+    for r in results.iter() {
         if r.success {
             hook::after_card_changed_piles(cx, r.card, r.old_pile, cloned_by)?;
         }
     }
-    Ok(results)
+    Ok(())
 }
 
 /// `CardPileCmd.AddDuringManualCardPlay(card)`

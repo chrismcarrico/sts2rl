@@ -164,6 +164,7 @@ pub fn enchant(g: &mut Game, id: EnchantmentId, c: CardUid, amount: Dec) {
     assert!(can_enchant(g, id, c), "Cannot enchant {:?} with {id:?}.", g.card(c).id);
     if g.card(c).enchant.is_none() {
         g.card_mut(c).enchant = Some(EnchantInst { id, amount: amount.trunc_i32(), disabled: false, state: [0; 2] });
+        g.card_hooks = g.card_hooks.union(crate::registry::reg().enchantment_masks[id as usize]);
         let b = enchantment_b(id);
         // EnchantmentModel.ModifyCard
         b.on_enchant(g, c);
@@ -223,6 +224,7 @@ pub fn afflict(cx: &mut Cx, id: AfflictionId, c: CardUid, amount: Dec) -> R<bool
     }
     if cx.card(c).afflict.is_none() {
         cx.card_mut(c).afflict = Some(AfflictInst { id, amount: amount.trunc_i32() });
+        cx.g.card_hooks = cx.g.card_hooks.union(crate::registry::reg().affliction_masks[id as usize]);
         affliction_b(id).after_applied(cx.g, c);
     } else {
         let a = cx.card_mut(c).afflict.as_mut().expect("affliction");

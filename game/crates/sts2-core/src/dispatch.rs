@@ -94,7 +94,7 @@ fn stage_count(scope: Scope) -> u8 {
 /// this game implements the hook; that case is inlined at the call site and builds nothing.
 #[inline(always)]
 fn stage_listeners(g: &Game, scope: Scope, stage: u8, hook: HookId) -> Listeners {
-    if !(g.other_hooks.has(hook) || g.card_hooks.has(hook) || crate::registry::reg().card_attachment_mask.has(hook)) {
+    if !(g.other_hooks.has(hook) || g.card_hooks.has(hook)) {
         #[cfg(debug_assertions)]
         {
             let mut out = Listeners::new();
