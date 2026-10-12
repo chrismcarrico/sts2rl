@@ -69,12 +69,33 @@ pub enum Root {
     ActStartRoom,
     /// Offers a custom rewards screen (tests and tools).
     DebugRewards(Vec<run::types::Reward>),
+    /// Runs `combat::first_turn` again on the current combat (tests).
+    DebugFirstTurn,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub enum SandboxCombat {
     Encounter(EncounterId),
     Monsters(Vec<MonsterId>),
+    /// Monsters placed in the slots of `layout`, for those whose moves depend on their slot
+    /// (`Exoskeleton`, `Myte`). The encounter itself (its rewards, its own setup) is not used.
+    Spawns { layout: EncounterId, spawns: Vec<SandboxSpawn> },
+}
+
+/// One monster of [`SandboxCombat::Spawns`].
+#[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+pub struct SandboxSpawn {
+    pub monster: MonsterId,
+    /// Index into the layout encounter's `Slots`.
+    pub slot: Option<u8>,
+    /// Initial values for `MonsterInst::state`, as an encounter would set them.
+    pub setup: [i32; 2],
+}
+
+impl SandboxSpawn {
+    pub fn at(monster: MonsterId, slot: u8) -> SandboxSpawn {
+        SandboxSpawn { monster, slot: Some(slot), setup: [0; 2] }
+    }
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
@@ -128,7 +149,7 @@ impl SandboxSpec {
 
 const SAVE_MAGIC: [u8; 4] = *b"STS2";
 /// Bump whenever `Game`, `Pending` or anything they contain changes shape.
-const SAVE_VERSION: u32 = 4;
+const SAVE_VERSION: u32 = 5;
 
 #[derive(Serialize)]
 struct SaveRef<'a> {
@@ -293,6 +314,14 @@ impl Sim {
     pub fn debug_offer_rewards(&mut self, rewards: Vec<run::types::Reward>) {
         assert!(self.pending.is_none(), "a choice is pending");
         self.run_root(Root::DebugRewards(rewards));
+    }
+
+    /// Runs the end of a combat start (`Hook.BeforeCombatStart` and the first `StartTurn`) again on
+    /// the current combat, so that a test can arrange a state no content reaches by then.
+    #[doc(hidden)]
+    pub fn debug_first_turn(&mut self) {
+        assert!(self.pending.is_none(), "a choice is pending");
+        self.run_root(Root::DebugFirstTurn);
     }
 
     /// Enters `id` as an event room from the map, bypassing the map (tests and tools).
@@ -583,10 +612,13 @@ impl Sim {
     /// Runs `root` on a game whose state before the root is `base`.
     fn execute(cx: &mut Cx, root: &Root, base: &mut Game) -> R {
         // A player action is what a parked hook listener waits behind.
-        cx.x.parking.enabled = matches!(root, Root::PlayCard { .. } | Root::UsePotion { .. });
+        cx.x.parking.action = matches!(root, Root::PlayCard { .. } | Root::UsePotion { .. });
+        cx.x.parking.enabled = cx.x.parking.action;
+        cx.x.parking.resumable = true;
         let r = Self::execute_root(cx, root);
         let r = Self::resume_parked(cx, root, base, r);
         cx.x.parking.enabled = false;
+        cx.x.parking.resumable = false;
         match r {
             Ok(()) | Err(Interrupt::Abort) => {}
             Err(Interrupt::Suspend) => return Err(Interrupt::Suspend),
@@ -678,6 +710,11 @@ impl Sim {
                 let setup = match c {
                     SandboxCombat::Encounter(e) => CombatSetup::Encounter(*e),
                     SandboxCombat::Monsters(m) => CombatSetup::Monsters(m.iter().map(|id| Spawn::new(*id)).collect()),
+                    SandboxCombat::Spawns { layout, spawns } => {
+                        let slots = layout.def().slots;
+                        let spawn = |s: &SandboxSpawn| Spawn { monster: s.monster, slot: s.slot.map(|i| slots[i as usize]), setup: s.setup };
+                        CombatSetup::Layout(*layout, spawns.iter().map(spawn).collect())
+                    }
                 };
                 combat::start_combat(cx, setup)
             }
@@ -689,6 +726,7 @@ impl Sim {
             Root::DebugEvent(id) => run::debug_enter_event(cx, *id),
             Root::ActStartRoom => run::enter_act_start_room(cx),
             Root::DebugRewards(r) => run::rewards::offer_custom(cx, r.clone()),
+            Root::DebugFirstTurn => combat::first_turn(cx),
         }
     }
 

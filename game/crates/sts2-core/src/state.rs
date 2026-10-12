@@ -560,6 +560,8 @@ pub enum TurnPhase {
 #[derive(PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub struct Combat {
     pub encounter: Option<EncounterId>,
+    /// A sandbox combat without an encounter that borrows this one's `Slots` for its monsters.
+    pub slot_layout: Option<EncounterId>,
     pub room_type: RoomType,
     pub allies: Vec<CreatureId>,
     pub enemies: Vec<CreatureId>,
@@ -998,7 +1000,7 @@ fn clone_cards_from(dst: &mut Vec<CardInst>, src: &[CardInst]) {
     dst.extend_from_slice(&src[n..]);
 }
 clone_reusing!(Player { character, gold, max_energy, base_orb_slots, relics, potions, deck, active_for_hooks, can_remove_potions, next_relic_uid, next_potion_uid });
-clone_reusing!(Combat { encounter, room_type, allies, enemies, escaped, next_combat_id, next_play_serial, last_attack_serial, round, side, powers, hand, draw, discard, exhaust, play, all_cards, shuffle_scratch, energy, stars, turn_number, phase, pets, orbs, orb_capacity, next_orb_uid, in_progress, is_starting, pending_loss, ready_to_end_turn, is_enemy_turn_started, taking_extra_turn, effect_depth, history, encounter_state, spawned_enemy_count, spawned_enemy_types, gold_proportion, ended, victory });
+clone_reusing!(Combat { encounter, slot_layout, room_type, allies, enemies, escaped, next_combat_id, next_play_serial, last_attack_serial, round, side, powers, hand, draw, discard, exhaust, play, all_cards, shuffle_scratch, energy, stars, turn_number, phase, pets, orbs, orb_capacity, next_orb_uid, in_progress, is_starting, pending_loss, ready_to_end_turn, is_enemy_turn_started, taking_extra_turn, effect_depth, history, encounter_state, spawned_enemy_count, spawned_enemy_types, gold_proportion, ended, victory });
 
 impl Clone for History {
     fn clone(&self) -> Self {

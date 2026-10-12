@@ -59,7 +59,7 @@ while !matches!(sim.context(), Context::RunOver { .. }) {
 - `sim.clone()` / `sim.g.clone_from(..)` for search; `sim.state_hash()`; `sim.save(path)` /
   `Sim::load(path)`; `sim.drain_events()` for a structured log of what happened.
 - `Sim::sandbox(&SandboxSpec)` + `start_combat(..)` runs a single fight with any deck, relics and
-  enemies, without a run.
+  enemies, without a run (`SandboxCombat::Spawns` for monsters that need an encounter's slots).
 
 A choice raised in the middle of an effect (pick a card to exhaust, a relic pickup that asks a
 question, an event option) is answered like any other action; internally the engine re-runs the
@@ -75,7 +75,9 @@ choice is pending is the partially executed state.
   the decompiled C#; findings and their status are in `port/review/STATUS.md`.
 - Combat itself has no oracle: it rests on the literal port, that review, ~1,700 tests and fuzzing.
 - A player choice raised from inside a death hook during a card play or potion use waits for the
-  action to finish, as in the original (and is dropped if the combat ends first).
+  action to finish, as in the original (and is dropped if the combat ends first); during a combat's
+  first turn start it waits for the play phase. At turn end, the listeners after one that asks a
+  choice run before the choice is answered.
 - Every class is exercised by a recorded fuzz batch or a directed test, except a checked list of
   multiplayer-only and unreferenced classes (`crates/sts2/tests/coverage_sweep.rs`).
 - Remaining known differences are low severity and listed in `port/review/STATUS.md`.

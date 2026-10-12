@@ -126,8 +126,14 @@ pub fn clone_card(g: &mut Game, card: CardUid) -> CardUid {
 /// every slot is taken): sorts like "no slot", but `CombatManager.AddCreature` still re-sorts.
 pub const SLOT_UNLISTED: i8 = -2;
 
+/// The encounter whose `Slots` name this combat's slots.
+pub fn slots_encounter(g: &Game) -> Option<EncounterId> {
+    let c = g.combat();
+    c.encounter.or(c.slot_layout)
+}
+
 fn slot_index(g: &Game, slot: Option<&str>) -> i8 {
-    match (slot, g.combat().encounter) {
+    match (slot, slots_encounter(g)) {
         (Some(s), Some(e)) => e.def().slots.iter().position(|x| *x == s).map_or(SLOT_UNLISTED, |i| i as i8),
         (Some(_), None) => SLOT_UNLISTED,
         (None, _) => -1,
@@ -295,7 +301,7 @@ pub fn set_enemy_index(g: &mut Game, c: CreatureId, index: usize) {
 
 /// `EncounterModel.GetNextSlot`: first slot not used by a current enemy, or `""`.
 pub fn next_free_slot(g: &Game) -> &'static str {
-    let Some(e) = g.combat().encounter else { return "" };
+    let Some(e) = slots_encounter(g) else { return "" };
     let slots = e.def().slots;
     for (i, s) in slots.iter().enumerate() {
         if g.combat().enemies.iter().all(|c| g.creature(*c).slot != i as i8) {
@@ -312,11 +318,14 @@ pub fn next_free_slot(g: &Game) -> &'static str {
 pub enum CombatSetup {
     Encounter(EncounterId),
     Monsters(Vec<Spawn>),
+    /// Monsters in slots of the given encounter, which is otherwise not part of the combat.
+    Layout(EncounterId, Vec<Spawn>),
 }
 
 fn new_combat(encounter: Option<EncounterId>, room_type: RoomType) -> Combat {
     Combat {
         encounter,
+        slot_layout: None,
         room_type,
         allies: Vec::new(),
         enemies: Vec::new(),
@@ -369,11 +378,14 @@ pub fn room_info(g: &Game) -> RoomInfo {
 pub fn start_combat(cx: &mut Cx, setup: CombatSetup) -> R {
     let (encounter, room_type) = match &setup {
         CombatSetup::Encounter(e) => (Some(*e), e.def().room),
-        CombatSetup::Monsters(_) => (None, RoomType::Monster),
+        CombatSetup::Monsters(_) | CombatSetup::Layout(..) => (None, RoomType::Monster),
     };
     // Drop anything left over from a previous combat.
     dispose_in(cx);
     cx.g.combat = Some(Box::new(new_combat(encounter, room_type)));
+    if let CombatSetup::Layout(layout, _) = &setup {
+        cx.combat_mut().slot_layout = Some(*layout);
+    }
     // Fields the caller set on the mutable encounter before the combat (events).
     if let Some(state) = cx.g.run.as_deref_mut().and_then(|r| r.pending_encounter_state.take()) {
         cx.combat_mut().encounter_state = state;
@@ -397,7 +409,7 @@ pub fn start_combat(cx: &mut Cx, setup: CombatSetup) -> R {
             crate::coverage::hit(crate::coverage::Kind::Encounter, e as usize);
             encounter_b(e).generate_monsters(cx.g, &mut rng)
         }
-        CombatSetup::Monsters(v) => v,
+        CombatSetup::Monsters(v) | CombatSetup::Layout(_, v) => v,
     };
     for s in &spawns {
         let c = create_creature(cx.g, s.monster, CombatSide::Enemy, s.slot);
@@ -445,8 +457,21 @@ pub fn start_combat(cx: &mut Cx, setup: CombatSetup) -> R {
         cb.in_progress = true;
         cb.is_starting = false;
     }
+    first_turn(cx)
+}
+
+/// The end of `StartCombatInternal`: `Hook.BeforeCombatStart` and the first `StartTurn`. The
+/// original pauses the action executor before these (`ActionExecutor.Pause()`) and lets it go on
+/// when the first play phase begins, so a hook action queued in between (a listener of a hook
+/// that does not wait for its choice) only starts then.
+#[doc(hidden)]
+pub fn first_turn(cx: &mut Cx) -> R {
+    let was = cx.x.parking.enabled;
+    cx.x.parking.enabled |= cx.x.parking.resumable;
     hook::before_combat_start(cx)?;
-    start_turn(cx)
+    start_turn(cx)?;
+    cx.x.parking.enabled = was;
+    Ok(())
 }
 
 // ------------------------------------------------------------------ turn flow

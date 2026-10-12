@@ -309,3 +309,80 @@ fn turn_end_listeners_after_a_choosing_one_run_before_its_choice_is_answered() {
     }
     assert_eq!(sim.state_hash(), loaded.state_hash());
 }
+
+/// The original pauses the action executor from `Hook.BeforeCombatStart` until the first play
+/// phase, so a hook action queued by an `AfterDeath` listener in between starts only then.
+/// No content has Stratagem by the first turn: the state is arranged and the first turn run again.
+/// Festive Popper kills an enemy after the hand is drawn, Gremlin Horn's draw shuffles, Stratagem
+/// asks; the pick is shown once the turn has reached its play phase.
+#[test]
+fn death_hook_choice_in_the_first_turn_waits_for_the_play_phase() {
+    use sts2::core::cmd::card_pile;
+    use sts2::core::cmd::power;
+    use sts2::core::types::PileType;
+    use sts2::TurnPhase;
+    let mut sim = sandbox("FIRSTTURN", CharacterId::Ironclad, &[(CardId::DefendIronclad, 0); 12], &[RelicId::GremlinHorn, RelicId::FestivePopper]);
+    sim.verify_replay = true;
+    sim.start_combat(SandboxCombat::Monsters(vec![MonsterId::BigDummy, MonsterId::BigDummy]));
+    assert_eq!(sim.g.combat().enemies.len(), 2, "Festive Popper does not kill a dummy");
+    let victim = sim.g.combat().enemies[0];
+    sim.with_cx(|cx| {
+        power::apply(cx, PowerId::StratagemPower, CreatureId::PLAYER, Dec::from_i32(1), None, None)?;
+        let mut cards = cx.combat().hand.clone();
+        cards.extend_from_slice(&cx.combat().draw[..2]);
+        for c in cards {
+            card_pile::add_to(cx, c, PileType::Discard)?;
+        }
+        cx.creature_mut(victim).hp = 1;
+        Ok(())
+    });
+    assert_eq!((sim.g.combat().draw.len(), sim.g.combat().discard.len()), (5, 7));
+    sim.debug_first_turn();
+    assert_eq!(sim.context(), Context::Choice(SelectKind::CombatPile));
+    let (req, _) = sim.pending_choice().unwrap();
+    assert_eq!(req.cards.len(), 7, "the discard pile was shuffled for the horn's draw");
+    assert_eq!(sim.g.combat().phase, TurnPhase::Play, "the rest of StartTurn ran ahead of the pick");
+    let mut loaded = Sim::from_bytes(&sim.to_bytes()).expect("load");
+    for s in [&mut sim, &mut loaded] {
+        s.step(Action::Select { idx: 0 });
+        if s.context() != Context::CombatPlay {
+            s.step(Action::Confirm);
+        }
+        assert_eq!(s.context(), Context::CombatPlay);
+        assert_eq!(s.g.combat().hand.len(), 7, "the hand, the pick and the horn's draw");
+        assert_eq!(s.g.combat().draw.len(), 5);
+    }
+    assert_eq!(sim.state_hash(), loaded.state_hash());
+}
+
+/// `Exoskeleton` and `Myte` pick their first move from their slot name, which a plain monster
+/// list cannot give: `SandboxCombat::Spawns` borrows the slots of an encounter.
+#[test]
+fn sandbox_spawns_in_an_encounters_slots_move_like_the_encounter() {
+    use sts2::core::api::SandboxSpawn;
+    use sts2::core::gen::EncounterId;
+    use sts2::core::monster;
+    for (layout, id, n) in [(EncounterId::ExoskeletonsNormal, MonsterId::Exoskeleton, 4u8), (EncounterId::MytesNormal, MonsterId::Myte, 2)] {
+        let mut by_encounter = sandbox("SLOTS", CharacterId::Ironclad, &[(CardId::DefendIronclad, 0); 5], &[]);
+        by_encounter.start_combat(SandboxCombat::Encounter(layout));
+        let mut by_spawns = sandbox("SLOTS", CharacterId::Ironclad, &[(CardId::DefendIronclad, 0); 5], &[]);
+        by_spawns.start_combat(SandboxCombat::Spawns { layout, spawns: (0..n).map(|i| SandboxSpawn::at(id, i)).collect() });
+        assert_eq!(by_spawns.g.combat().encounter, None);
+        let (a, b) = (by_encounter.g.combat().enemies.clone(), by_spawns.g.combat().enemies.clone());
+        assert_eq!(a.len(), n as usize);
+        assert_eq!(b.len(), n as usize);
+        let mut first_moves = Vec::new();
+        for (&x, &y) in a.iter().zip(&b) {
+            assert_eq!(monster::slot_name(&by_spawns.g, y), monster::slot_name(&by_encounter.g, x));
+            assert!(monster::slot_name(&by_spawns.g, y).is_some());
+            assert_eq!(by_spawns.g.creature(y).monster, by_encounter.g.creature(x).monster, "{id:?}");
+            first_moves.push(by_spawns.g.creature(y).monster.as_ref().unwrap().next_move);
+        }
+        first_moves.dedup();
+        assert!(first_moves.len() > 1, "{id:?}: the slots lead to different first moves");
+        // The spawned combat is playable and survives a save.
+        by_spawns.step(Action::EndTurn);
+        let loaded = Sim::from_bytes(&by_spawns.to_bytes()).expect("load");
+        assert_eq!(loaded.state_hash(), by_spawns.state_hash());
+    }
+}

@@ -342,6 +342,8 @@ struct ParkFrame {
 /// dispatcher does not wait for a listener that asks for a choice. During a card play or potion use
 /// the listener is parked (a hook action is queued behind the running action), the action carries on,
 /// and the listener continues from its choice afterwards; if the combat ended meanwhile it never does.
+/// The same holds from `Hook.BeforeCombatStart` to the first play phase of a combat, while the
+/// action executor is paused (`combat::first_turn`).
 ///
 /// Without coroutines this is done by re-execution: the first pass stops the listener at its choice
 /// (`Interrupt::Park`, its effects so far stay) and finishes the action. A second pass re-runs the
@@ -350,6 +352,11 @@ struct ParkFrame {
 #[derive(Default)]
 pub struct Parking {
     pub enabled: bool,
+    /// What `enabled` is when a pass begins: the root is a player action.
+    pub action: bool,
+    /// The root can continue parked listeners once it is over (`Sim::execute`), so the window in
+    /// which a combat start keeps the action executor paused may park them too.
+    pub resumable: bool,
     seq: u32,
     frames: Vec<ParkFrame>,
     pub script: Vec<ParkStep>,
@@ -363,6 +370,7 @@ pub struct Parking {
 impl Parking {
     /// Prepares a pass that follows `script`.
     pub fn start_pass(&mut self, script: Vec<ParkStep>) {
+        self.enabled = self.action;
         self.seq = 0;
         self.frames.clear();
         self.script = script;
