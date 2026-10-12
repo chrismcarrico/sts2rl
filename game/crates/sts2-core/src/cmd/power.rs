@@ -10,6 +10,7 @@ use crate::types::*;
 
 /// `powerModel.ToMutable()` for `target`: allocates an unattached instance.
 pub fn new_instance(g: &mut Game, id: PowerId, target: CreatureId) -> PowerRef {
+    g.note_listener(crate::registry::reg().power_masks[id as usize]);
     let c = g.combat_mut();
     let uid = PowerUid(c.powers.len() as u32);
     c.powers.push(PowerInst {

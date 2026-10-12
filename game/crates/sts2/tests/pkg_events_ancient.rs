@@ -64,9 +64,7 @@ fn relic_state(sim: &Sim, id: RelicId) -> [i32; 6] {
 
 /// Puts a bare relic instance in the player's list (no pickup effects).
 fn give_relic_silently(sim: &mut Sim, id: RelicId) {
-    let uid = RelicRef(sim.g.player.next_relic_uid);
-    sim.g.player.next_relic_uid += 1;
-    sim.g.player.relics.push(core::state::RelicInst { id, uid, is_wax: false, is_melted: false, stack_count: 1, floor_added: 1, state: [0; 6] });
+    core::api::add_relic_silently(&mut sim.g, id);
 }
 
 fn set_hp(sim: &mut Sim, hp: i32, max_hp: i32) {

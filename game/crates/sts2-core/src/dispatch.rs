@@ -86,20 +86,34 @@ fn stage_count(scope: Scope) -> u8 {
 
 fn stage_listeners(g: &Game, scope: Scope, stage: u8, hook: HookId) -> Listeners {
     let mut out = Listeners::new();
+    // Fast path: no model that has ever been in this game implements the hook.
+    if !(g.other_hooks.has(hook) || g.card_hooks.has(hook) || crate::registry::reg().card_attachment_mask.has(hook)) {
+        #[cfg(debug_assertions)]
+        {
+            stage_listeners_walk(g, scope, stage, hook, &mut out);
+            assert!(out.is_empty(), "listener summary mask missed {:?} for {:?}", out, hook);
+        }
+        return out;
+    }
+    stage_listeners_walk(g, scope, stage, hook, &mut out);
+    out
+}
+
+fn stage_listeners_walk(g: &Game, scope: Scope, stage: u8, hook: HookId, out: &mut Listeners) {
+    let out: &mut Listeners = out;
     match (scope, stage) {
         (Scope::G, _) => {
-            let Some(c) = g.combat.as_deref() else { return out };
+            let Some(c) = g.combat.as_deref() else { return };
             if is_over_or_ending(g) && !c.is_starting {
-                return out;
+                return;
             }
-            combat_listeners(g, hook, &mut out);
+            combat_listeners(g, hook, out);
         }
-        (Scope::C, _) => combat_listeners(g, hook, &mut out),
-        (Scope::RC, 0) => run_listeners(g, hook, !g.in_combat(), &mut out),
-        (Scope::RC, _) => combat_listeners(g, hook, &mut out),
-        (Scope::RN, _) => run_listeners(g, hook, true, &mut out),
+        (Scope::C, _) => combat_listeners(g, hook, out),
+        (Scope::RC, 0) => run_listeners(g, hook, !g.in_combat(), out),
+        (Scope::RC, _) => combat_listeners(g, hook, out),
+        (Scope::RN, _) => run_listeners(g, hook, true, out),
     }
-    out
 }
 
 /// Invokes hook `$hook` on listener `$l`, routing to the behaviour table of its kind.

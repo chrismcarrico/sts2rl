@@ -143,6 +143,7 @@ pub fn try_to_procure_at(cx: &mut Cx, id: PotionId, slot: Option<usize>) -> R<bo
     };
     let uid = PotionRef(cx.player.next_potion_uid);
     cx.player.next_potion_uid += 1;
+    cx.g.note_listener(crate::registry::reg().potion_masks[id as usize]);
     cx.player.potions[i] = Some(PotionInst { id, uid, queued: false });
     hook::after_potion_procured(cx, uid)?;
     Ok(true)

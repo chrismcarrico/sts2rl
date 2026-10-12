@@ -30,6 +30,7 @@ fn obtain_configured(cx: &mut Cx, id: RelicId, index: Option<usize>, state: [i32
     let uid = RelicRef(cx.player.next_relic_uid);
     cx.player.next_relic_uid += 1;
     let inst = RelicInst { id, uid, is_wax, is_melted: false, stack_count: 1, floor_added: cx.total_floor, state };
+    cx.g.note_listener(crate::registry::reg().relic_masks[id as usize]);
     match index {
         Some(i) => {
             let n = cx.player.relics.len();

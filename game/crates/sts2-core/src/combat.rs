@@ -146,6 +146,7 @@ fn unique_monster_hp(g: &mut Game, id: MonsterId, side: CombatSide) -> i32 {
 /// `CombatState.CreateCreature(monster, side, slot)`: creates the creature (rolling HP) but does
 /// not add it to a side yet.
 pub fn create_creature(g: &mut Game, id: MonsterId, side: CombatSide, slot: Option<&str>) -> CreatureId {
+    g.note_listener(crate::registry::reg().monster_masks[id as usize]);
     let def = id.def();
     let mut hp = g.asc(def.max_hp);
     if side == CombatSide::Enemy {

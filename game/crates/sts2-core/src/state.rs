@@ -666,6 +666,10 @@ pub struct Game {
     /// Union of the hook masks of every card class ever allocated in this game (only grows): lets
     /// hook dispatch skip the card piles for hooks no card here implements.
     pub card_hooks: crate::hooks::HookMask,
+    /// The same for every other listener kind that has ever been present (powers, monsters, relics,
+    /// potions, orbs): a hook outside `card_hooks | other_hooks` has no listener at all. Every place
+    /// that adds such a model calls [`Game::note_listener`]; debug builds verify the skip.
+    pub other_hooks: crate::hooks::HookMask,
     pub free_cards: Vec<u32>,
     pub combat: Option<Box<Combat>>,
     pub act_index: i32,
@@ -755,6 +759,12 @@ impl Game {
     }
 
     /// Allocates a card in the arena.
+    /// Records that a model with hook mask `mask` now exists in the game.
+    #[inline]
+    pub fn note_listener(&mut self, mask: crate::hooks::HookMask) {
+        self.other_hooks = self.other_hooks.union(mask);
+    }
+
     pub fn alloc_card(&mut self, inst: CardInst) -> CardUid {
         self.card_hooks = self.card_hooks.union(crate::registry::reg().card_masks[inst.id as usize]);
         if let Some(i) = self.free_cards.pop() {
@@ -794,5 +804,5 @@ macro_rules! clone_reusing {
     };
 }
 pub(crate) use clone_reusing;
-clone_reusing!(Game { seed_string, seed, ascension, rngs, player_rngs, player, creatures, cards, card_hooks, free_cards, combat, act_index, total_floor, lost, removed_relic, run });
+clone_reusing!(Game { seed_string, seed, ascension, rngs, player_rngs, player, creatures, cards, card_hooks, other_hooks, free_cards, combat, act_index, total_floor, lost, removed_relic, run });
 clone_reusing!(Combat { encounter, room_type, allies, enemies, escaped, next_combat_id, next_play_serial, round, side, powers, hand, draw, discard, exhaust, play, all_cards, shuffle_scratch, energy, stars, turn_number, phase, pets, orbs, orb_capacity, next_orb_uid, in_progress, is_starting, pending_loss, ready_to_end_turn, is_enemy_turn_started, taking_extra_turn, effect_depth, history, encounter_state, spawned_enemy_count, spawned_enemy_types, gold_proportion, ended, victory });

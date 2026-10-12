@@ -202,6 +202,7 @@ pub fn new_game(seed: &str, character: CharacterId, ascension: u8) -> Game {
         }],
         cards: Vec::new(),
         card_hooks: Default::default(),
+        other_hooks: Default::default(),
         free_cards: Vec::new(),
         combat: None,
         act_index: 0,
@@ -216,6 +217,7 @@ pub fn new_game(seed: &str, character: CharacterId, ascension: u8) -> Game {
 pub fn add_relic_silently(g: &mut Game, id: RelicId) -> RelicRef {
     let uid = RelicRef(g.player.next_relic_uid);
     g.player.next_relic_uid += 1;
+    g.note_listener(crate::registry::reg().relic_masks[id as usize]);
     g.player.relics.push(RelicInst { id, uid, is_wax: false, is_melted: false, stack_count: 1, floor_added: g.total_floor, state: [0; 6] });
     uid
 }
@@ -225,6 +227,7 @@ pub fn add_potion_silently(g: &mut Game, id: PotionId) -> bool {
     let Some(i) = g.player.potions.iter().position(|p| p.is_none()) else { return false };
     let uid = PotionRef(g.player.next_potion_uid);
     g.player.next_potion_uid += 1;
+    g.note_listener(crate::registry::reg().potion_masks[id as usize]);
     g.player.potions[i] = Some(PotionInst { id, uid, queued: false });
     true
 }
