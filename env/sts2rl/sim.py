@@ -6,7 +6,7 @@ import secrets
 from dataclasses import dataclass
 from typing import Any, Mapping, Optional, Union
 
-from . import _native
+from sts2rl import _native
 
 #: The playable characters.
 CHARACTERS = ("Ironclad", "Silent", "Defect", "Necrobinder", "Regent")

@@ -11,14 +11,15 @@ Two layers over the Rust simulator in `../game`:
 
 ```
 cd env
-uv venv
-uv pip install --python .venv/bin/python -e ".[dev]"     # builds the Rust extension (into ../game/target)
-.venv/bin/python -m pytest                               # -m "not slow" skips the PPO smoke test
+uv sync                          # creates .venv, installs everything, builds the Rust extension (into ../game/target)
+uv run pytest                    # -m "not slow" skips the PPO smoke test
 ```
 
-Pass `--python .venv/bin/python` (or set `VIRTUAL_ENV` to this venv): `uv` and `maturin develop`
-otherwise install into whatever environment the shell has active. Rerun the install after
-changing Rust code. Tested with Python 3.14, Ray 2.59, torch 2.14, gymnasium 1.2.
+The project is managed with `uv` (`pyproject.toml` + `uv.lock`); `uv sync` and `uv run` always
+use this project's `.venv`, whatever environment the shell has active. `uv sync` rebuilds the
+extension when Rust sources under `../game/crates` change. Add dependencies with `uv add`.
+The `gym` and `rllib` extras are for installing the package elsewhere without the dev group.
+Tested with Python 3.14, Ray 2.59, torch 2.14, gymnasium 1.2.
 
 ## `Sts2Sim`
 
@@ -88,9 +89,14 @@ step, the outcome, and (if the function sets `needs_events = True`) the event lo
 ## RLlib
 
 ```
-.venv/bin/python examples/train_ppo.py --mode combat --iterations 20 --env-runners 4 --gpus 1
+uv run python examples/train_ppo.py --mode combat --iterations 20 --env-runners 4 --gpus 1
 ```
 
+Under `uv run`, Ray would launch its workers through `uv run` too, which stalls here; importing
+`sts2rl.rllib` turns that off (`RAY_ENABLE_UV_RUN_RUNTIME_ENV=0`), provided it is imported before
+`ray`. In your own scripts, import it first or set the variable.
+
+`sts2rl.rllib.build_config()` is the PPO configuration the example uses.
 `sts2rl.rllib.Sts2RLModule` is a baseline for the new API stack: shared embedding tables,
 per-group pooling, logits computed from the entity an action names, illegal actions masked.
 It and the example's hyperparameters are a starting point that runs, not a tuned setup.

@@ -1,14 +1,10 @@
 import math
-import sys
-from pathlib import Path
 
 import numpy as np
 import pytest
 
 torch = pytest.importorskip("torch")
 pytest.importorskip("ray")
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples"))
 
 
 def test_module_masks_illegal_actions():
@@ -35,7 +31,7 @@ def test_module_masks_illegal_actions():
 def test_ppo_trains_for_two_iterations():
     import ray
 
-    from train_ppo import build_config
+    from sts2rl.rllib.ppo import build_config
 
     ray.init(num_cpus=2, include_dashboard=False, ignore_reinit_error=True)
     try:

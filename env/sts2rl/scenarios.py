@@ -5,8 +5,8 @@ from __future__ import annotations
 
 from typing import Any, Callable, Mapping, Sequence
 
-from . import _native
-from .sim import CHARACTERS
+from sts2rl import _native
+from sts2rl.sim import CHARACTERS
 
 Scenario = Mapping[str, Any]
 ScenarioFn = Callable[[Any], Scenario]

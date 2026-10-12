@@ -5,8 +5,8 @@
   `Discrete` action; importing it needs `gymnasium`.
 """
 
-from . import rewards, scenarios
-from .sim import (
+from sts2rl import rewards, scenarios
+from sts2rl.sim import (
     CHARACTERS,
     Action,
     Confirm,
@@ -47,7 +47,7 @@ __all__ = [
 def __getattr__(name):
     # Lazy so that the simulator is usable without gymnasium installed.
     if name == "Sts2Env":
-        from .gym_env import Sts2Env
+        from sts2rl.gym_env import Sts2Env
 
         return Sts2Env
     raise AttributeError(name)

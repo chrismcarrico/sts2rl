@@ -12,7 +12,13 @@ dependencies = ["numpy"]
 [project.optional-dependencies]
 gym = ["gymnasium"]
 rllib = ["gymnasium", "ray[rllib]==2.59.*", "torch"]
-dev = ["gymnasium", "ray[rllib]==2.59.*", "torch", "pytest", "maturin>=1.7,<2"]
+
+[dependency-groups]
+dev = ["sts2rl[rllib]", "pytest"]
+
+[tool.uv]
+# Rebuild the extension when the Rust side changes.
+cache-keys = [{ file = "pyproject.toml" }, { file = "../game/Cargo.lock" }, { file = "../game/crates/**/*.rs" }]
 
 [tool.maturin]
 manifest-path = "../game/crates/sts2-py/Cargo.toml"

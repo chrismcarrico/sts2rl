@@ -22,7 +22,7 @@ from ray.rllib.core.rl_module.apis.value_function_api import ValueFunctionAPI
 from ray.rllib.core.rl_module.torch import TorchRLModule
 from ray.rllib.utils.torch_utils import FLOAT_MIN
 
-from ..sim import layout
+from sts2rl.sim import layout
 
 # Columns that name the same thing under different names.
 _SHARED = {"intent_0": "intent", "intent_1": "intent", "intent_2": "intent", "boss": "encounter", "second_boss": "encounter", "choice_pile": "pile"}

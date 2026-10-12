@@ -8,8 +8,8 @@ import gymnasium as gym
 import numpy as np
 from gymnasium import spaces
 
-from . import rewards, scenarios
-from .sim import CHARACTERS, Sts2Sim, layout
+from sts2rl import rewards, scenarios
+from sts2rl.sim import CHARACTERS, Sts2Sim, layout
 
 _LAYOUT = layout()
 
