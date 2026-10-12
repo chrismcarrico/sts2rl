@@ -190,7 +190,11 @@ fn map_lines(sim: &Sim, ui: &UiState, area: Rect, interactive: bool, scroll: isi
         None
     };
     let visited = |c: MapCoord| run.visited.contains(&c);
-    for p in &m.points {
+    for (pi, p) in m.points.iter().enumerate() {
+        // Points the generator pruned stay in the list but are no longer on the map.
+        if m.get_point(p.coord.col, p.coord.row) != Some(pi as sts2::core::map::PointId) {
+            continue;
+        }
         let (x, y) = (x_of(p.coord.col), y_of(p.coord.row));
         // Edges to children (the row above on screen).
         if two_line && y > 0 {
