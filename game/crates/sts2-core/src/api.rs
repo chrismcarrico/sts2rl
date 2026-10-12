@@ -196,6 +196,7 @@ pub fn new_game(seed: &str, character: CharacterId, ascension: u8) -> Game {
             hp_display: HpDisplay::Normal,
         }],
         cards: Vec::new(),
+        card_hooks: Default::default(),
         free_cards: Vec::new(),
         combat: None,
         act_index: 0,

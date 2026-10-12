@@ -510,7 +510,7 @@ pub enum TurnPhase {
 }
 
 /// `CombatState` + `PlayerCombatState` + the mutable parts of `CombatManager`.
-#[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+#[derive(PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub struct Combat {
     pub encounter: Option<EncounterId>,
     pub room_type: RoomType,
@@ -646,7 +646,7 @@ pub struct Player {
     pub next_potion_uid: u16,
 }
 
-#[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+#[derive(PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub struct Game {
     pub seed_string: String,
     /// `RunRngSet.Seed`
@@ -658,6 +658,9 @@ pub struct Game {
     /// Slot 0 is the player; monsters and pets are appended per combat.
     pub creatures: Vec<Creature>,
     pub cards: Vec<CardInst>,
+    /// Union of the hook masks of every card class ever allocated in this game (only grows): lets
+    /// hook dispatch skip the card piles for hooks no card here implements.
+    pub card_hooks: crate::hooks::HookMask,
     pub free_cards: Vec<u32>,
     pub combat: Option<Box<Combat>>,
     pub act_index: i32,
@@ -748,6 +751,7 @@ impl Game {
 
     /// Allocates a card in the arena.
     pub fn alloc_card(&mut self, inst: CardInst) -> CardUid {
+        self.card_hooks = self.card_hooks.union(crate::registry::reg().card_masks[inst.id as usize]);
         if let Some(i) = self.free_cards.pop() {
             self.cards[i as usize] = inst;
             CardUid(i)
@@ -767,3 +771,23 @@ impl Game {
         }
     }
 }
+
+/// `Clone` with a field-wise `clone_from`, so snapshots reuse their allocations. The exhaustive
+/// destructuring makes a newly added field a compile error here instead of a silent omission.
+macro_rules! clone_reusing {
+    ($Ty:ident { $($f:ident),* $(,)? }) => {
+        impl Clone for $Ty {
+            fn clone(&self) -> Self {
+                let $Ty { $($f),* } = self;
+                $Ty { $($f: $f.clone()),* }
+            }
+            fn clone_from(&mut self, source: &Self) {
+                let $Ty { $($f),* } = source;
+                $(self.$f.clone_from($f);)*
+            }
+        }
+    };
+}
+pub(crate) use clone_reusing;
+clone_reusing!(Game { seed_string, seed, ascension, rngs, player_rngs, player, creatures, cards, card_hooks, free_cards, combat, act_index, total_floor, lost, removed_relic, run });
+clone_reusing!(Combat { encounter, room_type, allies, enemies, escaped, next_combat_id, next_play_serial, round, side, powers, hand, draw, discard, exhaust, play, all_cards, shuffle_scratch, energy, stars, turn_number, phase, pets, orbs, orb_capacity, next_orb_uid, in_progress, is_starting, pending_loss, ready_to_end_turn, is_enemy_turn_started, taking_extra_turn, effect_depth, history, encounter_state, spawned_enemy_count, gold_proportion, ended, victory });

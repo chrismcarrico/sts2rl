@@ -432,6 +432,8 @@ pub struct Registry {
     pub orb_masks: Vec<HookMask>,
     pub enchantment_masks: Vec<HookMask>,
     pub affliction_masks: Vec<HookMask>,
+    /// Union of every enchantment and affliction mask (things that ride on cards).
+    pub card_attachment_mask: HookMask,
     pub monster_masks: Vec<HookMask>,
 }
 
@@ -464,6 +466,7 @@ impl Registry {
             orb_masks: Vec::new(),
             enchantment_masks: Vec::new(),
             affliction_masks: Vec::new(),
+            card_attachment_mask: HookMask::EMPTY,
             monster_masks: Vec::new(),
         }
     }
@@ -518,6 +521,11 @@ impl Registry {
         self.orb_masks = self.orbs.iter().map(|b| b.mask()).collect();
         self.enchantment_masks = self.enchantments.iter().map(|b| b.mask()).collect();
         self.affliction_masks = self.afflictions.iter().map(|b| b.mask()).collect();
+        let mut attach = HookMask::EMPTY;
+        for m in self.affliction_masks.iter().chain(self.enchantment_masks.iter()) {
+            attach = attach.union(*m);
+        }
+        self.card_attachment_mask = attach;
         self.monster_masks = self.monsters.iter().map(|b| b.mask()).collect();
         self
     }

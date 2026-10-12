@@ -168,7 +168,7 @@ pub enum AfterCombat {
     Event { event: EventId, extra_rewards: Vec<Reward>, resume: bool },
 }
 
-#[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+#[derive(PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub struct Run {
     pub acts: Vec<ActState>,
     pub map: Option<ActMap>,
@@ -236,3 +236,5 @@ impl Run {
         &self.acts[g_act_index as usize]
     }
 }
+
+crate::state::clone_reusing!(Run { acts, map, visited, act_floor, history, visited_events, unknown_odds, card_rarity_offset, potion_odds, shared_bag, player_bag, started_with_neow, wax_reward_relics, pending_encounter_state, last_encounter_state, card_shop_removals_used, phase, room_type, after_combat, extra_rewards, event, offered_rewards, shop, flags });

@@ -36,7 +36,7 @@ pub struct RoomInfo {
 }
 
 /// Bitset of implemented hooks.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct HookMask(pub [u64; 4]);
 impl HookMask {
     pub const EMPTY: HookMask = HookMask([0; 4]);
@@ -355,9 +355,12 @@ pub fn combat_listeners(g: &Game, hook: HookId, out: &mut Listeners) {
                     out.push(ModelRef::Orb(o.uid));
                 }
             }
-            for pile in ALL_PILES {
-                for &card in c.pile(pile) {
-                    push_card(g, card, hook, out, true);
+            // Most hooks have no card listeners at all: skip the walk over every pile.
+            if g.card_hooks.has(hook) || r.card_attachment_mask.has(hook) {
+                for pile in ALL_PILES {
+                    for &card in c.pile(pile) {
+                        push_card(g, card, hook, out, true);
+                    }
                 }
             }
         }
@@ -371,8 +374,10 @@ pub fn run_listeners(g: &Game, hook: HookId, with_relics_and_potions: bool, out:
         return;
     }
     let r = reg();
-    for &card in &g.player.deck {
-        push_card(g, card, hook, out, false);
+    if g.card_hooks.has(hook) || r.card_attachment_mask.has(hook) {
+        for &card in &g.player.deck {
+            push_card(g, card, hook, out, false);
+        }
     }
     if with_relics_and_potions {
         for rel in &g.player.relics {
