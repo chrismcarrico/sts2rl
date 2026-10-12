@@ -331,6 +331,7 @@ fn new_combat(encounter: Option<EncounterId>, room_type: RoomType) -> Combat {
         phase: TurnPhase::None,
         pets: Vec::new(),
         orbs: Vec::new(),
+        detached_orb: None,
         orb_capacity: 0,
         next_orb_uid: 0,
         in_progress: false,
