@@ -10,6 +10,7 @@ names, `slumbering_beetle_wake_up_move`), `monster::next_state_id`, `monster::fo
   `monster::slot_name` returns `None` for a negative index. `BowlbugsNormal`, `BowlbugsWeak` and
   `SlumberingBeetleNormal` pass slot names while `Slots` is empty, so those names are not kept. Nothing reads them for
   gameplay (see the observations in `port/review/content-monsters-ud-hive.md`).
-- **`SandboxCombat::Monsters` takes `MonsterId`s, not `Spawn`s**, so it cannot give a slot or a `Spawn::with` value.
-  `Exoskeleton` and `Myte` branch on `monster::slot_name` in a conditional `INIT_MOVE` and can therefore only be fought
-  through their encounters (the C# throws for a null `SlotName` too).
+
+Closed since: `SandboxCombat::Spawns { layout, spawns }` gives each monster a slot of `layout` and its `Spawn::with`
+values, so `Exoskeleton` and `Myte` (conditional `INIT_MOVE` on `monster::slot_name`) can be fought outside their
+encounters. `SandboxCombat::Monsters` still gives no slot (the C# throws for a null `SlotName` too).

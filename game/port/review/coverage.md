@@ -33,7 +33,7 @@ coverage afflictions     7/   7 exercised; never:
 coverage monsters      109/ 119 exercised; never: Architect BigDummy FakeMerchantMonster MultiAttackMoveMonster OneHpMonster SingleAttackMoveMonster TenHpMonster TheAdversaryMkOne TheAdversaryMkThree TheAdversaryMkTwo
 coverage encounters     85/  87 exercised; never: FakeMerchantEventEncounter TunnelerNormal
 coverage events         65/  66 exercised; never: TheFutureOfPotions
-fingerprint 28e44c3e5a4d42c0
+fingerprint e3ca1c8fb10ad64c
 coverage baseline: 1429 recorded, 0 of them not exercised by this batch, 0 exercised but not recorded
 3000 runs, 1039519 steps, 207 wins, 3 truncated, max floor 50, avg floor 9.2, 65 runs/s, 44.21 us/step
 ```

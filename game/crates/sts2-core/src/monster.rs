@@ -531,7 +531,7 @@ pub fn slot_name(g: &Game, c: CreatureId) -> Option<&'static str> {
     if slot < 0 {
         return None;
     }
-    g.combat().encounter.and_then(|e| e.def().slots.get(slot as usize).copied())
+    crate::combat::slots_encounter(g).and_then(|e| e.def().slots.get(slot as usize).copied())
 }
 
 /// `DamageCmd.Attack(damage).FromMonster(this).Execute(null)`

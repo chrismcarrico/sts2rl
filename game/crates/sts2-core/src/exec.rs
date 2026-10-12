@@ -316,6 +316,9 @@ pub enum Deferred {
     /// `Hook.AfterSideTurnStart` + orb turn-start triggers + win check, normally run after `SetupPlayerTurn`.
     /// Carries `creaturesStartingTurn`, the list `StartTurn` captured at its top.
     RestOfStartTurn(Vec<CreatureId>),
+    /// The listeners of `Hook.BeforeFlush` / `BeforeTurnEnd` / `AfterTurnEnd` that follow the one
+    /// now running, up to the dispatcher's `Task.WhenAll` (the innermost `Exec::joined` frame).
+    RestOfHook,
 }
 
 /// One step of a resume script: when the parkable listener call number `ord` asks for its choice,
@@ -339,6 +342,8 @@ struct ParkFrame {
 /// dispatcher does not wait for a listener that asks for a choice. During a card play or potion use
 /// the listener is parked (a hook action is queued behind the running action), the action carries on,
 /// and the listener continues from its choice afterwards; if the combat ended meanwhile it never does.
+/// The same holds from `Hook.BeforeCombatStart` to the first play phase of a combat, while the
+/// action executor is paused (`combat::first_turn`).
 ///
 /// Without coroutines this is done by re-execution: the first pass stops the listener at its choice
 /// (`Interrupt::Park`, its effects so far stay) and finishes the action. A second pass re-runs the
@@ -347,6 +352,11 @@ struct ParkFrame {
 #[derive(Default)]
 pub struct Parking {
     pub enabled: bool,
+    /// What `enabled` is when a pass begins: the root is a player action.
+    pub action: bool,
+    /// The root can continue parked listeners once it is over (`Sim::execute`), so the window in
+    /// which a combat start keeps the action executor paused may park them too.
+    pub resumable: bool,
     seq: u32,
     frames: Vec<ParkFrame>,
     pub script: Vec<ParkStep>,
@@ -360,6 +370,7 @@ pub struct Parking {
 impl Parking {
     /// Prepares a pass that follows `script`.
     pub fn start_pass(&mut self, script: Vec<ParkStep>) {
+        self.enabled = self.action;
         self.seq = 0;
         self.frames.clear();
         self.script = script;
@@ -378,6 +389,8 @@ pub struct Exec {
     pub on_pause: Option<Deferred>,
     /// Set once a deferred stage has been run so the outer flow skips it.
     pub deferred_done: bool,
+    /// The running passes of the dispatchers that join their listeners (`dispatch::JoinFrame`).
+    pub joined: Vec<crate::dispatch::JoinFrame>,
     pub log: Vec<LogEvent>,
     /// Log entries to drop because they were already delivered before a replay.
     pub log_skip: usize,
@@ -514,7 +527,6 @@ impl<'a> Cx<'a> {
         self.begin_choice()?;
         if let Some(d) = self.x.on_pause.take() {
             crate::combat::run_deferred(self, d)?;
-            self.x.deferred_done = true;
             // The turn flow ran ahead of this choice; if it ended the combat there is nothing to choose.
             if crate::dispatch::is_over_or_ending(self.g) {
                 return Ok(Vec::new());
