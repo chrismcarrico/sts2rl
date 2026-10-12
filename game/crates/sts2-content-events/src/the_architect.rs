@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `TheArchitect` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/TheArchitect.cs`
 //
 //
@@ -481,11 +481,54 @@ use sts2_core::prelude::*;
 
 pub struct TheArchitect;
 
-impl EventBehavior for TheArchitect {
-    fn ported(&self) -> bool {
-        false
+/// `DefineDialogues().CharacterDialogues[character]`: the number of lines of each dialogue, in
+/// order; dialogue `i` has `VisitIndex = i` and none is repeating.
+fn character_dialogues(character: CharacterId) -> &'static [usize] {
+    match character {
+        CharacterId::Ironclad => &[2, 3, 3],
+        CharacterId::Silent => &[1, 1, 1, 1],
+        CharacterId::Defect => &[3, 3, 3],
+        CharacterId::Necrobinder => &[2, 2, 2, 3],
+        CharacterId::Regent => &[3, 3, 3],
+        #[allow(unreachable_patterns)]
+        _ => &[],
     }
+}
+
+/// `SaveManager.Instance.Progress.GetStatsForCharacter(Owner.Character.Id)?.TotalWins ?? 0`: the
+/// simulator has no profile, so every run is the character's first visit.
+const CHAR_VISITS: usize = 0;
+
+/// `LoadDialogue()`: `Dialogue = Rng.NextItem(DialogueSet.GetValidDialogues(character, charVisits, wins, false))`.
+/// Returns the chosen dialogue's line count (`None` = `Dialogue == null`).
+fn load_dialogue(cx: &mut Cx) -> Option<usize> {
+    // GetValidDialogues: no first-visit-ever dialogue; the character's dialogues whose VisitIndex
+    // equals charVisits; no dialogue is repeating, so otherwise the list is empty.
+    let items: Vec<usize> = character_dialogues(cx.player.character).iter().copied().enumerate().filter(|(i, _)| *i == CHAR_VISITS).map(|(_, n)| n).collect();
+    event::with_rng(cx, |r| r.next_item(&items))
+}
+
+// DROPPED: everything presentational: `OnRoomEnter` (score, animation tracks, `PlayCurrentLine`), speech
+// bubbles, `AnimPlayerAttackIfNecessary` / `AnimArchitectAttackIfNecessary` / `DivideWildly` (damage-number
+// VFX; they draw from the event's `Rng`, which nothing reads afterwards), `TriggerVictory`.
+impl EventBehavior for TheArchitect {
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        // GenerateInitialOptions
+        let dialogue = load_dialogue(cx);
+        let lines = dialogue.unwrap_or(0);
+        // `CurrentLineIndex`: each line but the last is advanced with a dialogue option
+        // (`AdvanceDialogue`, key `"{Id.Entry}.dialogue.{CurrentLineIndex}"`).
+        let mut current_line_index = 0;
+        // IsOnLastLine: `Dialogue == null || CurrentLineIndex >= Dialogue.Lines.Count - 1`
+        while dialogue.is_some() && current_line_index + 1 < lines {
+            let options = [EventOption::new(format!("THE_ARCHITECT.dialogue.{current_line_index}"))];
+            event::choose_option(cx, "PROCEED.description", &options)?;
+            current_line_index += 1;
+        }
+        // CreateProceedOption -> WinRun: `ActChangeSynchronizer.SetLocalPlayerReady()`; with no act left
+        // the run is won (`run::enter_next_act` does that once the event has finished).
+        let options = [EventOption::new("PROCEED")];
+        event::choose_option(cx, "PROCEED.description", &options)?;
+        event::finish(cx, "PROCEED.description")
     }
 }
