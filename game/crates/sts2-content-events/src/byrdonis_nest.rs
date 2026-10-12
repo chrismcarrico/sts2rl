@@ -50,9 +50,6 @@ impl EventBehavior for ByrdonisNest {
     }
 
     fn is_allowed(&self, g: &Game) -> bool {
-        // NOTE(core helper duplicated locally): player-has-event-pet
-        // `Player.HasEventPet()` / `RelicModel.AddsPet` are not in the engine; a literal copy lives in
-        // `helpers_events_a::has_event_pet` until they are, so the condition is live.
         !run::has_event_pet(g)
     }
 

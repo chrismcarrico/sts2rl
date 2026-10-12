@@ -15,11 +15,6 @@ pub const TRANSCENDENCE_UPGRADES: [(CardId, CardId); 5] = [
     (CardId::Dualcast, CardId::Quadcast),
 ];
 
-/// `RelicModel.SpawnsPets` (true for `Byrdpip`, `BoundPhylactery` and `PhylacteryUnbound` only).
-fn spawns_pets(r: RelicId) -> bool {
-    matches!(r, RelicId::Byrdpip | RelicId::BoundPhylactery | RelicId::PhylacteryUnbound)
-}
-
 /// `RelicModel.IsTradable`
 pub fn is_tradable(g: &Game, r: &RelicInst) -> bool {
     if relic_b(r.id).is_used_up(g, r.uid) {
@@ -32,7 +27,7 @@ pub fn is_tradable(g: &Game, r: &RelicInst) -> bool {
     if r.is_melted {
         return false;
     }
-    if spawns_pets(r.id) {
+    if r.id.def().spawns_pets {
         return false;
     }
     !matches!(r.id.def().rarity, RelicRarity::Starter | RelicRarity::Event | RelicRarity::Ancient)

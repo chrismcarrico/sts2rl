@@ -40,7 +40,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_regent::{attack_target, is_visually_colorless};
+use crate::helpers_regent::attack_target;
 
 pub struct HeirloomHammer;
 
@@ -49,7 +49,8 @@ impl Hooks<CardUid> for HeirloomHammer {}
 impl CardBehavior for HeirloomHammer {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         attack_target(cx, me, play)?;
-        let filter = |g: &Game, c: CardUid| is_visually_colorless(g, c);
+        // `c.VisualCardPool.IsColorless`
+        let filter = |g: &Game, c: CardUid| g.card(c).def().visual_pool.is_some_and(|p| p.is_colorless());
         let sel = CardSelectCmd::from_hand(cx, Prefs::source(1), Some(&filter), ModelRef::Card(me))?;
         if let Some(&selection) = sel.first() {
             let mut i = 0;

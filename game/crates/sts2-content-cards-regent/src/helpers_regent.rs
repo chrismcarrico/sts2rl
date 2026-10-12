@@ -6,30 +6,6 @@ use sts2_core::prelude::*;
 /// Extra registrations (custom stun moves, ...).
 pub fn register(_r: &mut Registry) {}
 
-/// `card.VisualCardPool.IsColorless`.
-/// `IsColorless` is true for the Colorless, Event and Token pools (and the Deprecated pool, which has no
-/// cards here). `VisualCardPool` is `Pool` except for the event cards that are drawn with a class frame.
-pub fn is_visually_colorless(g: &Game, card: CardUid) -> bool {
-    let c = g.card(card);
-    // Cards overriding `VisualCardPool` with a character pool (never colorless).
-    if matches!(
-        c.id,
-        CardId::Rebound
-            | CardId::RipAndTear
-            | CardId::Entrench
-            | CardId::HelloWorld
-            | CardId::Outmaneuver
-            | CardId::Distraction
-            | CardId::Caltrops
-            | CardId::DualWield
-            | CardId::Clash
-            | CardId::Stack
-    ) {
-        return false;
-    }
-    matches!(c.def().pool, Some(CardPoolId::ColorlessCardPool | CardPoolId::EventCardPool | CardPoolId::TokenCardPool))
-}
-
 /// Plain `DamageCmd.Attack(DynamicVars.Damage.BaseValue).FromCard(this).Targeting(cardPlay.Target).Execute(ctx)`.
 pub fn attack_target(cx: &mut Cx, me: CardUid, play: &CardPlay) -> R<(CreatureId, DamageCmd::AttackCommand)> {
     let target = play.target.expect("cardPlay.Target");

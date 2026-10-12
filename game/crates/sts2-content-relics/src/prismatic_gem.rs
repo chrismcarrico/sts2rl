@@ -48,7 +48,6 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_relics_event_b::is_colorless_pool;
 
 pub struct PrismaticGem;
 
@@ -66,7 +65,7 @@ hooks! { impl Hooks<RelicRef> for PrismaticGem {
         if options.custom_pool.is_some() {
             return Ok(());
         }
-        if options.card_pools.iter().all(|p| is_colorless_pool(*p)) {
+        if options.card_pools.iter().all(|p| p.is_colorless()) {
             return Ok(());
         }
         // `player.UnlockState.CharacterCardPools.Union(options.CardPools)`: every character's pool
