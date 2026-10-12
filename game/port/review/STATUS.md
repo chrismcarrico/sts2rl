@@ -37,3 +37,5 @@
 | oracle | Courier card restock, Courier potion restock price, last-act boss extras | MEDIUM | fixed (same as core-run findings); goldens now pass |
 | oracle | restock of a potion slot when another slot holds the same potion | MEDIUM | fixed (`shop::purchase_listed`) |
 | content-cards-shared | Nimble read the static `gains_block`, ignoring Mad Science's dynamic value | MEDIUM | fixed |
+| content-powers-overgrowth | 3 LOW, unreachable (null-dereference paths the port skips) | LOW | open |
+| content-monsters-ud-hive | 1 LOW (SuckPower prunes a copy of attack results) | LOW | open |
