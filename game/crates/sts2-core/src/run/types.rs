@@ -133,6 +133,8 @@ pub struct CardReward {
     pub can_skip: bool,
     /// `AfterGenerated += UpgradeCardsInReward`: every freshly generated set of cards is upgraded.
     pub upgrade_after_generated: bool,
+    /// The card selection has been opened once (`OnSelect` ran): the reward no longer reacts to newly obtained relics.
+    pub was_opened: bool,
 }
 
 /// `CardRewardAlternative`

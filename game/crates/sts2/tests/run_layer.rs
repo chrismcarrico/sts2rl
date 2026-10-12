@@ -157,3 +157,29 @@ fn perfect_fit_in_the_draw_pile_goes_on_top_of_a_mid_combat_shuffle() {
     }
     assert!(checked >= 5, "only {checked} seeds had the layout");
 }
+
+/// A card reward that was opened and closed has unsubscribed: a relic taken afterwards leaves its cards alone.
+#[test]
+fn card_reward_opened_once_no_longer_reacts_to_new_relics() {
+    let mut sim = at_map("ONRELIC2");
+    let pool = vec![CardId::ShrugItOff, CardId::Anger, CardId::TrueGrit];
+    let options = CardCreationOptions::for_non_combat_with_default_odds_custom(pool);
+    sim.debug_offer_rewards(vec![Reward::relic(RelicId::FresnelLens), Reward::cards(options, 3)]);
+    let pack = |sim: &Sim| -> (usize, Vec<CardUid>) {
+        let (req, _) = sim.pending_choice().unwrap();
+        req.items.iter().enumerate().find_map(|(i, it)| if let ChoiceItem::CardPack(c) = it { Some((i, c.clone())) } else { None }).unwrap()
+    };
+    // Open the card reward and skip it.
+    let (idx, _) = pack(&sim);
+    sim.step(Action::Select { idx: idx as u16 });
+    assert_eq!(sim.context(), Context::Choice(SelectKind::CardReward));
+    let (req, _) = sim.pending_choice().unwrap();
+    let skip = req.items.iter().position(|i| matches!(i, ChoiceItem::CardRewardAlt(_))).expect("skip alternative");
+    sim.step(Action::Select { idx: skip as u16 });
+    assert_eq!(sim.context(), Context::Choice(SelectKind::Rewards));
+    // Now take the relic: the cards stay as they were.
+    let relic_idx = sim.pending_choice().unwrap().0.items.iter().position(|i| *i == ChoiceItem::Relic(RelicId::FresnelLens)).unwrap();
+    sim.step(Action::Select { idx: relic_idx as u16 });
+    let (_, cards) = pack(&sim);
+    assert!(cards.iter().all(|c| nimble(&sim, *c).is_none()));
+}

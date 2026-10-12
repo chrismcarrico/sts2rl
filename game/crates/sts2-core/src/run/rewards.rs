@@ -211,14 +211,14 @@ impl Reward {
     /// `new CardReward(options, cardCount, player)`
     pub fn cards(options: CardCreationOptions, count: usize) -> Reward {
         let o = options.with_flags(CardCreationFlags::IS_CARD_REWARD);
-        Reward::Card(CardReward { reroll_options: o.clone(), options: o, option_count: count, cards: Vec::new(), manually_set: false, rerolled: false, can_reroll: false, can_skip: true, upgrade_after_generated: false })
+        Reward::Card(CardReward { reroll_options: o.clone(), options: o, option_count: count, cards: Vec::new(), manually_set: false, rerolled: false, can_reroll: false, can_skip: true, upgrade_after_generated: false, was_opened: false })
     }
     /// `new CardReward(cardsToOffer, source, player, rerollOptions)`
     pub fn specific_cards(cards: Vec<CardUid>, source: CardCreationSource, reroll_options: CardCreationOptions) -> Reward {
         let options = CardCreationOptions::custom(Vec::new(), source, CardRarityOddsType::Uniform).with_flags(
             CardCreationFlags::NO_CARD_POOL_MODIFICATIONS | CardCreationFlags::NO_CARD_MODEL_MODIFICATIONS | CardCreationFlags::IS_CARD_REWARD,
         );
-        Reward::Card(CardReward { options, reroll_options, option_count: cards.len(), cards, manually_set: true, rerolled: false, can_reroll: false, can_skip: true, upgrade_after_generated: false })
+        Reward::Card(CardReward { options, reroll_options, option_count: cards.len(), cards, manually_set: true, rerolled: false, can_reroll: false, can_skip: true, upgrade_after_generated: false, was_opened: false })
     }
     /// `reward.AfterGenerated += UpgradeCardsInReward` (a card reward whose cards are upgraded
     /// whenever they are generated, rerolls included).
@@ -406,12 +406,16 @@ pub fn offer_for_combat_room_end(cx: &mut Cx, room: &RoomInfo, gives_rewards: bo
     if cx.is_dead(CreatureId::PLAYER) {
         return Ok(());
     }
+    // An encounter that gives no rewards proceeds without creating a rewards set at all
+    // (no `ModifyRewards` hooks run).
+    if !gives_rewards {
+        return Ok(());
+    }
     let mut rewards = Vec::new();
-    if gives_rewards {
-        let last_act = cx.act_index >= cx.run().acts.len() as i32 - 1;
-        if !(room.room_type == RoomType::Boss && last_act) {
-            rewards = generate_rewards_for_combat(cx.g, room.room_type, room.encounter, gold_proportion);
-        }
+    let last_act = cx.act_index >= cx.run().acts.len() as i32 - 1;
+    // `GenerateRewardsFor` returns early for the last act's boss, before the extra rewards are appended.
+    if !(room.room_type == RoomType::Boss && last_act) {
+        rewards = generate_rewards_for_combat(cx.g, room.room_type, room.encounter, gold_proportion);
         rewards.extend(extra);
     }
     let rewards = generate(cx, rewards, Some(room))?;
@@ -541,7 +545,8 @@ fn offer_generated(cx: &mut Cx, mut rewards: Vec<Reward>, disallow_skipping: boo
         for relic in new_relics {
             for r in rewards.iter_mut() {
                 if let Reward::Card(c) = r {
-                    if !c.manually_set {
+                    // The reward unsubscribes at the end of its first `OnSelect`, completed or not.
+                    if !c.manually_set && !c.was_opened {
                         let options = c.options.clone();
                         hook::relic_modify_offered_card_reward(cx, relic, &mut c.cards, &options)?;
                     }
@@ -626,6 +631,12 @@ fn card_reward_alternatives(cx: &mut Cx, c: &CardReward) -> R<Vec<CardRewardAlt>
 
 /// `CardReward.OnSelect()`: the card selection screen. Returns whether the reward is complete.
 fn select_card_reward(cx: &mut Cx, c: &mut CardReward) -> R<bool> {
+    let r = select_card_reward_inner(cx, c);
+    c.was_opened = true;
+    r
+}
+
+fn select_card_reward_inner(cx: &mut Cx, c: &mut CardReward) -> R<bool> {
     let mut reward_complete = false;
     let mut alts = card_reward_alternatives(cx, c)?;
     loop {

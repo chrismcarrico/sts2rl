@@ -273,8 +273,9 @@ pub fn purchase(cx: &mut Cx, info: ShopEntryInfo, cost: i32, ignore_cost: bool, 
                 {
                     let s = shop_mut(cx.g);
                     let e = if row_colorless { &mut s.colorless_cards[idx] } else { &mut s.character_cards[idx] };
+                    // The purchased card stays in the entry while it is repopulated, so it is
+                    // excluded from the new roll like every other card on offer.
                     e.on_sale = false;
-                    e.card = None;
                 }
                 populate_card_entry(cx, row_colorless, idx)?;
             } else {
@@ -313,8 +314,6 @@ pub fn purchase(cx: &mut Cx, info: ShopEntryInfo, cost: i32, ignore_cost: bool, 
                 let np = with_rng(cx.g, RngSel::Player(PStream::Shops), |g, r| relic_bag::create_random_potion_out_of_combat(g, r, &[]));
                 match np {
                     Some(np) => {
-                        // `FillSlot` ends in `CalcCost()` and `RestockAfterPurchase` calls it again.
-                        let _ = potion_cost(cx.g, np);
                         let c = potion_cost(cx.g, np);
                         shop_mut(cx.g).potions[idx] = (Some(np), c);
                     }

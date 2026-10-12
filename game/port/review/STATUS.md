@@ -19,3 +19,15 @@
 | core-dispatch | later listeners run before an earlier listener's pending choice in `BeforeFlush`/`BeforeTurnEnd`/`AfterTurnEnd` | LOW | open |
 | core-dispatch | RC scope keyed on combat existence, not the card's combat state | LOW | open |
 | core-dispatch | arena slot reuse can revive a stale card listener within one dispatch | LOW | open |
+| core-run | reward hooks ran after encounters that give no rewards | MEDIUM | fixed |
+| core-run | extra combat rewards offered after the last-act boss | MEDIUM | fixed |
+| core-run | The Courier: card restock could re-roll the card just bought | MEDIUM | fixed |
+| core-run | The Courier: potion restock rolled its price twice (introduced by an earlier wrong "fix") | MEDIUM | fixed |
+| core-run | opened-and-closed card reward still reacted to new relics | MEDIUM | fixed, test `run_layer::card_reward_opened_once_*` |
+| core-run | treasure hook rewards offered after the relic pick | LOW | open (nothing adds treasure rewards) |
+| core-run | grab-bag refresh of a rarity without a deque | LOW | open |
+| core-run | act-1 `AfterActEntered` fires after Neow | LOW | open (only modifiers listen) |
+| core-run | belt not offered during nested card selections | LOW | open |
+| content-ironclad | no findings (126 files) | - | - |
+| content-silent | 2 LOW, unreachable (Shadowmeld 2^50, Nightmare null) | LOW | open |
+| content-defect | no reachable findings (127 files) | - | - |

@@ -8,6 +8,15 @@ use std::time::Instant;
 
 fn main() {
     sts2::init();
+    // Poor man's profiler support: with BENCH_PROF set, signal ourselves periodically so that a
+    // debugger running this binary can print a backtrace at each stop.
+    if std::env::var("BENCH_PROF").is_ok() {
+        let pid = std::process::id().to_string();
+        std::thread::spawn(move || loop {
+            std::thread::sleep(std::time::Duration::from_millis(7));
+            let _ = std::process::Command::new("kill").args(["-USR1", &pid]).status();
+        });
+    }
     // ---- combat steps
     let encounters = [EncounterId::NibbitsNormal, EncounterId::SlimesNormal, EncounterId::CultistsNormal, EncounterId::ByrdonisElite];
     let chars = [CharacterId::Ironclad, CharacterId::Silent, CharacterId::Defect, CharacterId::Necrobinder, CharacterId::Regent];
