@@ -191,7 +191,7 @@ pub fn before_attack(cx: &mut Cx, command: &AttackCommand) -> R {
     notify!(cx, G, before_attack(command));
     Ok(())
 }
-pub fn after_attack(cx: &mut Cx, command: &AttackCommand) -> R {
+pub fn after_attack(cx: &mut Cx, command: &mut AttackCommand) -> R {
     notify!(cx, G, after_attack(command));
     Ok(())
 }

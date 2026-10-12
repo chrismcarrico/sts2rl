@@ -510,6 +510,38 @@ fn suck_power_ignores_fully_blocked_hits_and_other_attackers() {
     assert_eq!(strength(&sim, P), 0);
 }
 
+/// C# `SuckPower.AfterAttack` removes the pet owner's result from the command's own per-hit lists
+/// (`command.Results.ToList()` copies only the outer list), so an `AfterAttack` listener that runs
+/// after it no longer sees that result. Review finding content-monsters-ud-hive L1.
+#[test]
+fn suck_power_prunes_the_pet_owners_result_for_later_after_attack_listeners() {
+    use sts2::core::prelude::OstyCmd;
+    let wounds = |sim: &Sim| sim.g.all_combat_cards().iter().filter(|c| sim.g.card(**c).id == CardId::Wound).count();
+    for with_suck in [true, false] {
+        let mut sim = start("SUCKPET", 0, &[MonsterId::FossilStalker]);
+        let e = enemy(&sim, 0);
+        if !with_suck {
+            let p = sim.g.get_power(e, PowerId::SuckPower).unwrap();
+            sim.with_cx(|cx| sts2::core::prelude::PowerCmd::remove(cx, p));
+        }
+        // A later `AfterAttack` listener on the same attacker: one Wound per player hit with unblocked damage.
+        apply_power(&mut sim, e, PowerId::PainfulStabsPower, 1);
+        // Osty (5 HP) takes the Latch (12): it dies and the other 7 reach the player, so the hit has
+        // a result for Osty and one for the player.
+        sim.with_cx(|cx| OstyCmd::summon(cx, Dec::from_i32(5), None).map(|_| ()));
+        let hp0 = hp(&sim, P);
+        assert_eq!(turn(&mut sim, e).0, "LATCH_MOVE");
+        assert_eq!(hp(&sim, P), hp0 - 7);
+        if with_suck {
+            // Osty's result has unblocked damage: one counted hit. The player's result is gone for Painful Stabs.
+            assert_eq!(strength(&sim, e), 3);
+            assert_eq!(wounds(&sim), 0);
+        } else {
+            assert_eq!(wounds(&sim), 1);
+        }
+    }
+}
+
 // ------------------------------------------------------------------ living fog + gas bomb
 
 #[test]

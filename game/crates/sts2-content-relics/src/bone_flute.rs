@@ -30,7 +30,7 @@ use sts2_core::prelude::*;
 pub struct BoneFlute;
 
 hooks! { impl Hooks<RelicRef> for BoneFlute {
-    fn after_attack(&self, cx: &mut Cx, _me: RelicRef, command: &DamageCmd::AttackCommand) -> R {
+    fn after_attack(&self, cx: &mut Cx, _me: RelicRef, command: &mut DamageCmd::AttackCommand) -> R {
         // !(command.Attacker?.Monster is Osty)
         let Some(attacker) = command.attacker else { return Ok(()) };
         if cx.creature(attacker).monster_id() != Some(MonsterId::Osty) {

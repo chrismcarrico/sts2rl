@@ -137,7 +137,7 @@ hooks! { impl Hooks<PowerRef> for VigorPower {
         Dec::from_i32(p.amount)
     }
 
-    fn after_attack(&self, cx: &mut Cx, me: PowerRef, _command: &DamageCmd::AttackCommand) -> R {
+    fn after_attack(&self, cx: &mut Cx, me: PowerRef, _command: &mut DamageCmd::AttackCommand) -> R {
         let p = cx.power_mut(me);
         let is_command = p.data[COMMAND] == 1 && p.data[DEPTH] == p.data[COMMAND_DEPTH];
         p.data[DEPTH] -= 1;

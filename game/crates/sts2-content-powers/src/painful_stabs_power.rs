@@ -65,7 +65,7 @@ hooks! { impl Hooks<PowerRef> for PainfulStabsPower {
         creature != me.owner
     }
 
-    fn after_attack(&self, cx: &mut Cx, me: PowerRef, command: &DamageCmd::AttackCommand) -> R {
+    fn after_attack(&self, cx: &mut Cx, me: PowerRef, command: &mut DamageCmd::AttackCommand) -> R {
         if command.attacker != Some(me.owner) || command.target_side == cx.creature(me.owner).side || !command.damage_props.is_powered_attack() {
             return Ok(());
         }

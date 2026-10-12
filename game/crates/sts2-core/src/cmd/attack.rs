@@ -74,8 +74,8 @@ pub fn create_context(cx: &mut Cx, card_source: CardUid) -> R<AttackCommand> {
 }
 
 /// `AttackContext.DisposeAsync()` (the end of the `await using` scope): `Hook.AfterAttack`.
-pub fn dispose_context(cx: &mut Cx, context: AttackCommand) -> R<AttackCommand> {
-    hook::after_attack(cx, &context)?;
+pub fn dispose_context(cx: &mut Cx, mut context: AttackCommand) -> R<AttackCommand> {
+    hook::after_attack(cx, &mut context)?;
     Ok(context)
 }
 
@@ -245,7 +245,7 @@ impl AttackCommand {
             (start, all.len() as u32)
         };
         cx.history_add(Some(attacker), HistoryKind::CreatureAttacked { attacker: Some(attacker), results_start, results_len });
-        hook::after_attack(cx, &self)?;
+        hook::after_attack(cx, &mut self)?;
         Ok(self)
     }
 }

@@ -90,7 +90,7 @@ hooks! { impl Hooks<CardUid> for Flatten {
         Ok(())
     }
 
-    fn after_attack(&self, cx: &mut Cx, me: CardUid, command: &DamageCmd::AttackCommand) -> R {
+    fn after_attack(&self, cx: &mut Cx, me: CardUid, command: &mut DamageCmd::AttackCommand) -> R {
         if command.attacker.is_none() {
             return Ok(());
         }

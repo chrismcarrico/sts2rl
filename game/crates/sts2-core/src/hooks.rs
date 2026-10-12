@@ -84,7 +84,9 @@ define_hooks! {
     notify {
         after_act_entered();
         before_attack(command: &AttackCommand);
-        after_attack(command: &AttackCommand);
+        /// `command` is the attack itself: a listener may prune its results (`SuckPower`), which later
+        /// listeners and the caller of `Execute` then see.
+        after_attack(command: &mut AttackCommand);
         after_auto_post_play_phase_entered();
         after_auto_pre_play_phase_entered_early();
         after_auto_pre_play_phase_entered();
