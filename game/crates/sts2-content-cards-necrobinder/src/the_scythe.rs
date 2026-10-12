@@ -103,8 +103,8 @@ fn buff_from_play(g: &mut Game, c: CardUid, extra_damage: i32) {
 impl Hooks<CardUid> for TheScythe {}
 
 impl CardBehavior for TheScythe {
-    /// `CanonicalVars` builds `new DamageVar(CurrentDamage, ..)` from the field initialiser (13); the generated
-    /// table has 0 for it, so the initial value is set here.
+    /// `CanonicalVars` builds `new DamageVar(CurrentDamage, ..)` from the field initialiser (13); setting it
+    /// here as well keeps the var tied to the instance field.
     fn after_created(&self, g: &mut Game, me: CardUid) {
         update_damage(g, me);
     }

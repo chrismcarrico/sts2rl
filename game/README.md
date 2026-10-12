@@ -73,9 +73,12 @@ choice is pending is the partially executed state.
   rewards, card rolls, relic pulls, potion rolls and merchant inventories (`golden_run` tests).
 - Every engine area and every content class has had an independent line-by-line review against
   the decompiled C#; findings and their status are in `port/review/STATUS.md`.
-- Combat itself has no oracle: it rests on the literal port, that review, ~1,600 tests and fuzzing.
-- Known open difference: a player choice raised from inside a death hook (e.g. a draw that
-  triggers a pick while an enemy is dying) is resolved immediately, where the original defers it.
+- Combat itself has no oracle: it rests on the literal port, that review, ~1,700 tests and fuzzing.
+- A player choice raised from inside a death hook during a card play or potion use waits for the
+  action to finish, as in the original (and is dropped if the combat ends first).
+- Every class is exercised by a recorded fuzz batch or a directed test, except a checked list of
+  multiplayer-only and unreferenced classes (`crates/sts2/tests/coverage_sweep.rs`).
+- Remaining known differences are low severity and listed in `port/review/STATUS.md`.
 - Things that depend on a profile are fixed: everything unlocked, no cross-run progress.
 
 ## Verify
@@ -86,6 +89,7 @@ cargo run --release -p sts2 --example fuzz -- 2000       # random/greedy/high-HP
 cargo run --release -p sts2 --example fuzz --features coverage -- 2000   # plus a per-class coverage report
 cargo run --release -p sts2 --example bench              # combat steps, clone cost, runs/s
 cargo run -p sts2 --example coverage                     # content still unported (should be 0)
+cargo test -p sts2 --features coverage --test coverage_sweep             # every class exercised or excepted
 ```
 
 Golden data is regenerated with `cd oracle && dotnet run --project oracle.csproj -- ../crates/sts2-core/tests/golden`

@@ -44,3 +44,10 @@
 | content-relics-ev | buying a potion with a full belt opened a discard prompt (C# just fails) | LOW | fixed |
 | content-events | combat-layout events (PunchOff, TheLanternKey, TheArchitect) did not roll enemy HP on the Niche stream at room entry, shifting the stream for the rest of the run when no fight followed | HIGH | fixed (`EventBehavior::combat_layout_encounter`, `combat::preroll_encounter_hp`), test `run_layer::combat_layout_events_*` |
 | content-events | Wongo badge unreachable (cross-run profile points are taken as 0) | LOW | left: needs a player profile |
+| notes | `LastingCandy.is_allowed` omits the `Ironclad && NumberOfRuns == 0` exclusion | LOW | left: needs a player profile |
+| notes | `CubexConstruct` starts without its 13 block: matches the decompiled code, not confirmed against the running game | LOW | unverified |
+| notes | `CardCmd::enchant` skips `FinalizeUpgradeInternal` and the `CardsEnchanted` history entry | LOW | left: preview and run history only |
+| notes | Foul Potion is usable in a merchant room while the inventory screen is open (C# requires it closed) | LOW | left: the simulator has no separate inventory screen state |
+| notes | `PossessStrengthPower` / `PossessSpeedPower` truncate the stolen amount to an integer | LOW | left: power amounts are whole |
+| notes | `SandboxCombat::Monsters` takes ids, so `Exoskeleton` / `Myte` (slot-dependent) can only be fought through their encounters | LOW | open (sandbox convenience) |
+| core-dispatch | deferral of a death-hook choice during the first turn's `StartTurn` | LOW | open (no content reaches it) |

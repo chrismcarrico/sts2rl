@@ -147,7 +147,7 @@ hooks! { impl Hooks<PowerRef> for ReattachPower {
                 cx.creature(creature).monster_id(),
                 Some(MonsterId::DecimillipedeSegmentFront | MonsterId::DecimillipedeSegmentMiddle | MonsterId::DecimillipedeSegmentBack)
             ) {
-                // The lookup only fails while the segment monsters are still unported stubs (no DEAD_MOVE state).
+                // Every segment graph has a DEAD_MOVE state (`helpers_monsters_hive::segment_build`).
                 if let Some(dead) = monster::graph_of(cx.g, me.owner).index_of("DEAD_MOVE") {
                     monster::set_move_immediate(cx.g, me.owner, dead, false);
                 }
