@@ -723,6 +723,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sts2-agent"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "sts2",
+]
+
+[[package]]
 name = "sts2-content-cards-defect"
 version = "0.1.0"
 dependencies = [
