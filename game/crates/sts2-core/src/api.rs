@@ -32,6 +32,8 @@ pub enum Action {
     Skip,
     /// Travel to a map point.
     Travel { col: i8, row: i8 },
+    /// Undo one pick of a multi-pick selection that has not been confirmed yet.
+    Deselect { idx: u16 },
 }
 
 /// The decision context the game is waiting in.
@@ -414,6 +416,10 @@ impl Sim {
             if p.request.can_skip && picked == 0 {
                 self.legal.push(Action::Skip);
             }
+            // Listed after Confirm/Skip so that "take the first action" policies still terminate.
+            for &i in &p.partial {
+                self.legal.push(Action::Deselect { idx: i });
+            }
             // The potion belt stays usable on room screens.
             if p.request.kind.is_room_screen() && picked == 0 {
                 crate::potion::legal_potion_actions(&self.g, &mut self.legal);
@@ -484,6 +490,10 @@ impl Sim {
                 }
             }
             Action::Confirm => self.answer_pending(),
+            Action::Deselect { idx } => {
+                let p = self.pending.as_mut().expect("no pending choice");
+                p.partial.retain(|i| *i != idx);
+            }
             Action::Skip => {
                 self.pending.as_mut().expect("no pending choice").partial.clear();
                 self.answer_pending();

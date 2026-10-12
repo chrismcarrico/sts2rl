@@ -183,3 +183,32 @@ fn card_reward_opened_once_no_longer_reacts_to_new_relics() {
     let (_, cards) = pack(&sim);
     assert!(cards.iter().all(|c| nimble(&sim, *c).is_none()));
 }
+
+/// A pick in an unconfirmed multi-pick selection can be undone.
+#[test]
+fn multi_pick_selection_can_be_deselected() {
+    use sts2::core::api::{add_potion_silently, SandboxCombat, SandboxSpec};
+    use sts2::core::gen::{MonsterId, PotionId};
+    sts2::init();
+    let mut spec = SandboxSpec::new("DESEL", CharacterId::Ironclad);
+    spec.deck = Some(vec![(CardId::StrikeIronclad, 0); 5]);
+    spec.relics = Some(vec![]);
+    let mut sim = Sim::sandbox(&spec);
+    assert!(add_potion_silently(&mut sim.g, PotionId::Ashwater));
+    sim.start_combat(SandboxCombat::Monsters(vec![MonsterId::BigDummy]));
+    let use_potion = sim.legal_actions().iter().copied().find(|a| matches!(a, Action::UsePotion { .. })).unwrap();
+    sim.step(use_potion);
+    // Ashwater: exhaust any number of cards from the hand.
+    assert!(matches!(sim.context(), Context::Choice(_)));
+    sim.step(Action::Select { idx: 0 });
+    sim.step(Action::Select { idx: 2 });
+    assert!(sim.legal_actions().contains(&Action::Deselect { idx: 0 }));
+    assert!(!sim.legal_actions().contains(&Action::Select { idx: 0 }));
+    sim.step(Action::Deselect { idx: 0 });
+    assert!(sim.legal_actions().contains(&Action::Select { idx: 0 }));
+    assert_eq!(sim.pending_choice().unwrap().1, &[2]);
+    sim.step(Action::Confirm);
+    use sts2::core::types::PileType;
+    assert_eq!(sim.g.combat().pile(PileType::Exhaust).len(), 1);
+    assert_eq!(sim.g.combat().pile(PileType::Hand).len(), 4);
+}
