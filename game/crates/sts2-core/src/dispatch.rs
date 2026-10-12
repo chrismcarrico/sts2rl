@@ -67,7 +67,13 @@ pub fn is_secondary_enemy(g: &Game, c: CreatureId) -> bool {
         return false;
     }
     let Some(combat) = g.combat.as_deref() else { return false };
-    cr.powers.iter().any(|p| combat.powers[p.idx()].id.def().secondary_enemy)
+    if cr.powers.is_empty() {
+        return false;
+    }
+    // A compact per-power flag table: this runs on nearly every hook dispatch.
+    static SECONDARY: std::sync::OnceLock<Vec<bool>> = std::sync::OnceLock::new();
+    let table = SECONDARY.get_or_init(|| PowerId::ALL.iter().map(|p| p.def().secondary_enemy).collect());
+    cr.powers.iter().any(|p| table[combat.powers[p.idx()].id as usize])
 }
 
 /// `Creature.IsPrimaryEnemy`

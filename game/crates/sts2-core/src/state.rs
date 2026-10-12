@@ -142,7 +142,7 @@ pub struct AfflictInst {
     pub amount: i32,
 }
 
-#[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+#[derive(PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub struct CardInst {
     pub id: CardId,
     /// False once the arena slot has been released.
@@ -366,7 +366,7 @@ pub struct MonsterInst {
     pub state: [i32; 8],
 }
 
-#[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+#[derive(PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub struct Creature {
     pub block: i32,
     pub hp: i32,
@@ -833,3 +833,5 @@ impl History {
         }
     }
 }
+clone_reusing!(CardInst { id, live, upgrade, pile, removed, cost, base_star_cost, temp_star_costs, last_stars_spent, base_replay_count, keywords, vars, exhaust_on_next_play, single_turn_retain, single_turn_sly, clone_of, is_dupe, enchant, afflict, current_target, current_play_index, deck_version, floor_added, state, dec_state });
+clone_reusing!(Creature { block, hp, max_hp, side, in_combat, combat_id, slot, monster, is_player, is_pet, powers, monster_max_hp_before_modification, hp_display });

@@ -295,7 +295,7 @@ macro_rules! hooks {
 
 // ------------------------------------------------------------------ listener iteration
 
-pub type Listeners = SmallVec<[ModelRef; 24]>;
+pub type Listeners = SmallVec<[ModelRef; 8]>;
 
 #[inline]
 fn push_card(g: &Game, c: CardUid, hook: HookId, out: &mut Listeners, with_affliction: bool) {
