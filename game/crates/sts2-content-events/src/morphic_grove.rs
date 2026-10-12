@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `MorphicGrove` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/MorphicGrove.cs`
 //
 //
@@ -40,13 +40,42 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_events_b::transform_to_random;
+
 pub struct MorphicGrove;
 
+/// `_transformCount`
+const TRANSFORM_COUNT: i32 = 2;
+
 impl EventBehavior for MorphicGrove {
-    fn ported(&self) -> bool {
-        false
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        event::set_var(cx.g, "MaxHp", dec!(5));
+        Ok(())
     }
+
+    fn is_allowed(&self, g: &Game) -> bool {
+        g.player.gold >= 100 && g.player.deck.iter().filter(|c| card::is_transformable(g, **c)).count() >= 2
+    }
+
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        let options = [EventOption::new("MORPHIC_GROVE.pages.INITIAL.options.GROUP"), EventOption::new("MORPHIC_GROVE.pages.INITIAL.options.LONER")];
+        match event::choose_option(cx, "MORPHIC_GROVE.pages.INITIAL.description", &options)? {
+            0 => {
+                // Group
+                let gold = cx.player.gold;
+                PlayerCmd::lose_gold(cx, Dec::from_i32(gold))?;
+                let list = CardSelectCmd::from_deck_for_transformation(cx, Prefs::transform(TRANSFORM_COUNT))?;
+                for item in list {
+                    transform_to_random(cx, item)?;
+                }
+                event::finish(cx, "MORPHIC_GROVE.pages.GROUP.description")
+            }
+            _ => {
+                // Loner
+                let max_hp = event::var(cx.g, "MaxHp");
+                CreatureCmd::gain_max_hp(cx, cx.player_creature(), max_hp)?;
+                event::finish(cx, "MORPHIC_GROVE.pages.LONER.description")
+            }
+        }
     }
 }

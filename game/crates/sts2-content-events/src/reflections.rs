@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `Reflections` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/Reflections.cs`
 //
 //
@@ -67,11 +67,45 @@ use sts2_core::prelude::*;
 
 pub struct Reflections;
 
+// DROPPED: `OnRoomEnter` (mirror VFX).
+
 impl EventBehavior for Reflections {
-    fn ported(&self) -> bool {
-        false
-    }
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        let options = [EventOption::new("REFLECTIONS.pages.INITIAL.options.TOUCH_A_MIRROR"), EventOption::new("REFLECTIONS.pages.INITIAL.options.SHATTER")];
+        match event::choose_option(cx, "REFLECTIONS.pages.INITIAL.description", &options)? {
+            0 => {
+                // TouchAMirror
+                let mut upgraded_cards: Vec<CardUid> = cx.player.deck.iter().copied().filter(|c| cx.card(*c).is_upgraded()).collect();
+                for _ in 0..2 {
+                    if upgraded_cards.is_empty() {
+                        break;
+                    }
+                    let card_model = event::with_rng(cx, |r| r.next_item(&upgraded_cards)).expect("non-empty");
+                    upgraded_cards.retain(|c| *c != card_model);
+                    CardCmd::downgrade(cx.g, card_model);
+                }
+                let mut upgradable_cards: Vec<CardUid> = cx.player.deck.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
+                for _ in 0..4 {
+                    if upgradable_cards.is_empty() {
+                        break;
+                    }
+                    let card_model2 = event::with_rng(cx, |r| r.next_item(&upgradable_cards)).expect("non-empty");
+                    upgradable_cards.retain(|c| *c != card_model2);
+                    CardCmd::upgrade(cx.g, card_model2);
+                }
+                event::finish(cx, "REFLECTIONS.pages.TOUCH_A_MIRROR.description")
+            }
+            _ => {
+                // Shatter
+                let original_deck_size = cx.player.deck.len();
+                for i in 0..original_deck_size {
+                    let original = cx.player.deck[i];
+                    let card = run::clone_card(cx.g, original);
+                    CardPileCmd::add_to(cx, card, PileType::Deck)?;
+                }
+                CardPileCmd::add_curse_to_deck(cx, CardId::BadLuck)?;
+                event::finish(cx, "REFLECTIONS.pages.SHATTER.description")
+            }
+        }
     }
 }

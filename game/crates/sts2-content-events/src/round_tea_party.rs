@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `RoundTeaParty` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/RoundTeaParty.cs`
 //
 //
@@ -45,13 +45,45 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_events_b::hp_loss;
+
 pub struct RoundTeaParty;
 
 impl EventBehavior for RoundTeaParty {
-    fn ported(&self) -> bool {
-        false
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        event::set_var(cx.g, "Damage", dec!(11));
+        // `Relic` is a StringVar (title): presentation only.
+        Ok(())
     }
+
+    fn is_allowed(&self, g: &Game) -> bool {
+        g.creature(CreatureId::PLAYER).hp >= 12
+    }
+
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        let options =
+            [EventOption::new("ROUND_TEA_PARTY.pages.INITIAL.options.ENJOY_TEA"), EventOption::new("ROUND_TEA_PARTY.pages.INITIAL.options.PICK_FIGHT")];
+        match event::choose_option(cx, "ROUND_TEA_PARTY.pages.INITIAL.description", &options)? {
+            0 => {
+                // EnjoyTea
+                let target_creature = cx.player_creature();
+                RelicCmd::obtain(cx, RelicId::RoyalPoison)?;
+                let c = cx.creature(target_creature);
+                let amount = Dec::from_i32(c.max_hp - c.hp);
+                CreatureCmd::heal(cx, target_creature, amount)?;
+                event::finish(cx, "ROUND_TEA_PARTY.pages.ENJOY_TEA.description")
+            }
+            _ => {
+                // PickFight
+                let options = [EventOption::new("ROUND_TEA_PARTY.pages.PICK_FIGHT.options.CONTINUE_FIGHT")];
+                event::choose_option(cx, "ROUND_TEA_PARTY.pages.PICK_FIGHT.description", &options)?;
+                // ContinueFight
+                let damage = event::var(cx.g, "Damage");
+                hp_loss(cx, damage)?;
+                let relic = relic_bag::pull_next_relic_from_front(cx.g);
+                RelicCmd::obtain(cx, relic)?;
+                event::finish(cx, "ROUND_TEA_PARTY.pages.CONTINUE_FIGHT.description")
+            }
+        }
     }
 }

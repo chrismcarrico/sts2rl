@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `PunchOff` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/PunchOff.cs`
 //
 //
@@ -111,11 +111,40 @@ use sts2_core::prelude::*;
 
 pub struct PunchOff;
 
+// DROPPED: `_punchCts`, `AfterEventStarted`, `PunchEachOther`, `OnRoomExited`: the two constructs'
+// punching animation loop (presentation only).
+// `LayoutType` / `CanonicalEncounter`: the combat layout shows `PunchOffEventEncounter` behind the event.
+
 impl EventBehavior for PunchOff {
-    fn ported(&self) -> bool {
-        false
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        event::set_var(cx.g, "Gold", dec!(0));
+        // CalculateVars (the value is never used by an option; the draw is kept)
+        let gold = event::with_rng(cx, |r| r.next_int_range(91, 99));
+        event::set_var(cx.g, "Gold", Dec::from_i32(gold));
+        Ok(())
     }
+
+    fn is_allowed(&self, g: &Game) -> bool {
+        run::total_floor_of(g) >= 6
+    }
+
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        let options = [EventOption::new("PUNCH_OFF.pages.INITIAL.options.NAB"), EventOption::new("PUNCH_OFF.pages.INITIAL.options.I_CAN_TAKE_THEM")];
+        match event::choose_option(cx, "PUNCH_OFF.pages.INITIAL.description", &options)? {
+            0 => {
+                // Nab
+                CardPileCmd::add_curse_to_deck(cx, CardId::Injury)?;
+                rewards::offer_custom(cx, vec![Reward::random_relic()])?;
+                event::finish(cx, "PUNCH_OFF.pages.NAB.description")
+            }
+            _ => {
+                // TakeThem
+                let options = [EventOption::new("PUNCH_OFF.pages.I_CAN_TAKE_THEM.options.FIGHT")];
+                event::choose_option(cx, "PUNCH_OFF.pages.I_CAN_TAKE_THEM.description", &options)?;
+                // Fight
+                let list = vec![Reward::random_relic(), Reward::random_potion()];
+                event::enter_combat(cx, EncounterId::PunchOffEventEncounter, list, false)
+            }
+        }
     }
 }

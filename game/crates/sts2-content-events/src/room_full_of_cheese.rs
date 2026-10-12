@@ -1,4 +1,4 @@
-// PORT-STATUS: stub
+// PORT-STATUS: done
 //! `RoomFullOfCheese` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/RoomFullOfCheese.cs`
 //
 //
@@ -40,13 +40,44 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_events_b::hp_loss;
+
 pub struct RoomFullOfCheese;
 
 impl EventBehavior for RoomFullOfCheese {
-    fn ported(&self) -> bool {
-        false
+    fn calculate_vars(&self, cx: &mut Cx) -> R {
+        event::set_var(cx.g, "Damage", dec!(14));
+        Ok(())
     }
+
+    fn is_allowed(&self, g: &Game) -> bool {
+        g.act_index < 2
+    }
+
     fn run(&self, cx: &mut Cx) -> R {
-        event::finish(cx, "UNPORTED")
+        let options =
+            [EventOption::new("ROOM_FULL_OF_CHEESE.pages.INITIAL.options.GORGE"), EventOption::new("ROOM_FULL_OF_CHEESE.pages.INITIAL.options.SEARCH")];
+        match event::choose_option(cx, "ROOM_FULL_OF_CHEESE.pages.INITIAL.description", &options)? {
+            0 => {
+                // Gorge
+                let pool = cx.player.character.def().card_pool.expect("character has a card pool");
+                let options = CardCreationOptions::for_non_combat_with_uniform_odds(vec![pool], CardFilter::Rarity(CardRarity::Common))
+                    .with_flags(CardCreationFlags::NO_RARITY_MODIFICATION);
+                let cards = rewards::create_for_reward(cx, 8, &options)?;
+                // prompt: `ROOM_FULL_OF_CHEESE.pages.GORGE.selectionScreenPrompt`
+                let selected = CardSelectCmd::from_simple_grid_for_rewards(cx, &cards, Prefs::source(2))?;
+                for item in selected {
+                    CardPileCmd::add_to(cx, item, PileType::Deck)?;
+                }
+                event::finish(cx, "ROOM_FULL_OF_CHEESE.pages.GORGE.description")
+            }
+            _ => {
+                // Search
+                let damage = event::var(cx.g, "Damage");
+                hp_loss(cx, damage)?;
+                RelicCmd::obtain(cx, RelicId::ChosenCheese)?;
+                event::finish(cx, "ROOM_FULL_OF_CHEESE.pages.SEARCH.description")
+            }
+        }
     }
 }
