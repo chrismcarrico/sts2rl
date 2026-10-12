@@ -95,7 +95,8 @@ pub fn remove_from_combat(cx: &mut Cx, cards: &[CardUid]) -> R {
         remove_from_current_pile(cx.g, card);
     }
     for (card, p) in old {
-        hook::after_card_changed_piles(cx, card, p, None)?;
+        // `combatState = cards.First().CombatState`, read while the cards were still in their piles.
+        hook::after_card_changed_piles_in(cx, true, card, p, None)?;
         remove_from_state(cx.g, card);
     }
     Ok(())

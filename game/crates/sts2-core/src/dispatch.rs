@@ -215,9 +215,23 @@ pub fn before_card_auto_played(cx: &mut Cx, card: CardUid, target: Option<Creatu
     notify!(cx, G, before_card_auto_played(card, target, ty));
     Ok(())
 }
+/// `Hook.AfterCardChangedPiles(runState, card.CombatState, ..)`: the combat state is the card's
+/// own, which is null for a card that is not in a combat pile (a deck card, even mid-combat).
 pub fn after_card_changed_piles(cx: &mut Cx, card: CardUid, old_pile: PileType, cloned_by: Option<ModelRef>) -> R {
-    notify!(cx, RC, after_card_changed_piles(card, old_pile, cloned_by));
-    notify!(cx, RC, after_card_changed_piles_late(card, old_pile, cloned_by));
+    let combat_state = cx.card(card).pile.is_combat_pile();
+    after_card_changed_piles_in(cx, combat_state, card, old_pile, cloned_by)
+}
+/// `Hook.AfterCardChangedPiles(runState, combatState, ..)` with `combatState` given by the
+/// caller (`combat_state`: it is non-null). With a null combat state only the run-level
+/// listeners (deck cards, relics, potions) are notified, whether or not a combat exists.
+pub fn after_card_changed_piles_in(cx: &mut Cx, combat_state: bool, card: CardUid, old_pile: PileType, cloned_by: Option<ModelRef>) -> R {
+    if combat_state {
+        notify!(cx, RC, after_card_changed_piles(card, old_pile, cloned_by));
+        notify!(cx, RC, after_card_changed_piles_late(card, old_pile, cloned_by));
+    } else {
+        notify!(cx, RN, after_card_changed_piles(card, old_pile, cloned_by));
+        notify!(cx, RN, after_card_changed_piles_late(card, old_pile, cloned_by));
+    }
     Ok(())
 }
 pub fn after_card_discarded(cx: &mut Cx, card: CardUid) -> R {
