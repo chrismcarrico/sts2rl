@@ -297,6 +297,9 @@ for k in keys("powers"):
     base = p.get("base")
     if pt is None:
         pt = TEMP.get(base, ("Buff", "Counter"))[0]
+        # Temporary powers: `Type => IsPositive ? Buff : Debuff`.
+        if base in TEMP and p.get("is_positive") is False:
+            pt = "Debuff"
     if st is None:
         st = TEMP.get(base, ("Buff", "Counter"))[1]
     basev = f"PowerBase::{base[:-5]}" if base in TEMP else "PowerBase::None"
