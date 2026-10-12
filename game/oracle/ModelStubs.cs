@@ -86,6 +86,9 @@ namespace MegaCrit.Sts2.Core.Helpers
     public static class AscensionHelper
     {
         // Used by the map goldens: sets the level RunManager.Instance reports.
+        // AscensionHelper.cs: PovertyAscensionGoldMultiplier, verbatim.
+        public static double PovertyAscensionGoldMultiplier => 0.75;
+
         public static int Level { set { RunManager.Instance.AscensionManager = new AscensionManager(value); RunManager.Instance.ForceInProgress = true; } }
 
         // AscensionHelper.cs: GetValueIfAscension (int / float / decimal) and HasAscension, verbatim.
@@ -211,8 +214,19 @@ namespace MegaCrit.Sts2.Core.Hooks
         public static IEnumerable<CardModel> ModifyMerchantCardPool(IRunState runState, Player player, IEnumerable<CardModel> options) => options;
         public static CardRarity ModifyMerchantCardRarity(IRunState runState, Player player, CardRarity rarity) => rarity;
         public static void ModifyMerchantCardCreationResults(IRunState runState, Player player, List<CardCreationResult> cards) { }
-        public static decimal ModifyMerchantPrice(IRunState runState, Player player, MerchantEntry entry, decimal result) => result;
-        public static bool ShouldRefillMerchantEntry(IRunState runState, MerchantEntry entry, Player player) => false;
+        // The one exception to "no listeners": when set, the two merchant hooks behave as if the player owned
+        // The Courier. Bodies from TheCourier.cs (ModifyMerchantPrice with its `Discount` var of 20m, ShouldRefillMerchantEntry).
+        public static bool CourierOwned;
+        public static decimal ModifyMerchantPrice(IRunState runState, Player player, MerchantEntry entry, decimal result)
+        {
+            if (CourierOwned)
+            {
+                decimal originalPrice = result;
+                result = originalPrice * (1m - 20m / 100m);
+            }
+            return result;
+        }
+        public static bool ShouldRefillMerchantEntry(IRunState runState, MerchantEntry entry, Player player) => CourierOwned;
         public static Task AfterItemPurchased(IRunState runState, Player player, MerchantEntry entry, int goldSpent) => Task.CompletedTask;
         public static CardCreationOptions ModifyCardRewardCreationOptions(IRunState runState, Player player, CardCreationOptions options) => options;
         public static decimal ModifyCardRewardUpgradeOdds(IRunState runState, Player player, CardModel card, decimal odds) => odds;
@@ -439,6 +453,45 @@ namespace MegaCrit.Sts2.Core.Models
         public bool IsWeak;
         public EncounterTag[] TagArray;
         public IEnumerable<EncounterTag> Tags => TagArray;
+
+        // EncounterModel.cs: MinGoldReward / MaxGoldReward, verbatim (only FakeMerchantEventEncounter overrides them).
+        public virtual int MinGoldReward
+        {
+            get
+            {
+                double num = RoomType switch
+                {
+                    RoomType.Monster => 10,
+                    RoomType.Elite => 35,
+                    RoomType.Boss => 100,
+                    _ => 0,
+                };
+                if (AscensionHelper.HasAscension(AscensionLevel.Poverty))
+                {
+                    num *= AscensionHelper.PovertyAscensionGoldMultiplier;
+                }
+                return (int)num;
+            }
+        }
+
+        public virtual int MaxGoldReward
+        {
+            get
+            {
+                double num = RoomType switch
+                {
+                    RoomType.Monster => 20,
+                    RoomType.Elite => 45,
+                    RoomType.Boss => 100,
+                    _ => 0,
+                };
+                if (AscensionHelper.HasAscension(AscensionLevel.Poverty))
+                {
+                    num *= AscensionHelper.PovertyAscensionGoldMultiplier;
+                }
+                return (int)num;
+            }
+        }
 
         // EncounterModel.cs: SharesTagsWith, verbatim.
         public bool SharesTagsWith(EncounterModel? other)
@@ -901,6 +954,7 @@ namespace MegaCrit.Sts2.Core.Models
         public static IEnumerable<EventModel> AllSharedEvents => _sharedEvents;
         public static IEnumerable<AncientEventModel> AllSharedAncients => _sharedAncients;
         public static IEnumerable<EncounterModel> AllEncounters => _encounters;
+        public static IEnumerable<T> AllOf<T>() where T : AbstractModel => _byClass.Values.OfType<T>();
         public static IEnumerable<CardPoolModel> AllSharedCardPools => _sharedCardPools;
 
         // ModelDb.cs: AllCharacterCardPools / AllCardPools, verbatim.
