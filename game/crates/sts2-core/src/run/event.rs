@@ -123,6 +123,11 @@ fn flush_enter_hooks(cx: &mut Cx) -> R {
 /// `SetEventState(description, options)` and wait for the player: returns the chosen option's index.
 pub fn choose_option(cx: &mut Cx, page_key: &str, options: &[EventOption]) -> R<usize> {
     flush_enter_hooks(cx)?;
+    // A player who died during the event sees the game-over screen instead of another page.
+    if cx.is_dead(CreatureId::PLAYER) {
+        state_mut(cx.g).finished = true;
+        return Err(crate::exec::Interrupt::Abort);
+    }
     assert!(!options.is_empty(), "an event page needs at least one option");
     assert!(options.iter().any(|o| !o.locked), "event page {page_key} has only locked options");
     let req = ChoiceRequest {

@@ -486,10 +486,25 @@ impl Sim {
     }
 
     fn execute(cx: &mut Cx, root: &Root) -> R {
-        Self::execute_root(cx, root)?;
-        combat::end_turn_if_requested(cx)?;
+        match Self::execute_root(cx, root) {
+            Ok(()) | Err(Interrupt::Abort) => {}
+            Err(Interrupt::Suspend) => return Err(Interrupt::Suspend),
+        }
+        match combat::end_turn_if_requested(cx) {
+            Ok(()) | Err(Interrupt::Abort) => {}
+            Err(Interrupt::Suspend) => return Err(Interrupt::Suspend),
+        }
         // A combat that just ended continues into its rewards and the rest of the room.
-        run::pump(cx)
+        match run::pump(cx) {
+            Ok(()) | Err(Interrupt::Abort) => {
+                // An aborted room flow ends the room: a dead player ends the run.
+                if cx.in_run() && cx.lost {
+                    cx.run_mut().phase = run::types::Phase::Finished { victory: false };
+                }
+                Ok(())
+            }
+            Err(Interrupt::Suspend) => Err(Interrupt::Suspend),
+        }
     }
 
     fn execute_root(cx: &mut Cx, root: &Root) -> R {
@@ -525,6 +540,7 @@ impl Sim {
                 self.scratch = Some(base);
                 self.continue_if_needed();
             }
+            Err(Interrupt::Abort) => unreachable!("execute() absorbs Abort"),
             Err(Interrupt::Suspend) => {
                 let request = x.request.take().expect("suspended without a request");
                 self.pending = Some(Box::new(Pending { base: *base, root, answers: Vec::new(), request, partial: Vec::new(), delivered }));
@@ -551,6 +567,7 @@ impl Sim {
         self.log.append(&mut x.log);
         match r {
             Ok(()) => self.continue_if_needed(),
+            Err(Interrupt::Abort) => unreachable!("execute() absorbs Abort"),
             Err(Interrupt::Suspend) => {
                 p.request = x.request.take().expect("suspended without a request");
                 p.answers = std::mem::take(&mut x.answers);
@@ -569,6 +586,7 @@ impl Sim {
         match r {
             Ok(v) => v,
             Err(Interrupt::Suspend) => panic!("with_cx: the closure raised a player choice"),
+            Err(Interrupt::Abort) => panic!("with_cx: the closure aborted its flow"),
         }
     }
 

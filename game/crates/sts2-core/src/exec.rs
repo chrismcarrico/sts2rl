@@ -18,6 +18,9 @@ use crate::types::*;
 pub enum Interrupt {
     /// A player choice is required; unwind to the engine.
     Suspend,
+    /// The flow that was running no longer applies (the player died, or the room changed under a
+    /// choice loop): unwind to the root, which then completes normally.
+    Abort,
 }
 
 pub type R<T = ()> = Result<T, Interrupt>;
