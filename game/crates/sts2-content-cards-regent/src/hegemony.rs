@@ -34,7 +34,8 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_regent::{apply_self, attack_target};
+use crate::helpers_regent::attack_target;
+use sts2_core::cmd::power::apply_self;
 
 pub struct Hegemony;
 

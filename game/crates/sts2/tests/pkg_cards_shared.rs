@@ -449,9 +449,9 @@ fn burn_decay_infection_toxic_wither_deal_blockable_damage() {
 fn wither_fake_upgrade_adds_three_damage() {
     let mut s = solo(CardId::Wither, 0);
     let u = find(&s, PileType::Hand, CardId::Wither);
-    sts2_content_cards_shared::wither::fake_upgrade(&mut s.g, u);
-    sts2_content_cards_shared::wither::fake_upgrade(&mut s.g, u);
-    assert_eq!(s.g.card(u).state[sts2_content_cards_shared::wither::FAKE_UPGRADE_LEVEL], 2);
+    sts2::core::shared::wither::fake_upgrade(&mut s.g, u);
+    sts2::core::shared::wither::fake_upgrade(&mut s.g, u);
+    assert_eq!(s.g.card(u).state[sts2::core::shared::wither::FAKE_UPGRADE_LEVEL], 2);
     let h = player_hp(&s);
     end_turns(&mut s, 1);
     assert_eq!(h - player_hp(&s), 9);

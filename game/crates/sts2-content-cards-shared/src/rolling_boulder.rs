@@ -37,7 +37,7 @@ impl Hooks<CardUid> for RollingBoulder {}
 impl CardBehavior for RollingBoulder {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         let amount = Dec::from_i32(cx.card(me).var_int(Var::RollingBoulderPower));
-        crate::helpers_cards_shared::apply_self(cx, me, PowerId::RollingBoulderPower, amount)?;
+        PowerCmd::apply_self(cx, me, PowerId::RollingBoulderPower, amount)?;
         Ok(())
     }
 }

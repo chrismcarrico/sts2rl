@@ -34,7 +34,7 @@ impl CardBehavior for TheGambit {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let p = cx.player_creature();
         CreatureCmd::gain_block_var(cx, p, me, Var::Block, Some(play))?;
-        crate::helpers_cards_shared::apply_self(cx, me, PowerId::TheGambitPower, Dec::ONE)?;
+        PowerCmd::apply_self(cx, me, PowerId::TheGambitPower, Dec::ONE)?;
         Ok(())
     }
 }

@@ -239,11 +239,9 @@ use sts2_core::prelude::*;
 
 pub struct LagavulinMatriarch;
 
-/// `_isAwake` (also written by `AsleepPower`).
-pub const IS_AWAKE: usize = 0;
-
-/// Name under which `WakeUpMove` is registered as a custom stun move (used by `AsleepPower`).
-pub const WAKE_UP_MOVE: &str = "LagavulinMatriarch.WakeUpMove";
+// `_isAwake` (also written by `AsleepPower`) and the name under which `WakeUpMove` is registered as a
+// custom stun move (used by `AsleepPower`).
+pub use sts2_core::shared::monsters::lagavulin_matriarch::{IS_AWAKE, WAKE_UP_MOVE};
 
 const SLASH_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 21, 19);
 const SLASH2_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 14, 12);

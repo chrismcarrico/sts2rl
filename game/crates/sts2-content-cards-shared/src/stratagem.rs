@@ -29,7 +29,7 @@ impl Hooks<CardUid> for Stratagem {}
 
 impl CardBehavior for Stratagem {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        crate::helpers_cards_shared::apply_self(cx, me, PowerId::StratagemPower, Dec::ONE)?;
+        PowerCmd::apply_self(cx, me, PowerId::StratagemPower, Dec::ONE)?;
         Ok(())
     }
 }

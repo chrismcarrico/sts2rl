@@ -31,7 +31,7 @@ impl CardBehavior for Disintegration {
     /// `OnChosen()` (`KnowledgeDemon.IChoosable`)
     fn on_chosen(&self, cx: &mut Cx, me: CardUid) -> R {
         let amount = cx.card(me).var(Var::DisintegrationPower);
-        crate::helpers_cards_shared::apply_self(cx, me, PowerId::DisintegrationPower, amount)?;
+        PowerCmd::apply_self(cx, me, PowerId::DisintegrationPower, amount)?;
         Ok(())
     }
 }

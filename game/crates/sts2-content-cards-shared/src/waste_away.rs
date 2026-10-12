@@ -32,7 +32,7 @@ impl CardBehavior for WasteAway {
     /// `OnChosen()` (`KnowledgeDemon.IChoosable`)
     fn on_chosen(&self, cx: &mut Cx, me: CardUid) -> R {
         let amount = Dec::from_i32(cx.card(me).var_int(Var::WasteAwayPower));
-        crate::helpers_cards_shared::apply_self(cx, me, PowerId::WasteAwayPower, amount)?;
+        PowerCmd::apply_self(cx, me, PowerId::WasteAwayPower, amount)?;
         Ok(())
     }
 }

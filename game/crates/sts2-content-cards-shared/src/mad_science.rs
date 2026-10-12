@@ -323,7 +323,7 @@ fn execute_attack(cx: &mut Cx, me: CardUid, target: CreatureId, rider: i32) -> R
 
 /// `ExecutePower(choiceContext)`
 fn execute_power(cx: &mut Cx, me: CardUid, rider: i32) -> R {
-    use crate::helpers_cards_shared::apply_self;
+    use sts2_core::cmd::power::apply_self;
     if rider == RIDER_EXPERTISE {
         let (s, d) = (cx.card(me).var(Var::ExpertiseStrength), cx.card(me).var(Var::ExpertiseDexterity));
         apply_self(cx, me, PowerId::StrengthPower, s)?;

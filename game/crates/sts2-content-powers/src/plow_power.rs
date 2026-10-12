@@ -47,13 +47,9 @@ use sts2_core::prelude::*;
 
 pub struct PlowPower;
 
-/// `CeremonialBeast.IsInSecondPhase`: monster state slot written by `CeremonialBeast.SetStunned()`
-/// (`ceremonial_beast::IS_IN_SECOND_PHASE` in the monsters crate).
-const CEREMONIAL_BEAST_IS_IN_SECOND_PHASE: usize = 0;
-/// Registered name of `CeremonialBeast.StunnedMove` (`ceremonial_beast::STUNNED_MOVE`).
-const CEREMONIAL_BEAST_STUNNED_MOVE: &str = "CeremonialBeast.StunnedMove";
-/// `CeremonialBeast.BeastCryState.StateId`
-const CEREMONIAL_BEAST_BEAST_CRY_STATE_ID: &str = "BEAST_CRY_MOVE";
+use sts2_core::shared::monsters::ceremonial_beast::{
+    BEAST_CRY_STATE_ID as CEREMONIAL_BEAST_BEAST_CRY_STATE_ID, IS_IN_SECOND_PHASE as CEREMONIAL_BEAST_IS_IN_SECOND_PHASE, STUNNED_MOVE as CEREMONIAL_BEAST_STUNNED_MOVE,
+};
 
 hooks! { impl Hooks<PowerRef> for PlowPower {
     fn after_damage_received(&self, cx: &mut Cx, me: PowerRef, target: CreatureId, result: &DamageResult, _props: ValueProp, _dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> R {

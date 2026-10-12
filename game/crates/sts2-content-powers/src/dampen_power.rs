@@ -71,17 +71,8 @@ pub struct DampenPower;
 // itself through `AddCaster` by setting its bit. Only membership, removal and emptiness are ever queried.
 // `Data.downgradedCardsToOldUpgradeLevels` is `cards` (insertion order).
 
-fn casters_contains(g: &Game, me: PowerRef, creature: CreatureId) -> bool {
-    let i = creature.0 as usize;
-    i < 128 && g.power(me).data[i / 32] & (1i32 << (i % 32)) != 0
-}
-
-/// `AddCaster(creature)`
-pub fn add_caster(g: &mut Game, me: PowerRef, creature: CreatureId) {
-    let i = creature.0 as usize;
-    assert!(i < 128, "DampenPower caster set holds creature handles below 128");
-    g.power_mut(me).data[i / 32] |= 1i32 << (i % 32);
-}
+// `AddCaster(creature)` is `shared::dampen::add_caster`.
+use sts2_core::shared::dampen::casters_contains;
 
 hooks! { impl Hooks<PowerRef> for DampenPower {
     fn after_death(&self, cx: &mut Cx, me: PowerRef, creature: CreatureId, was_removal_prevented: bool) -> R {

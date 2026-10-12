@@ -31,7 +31,7 @@ impl CardBehavior for Sloth {
     /// `OnChosen()` (`KnowledgeDemon.IChoosable`)
     fn on_chosen(&self, cx: &mut Cx, me: CardUid) -> R {
         let amount = Dec::from_i32(cx.card(me).var_int(Var::SlothPower));
-        crate::helpers_cards_shared::apply_self(cx, me, PowerId::SlothPower, amount)?;
+        PowerCmd::apply_self(cx, me, PowerId::SlothPower, amount)?;
         Ok(())
     }
 }

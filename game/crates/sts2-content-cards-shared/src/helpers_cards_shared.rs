@@ -13,12 +13,6 @@ pub fn attack_target(cx: &mut Cx, me: CardUid, play: &CardPlay) -> R<DamageCmd::
     DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)
 }
 
-/// `PowerCmd.Apply<T>(ctx, Owner.Creature, amount, Owner.Creature, this)`
-pub fn apply_self(cx: &mut Cx, me: CardUid, id: PowerId, amount: Dec) -> R<Option<PowerRef>> {
-    let p = cx.player_creature();
-    PowerCmd::apply(cx, id, p, amount, Some(p), Some(me))
-}
-
 /// `CreatureCmd.Damage(ctx, Owner.Creature, amount, props, this)`: the dealer is the card's owner.
 pub fn damage_self(cx: &mut Cx, me: CardUid, amount: Dec, props: ValueProp) -> R {
     let p = cx.player_creature();

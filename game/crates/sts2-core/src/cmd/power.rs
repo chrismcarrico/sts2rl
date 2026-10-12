@@ -230,6 +230,13 @@ pub fn remove_by_id(cx: &mut Cx, creature: CreatureId, id: PowerId) -> R {
     Ok(())
 }
 
+/// `PowerCmd.Apply<T>(ctx, Owner.Creature, amount, Owner.Creature, this)` in a card: the card's owner
+/// applies the power to themselves, with the card as its source.
+pub fn apply_self(cx: &mut Cx, card: CardUid, id: PowerId, amount: Dec) -> R<Option<PowerRef>> {
+    let p = cx.player_creature();
+    apply(cx, id, p, amount, Some(p), Some(card))
+}
+
 /// `PowerModel.GetTypeForAmount(amount)` for a canonical power (no instance).
 pub fn type_for_amount_of(id: PowerId, base: PowerType, amount: Dec) -> PowerType {
     let def = id.def();

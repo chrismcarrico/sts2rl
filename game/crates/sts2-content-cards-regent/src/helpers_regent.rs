@@ -20,11 +20,6 @@ pub fn weak_then_vulnerable(cx: &mut Cx, me: CardUid, target: CreatureId) -> R {
     Ok(())
 }
 
-/// `await PowerCmd.Apply<T>(choiceContext, Owner.Creature, amount, Owner.Creature, this)`
-pub fn apply_self(cx: &mut Cx, me: CardUid, id: PowerId, amount: Dec) -> R<Option<PowerRef>> {
-    PowerCmd::apply(cx, id, cx.player_creature(), amount, Some(cx.player_creature()), Some(me))
-}
-
 /// `await ForgeCmd.Forge(DynamicVars.Forge.IntValue, Owner, this)`
 pub fn forge_var(cx: &mut Cx, me: CardUid) -> R {
     let amount = Dec::from_i32(cx.card(me).var_int(Var::Forge));

@@ -32,7 +32,7 @@ impl Hooks<CardUid> for Automation {}
 impl CardBehavior for Automation {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         let amount = Dec::from_i32(cx.card(me).var_int(Var::Energy));
-        crate::helpers_cards_shared::apply_self(cx, me, PowerId::AutomationPower, amount)?;
+        PowerCmd::apply_self(cx, me, PowerId::AutomationPower, amount)?;
         Ok(())
     }
 }

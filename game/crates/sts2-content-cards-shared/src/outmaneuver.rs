@@ -33,7 +33,7 @@ impl Hooks<CardUid> for Outmaneuver {}
 impl CardBehavior for Outmaneuver {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         let amount = Dec::from_i32(cx.card(me).var_int(Var::Energy));
-        crate::helpers_cards_shared::apply_self(cx, me, PowerId::EnergyNextTurnPower, amount)?;
+        PowerCmd::apply_self(cx, me, PowerId::EnergyNextTurnPower, amount)?;
         Ok(())
     }
 }

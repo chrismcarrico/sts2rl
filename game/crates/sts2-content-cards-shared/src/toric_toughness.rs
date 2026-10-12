@@ -41,7 +41,7 @@ impl CardBehavior for ToricToughness {
         let p = cx.player_creature();
         let block_amount = CreatureCmd::gain_block_var(cx, p, me, Var::Block, Some(play))?;
         let turns = cx.card(me).var(Var::Turns);
-        let power = crate::helpers_cards_shared::apply_self(cx, me, PowerId::ToricToughnessPower, turns)?;
+        let power = PowerCmd::apply_self(cx, me, PowerId::ToricToughnessPower, turns)?;
         if let Some(pw) = power {
             // `ToricToughnessPower.SetBlock(block)`: the power's `Block` var is `PowerInst::dec`.
             cx.power_mut(pw).dec = block_amount;

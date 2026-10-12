@@ -26,7 +26,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_regent::apply_self;
+use sts2_core::cmd::power::apply_self;
 
 /// Multiplayer only (`CardMultiplayerConstraint.MultiplayerOnly`); ported literally because it is one line.
 pub struct HammerTime;

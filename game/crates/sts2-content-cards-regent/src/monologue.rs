@@ -31,7 +31,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use crate::helpers_regent::apply_self;
+use sts2_core::cmd::power::apply_self;
 
 /// `MonologuePower.DynamicVars.Strength` of an instance is kept as a delta over the canonical
 /// value in `data[0]` of the power (see `monologue_power.rs`, `STRENGTH_DELTA`).
