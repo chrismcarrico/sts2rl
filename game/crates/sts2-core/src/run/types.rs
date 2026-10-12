@@ -189,6 +189,9 @@ pub struct Run {
     pub shared_bag: RelicGrabBag,
     pub player_bag: RelicGrabBag,
     pub started_with_neow: bool,
+    /// HP rolled at room entry for the enemies of a combat-layout event, consumed in spawn order
+    /// when that fight starts.
+    pub prerolled_monster_hp: Vec<i32>,
     /// Relic rewards on offer whose instance is wax (`relic.IsWax = true` before `new RelicReward`).
     pub wax_reward_relics: Vec<RelicId>,
     /// Encounter fields to install when the next combat starts (`event::enter_combat_with`).
@@ -241,4 +244,4 @@ impl Run {
     }
 }
 
-crate::state::clone_reusing!(Run { acts, map, visited, act_floor, history, visited_events, unknown_odds, card_rarity_offset, potion_odds, shared_bag, player_bag, started_with_neow, wax_reward_relics, pending_encounter_state, last_encounter_state, card_shop_removals_used, phase, room_type, after_combat, extra_rewards, event, offered_rewards, shop, flags });
+crate::state::clone_reusing!(Run { acts, map, visited, act_floor, history, visited_events, unknown_odds, card_rarity_offset, potion_odds, shared_bag, player_bag, started_with_neow, prerolled_monster_hp, wax_reward_relics, pending_encounter_state, last_encounter_state, card_shop_removals_used, phase, room_type, after_combat, extra_rewards, event, offered_rewards, shop, flags });

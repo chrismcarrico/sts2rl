@@ -163,6 +163,7 @@ pub fn new_run_game(seed: &str, character: CharacterId, ascension: u8) -> Game {
         shared_bag: RelicGrabBag { refresh_allowed: true, ..Default::default() },
         player_bag: RelicGrabBag::default(),
         started_with_neow: true,
+        prerolled_monster_hp: Vec::new(),
         wax_reward_relics: Vec::new(),
         pending_encounter_state: None,
         last_encounter_state: [0; 4],
@@ -471,6 +472,7 @@ fn exit_current_rooms(g: &mut Game) {
     combat::dispose(g);
     if let Some(run) = g.run.as_deref_mut() {
         run.event = None;
+        run.prerolled_monster_hp.clear();
         run.shop = None;
         run.after_combat = None;
         run.extra_rewards.clear();

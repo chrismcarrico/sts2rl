@@ -42,3 +42,5 @@
 | content-glory-misc | no findings (143 files) | - | - |
 | content-relics-cr | no findings (121 files) | - | - |
 | content-relics-ev | buying a potion with a full belt opened a discard prompt (C# just fails) | LOW | fixed |
+| content-events | combat-layout events (PunchOff, TheLanternKey, TheArchitect) did not roll enemy HP on the Niche stream at room entry, shifting the stream for the rest of the run when no fight followed | HIGH | fixed (`EventBehavior::combat_layout_encounter`, `combat::preroll_encounter_hp`), test `run_layer::combat_layout_events_*` |
+| content-events | Wongo badge unreachable (cross-run profile points are taken as 0) | LOW | open (no profile state) |

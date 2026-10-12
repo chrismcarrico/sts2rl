@@ -47,6 +47,10 @@ pub struct TheLanternKey;
 // `LayoutType` / `CanonicalEncounter`: the combat layout shows `MysteriousKnightEventEncounter` behind the event.
 
 impl EventBehavior for TheLanternKey {
+    /// `LayoutType => EventLayoutType.Combat`, `CanonicalEncounter`.
+    fn combat_layout_encounter(&self) -> Option<EncounterId> {
+        Some(EncounterId::MysteriousKnightEventEncounter)
+    }
     fn calculate_vars(&self, cx: &mut Cx) -> R {
         event::set_var(cx.g, "Gold", dec!(100));
         Ok(())

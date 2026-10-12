@@ -135,6 +135,10 @@ fn unique_monster_hp(g: &mut Game, id: MonsterId, side: CombatSide) -> i32 {
     let (min, max) = (g.asc(def.min_hp), g.asc(def.max_hp));
     assert!(min <= max, "{id:?} has min HP {min} greater than its max {max}!");
     let taken: Vec<i32> = g.creatures_on_side(side).iter().map(|c| g.creature(*c).max_hp).collect();
+    roll_unique_hp(g, min, max, &taken)
+}
+
+fn roll_unique_hp(g: &mut Game, min: i32, max: i32, taken: &[i32]) -> i32 {
     let candidates: Vec<i32> = (min..=max).filter(|v| !taken.contains(v)).collect();
     if candidates.is_empty() {
         g.rng(Stream::Niche).next_int_range(min, max + 1)
@@ -150,7 +154,15 @@ pub fn create_creature(g: &mut Game, id: MonsterId, side: CombatSide, slot: Opti
     let def = id.def();
     let mut hp = g.asc(def.max_hp);
     if side == CombatSide::Enemy {
-        hp = unique_monster_hp(g, id, side);
+        // A combat-layout event rolled its enemies' HP when the room was entered.
+        let prerolled = match g.run.as_deref_mut() {
+            Some(run) if !run.prerolled_monster_hp.is_empty() => Some(run.prerolled_monster_hp.remove(0)),
+            _ => None,
+        };
+        hp = match prerolled {
+            Some(v) => v,
+            None => unique_monster_hp(g, id, side),
+        };
     }
     let slot = slot_index(g, slot);
     let combat_id = {
@@ -878,4 +890,21 @@ pub fn end_turn_if_requested(cx: &mut Cx) -> R {
         assert!(guard < 1000, "endless end-of-turn requests");
     }
     Ok(())
+}
+
+/// `EventModel.GenerateInternalCombatState` for a combat-layout event: the encounter's monsters
+/// are created (and their HP rolled on the `Niche` stream) when the event room is entered, long
+/// before the fight, which then reuses them. Returns the rolled HP values in spawn order.
+pub fn preroll_encounter_hp(g: &mut Game, e: EncounterId) -> Vec<i32> {
+    let seed = (g.seed as i32).wrapping_add(g.total_floor).wrapping_add(crate::dotnet::hash::deterministic_hash_code(e.slug())) as u32;
+    let mut rng = crate::dotnet::Rng::new(seed);
+    let spawns = encounter_b(e).generate_monsters(g, &mut rng);
+    let mut rolled: Vec<i32> = Vec::new();
+    for s in &spawns {
+        let def = s.monster.def();
+        let (min, max) = (g.asc(def.min_hp), g.asc(def.max_hp));
+        let hp = roll_unique_hp(g, min, max, &rolled);
+        rolled.push(hp);
+    }
+    rolled
 }

@@ -112,6 +112,12 @@ pub fn choose_ancient_relic(cx: &mut Cx, options: &[EventOption]) -> R<RelicId> 
 fn flush_enter_hooks(cx: &mut Cx) -> R {
     if state(cx.g).state_pending_enter {
         state_mut(cx.g).state_pending_enter = false;
+        // `EventRoom.EnterInternal`: a combat-layout event builds its combat state right after `BeginEvent`.
+        let id = state(cx.g).id;
+        if let Some(e) = event_b(id).combat_layout_encounter() {
+            let rolled = crate::combat::preroll_encounter_hp(cx.g, e);
+            cx.run_mut().prerolled_monster_hp = rolled;
+        }
         let room = room_info_for(RoomType::Event);
         hook::after_room_entered(cx, &room)?;
         let id = state(cx.g).id;

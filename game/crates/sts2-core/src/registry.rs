@@ -167,6 +167,11 @@ pub trait EventBehavior: Sync + 'static {
     /// The event from its first page (`GenerateInitialOptions`) through to `SetEventFinished`,
     /// or up to `run::event::enter_combat`.
     fn run(&self, cx: &mut Cx) -> R;
+    /// `CanonicalEncounter` of an event with `LayoutType == EventLayoutType.Combat`: its enemies are
+    /// created (HP rolled) as the room is entered.
+    fn combat_layout_encounter(&self) -> Option<EncounterId> {
+        None
+    }
     /// `FakeMerchant.FoulPotionThrown(potion)`: a Foul Potion was thrown during this event.
     fn foul_potion_thrown(&self, cx: &mut Cx) -> R {
         Ok(())

@@ -512,6 +512,10 @@ fn load_dialogue(cx: &mut Cx) -> Option<usize> {
 // bubbles, `AnimPlayerAttackIfNecessary` / `AnimArchitectAttackIfNecessary` / `DivideWildly` (damage-number
 // VFX; they draw from the event's `Rng`, which nothing reads afterwards), `TriggerVictory`.
 impl EventBehavior for TheArchitect {
+    /// `LayoutType => EventLayoutType.Combat`, `CanonicalEncounter`.
+    fn combat_layout_encounter(&self) -> Option<EncounterId> {
+        Some(EncounterId::TheArchitectEventEncounter)
+    }
     fn run(&self, cx: &mut Cx) -> R {
         // GenerateInitialOptions
         let dialogue = load_dialogue(cx);

@@ -212,3 +212,19 @@ fn multi_pick_selection_can_be_deselected() {
     assert_eq!(sim.g.combat().pile(PileType::Exhaust).len(), 1);
     assert_eq!(sim.g.combat().pile(PileType::Hand).len(), 4);
 }
+
+/// Combat-layout events create their enemies (rolling HP on the Niche stream) when the room is
+/// entered, whether or not the fight happens.
+#[test]
+fn combat_layout_events_roll_enemy_hp_on_entry() {
+    use sts2::core::gen::EventId;
+    use sts2::core::state::Stream;
+    for (event, enemies) in [(EventId::PunchOff, 2), (EventId::TheLanternKey, 1)] {
+        let mut sim = at_map("NICHE");
+        let before = sim.g.rngs[Stream::Niche as usize].counter();
+        sim.debug_enter_event(event);
+        assert_eq!(sim.context(), Context::Choice(SelectKind::Event), "{event:?}");
+        assert_eq!(sim.g.rngs[Stream::Niche as usize].counter(), before + enemies, "{event:?}");
+        assert_eq!(sim.g.run().prerolled_monster_hp.len() as i32, enemies);
+    }
+}

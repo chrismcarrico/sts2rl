@@ -116,6 +116,10 @@ pub struct PunchOff;
 // `LayoutType` / `CanonicalEncounter`: the combat layout shows `PunchOffEventEncounter` behind the event.
 
 impl EventBehavior for PunchOff {
+    /// `LayoutType => EventLayoutType.Combat`, `CanonicalEncounter`.
+    fn combat_layout_encounter(&self) -> Option<EncounterId> {
+        Some(EncounterId::PunchOffEventEncounter)
+    }
     fn calculate_vars(&self, cx: &mut Cx) -> R {
         event::set_var(cx.g, "Gold", dec!(0));
         // CalculateVars (the value is never used by an option; the draw is kept)
