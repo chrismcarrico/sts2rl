@@ -24,6 +24,7 @@ fn main() {
     let (mut steps, mut combats) = (0u64, 0u64);
     let mut sample: Option<Sim> = None;
     let (mut t_legal, mut t_end, mut t_other, mut n_end) = (0u64, 0u64, 0u64, 0u64);
+    let mut durations: Vec<u32> = Vec::new();
     let t = Instant::now();
     let combats_n: u32 = std::env::var("BENCH_COMBATS").ok().and_then(|s| s.parse().ok()).unwrap_or(2000);
     for i in 0..combats_n {
@@ -41,6 +42,7 @@ fn main() {
             let t1 = Instant::now();
             sim.step(a);
             let d = t1.elapsed().as_nanos() as u64;
+            durations.push(d as u32);
             match a {
                 Action::EndTurn => {
                     t_end += d;
@@ -65,6 +67,14 @@ fn main() {
         t_end as f64 / 1e3 / n_end.max(1) as f64,
         n_end,
         t_other as f64 / 1e3 / (steps - n_end).max(1) as f64
+    );
+
+    durations.sort_unstable();
+    println!(
+        "  step() alone: mean {:.2} us, median {:.2} us, p90 {:.2} us (the first line also counts legal_actions and combat setup)",
+        (t_end + t_other) as f64 / 1e3 / steps as f64,
+        durations[durations.len() / 2] as f64 / 1e3,
+        durations[durations.len() * 9 / 10] as f64 / 1e3
     );
 
     // ---- clone

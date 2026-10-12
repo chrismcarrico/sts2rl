@@ -936,10 +936,8 @@ impl CardInst {
 
 /// `dst.clone_from(src)` for the card arena.
 fn clone_cards_from(dst: &mut Vec<CardInst>, src: &[CardInst]) {
-    if dst.len() != src.len() {
-        dst.clone_from_slice_or_resize(src);
-        return;
-    }
+    dst.truncate(src.len());
+    let n = dst.len();
     for (d, s) in dst.iter_mut().zip(src) {
         if d.is_plain() && s.is_plain() {
             // SAFETY: neither value owns heap memory (`is_plain`), so overwriting `d` without
@@ -950,18 +948,7 @@ fn clone_cards_from(dst: &mut Vec<CardInst>, src: &[CardInst]) {
             d.clone_from(s);
         }
     }
-}
-
-trait CloneFromSliceOrResize<T> {
-    fn clone_from_slice_or_resize(&mut self, src: &[T]);
-}
-impl<T: Clone> CloneFromSliceOrResize<T> for Vec<T> {
-    fn clone_from_slice_or_resize(&mut self, src: &[T]) {
-        self.truncate(src.len());
-        let n = self.len();
-        self.clone_from_slice(&src[..n]);
-        self.extend_from_slice(&src[n..]);
-    }
+    dst.extend_from_slice(&src[n..]);
 }
 clone_reusing!(Player { character, gold, max_energy, base_orb_slots, relics, potions, deck, active_for_hooks, can_remove_potions, next_relic_uid, next_potion_uid });
 clone_reusing!(Combat { encounter, room_type, allies, enemies, escaped, next_combat_id, next_play_serial, round, side, powers, hand, draw, discard, exhaust, play, all_cards, shuffle_scratch, energy, stars, turn_number, phase, pets, orbs, orb_capacity, next_orb_uid, in_progress, is_starting, pending_loss, ready_to_end_turn, is_enemy_turn_started, taking_extra_turn, effect_depth, history, encounter_state, spawned_enemy_count, spawned_enemy_types, gold_proportion, ended, victory });
