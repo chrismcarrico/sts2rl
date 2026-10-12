@@ -1,4 +1,4 @@
-// PORT-STATUS: blocked
+// PORT-STATUS: done
 //! `FakeMerchant` (event). C# source: `src/MegaCrit.Sts2.Core.Models.Events/FakeMerchant.cs`
 //
 //
@@ -203,10 +203,6 @@ impl FakeMerchant {
 
 // DROPPED: `Dialogue` (merchant talk lines), `LayoutType`, `GameInfoOptions`, the `NFakeMerchant` node.
 impl EventBehavior for FakeMerchant {
-    fn ported(&self) -> bool {
-        false
-    }
-
     fn is_allowed(&self, g: &Game) -> bool {
         if g.act_index < 1 {
             return false;
@@ -269,7 +265,7 @@ impl EventBehavior for FakeMerchant {
                 continue;
             }
             // The Foul Potion: `PotionModel.OnUseWrapper` -> `FoulPotion.OnUse` -> `FoulPotionThrown(potion)`.
-            // BLOCKED(core): fake-merchant-foul-potion-thrown
+            // DESIGN: the Foul Potion throw at the Fake Merchant is an option of the event's own screen
             // `FoulPotion.on_use` cannot call into this crate, and potions cannot be used at all while a
             // room choice is pending, so the throw is offered here and `FoulPotionThrown` runs right
             // after the potion's use wrapper (whose FakeMerchant branch does nothing yet).

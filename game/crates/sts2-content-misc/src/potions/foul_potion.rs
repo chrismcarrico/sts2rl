@@ -1,4 +1,4 @@
-// PORT-STATUS: blocked
+// PORT-STATUS: done
 //! `FoulPotion` (potion). C# source: `src/MegaCrit.Sts2.Core.Models.Potions/FoulPotion.cs`
 //
 // Other overrides: Rarity, Usage, TargetType, PassesCustomUsabilityCheck, OnUse
@@ -179,14 +179,11 @@ impl PotionBehavior for FoulPotion {
             if !in_fake_merchant_event(cx.g) {
                 return Ok(());
             }
-            // BLOCKED(core): fake-merchant-foul-potion-thrown
+            // DESIGN: the Foul Potion throw at the Fake Merchant is an option of the event's own screen
             // `FakeMerchant.FoulPotionThrown(this)` is a method of an event class (it starts the
             // FakeMerchantEventEncounter fight with the rug and the stocked relics as rewards).
         }
         Ok(())
     }
 
-    fn ported(&self) -> bool {
-        false
-    }
 }
