@@ -89,3 +89,32 @@ fn enemy_with_an_unlisted_slot_name_sorts_to_the_front() {
     assert!(enemies[..2].contains(&unlisted) && enemies[..2].contains(&no_name), "{enemies:?}");
     assert_eq!(enemies[2..], before[..]);
 }
+
+/// core-cards L2: C# creates the replacement of a deck card transformed during combat through the
+/// combat state (`CardScope`), which there only changes which `_allCards` list holds it. The card
+/// goes into the deck and must outlive the combat.
+#[test]
+fn deck_card_transformed_during_combat_survives_the_combat() {
+    use sts2::core::cmd::card as card_cmd;
+    use sts2::core::factory;
+    use sts2::core::state::Stream;
+    use sts2::core::types::PileType;
+    let mut sim = sandbox("DECKTRANSFORM", CharacterId::Ironclad, &[(CardId::StrikeIronclad, 0); 5], &[]);
+    sim.start_combat(SandboxCombat::Monsters(vec![MonsterId::BigDummy]));
+    let original = sim.g.player.deck[2];
+    assert_eq!(sim.g.card(original).pile, PileType::Deck);
+    let replacement = sim.with_cx(|cx| {
+        let mut rng = cx.rngs[Stream::Niche as usize].clone();
+        let replacement = factory::create_random_card_for_transform(cx.g, original, false, &mut rng);
+        card_cmd::transform(cx, original, replacement)?;
+        Ok(replacement)
+    });
+    // `pile.AddInternal(replacement)`: a deck replacement goes to the end of the deck.
+    assert_eq!(sim.g.player.deck.last(), Some(&replacement));
+    assert!(!sim.g.combat().all_cards.contains(&replacement));
+    sim.end_combat();
+    let card = sim.g.card(replacement);
+    assert!(card.live && !card.removed);
+    assert_eq!(card.pile, PileType::Deck);
+    assert_ne!(card.id, CardId::StrikeIronclad);
+}

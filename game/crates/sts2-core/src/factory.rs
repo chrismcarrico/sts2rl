@@ -82,6 +82,12 @@ pub fn default_transformation_options(g: &Game, original: CardUid, is_in_combat:
 }
 
 /// `CardScope.CreateCard`: a combat card when the original is in combat, a run card otherwise.
+///
+/// C# `CardScope` is `CombatState ?? Owner.Creature.CombatState ?? RunState`, so a *deck* card
+/// transformed while a combat exists is created through the combat state there. In C# that only
+/// decides which `_allCards` list holds the object; here a combat-scope card is detached from its
+/// pile at combat end and freed with the combat, which must not happen to a card that
+/// `CardCmd.Transform` puts into the deck. The replacement of a deck card is therefore a run card.
 fn create_in_scope_of(g: &mut Game, original: CardUid, id: CardId) -> CardUid {
     if g.card(original).pile.is_combat_pile() && g.in_combat() {
         combat::create_card(g, id)
