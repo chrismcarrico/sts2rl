@@ -17,6 +17,8 @@ fn main() {
     sts2::init();
     let start = std::time::Instant::now();
     let (mut steps, mut wins, mut floors) = (0u64, 0u64, 0u64);
+    let mut truncated = 0u64;
+    let mut max_floor = 0i32;
     for i in first..first + runs {
         let seed = format!("FUZZ{i}");
         let ch = CHARS[(i % 5) as usize];
@@ -71,17 +73,23 @@ fn main() {
                 assert_eq!(sh.state_hash(), sim.state_hash(), "shadow diverged: seed={seed} step={n} action={a:?}");
             }
             n += 1;
+            // A random agent with a huge HP pool can stall for hundreds of rounds; cut such runs short.
+            if tanky && n >= 40_000 {
+                truncated += 1;
+                break;
+            }
             assert!(n < 5_000_000, "run does not terminate: seed={seed} context={:?}", sim.context());
         }
         steps += n;
         floors += sim.g.total_floor as u64;
+        max_floor = max_floor.max(sim.g.total_floor);
         if sim.context() == (Context::RunOver { victory: true }) {
             wins += 1;
         }
     }
     let secs = start.elapsed().as_secs_f64();
     println!(
-        "{runs} runs, {steps} steps, {wins} wins, avg floor {:.1}, {:.0} runs/s, {:.2} us/step",
+        "{runs} runs, {steps} steps, {wins} wins, {truncated} truncated, max floor {max_floor}, avg floor {:.1}, {:.0} runs/s, {:.2} us/step",
         floors as f64 / runs as f64,
         runs as f64 / secs,
         secs * 1e6 / steps.max(1) as f64
