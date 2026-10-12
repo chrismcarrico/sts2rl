@@ -65,6 +65,8 @@ pub enum Root {
     DebugEvent(EventId),
     /// Enters the first room of the run (continues `StartRun`).
     ActStartRoom,
+    /// Offers a custom rewards screen (tests and tools).
+    DebugRewards(Vec<run::types::Reward>),
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
@@ -274,6 +276,13 @@ impl Sim {
         let mut sim = Sim::from_game(run::new_run_game(seed, character, ascension));
         sim.run_root(Root::StartRun);
         sim
+    }
+
+    /// Opens a rewards screen with `rewards` (`RewardsCmd.OfferCustom`), as a real root so that its
+    /// choices can be answered with `step` (tests and tools).
+    pub fn debug_offer_rewards(&mut self, rewards: Vec<run::types::Reward>) {
+        assert!(self.pending.is_none(), "a choice is pending");
+        self.run_root(Root::DebugRewards(rewards));
     }
 
     /// Enters `id` as an event room from the map, bypassing the map (tests and tools).
@@ -523,6 +532,7 @@ impl Sim {
             Root::Travel(c) => run::enter_map_coord(cx, *c),
             Root::DebugEvent(id) => run::debug_enter_event(cx, *id),
             Root::ActStartRoom => run::enter_act_start_room(cx),
+            Root::DebugRewards(r) => run::rewards::offer_custom(cx, r.clone()),
         }
     }
 

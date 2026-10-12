@@ -1214,3 +1214,24 @@ pub fn modify_unknown_map_point_room_types(g: &Game, types: Vec<RoomType>) -> Ve
 pub fn should_allow_ancient(g: &Game, ancient: EventId) -> bool {
     should_all!(g, RN, should_allow_ancient(ancient)).is_none()
 }
+
+/// `CardReward.OnRelicObtained(relic)`: the new relic alone gets to modify a card reward that is
+/// already on offer (`TryModifyCardRewardOptions`, then `...Late`, each followed by its
+/// `AfterModifyingRewards` when it reports a change).
+pub fn relic_modify_offered_card_reward(cx: &mut Cx, relic: RelicRef, cards: &mut Vec<CardUid>, options: &CardCreationOptions) -> R {
+    let l = ModelRef::Relic(relic);
+    if !still_listening(cx.g, l) {
+        return Ok(());
+    }
+    let mut modified = false;
+    call_hook!(cx, l, try_modify_card_reward_options(cards, options, &mut modified))?;
+    if modified {
+        call_hook!(cx, l, after_modifying_rewards())?;
+    }
+    let mut modified = false;
+    call_hook!(cx, l, try_modify_card_reward_options_late(cards, options, &mut modified))?;
+    if modified {
+        call_hook!(cx, l, after_modifying_rewards())?;
+    }
+    Ok(())
+}

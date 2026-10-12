@@ -510,6 +510,7 @@ fn offer_generated(cx: &mut Cx, mut rewards: Vec<Reward>, disallow_skipping: boo
         let picks = cx.choose(req)?;
         let Some(&pick) = picks.first() else { break };
         let (i, sub) = flat[pick as usize];
+        let relics_before: Vec<RelicRef> = cx.player.relics.iter().map(|r| r.uid).collect();
         let taken = match sub {
             None => {
                 let mut r = rewards[i].clone();
@@ -534,6 +535,19 @@ fn offer_generated(cx: &mut Cx, mut rewards: Vec<Reward>, disallow_skipping: boo
             }
         };
         let _ = taken;
+        // `CardReward.OnRelicObtained`: card rewards still on offer let each newly obtained relic
+        // modify their cards (rewards built from a fixed card list do not subscribe).
+        let new_relics: Vec<RelicRef> = cx.player.relics.iter().map(|r| r.uid).filter(|u| !relics_before.contains(u)).collect();
+        for relic in new_relics {
+            for r in rewards.iter_mut() {
+                if let Reward::Card(c) = r {
+                    if !c.manually_set {
+                        let options = c.options.clone();
+                        hook::relic_modify_offered_card_reward(cx, relic, &mut c.cards, &options)?;
+                    }
+                }
+            }
+        }
         if cx.is_dead(CreatureId::PLAYER) {
             break;
         }
