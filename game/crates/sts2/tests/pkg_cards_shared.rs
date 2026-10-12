@@ -2170,7 +2170,7 @@ fn toric_toughness_remembers_the_block_actually_gained() {
     go(&mut s, CardId::ToricToughness);
     assert_eq!(block(&s, P), 3);
     let p = s.g.get_power(P, PowerId::ToricToughnessPower).unwrap();
-    assert_eq!(s.g.power(p).data[0], 37500);
+    assert_eq!(s.g.power(p).dec, Dec::parse_const("3.75", false));
     end_turns(&mut s, 1);
     assert_eq!(block(&s, P), 3);
     // Two plays: two instances, each with its own block.

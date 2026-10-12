@@ -305,6 +305,8 @@ pub struct PowerInst {
     pub attached: bool,
     /// `InitInternalData()` fields and other per-instance state, named by the porting class.
     pub data: [i32; 4],
+    /// A `decimal` per-instance value that can be fractional (ToricToughness's `Block` var).
+    pub dec: Dec,
     /// A card remembered by the power (Nightmare, etc.).
     pub card: Option<CardUid>,
     /// `Dictionary<CardModel, int>`-style per-card state in insertion order (Rupture's in-flight plays, ...).
@@ -526,6 +528,8 @@ pub struct Combat {
     pub escaped: Vec<CreatureId>,
     pub next_combat_id: u32,
     pub next_play_serial: u32,
+    /// Last `AttackCommand::serial` handed out in this combat.
+    pub last_attack_serial: u32,
     pub round: i32,
     pub side: CombatSide,
     pub powers: Vec<PowerInst>,
@@ -809,7 +813,7 @@ macro_rules! clone_reusing {
 }
 pub(crate) use clone_reusing;
 clone_reusing!(Game { seed_string, seed, ascension, rngs, player_rngs, player, creatures, cards, card_hooks, other_hooks, free_cards, combat, act_index, total_floor, lost, removed_relic, run });
-clone_reusing!(Combat { encounter, room_type, allies, enemies, escaped, next_combat_id, next_play_serial, round, side, powers, hand, draw, discard, exhaust, play, all_cards, shuffle_scratch, energy, stars, turn_number, phase, pets, orbs, orb_capacity, next_orb_uid, in_progress, is_starting, pending_loss, ready_to_end_turn, is_enemy_turn_started, taking_extra_turn, effect_depth, history, encounter_state, spawned_enemy_count, spawned_enemy_types, gold_proportion, ended, victory });
+clone_reusing!(Combat { encounter, room_type, allies, enemies, escaped, next_combat_id, next_play_serial, last_attack_serial, round, side, powers, hand, draw, discard, exhaust, play, all_cards, shuffle_scratch, energy, stars, turn_number, phase, pets, orbs, orb_capacity, next_orb_uid, in_progress, is_starting, pending_loss, ready_to_end_turn, is_enemy_turn_started, taking_extra_turn, effect_depth, history, encounter_state, spawned_enemy_count, spawned_enemy_types, gold_proportion, ended, victory });
 
 impl Clone for History {
     fn clone(&self) -> Self {

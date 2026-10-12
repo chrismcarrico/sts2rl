@@ -80,21 +80,12 @@ use sts2_core::prelude::*;
 
 pub struct GigantificationPower;
 
-// `Data.commandToModify` is an `AttackCommand` reference. The engine passes commands by value, so the reference
-// is kept the way `VigorPower` keeps its own: a flag, the command's `ModelSource` card (`PowerInst::card`) and
-// the nesting depth at which the command started. `BeforeAttack`/`AfterAttack` are strictly nested, so "the
-// command at the recorded depth, the first time that depth closes" is that command.
-
-/// 0: `commandToModify == null`; 1: set.
-const COMMAND: usize = 0;
-/// Number of attack commands currently executing (as seen by this power).
-const DEPTH: usize = 1;
-/// `DEPTH` of `commandToModify`.
-const COMMAND_DEPTH: usize = 2;
+/// `Data.commandToModify`, as the command's `AttackCommand::serial` (0 = null); its `ModelSource` card is
+/// kept in `PowerInst::card`.
+const COMMAND_TO_MODIFY: usize = 0;
 
 hooks! { impl Hooks<PowerRef> for GigantificationPower {
     fn before_attack(&self, cx: &mut Cx, me: PowerRef, command: &DamageCmd::AttackCommand) -> R {
-        cx.power_mut(me).data[DEPTH] += 1;
         let Some(ModelRef::Card(card_model)) = command.model_source else {
             return Ok(());
         };
@@ -108,13 +99,12 @@ hooks! { impl Hooks<PowerRef> for GigantificationPower {
         if !command.damage_props.is_powered_attack() {
             return Ok(());
         }
-        if cx.power(me).data[COMMAND] != 0 {
+        if cx.power(me).data[COMMAND_TO_MODIFY] != 0 {
             return Ok(());
         }
         let p = cx.power_mut(me);
-        p.data[COMMAND] = 1;
+        p.data[COMMAND_TO_MODIFY] = command.serial() as i32;
         p.card = Some(card_model);
-        p.data[COMMAND_DEPTH] = p.data[DEPTH];
         Ok(())
     }
 
@@ -130,18 +120,16 @@ hooks! { impl Hooks<PowerRef> for GigantificationPower {
             return Dec::ONE;
         }
         let p = g.power(me);
-        if p.data[COMMAND] == 0 || Some(card_source) == p.card {
+        if p.data[COMMAND_TO_MODIFY] == 0 || Some(card_source) == p.card {
             return dec!(3);
         }
         Dec::ONE
     }
 
-    fn after_attack(&self, cx: &mut Cx, me: PowerRef, _command: &mut DamageCmd::AttackCommand) -> R {
+    fn after_attack(&self, cx: &mut Cx, me: PowerRef, command: &mut DamageCmd::AttackCommand) -> R {
         let p = cx.power_mut(me);
-        let is_command = p.data[COMMAND] == 1 && p.data[DEPTH] == p.data[COMMAND_DEPTH];
-        p.data[DEPTH] -= 1;
-        if is_command {
-            p.data[COMMAND] = 0;
+        if p.data[COMMAND_TO_MODIFY] != 0 && command.serial() as i32 == p.data[COMMAND_TO_MODIFY] {
+            p.data[COMMAND_TO_MODIFY] = 0;
             p.card = None;
             PowerCmd::decrement(cx, me)?;
         }
