@@ -39,7 +39,7 @@ hooks! { impl Hooks<PowerRef> for HeistPower {
         // carry rewards. `Target.Player` is the single player.
         if cx.in_run() {
             let amount = cx.power(me).amount;
-            cx.run_mut().extra_rewards.push(Reward::Gold { min: amount, max: amount, amount: Some(amount), stolen_back: true, rng: None });
+            run::add_extra_reward(cx.g, Reward::Gold { min: amount, max: amount, amount: Some(amount), stolen_back: true, rng: None });
         }
         // DROPPED: MarkLootReturned: run-history bookkeeping.
         Ok(())

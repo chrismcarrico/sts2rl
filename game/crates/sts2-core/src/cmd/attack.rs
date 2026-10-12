@@ -215,7 +215,13 @@ impl AttackCommand {
             self.results.push(res);
         }
         let all: Vec<DamageResult> = self.all_results().copied().collect();
-        cx.history_add(Some(attacker), HistoryKind::CreatureAttacked { attacker: Some(attacker), results: all });
+        let (results_start, results_len) = {
+            let h = &mut cx.combat_mut().history;
+            let start = h.attack_results.len() as u32;
+            h.attack_results.extend_from_slice(&all);
+            (start, all.len() as u32)
+        };
+        cx.history_add(Some(attacker), HistoryKind::CreatureAttacked { attacker: Some(attacker), results_start, results_len });
         hook::after_attack(cx, &self)?;
         Ok(self)
     }

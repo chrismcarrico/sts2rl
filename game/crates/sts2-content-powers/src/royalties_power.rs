@@ -27,7 +27,7 @@ hooks! { impl Hooks<PowerRef> for RoyaltiesPower {
         // A sandbox combat has no room (and no rewards), so there is nothing to add to.
         if cx.in_run() {
             let amount = cx.power(me).amount;
-            cx.run_mut().extra_rewards.push(sts2_core::run::types::Reward::gold(amount));
+            run::add_extra_reward(cx.g, Reward::gold(amount));
         }
         Ok(())
     }

@@ -461,7 +461,8 @@ impl DamageResult {
     }
 }
 
-#[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+/// Plain data (`Copy`), so the per-action snapshot of the history is a memcpy.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub enum HistoryKind {
     CardPlayStarted { play: CardPlay },
     CardPlayFinished { play: CardPlay, was_ethereal: bool },
@@ -474,7 +475,8 @@ pub enum HistoryKind {
     /// `play` is the serial of the `CardPlay` the block came from (`BlockGainedEntry.CardPlay`).
     BlockGained { receiver: CreatureId, amount: i32, props: ValueProp, card: Option<CardUid>, play: Option<u32> },
     PowerReceived { power: PowerId, power_uid: PowerUid, owner: CreatureId, amount: Dec, applier: Option<CreatureId> },
-    CreatureAttacked { attacker: Option<CreatureId>, results: Vec<DamageResult> },
+    /// The attack's damage results are `History::attack_results[results_start..][..results_len]`.
+    CreatureAttacked { attacker: Option<CreatureId>, results_start: u32, results_len: u32 },
     EnergySpent { amount: i32 },
     StarsModified { amount: i32 },
     MonsterPerformedMove { monster: CreatureId, move_idx: u8 },
@@ -484,7 +486,7 @@ pub enum HistoryKind {
 }
 
 /// `CombatHistoryEntry`: every entry records who acted and when.
-#[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub struct HistoryEntry {
     pub kind: HistoryKind,
     /// `Actor`
@@ -495,9 +497,11 @@ pub struct HistoryEntry {
     pub turn: i32,
 }
 
-#[derive(Clone, PartialEq, Eq, Hash, Debug, Default, Serialize, Deserialize)]
+#[derive(PartialEq, Eq, Hash, Debug, Default, Serialize, Deserialize)]
 pub struct History {
     pub entries: Vec<HistoryEntry>,
+    /// Damage results of `CreatureAttacked` entries, stored out of line.
+    pub attack_results: Vec<DamageResult>,
 }
 
 // ------------------------------------------------------------------ combat
@@ -806,3 +810,26 @@ macro_rules! clone_reusing {
 pub(crate) use clone_reusing;
 clone_reusing!(Game { seed_string, seed, ascension, rngs, player_rngs, player, creatures, cards, card_hooks, other_hooks, free_cards, combat, act_index, total_floor, lost, removed_relic, run });
 clone_reusing!(Combat { encounter, room_type, allies, enemies, escaped, next_combat_id, next_play_serial, round, side, powers, hand, draw, discard, exhaust, play, all_cards, shuffle_scratch, energy, stars, turn_number, phase, pets, orbs, orb_capacity, next_orb_uid, in_progress, is_starting, pending_loss, ready_to_end_turn, is_enemy_turn_started, taking_extra_turn, effect_depth, history, encounter_state, spawned_enemy_count, spawned_enemy_types, gold_proportion, ended, victory });
+
+impl Clone for History {
+    fn clone(&self) -> Self {
+        History { entries: self.entries.clone(), attack_results: self.attack_results.clone() }
+    }
+    /// Reuses the allocations; both vectors hold `Copy` data.
+    fn clone_from(&mut self, source: &Self) {
+        self.entries.clear();
+        self.entries.extend_from_slice(&source.entries);
+        self.attack_results.clear();
+        self.attack_results.extend_from_slice(&source.attack_results);
+    }
+}
+
+impl History {
+    /// The damage results of a `HistoryKind::CreatureAttacked` entry.
+    pub fn results_of(&self, entry: &HistoryEntry) -> &[DamageResult] {
+        match entry.kind {
+            HistoryKind::CreatureAttacked { results_start, results_len, .. } => &self.attack_results[results_start as usize..(results_start + results_len) as usize],
+            _ => &[],
+        }
+    }
+}
