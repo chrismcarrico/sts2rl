@@ -485,6 +485,16 @@ fn program_arguments() {
     let o = parse_args(args("--sandbox BigDummy")).unwrap();
     assert_eq!(new_sim(&o).unwrap().g.combat().enemies.len(), 1);
     assert!(new_sim(&parse_args(args("--sandbox nothing")).unwrap()).is_err());
+    // --hp: a debug start with plenty of health, in a run and in a sandbox fight.
+    let o = parse_args(args("--seed ABC --hp 5000")).unwrap();
+    let sim = new_sim(&o).unwrap();
+    assert_eq!((sim.g.creatures[0].hp, sim.g.creatures[0].max_hp), (5000, 5000));
+    let mut same = new_sim(&parse_args(args("--seed ABC")).unwrap()).unwrap();
+    assert_eq!(sim.pending_choice().map(|(r, _)| r.clone()), same.pending_choice().map(|(r, _)| r.clone()));
+    assert_eq!(sim.list_legal_actions(), same.legal_actions().to_vec());
+    let o = parse_args(args("--sandbox BigDummy --hp 300")).unwrap();
+    assert_eq!(new_sim(&o).unwrap().g.creatures[0].hp, 300);
+    assert!(parse_args(args("--hp 0")).is_err() && parse_args(args("--hp x")).is_err());
 }
 
 #[test]
@@ -1498,5 +1508,170 @@ fn relic_descriptions_show_the_instance_values() {
         if w >= 120 {
             assert!(frame.contains("after 1 combat."), "{w}x{h}:\n{frame}");
         }
+    }
+}
+
+/// The first and last row of a frame.
+fn bars(frame: &str) -> (String, String) {
+    let lines: Vec<&str> = frame.lines().collect();
+    (lines[0].trim_end().to_string(), lines[lines.len() - 1].trim_end().to_string())
+}
+
+#[test]
+fn top_bar_and_hints_are_never_cut_off() {
+    // Found in a real terminal: at 80 columns a ten-character seed and the hint line ran past
+    // the right edge and were cut mid-word.
+    sts2::init();
+    for ch in CHARACTERS {
+        for hp in [None, Some(100_000)] {
+            let mut sim = Sim::new_run("0123456789", ch, 10);
+            if let Some(hp) = hp {
+                sim.debug_set_player_hp(hp);
+            }
+            let mut app = App::new(sim, "unused.save".into());
+            app.ui.agent = true;
+            for step in 0..400 {
+                for (w, h) in SIZES {
+                    let frame = app.frame_text(w, h);
+                    let (top, hint) = bars(&frame);
+                    let what = format!("{ch:?} step {step} at {w}x{h}");
+                    // The top bar ends with a whole field, and the essentials are always there.
+                    assert!(sts2_tui::fmt::text_width(&top) <= w as usize, "{what}: {top}");
+                    let last = if top.contains(" | ") { top.rsplit(" | ").next().unwrap() } else { top.rsplit("  ").next().unwrap() };
+                    let whole = last == "AGENT" || last == "Seed 0123456789" || last.starts_with("Floor ") || last.starts_with("Act ") || last == "A10" || last.starts_with("Rel") || last.starts_with("Pot") || last == "Sandbox";
+                    assert!(whole, "{what}: the top bar ends in a cut field: {top:?}");
+                    assert!(top.contains("HP ") && top.contains("Floor "), "{what}: {top}");
+                    if hp.is_none() {
+                        assert!(top.contains("Seed 0123456789"), "{what}: the seed is not shown: {top}");
+                    }
+                    // The hint line is a run of whole items of the long or the short form.
+                    if app.ui.message.is_none() {
+                        let ok = [true, false].iter().any(|wide| {
+                            let full = render::hint_text(&app.ui, *wide);
+                            full.strip_prefix(hint.as_str()).is_some_and(|rest| rest.is_empty() || rest.starts_with("  "))
+                        });
+                        assert!(ok, "{what}: the hint line is cut inside an item: {hint:?}");
+                        assert!(!hint.is_empty(), "{what}: no hints");
+                    }
+                }
+                if !app.agent_step() {
+                    break;
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_selection_in_combat_keeps_the_fight_in_view() {
+    // Found in a real terminal: the selection was a centred overlay whose boxes cut the combat
+    // panels underneath into fragments ("┌ Yo│", "cid│").
+    let deck = vec![(CardId::Purity, 0), (CardId::StrikeIronclad, 0), (CardId::StrikeIronclad, 0), (CardId::DefendIronclad, 0), (CardId::Bash, 0)];
+    let mut app = sandbox(CharacterId::Ironclad, "OVERLAY", Some(deck), vec![], SandboxCombat::Monsters(vec![MonsterId::BigDummy]));
+    let purity = app.sim.g.combat().hand.iter().position(|c| app.sim.g.card(*c).id == CardId::Purity).unwrap();
+    app.apply(Action::PlayCard { hand: purity as u8, target: None });
+    assert_eq!(app.ui.screen.kind, ScreenKind::Choice(SK::Hand));
+    for (w, h) in SIZES {
+        let (frame, missing) = sts2_tui::fmt::unresolved_in(|| app.frame_text(w, h));
+        // Purity's own prompt uses the card's `Cards` variable.
+        assert!(missing.is_empty(), "{w}x{h}: unfilled variables {missing:?}");
+        assert!(frame.contains("Choose up to 3 cards to Exhaust."), "{w}x{h}:\n{frame}");
+        assert!(frame.contains("Picked 0/3"), "{w}x{h}:\n{frame}");
+        // The enemy and the player stay on screen, whole.
+        let lines: Vec<&str> = frame.lines().collect();
+        assert!(lines.iter().any(|l| l.starts_with("┌ Enemies")), "{w}x{h}:\n{frame}");
+        assert!(lines.iter().any(|l| l.contains("Big Dummy") && l.contains("9999/9999")), "{w}x{h}:\n{frame}");
+        assert!(lines.iter().any(|l| l.starts_with("┌ You ")), "{w}x{h}:\n{frame}");
+        // The selection's boxes start at the left edge: nothing of the hand shows through beside them.
+        let prompt = lines.iter().find(|l| l.contains("Choose up to 3 cards")).unwrap();
+        assert!(prompt.starts_with("│Choose up to 3"), "{w}x{h}: {prompt}");
+        for l in &lines {
+            let cut = l.char_indices().any(|(i, c)| (c == '│' || c == '┌' || c == '└') && i > 0 && l[..i].chars().last().is_some_and(|p| p.is_alphanumeric()) && !l[..i].contains('│') && !l[..i].contains('┌'));
+            assert!(!cut, "{w}x{h}: a panel is cut by another: {l}\n{frame}");
+        }
+    }
+    render_all(&app, "selection in combat");
+    // Pick two, take one back, confirm.
+    for k in ['1', '3', '1'] {
+        if let Some(a) = app.ui.handle_key(&app.sim, Key::Char(k)) {
+            app.apply(a);
+        }
+    }
+    assert!(app.frame_text(120, 40).contains("Picked 1/3"));
+    let a = app.ui.handle_key(&app.sim, Key::Char('c')).expect("confirm");
+    app.apply(a);
+    assert_eq!(app.ui.screen.kind, ScreenKind::Combat);
+    let lines: Vec<String> = app.ui.log.iter().map(|l| sts2_tui::fmt::plain_text(l)).collect();
+    assert!(lines.iter().any(|l| l == "Purity is exhausted") && lines.iter().filter(|l| l.ends_with("is exhausted")).count() == 2, "{lines:?}");
+}
+
+#[test]
+fn every_source_prompt_fills_its_variables() {
+    // Each card whose class has its own selection prompt: the prompt formats with that card's vars.
+    sts2::init();
+    let mut n = 0;
+    for &id in CardId::ALL.iter() {
+        let Some(_) = sts2_tui::loc::get("cards", &format!("{}.selectionScreenPrompt", id.slug())) else { continue };
+        let mut spec = SandboxSpec::new("PROMPTS", CharacterId::Ironclad);
+        spec.deck = Some(vec![(id, 0)]);
+        let sim = Sim::sandbox(&spec);
+        let card = sim.g.player.deck[0];
+        let req = sts2::core::exec::ChoiceRequest {
+            kind: SK::Hand,
+            cards: vec![card],
+            option_count: 1,
+            min: 0,
+            max: 2,
+            can_skip: false,
+            source: Some(ModelRef::Card(card)),
+            prompt: sts2::core::exec::Prompt::Source,
+            pile: PileType::Hand,
+            groups: Vec::new(),
+            items: Vec::new(),
+            page: None,
+            board: None,
+        };
+        let (segs, missing) = sts2_tui::fmt::unresolved_in(|| sts2_tui::text::choice_prompt(&sim.g, &req));
+        let text = sts2_tui::fmt::plain_text(&segs);
+        assert!(missing.is_empty() && !text.contains('?') && !text.contains('{'), "{id:?}: {text} ({missing:?})");
+        n += 1;
+    }
+    assert!(n >= 5, "only {n} cards with a prompt of their own");
+}
+
+#[test]
+fn small_screen_fixes_from_the_real_terminal() {
+    // The legend is titled once.
+    let app = run_at_map("LEGEND", CharacterId::Ironclad);
+    for (w, h) in SIZES {
+        let frame = app.frame_text(w, h);
+        assert_eq!(frame.matches("Legend").count(), 1, "{w}x{h}:\n{frame}");
+    }
+    // An ancient's relic option is described once, not as option text plus relic text.
+    sts2::init();
+    let mut app = App::new(Sim::new_run("ONCE", CharacterId::Silent, 0), "unused.save".into());
+    let (req, _) = app.sim.pending_choice().unwrap();
+    let ChoiceItem::EventOption { relic: Some(first), .. } = &req.items[0] else { panic!("Neow offers relics") };
+    let name = sts2_tui::text::relic_name(*first);
+    for (w, h) in SIZES {
+        let frame = app.frame_text(w, h);
+        // Once in the option row, once heading the details.
+        assert_eq!(frame.matches(name.as_str()).count(), 2, "{w}x{h}:\n{frame}");
+        assert!(frame.contains("Ancient Relic"), "{w}x{h}:\n{frame}");
+    }
+    // An empty log says so.
+    app.ui.log.clear();
+    app.ui.handle_key(&app.sim, Key::Char('o'));
+    for (w, h) in SIZES {
+        assert!(app.frame_text(w, h).contains("Nothing has happened yet."));
+    }
+    app.ui.handle_key(&app.sim, Key::Esc);
+    // A potion that cannot be drunk here says why its menu only offers Discard.
+    let mut app = run_at_map("MENU", CharacterId::Ironclad);
+    give_potion(&mut app, PotionId::DexterityPotion);
+    open_potion_menu(&mut app, PotionId::DexterityPotion);
+    for (w, h) in SIZES {
+        let frame = app.frame_text(w, h);
+        assert!(frame.contains("Discard") && frame.contains("Combat only") && frame.contains("Gain 2 Dexterity."), "{w}x{h}:\n{frame}");
     }
 }

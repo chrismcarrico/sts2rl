@@ -12,7 +12,7 @@ use crate::ui::{Key, Request, UiState};
 
 pub const USAGE: &str = "\
 sts2-tui [--seed S] [--character ironclad|silent|defect|necrobinder|regent] [--ascension N]
-         [--load FILE] [--save FILE] [--agent random [--delay MS]]
+         [--load FILE] [--save FILE] [--agent random [--delay MS]] [--hp N]
          [--sandbox ENCOUNTER|MONSTER [--deck CARDS] [--relics RELICS] [--potions POTIONS]]
          [--print WxH [--steps N] [--keys 'K ...']]
 
@@ -21,6 +21,7 @@ sts2-tui [--seed S] [--character ironclad|silent|defect|necrobinder|regent] [--a
   --deck A,B+,..  sandbox deck by card name (+ for upgraded); likewise --relics and --potions
   --agent random  play automatically with uniformly random legal actions
   --delay MS      pause between agent actions (default 150)
+  --hp N          debug: start with N HP and Max HP (lets the random agent get far)
   --load FILE     continue from a save file
   --save FILE     where S saves and L loads (default sts2-tui.save)
   --print WxH     no terminal: play --steps agent actions (default 0), press --keys, print one frame as text
@@ -40,6 +41,8 @@ pub struct Options {
     pub potions: Option<String>,
     pub agent: bool,
     pub delay_ms: u64,
+    /// Debug: the player's HP and Max HP at the start.
+    pub hp: Option<i32>,
     pub print: Option<(u16, u16)>,
     pub steps: u64,
     pub keys: Vec<Key>,
@@ -60,6 +63,7 @@ impl Default for Options {
             potions: None,
             agent: false,
             delay_ms: 150,
+            hp: None,
             print: None,
             steps: 0,
             keys: Vec::new(),
@@ -128,6 +132,10 @@ pub fn parse_args<I: IntoIterator<Item = String>>(args: I) -> Result<Options, St
             "--delay" => {
                 let v = value("--delay")?;
                 o.delay_ms = v.parse().map_err(|_| format!("invalid delay '{v}'"))?;
+            }
+            "--hp" => {
+                let v = value("--hp")?;
+                o.hp = Some(v.parse::<i32>().ok().filter(|n| *n > 0).ok_or_else(|| format!("invalid hp '{v}'"))?);
             }
             "--print" => {
                 let v = value("--print")?;
@@ -216,11 +224,18 @@ pub fn new_sim(o: &Options) -> Result<Sim, String> {
             })?;
             spec.relics = parse_list(&o.relics, |t| find_by_name(&RelicId::ALL, t, "relic", |r| [r.name(), r.title()]))?;
             spec.potions = parse_list(&o.potions, |t| find_by_name(&PotionId::ALL, t, "potion", |p| [p.name(), p.title()]))?.unwrap_or_default();
+            spec.max_hp = o.hp;
             let mut sim = Sim::sandbox(&spec);
             sim.start_combat(combat);
             Ok(sim)
         }
-        None => Ok(Sim::new_run(&seed, o.character, o.ascension)),
+        None => {
+            let mut sim = Sim::new_run(&seed, o.character, o.ascension);
+            if let Some(hp) = o.hp {
+                sim.debug_set_player_hp(hp);
+            }
+            Ok(sim)
+        }
     }
 }
 

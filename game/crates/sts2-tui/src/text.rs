@@ -712,6 +712,12 @@ fn option_vars(g: &Game, base: &Vars, own: &[(String, VarValue)]) -> Vars {
     vars
 }
 
+/// Whether an event option has a title or description entry of its own (a relic option of an
+/// ancient has neither: it is the relic).
+pub fn event_option_has_text(key: &str) -> bool {
+    ["title", "description"].iter().any(|k| event_lookup(&format!("{key}.{k}")).is_some_and(|s| !s.is_empty()))
+}
+
 /// Title and description of an event option.
 pub fn event_option(g: &Game, key: &str, relic: Option<RelicId>, text: &OptionText) -> (String, Vec<Seg>) {
     let base = event_vars(g);
@@ -876,9 +882,37 @@ fn source_prompt(g: &Game, src: ModelRef) -> Option<&'static str> {
     }
 }
 
+/// The description variables of the model that raised a choice: its own prompt may use them
+/// (Purity's "Choose up to {Cards} cards").
+fn source_vars(g: &Game, src: ModelRef) -> Vars {
+    match src {
+        ModelRef::Card(c) | ModelRef::Affliction(c) | ModelRef::Enchantment(c) if c.idx() < g.cards.len() => card_template_vars(g, c, None),
+        ModelRef::Relic(r) => g.relic(r).map(|r| relic_vars(g, r.id)).unwrap_or_default(),
+        ModelRef::Potion(p) => {
+            let mut vars = base_vars(g.player.character);
+            if let Some(x) = g.player.potions.iter().flatten().find(|x| x.uid == p) {
+                def_vars(&mut vars, x.id.def().vars);
+            }
+            vars
+        }
+        ModelRef::Power(p) => {
+            let mut vars = base_vars(g.player.character);
+            if let Some(inst) = g.combat.as_deref().and_then(|c| c.powers.get(p.uid.idx())) {
+                def_vars(&mut vars, inst.id.def().vars);
+            }
+            vars
+        }
+        _ => Vars::new(),
+    }
+}
+
 /// The instruction line of a card selection ("Choose 2 cards to Discard.").
 pub fn choice_prompt(g: &Game, req: &ChoiceRequest) -> Vec<Seg> {
-    let vars = Vars::new().int("Amount", req.max as i64);
+    let vars = match (req.prompt, req.source) {
+        (Prompt::None | Prompt::Source, Some(src)) => source_vars(g, src),
+        _ => Vars::new(),
+    }
+    .int("Amount", req.max as i64);
     let key = match req.prompt {
         Prompt::Exhaust => Some("TO_EXHAUST"),
         Prompt::Discard => Some("TO_DISCARD"),

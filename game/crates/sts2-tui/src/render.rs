@@ -92,75 +92,121 @@ fn prefix(line: Line<'static>, p: Vec<Span<'static>>) -> Line<'static> {
 
 // ------------------------------------------------------------------ top bar and hints
 
-fn top_bar(sim: &Sim, ui: &UiState, width: u16) -> Line<'static> {
+/// The fields of the top bar in display order, each with how soon it is given up when the bar
+/// does not fit (0 = never, higher = dropped earlier).
+fn top_bar_fields(sim: &Sim, ui: &UiState, wide: bool) -> Vec<(u8, Vec<Span<'static>>)> {
     let g = &sim.g;
     let p = &g.creatures[0];
-    let wide = width >= 110;
-    let sep = || Span::styled(if wide { " | " } else { "  " }, dim());
     let name = text::character_name(g.player.character);
-    let mut s = vec![
-        Span::styled(if wide { name } else { name.trim_start_matches("The ").to_string() }, bold().fg(Color::LightCyan)),
-        sep(),
-        Span::styled(format!("HP {}/{}", p.hp, p.max_hp), Style::default().fg(Color::LightRed)),
-        sep(),
-        Span::styled(format!("{} {}", if wide { "Gold" } else { "G" }, g.player.gold), accent()),
-        sep(),
-        Span::raw(if wide { "Potions " } else { "Pot " }),
-    ];
+    let mut potions = vec![Span::raw(if wide { "Potions " } else { "Pot " })];
     for slot in &g.player.potions {
-        s.push(match slot {
+        potions.push(match slot {
             Some(_) => Span::styled("●", Style::default().fg(Color::LightCyan)),
             None => Span::styled("○", dim()),
         });
     }
-    s.push(sep());
-    s.push(Span::raw(format!("{} {}", if wide { "Relics" } else { "Rel" }, g.player.relics.len())));
-    s.push(sep());
+    let mut f: Vec<(u8, Vec<Span<'static>>)> = vec![
+        (0, vec![Span::styled(if wide { name } else { name.trim_start_matches("The ").to_string() }, bold().fg(Color::LightCyan))]),
+        (0, vec![Span::styled(format!("HP {}/{}", p.hp, p.max_hp), Style::default().fg(Color::LightRed))]),
+        (0, vec![Span::styled(format!("{} {}", if wide { "Gold" } else { "G" }, g.player.gold), accent())]),
+        (5, potions),
+        (7, vec![Span::raw(format!("{} {}", if wide { "Relics" } else { "Rel" }, g.player.relics.len()))]),
+    ];
     match g.run.as_deref() {
         Some(run) => {
             let act = run.acts.get(g.act_index as usize).map(|a| text::act_name(a.id)).unwrap_or_default();
-            s.push(Span::raw(if wide { format!("Act {} {act}", g.act_index + 1) } else { format!("Act {}", g.act_index + 1) }));
-            s.push(sep());
-            s.push(Span::raw(format!("Floor {}", g.total_floor)));
+            f.push((2, vec![Span::raw(if wide { format!("Act {} {act}", g.act_index + 1) } else { format!("Act {}", g.act_index + 1) })]));
+            f.push((1, vec![Span::raw(format!("Floor {}", g.total_floor))]));
         }
-        None => s.push(Span::raw("Sandbox")),
+        None => f.push((2, vec![Span::raw("Sandbox")])),
     }
-    s.push(sep());
-    s.push(Span::raw(format!("A{}", g.ascension)));
-    s.push(sep());
-    s.push(Span::styled(format!("Seed {}", g.seed_string), dim()));
+    f.push((6, vec![Span::raw(format!("A{}", g.ascension))]));
+    f.push((3, vec![Span::styled(format!("Seed {}", g.seed_string), dim())]));
     if ui.agent {
-        s.push(sep());
-        s.push(Span::styled("AGENT", Style::default().fg(Color::LightMagenta)));
+        f.push((4, vec![Span::styled("AGENT", Style::default().fg(Color::LightMagenta))]));
     }
-    Line::from(s)
+    f
+}
+
+fn top_bar(sim: &Sim, ui: &UiState, width: u16) -> Line<'static> {
+    let spans_w = |spans: &[Span<'static>]| spans.iter().map(|s| fmt::text_width(&s.content)).sum::<usize>();
+    // The long form where it fits, else the short one, giving up the least important fields
+    // until the rest fits: nothing is ever cut off at the right edge.
+    for wide in [true, false] {
+        let sep_w = if wide { 3 } else { 2 };
+        let mut fields = top_bar_fields(sim, ui, wide);
+        loop {
+            let total = fields.iter().map(|(_, s)| spans_w(s)).sum::<usize>() + sep_w * fields.len().saturating_sub(1);
+            if total <= width as usize {
+                let mut out: Vec<Span<'static>> = Vec::new();
+                for (i, (_, spans)) in fields.into_iter().enumerate() {
+                    if i > 0 {
+                        out.push(Span::styled(if wide { " | " } else { "  " }, dim()));
+                    }
+                    out.extend(spans);
+                }
+                return Line::from(out);
+            }
+            if wide {
+                break;
+            }
+            let Some(drop) = fields.iter().enumerate().filter(|(_, (p, _))| *p > 0).max_by_key(|(_, (p, _))| *p).map(|(i, _)| i) else {
+                return Line::from(fields.into_iter().flat_map(|(_, s)| s.into_iter().chain([Span::raw("  ")])).collect::<Vec<_>>());
+            };
+            fields.remove(drop);
+        }
+    }
+    Line::default()
+}
+
+/// `text` (items separated by two spaces) without the trailing items that do not fit in `width`.
+fn fit_hint(text: &str, width: u16) -> String {
+    let mut out = String::new();
+    for item in text.split("  ").filter(|i| !i.is_empty()) {
+        let item = item.trim();
+        let add = if out.is_empty() { fmt::text_width(item) } else { fmt::text_width(item) + 2 };
+        if fmt::text_width(&out) + add > width as usize {
+            break;
+        }
+        if !out.is_empty() {
+            out.push_str("  ");
+        }
+        out.push_str(item);
+    }
+    out
 }
 
 fn hint_line(ui: &UiState, width: u16) -> Line<'static> {
     if let Some(m) = &ui.message {
         return Line::from(Span::styled(m.clone(), Style::default().fg(Color::LightYellow)));
     }
-    let wide = width >= 110;
-    let text = if let Some(p) = ui.nav.popups.last() {
+    // The long form where it fits whole, else the short one (trimmed to whole items).
+    let long = hint_text(ui, true);
+    let text = if fmt::text_width(long) <= width as usize { long } else { hint_text(ui, false) };
+    Line::from(Span::styled(fit_hint(text, width), dim()))
+}
+
+/// The key hints of the current screen, long or short form (items separated by two spaces).
+pub fn hint_text(ui: &UiState, wide: bool) -> &'static str {
+    if let Some(p) = ui.nav.popups.last() {
         match p.kind {
-            PopupKind::ConfirmQuit => "y/enter: quit   any other key: stay",
-            PopupKind::Deck | PopupKind::Relics | PopupKind::Potions | PopupKind::Pile(_) => "up/down: move   enter/i: details   esc: close",
-            _ => "up/down: scroll   esc: close",
+            PopupKind::ConfirmQuit => "y/enter: quit  any other key: stay",
+            PopupKind::Deck | PopupKind::Relics | PopupKind::Potions | PopupKind::Pile(_) => "up/down: move  enter/i: details  esc: close",
+            _ => "up/down: scroll  esc: close",
         }
     } else {
         match (&ui.nav.mode, ui.screen.kind, wide) {
-            (Mode::Target { .. }, _, _) => "TARGET  left/right: choose   enter: confirm   1-9: pick   esc: cancel",
-            (Mode::Menu { .. }, _, _) => "up/down: choose   enter: confirm   esc: cancel",
+            (Mode::Target { .. }, _, _) => "TARGET  left/right: choose  enter: confirm  1-9: pick  esc: cancel",
+            (Mode::Menu { .. }, _, _) => "up/down: choose  enter: confirm  esc: cancel",
             (_, ScreenKind::Combat, true) => "? help  arrows/hjkl move  enter play  1-0 card  e end turn  tab region  p potions  w/g/x piles  d deck  r relics  i info  q quit",
             (_, ScreenKind::Combat, false) => "? help  1-0/enter play  e end turn  tab region  i info  p potions  d deck",
-            (_, ScreenKind::Map, _) => "? help  left/right choose  enter travel  p potions  i info  d deck  r relics  q quit",
+            (_, ScreenKind::Map, _) => "? help  left/right choose  enter travel  p potions  d deck  r relics  q quit  i info",
             (_, ScreenKind::Choice(_), _) if ui.screen.region(RegionKind::Grid).is_some() => "? help  arrows move  enter divine  t switch tool  tab buttons  i info  d deck  r relics",
             (_, ScreenKind::Choice(_), true) => "? help  up/down move  enter choose  1-0 pick  c confirm  n skip/leave/proceed  tab buttons  p potions  i info  d deck  r relics  m map",
             (_, ScreenKind::Choice(_), false) => "? help  enter/1-0 choose  c confirm  n skip/leave  i info  d deck  m map",
             (_, ScreenKind::Over { .. }, _) => "d deck  r relics  o log  S save  L load  q quit",
         }
-    };
-    Line::from(Span::styled(text, dim()))
+    }
 }
 
 // ------------------------------------------------------------------ map
@@ -260,7 +306,7 @@ fn map_lines(sim: &Sim, ui: &UiState, area: Rect, interactive: bool, scroll: isi
 }
 
 fn legend_lines(sim: &Sim) -> Vec<Line<'static>> {
-    let mut out = vec![Line::from(Span::styled(loc::raw("map", "LEGEND_HEADER").to_string(), bold()))];
+    let mut out = Vec::new();
     for t in [
         MapPointType::Unknown,
         MapPointType::Shop,
@@ -302,7 +348,7 @@ fn draw_map(buf: &mut Buffer, area: Rect, sim: &Sim, ui: &UiState, interactive: 
                 l.extend(detail::thing_detail(sim, &e.thing, None, side_w as usize - 2));
             }
         }
-        boxed(buf, side, "Legend", false, l);
+        boxed(buf, side, loc::raw("map", "LEGEND_HEADER"), false, l);
     }
 }
 
@@ -597,7 +643,9 @@ fn hand_boxes(width: u16, height: u16, n: usize) -> bool {
     n > 0 && (width.saturating_sub(2) as usize / n) >= 13 && height >= 30
 }
 
-fn draw_combat(buf: &mut Buffer, area: Rect, sim: &Sim, ui: &UiState) {
+/// Draws the combat screen. Returns the part of it below the player's panel (action bar, hand,
+/// bottom log), where a selection raised in the middle of the fight is shown instead.
+fn draw_combat(buf: &mut Buffer, area: Rect, sim: &Sim, ui: &UiState) -> Rect {
     let g = &sim.g;
     let cb = g.combat();
     let side_log = area.width >= 110;
@@ -636,6 +684,7 @@ fn draw_combat(buf: &mut Buffer, area: Rect, sim: &Sim, ui: &UiState) {
         let ia = inner(blog);
         boxed(buf, blog, "Log (o)", false, log_lines(ui, ia.height as usize, ia.width as usize, 0));
     }
+    Rect { x: main.x, y: bar_area.y, width: main.width, height: (main.y + main.height).saturating_sub(bar_area.y) }
 }
 
 // ------------------------------------------------------------------ menus over the combat screen
@@ -649,9 +698,9 @@ fn draw_menu(buf: &mut Buffer, area: Rect, sim: &Sim, ui: &UiState) {
     for (i, (label, _)) in items.iter().enumerate() {
         out.push(highlight(Line::from(Span::raw(format!(" {} {label} ", i + 1))), i == cursor));
     }
-    out.push(Line::default());
     let w = 44u16.min(area.width);
-    out.extend(detail::thing_detail(sim, &e.thing, None, w as usize - 2).into_iter().skip(2));
+    // Below the actions: what the thing is (a potion's usage explains a missing "Use").
+    out.extend(detail::thing_detail(sim, &e.thing, None, w as usize - 2).into_iter().skip(1));
     let r = centered(area, w, out.len() as u16 + 2);
     Clear.render(r, buf);
     boxed(buf, r, &title, true, out);
@@ -911,7 +960,7 @@ const HELP: &[(&str, &str)] = &[
     ("d / r / p / m", "deck, relics, potions (use / discard: also on room screens), map"),
     ("w / g / x", "draw pile (sorted), discard pile, exhausted cards"),
     ("o", "combat log"),
-    ("S / L", "save / load (sts2-tui.save)"),
+    ("S / L", "save / load (the --save file, by default sts2-tui.save)"),
     ("q", "quit"),
     ("?", "this help"),
 ];
@@ -938,7 +987,11 @@ fn draw_popup(buf: &mut Buffer, area: Rect, sim: &Sim, ui: &UiState, popup: &Pop
             let r = centered(area, area.width.saturating_sub(6).max(20), area.height.saturating_sub(2).max(5));
             Clear.render(r, buf);
             let ia = inner(r);
-            boxed(buf, r, "Log", true, log_lines(ui, ia.height as usize, ia.width as usize, popup.cursor));
+            let mut l = log_lines(ui, ia.height as usize, ia.width as usize, popup.cursor);
+            if ui.log.is_empty() {
+                l.push(Line::from(Span::styled("Nothing has happened yet.", dim())));
+            }
+            boxed(buf, r, "Log", true, l);
         }
         PopupKind::Map => {
             let r = centered(area, area.width.saturating_sub(4).max(20), area.height.saturating_sub(1).max(5));
@@ -1020,9 +1073,10 @@ pub fn draw_buf(buf: &mut Buffer, area: Rect, sim: &Sim, ui: &UiState) {
         ScreenKind::Choice(kind) => {
             let combat_choice = matches!(kind, SelectKind::Hand | SelectKind::HandForDiscard | SelectKind::HandForUpgrade | SelectKind::CombatPile | SelectKind::ChooseACard);
             if combat_choice && in_combat && sim.g.combat().in_progress && body.height >= 20 {
-                // A selection raised mid-combat is an overlay on the combat screen.
-                draw_combat(buf, body, sim, ui);
-                let r = centered(body, body.width.saturating_sub(8), body.height.saturating_sub(4));
+                // A selection raised mid-combat keeps the enemies and the player in view and takes
+                // the place of the hand; when that leaves too little room it takes the whole screen.
+                let lower = draw_combat(buf, body, sim, ui);
+                let r = if lower.height >= 12 { lower } else { body };
                 Clear.render(r, buf);
                 draw_choice(buf, r, sim, ui, kind);
             } else {

@@ -144,6 +144,13 @@ pub fn relic_detail(g: &Game, id: RelicId, width: usize) -> Vec<Line<'static>> {
     relic_detail_with(g, id, None, width)
 }
 
+/// A relic an event offers: its offer wording (`eventDescription`) where the relic has one.
+pub fn relic_detail_offer(g: &Game, id: RelicId, state: Option<[i32; 6]>, width: usize) -> Vec<Line<'static>> {
+    let mut out = vec![plain_line(text::relic_name(id), gold().add_modifier(Modifier::BOLD)), plain_line(text::relic_rarity_name(id.def().rarity), dim()), Line::default()];
+    push_wrapped(&mut out, &text::offered_relic_desc(g, id, state), width);
+    out
+}
+
 /// [`relic_detail`] of a relic on offer; `state` are the slots of a pre-configured instance.
 pub fn relic_detail_with(g: &Game, id: RelicId, state: Option<[i32; 6]>, width: usize) -> Vec<Line<'static>> {
     let mut out = vec![plain_line(text::relic_name(id), gold().add_modifier(Modifier::BOLD)), plain_line(text::relic_rarity_name(id.def().rarity), dim()), Line::default()];
@@ -410,6 +417,14 @@ pub fn item_detail(sim: &Sim, item: &ChoiceItem, width: usize) -> Vec<Line<'stat
             let (name, desc) = text::rest_option(g, *o);
             let mut out = vec![plain_line(name, bold()), Line::default()];
             push_wrapped(&mut out, &desc, width);
+            out
+        }
+        // An option that is just a relic (an ancient's offer) is described by the relic alone.
+        ChoiceItem::EventOption { key, locked, relic: Some(r), text: own } if !text::event_option_has_text(key) => {
+            let mut out = relic_detail_offer(g, *r, own.relic_state, width);
+            if *locked {
+                out.insert(1, plain_line("Locked", Style::default().fg(Color::LightRed)));
+            }
             out
         }
         ChoiceItem::EventOption { key, locked, relic, text: own } => {
