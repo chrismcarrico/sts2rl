@@ -77,9 +77,12 @@ impl EventBehavior for TheLanternKey {
                 let options = [EventOption::new("THE_LANTERN_KEY.pages.KEEP_THE_KEY.options.FIGHT")];
                 event::choose_option(cx, me, "THE_LANTERN_KEY.pages.KEEP_THE_KEY.description", &options)?;
                 // Fight
-                // MP-APPROX: `foreach (Player player in Owner.RunState.Players) list.Add(new SpecialCardReward(CreateCard<LanternKey>(player), player))`:
-                // a `Reward` carries no player and the event combat's extra rewards all go to one player
-                // (core request mp-events.md #1), so only the owner's key is added.
+                // MP: `foreach (Player player in Owner.RunState.Players) list.Add(new SpecialCardReward(CreateCard<LanternKey>(player), player))`:
+                // the owner's key goes with the event, every other player gets their own.
+                for p in cx.player_ids().filter(|p| *p != me).collect::<Vec<_>>() {
+                    let key = run::create_card(cx.g, p, CardId::LanternKey);
+                    run::add_extra_reward_for(cx.g, p, Reward::SpecialCard { card: key });
+                }
                 let card = run::create_card(cx.g, me, CardId::LanternKey);
                 let list = vec![Reward::SpecialCard { card }];
                 event::enter_combat(cx, EncounterId::MysteriousKnightEventEncounter, list, false)

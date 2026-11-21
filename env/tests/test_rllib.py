@@ -46,3 +46,22 @@ def test_ppo_trains_for_two_iterations():
         algo.stop()
     finally:
         ray.shutdown()
+
+
+@pytest.mark.slow
+def test_coop_ppo_trains_for_two_iterations():
+    import ray
+
+    from sts2rl.rllib.ppo import build_ma_config
+
+    ray.init(num_cpus=2, include_dashboard=False, ignore_reinit_error=True)
+    try:
+        algo = build_ma_config(mode="combat", players=2, env_runners=1, train_batch=600).build_algo()
+        for _ in range(2):
+            result = algo.train()
+        learner = result["learners"]["shared"]
+        for key in ("total_loss", "policy_loss", "vf_loss"):
+            assert math.isfinite(float(learner[key])), (key, learner[key])
+        algo.stop()
+    finally:
+        ray.shutdown()

@@ -152,9 +152,12 @@ impl EventBehavior for PunchOff {
                 let options = [EventOption::new("PUNCH_OFF.pages.I_CAN_TAKE_THEM.options.FIGHT")];
                 event::choose_option(cx, me, "PUNCH_OFF.pages.I_CAN_TAKE_THEM.description", &options)?;
                 // Fight
-                // MP-APPROX: `foreach (Player player in Owner.RunState.Players) { RelicReward(player); PotionReward(player); }`:
-                // a `Reward` carries no player and the event combat's extra rewards all go to one player
-                // (core request mp-events.md #1), so only the owner's pair is added.
+                // MP: `foreach (Player player in Owner.RunState.Players) { RelicReward(player); PotionReward(player); }`:
+                // the owner's pair goes with the event, every other player's to that player.
+                for p in cx.player_ids().filter(|p| *p != me).collect::<Vec<_>>() {
+                    run::add_extra_reward_for(cx.g, p, Reward::random_relic());
+                    run::add_extra_reward_for(cx.g, p, Reward::random_potion());
+                }
                 let list = vec![Reward::random_relic(), Reward::random_potion()];
                 event::enter_combat(cx, EncounterId::PunchOffEventEncounter, list, false)
             }

@@ -1,4 +1,7 @@
-//! Random-agent fuzzer (every eighth run is given a huge HP pool to get through all acts): `cargo run --release -p sts2 --example fuzz -- [runs] [first-seed]`.
+//! Random-agent fuzzer (every eighth run is given a huge HP pool to get through all acts): `cargo run --release -p sts2 --example fuzz -- [runs] [first-seed] [--players N]`.
+//!
+//! `--players N` (2 to 4) plays co-op runs instead: mixed parties, a random acting player at
+//! every step, the same checks.
 //!
 //! Plays whole runs with uniformly random legal actions for every character and ascension,
 //! checking state invariants after each step and that clone/save copies stay in lockstep.
@@ -15,10 +18,15 @@ use sts2::core::invariants;
 const CHARS: [CharacterId; 5] = [CharacterId::Ironclad, CharacterId::Silent, CharacterId::Defect, CharacterId::Necrobinder, CharacterId::Regent];
 
 fn main() {
-    let args: Vec<String> = std::env::args().collect();
+    let all: Vec<String> = std::env::args().collect();
+    let players: Option<usize> = all.iter().position(|a| a == "--players").and_then(|i| all.get(i + 1)).and_then(|s| s.parse().ok());
+    let args: Vec<String> = all.iter().enumerate().filter(|(i, a)| *a != "--players" && (*i == 0 || all[i - 1] != "--players")).map(|(_, a)| a.clone()).collect();
     let runs: u64 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(1000);
     let first: u64 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(0);
     sts2::init();
+    if let Some(n) = players.filter(|n| *n > 1) {
+        return coop(runs, first, n);
+    }
     let start = std::time::Instant::now();
     let (mut steps, mut wins, mut floors) = (0u64, 0u64, 0u64);
     let mut truncated = 0u64;
@@ -168,5 +176,75 @@ fn baseline(runs: u64, first: u64) {
         lost.len(),
         if lost.is_empty() { "" } else { "; not exercised: " },
         lost.join(", ")
+    );
+}
+
+/// Co-op runs of `n` players: a random acting player takes a random (mostly greedy) action at
+/// every step, under the invariant checks, replay verification and clone/save shadows.
+fn coop(runs: u64, first: u64, n: usize) {
+    assert!((2..=4).contains(&n), "--players is 2..4");
+    let start = std::time::Instant::now();
+    let (mut steps, mut wins, mut floors, mut truncated) = (0u64, 0u64, 0u64, 0u64);
+    let mut rolling = 0u64;
+    for i in first..first + runs {
+        let seed = format!("COOPFUZZ{i}");
+        let party: Vec<CharacterId> = (0..n).map(|k| CHARS[((i as usize) + 2 * k) % 5]).collect();
+        let asc = ((i / 5) % 11) as u8;
+        let mut sim = Sim::new_coop_run(&seed, &party, asc);
+        sim.log_enabled = false;
+        sim.verify_replay = i % 4 == 0;
+        let tanky = i % 8 == 7;
+        if tanky {
+            for k in 0..n {
+                sim.g.creatures[k].max_hp = 2_000_000;
+                sim.g.creatures[k].hp = 2_000_000;
+            }
+        }
+        let mut shadow = (i % 16 == 0).then(|| sim.clone());
+        let mut rng = Rng::new(i as u32 ^ 0xc00b);
+        let mut k = 0u64;
+        loop {
+            if let Err(e) = invariants::check(&mut sim) {
+                panic!("invariant violated: {e}\n  seed={seed} party={party:?} ascension={asc} step={k} context={:?}", sim.context());
+            }
+            let acting = sim.acting_players();
+            if acting.is_empty() {
+                break;
+            }
+            let who = acting[rng.next_int(acting.len() as i32) as usize];
+            let legal: Vec<Action> = sim.legal_actions_for(who).to_vec();
+            let takes: Vec<Action> = legal.iter().copied().filter(|a| matches!(a, Action::PlayCard { .. } | Action::Select { .. } | Action::Confirm)).collect();
+            let pool = if !takes.is_empty() && rng.next_int(5) != 0 { &takes } else { &legal };
+            let a = pool[rng.next_int(pool.len() as i32) as usize];
+            sim.step_as(who, a);
+            if let Some(sh) = shadow.as_mut() {
+                if k % 7 == 0 {
+                    *sh = Sim::from_bytes(&sh.to_bytes()).expect("load");
+                } else if k % 3 == 0 {
+                    *sh = sh.clone();
+                }
+                sh.step_as(who, a);
+                assert_eq!(sh.state_hash(), sim.state_hash(), "shadow diverged: seed={seed} step={k} action={a:?}");
+            }
+            k += 1;
+            if k >= 40_000 {
+                truncated += 1;
+                break;
+            }
+        }
+        steps += k;
+        rolling = rolling.rotate_left(7) ^ sim.state_hash() ^ k;
+        floors += sim.g.total_floor as u64;
+        if sim.context() == (Context::RunOver { victory: true }) {
+            wins += 1;
+        }
+    }
+    println!("fingerprint {rolling:016x}");
+    let secs = start.elapsed().as_secs_f64();
+    println!(
+        "{runs} co-op runs of {n}, {steps} steps, {wins} wins, {truncated} truncated, avg floor {:.1}, {:.0} runs/s, {:.2} us/step",
+        floors as f64 / runs as f64,
+        runs as f64 / secs,
+        secs * 1e6 / steps.max(1) as f64
     );
 }

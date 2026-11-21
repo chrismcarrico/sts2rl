@@ -51,7 +51,8 @@ def build_ma_config(
     return (
         PPOConfig()
         .api_stack(enable_rl_module_and_learner=True, enable_env_runner_and_connector_v2=True)
-        .environment("sts2_coop", env_config=cfg)
+        # RLlib's checker steps with unmasked random actions, which the environment rejects.
+        .environment("sts2_coop", env_config=cfg, disable_env_checking=True)
         .multi_agent(policies={"shared"}, policy_mapping_fn=lambda agent_id, episode, **kw: "shared")
         .env_runners(num_env_runners=env_runners)
         .learners(num_gpus_per_learner=gpus)
