@@ -177,10 +177,7 @@ fn random_coop_play_keeps_the_invariants() {
         let mut sim = Sim::new_coop_run(&format!("COOPFUZZ{i}"), &party, (i % 11) as u8);
         sim.verify_replay = i % 3 == 0;
         if i % 4 == 3 {
-            for p in 0..n {
-                sim.g.creatures[p].max_hp = 100_000;
-                sim.g.creatures[p].hp = 100_000;
-            }
+            sim.debug_set_player_hp(100_000);
         }
         let mut rng = Rng::new(i as u32 ^ 0xc00f);
         let mut steps = 0;

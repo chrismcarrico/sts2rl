@@ -373,13 +373,15 @@ impl Sim {
         self.run_root(Root::DebugEvent(id));
     }
 
-    /// Sets the player's current and maximum HP, also in the snapshot a pending choice replays
+    /// Sets every player's current and maximum HP, also in the snapshot a pending choice replays
     /// from (tests and tools: lets a weak agent survive deep into a run).
     pub fn debug_set_player_hp(&mut self, hp: i32) {
         self.legal_valid = false;
         for g in [Some(&mut self.g), self.pending.as_mut().map(|p| &mut p.base)].into_iter().flatten() {
-            g.creatures[0].max_hp = hp;
-            g.creatures[0].hp = hp;
+            for k in 0..g.players.len() {
+                g.creatures[k].max_hp = hp;
+                g.creatures[k].hp = hp;
+            }
         }
     }
 

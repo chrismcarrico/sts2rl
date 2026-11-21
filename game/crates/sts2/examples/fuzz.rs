@@ -195,10 +195,7 @@ fn coop(runs: u64, first: u64, n: usize) {
         sim.verify_replay = i % 4 == 0;
         let tanky = i % 8 == 7;
         if tanky {
-            for k in 0..n {
-                sim.g.creatures[k].max_hp = 2_000_000;
-                sim.g.creatures[k].hp = 2_000_000;
-            }
+            sim.debug_set_player_hp(2_000_000);
         }
         let mut shadow = (i % 16 == 0).then(|| sim.clone());
         let mut rng = Rng::new(i as u32 ^ 0xc00b);
