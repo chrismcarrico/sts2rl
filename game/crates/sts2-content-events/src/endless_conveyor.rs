@@ -357,7 +357,7 @@ fn dish_action(cx: &mut Cx, dish: Dish) -> R {
             PlayerCmd::gain_gold(cx, gold)?;
         }
         Dish::SpicySnappy => {
-            let list: Vec<CardUid> = cx.player.deck.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
+            let list: Vec<CardUid> = cx.players[0].deck.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
             if !list.is_empty() {
                 let card = event::with_rng(cx, |r| r.next_item(&list)).expect("card");
                 CardCmd::upgrade(cx.g, card);
@@ -369,7 +369,7 @@ fn dish_action(cx: &mut Cx, dish: Dish) -> R {
 
 /// `GenerateGrabSomethingOffTheBeltOption()`
 fn generate_grab_something_off_the_belt_option(cx: &Cx) -> EventOption {
-    if cx.player.gold >= event::var_int(cx.g, "Gold") {
+    if cx.players[0].gold >= event::var_int(cx.g, "Gold") {
         return EventOption::new(Dish::from_i32(event::state(cx.g).state[CURRENT_DISH]).option_key());
     }
     EventOption::locked("ENDLESS_CONVEYOR.pages.ALL.options.LOCKED")
@@ -388,7 +388,7 @@ fn set_current_dish_title(cx: &mut Cx) {
 
 impl EventBehavior for EndlessConveyor {
     fn is_allowed(&self, g: &Game) -> bool {
-        g.player.gold >= 120
+        g.players[0].gold >= 120
     }
 
     fn calculate_vars(&self, cx: &mut Cx) -> R {
@@ -406,7 +406,7 @@ impl EventBehavior for EndlessConveyor {
         let options = [generate_grab_something_off_the_belt_option(cx), EventOption::new("ENDLESS_CONVEYOR.pages.INITIAL.options.OBSERVE_CHEF")];
         if event::choose_option(cx, "ENDLESS_CONVEYOR.pages.INITIAL.description", &options)? == 1 {
             // ObserveChef
-            let enumerable: Vec<CardUid> = cx.player.deck.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
+            let enumerable: Vec<CardUid> = cx.players[0].deck.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
             if !enumerable.is_empty() {
                 let card = event::with_rng(cx, |r| r.next_item(&enumerable)).expect("card");
                 CardCmd::upgrade(cx.g, card);

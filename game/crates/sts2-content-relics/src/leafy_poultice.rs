@@ -39,7 +39,7 @@ impl RelicBehavior for LeafyPoultice {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         let max_hp = cx.relic_var(RelicId::LeafyPoultice, Var::MaxHp);
         CreatureCmd::lose_max_hp(cx, cx.player_creature(), max_hp, false)?;
-        let source: Vec<CardUid> = cx.player.deck.iter().copied().filter(|c| cx.card(*c).rarity() == CardRarity::Basic).collect();
+        let source: Vec<CardUid> = cx.players[0].deck.iter().copied().filter(|c| cx.card(*c).rarity() == CardRarity::Basic).collect();
         let strike = source.iter().copied().find(|c| cx.card(*c).tags().contains(Tags::STRIKE));
         let defend = source.iter().copied().find(|c| cx.card(*c).tags().contains(Tags::DEFEND));
         let mut list = Vec::new();

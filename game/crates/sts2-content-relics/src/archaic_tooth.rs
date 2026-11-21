@@ -178,7 +178,7 @@ impl RelicBehavior for ArchaicTooth {
     /// card, afterwards from the ancient card it became (empty once that card has left the deck).
     fn text_vars(&self, g: &Game, inst: Option<&RelicInst>) -> Vec<(&'static str, sts2_core::view::TextVar)> {
         let in_deck = |pick: fn(&(CardId, CardId)) -> CardId| {
-            g.player.deck.iter().find_map(|c| TRANSCENDENCE_UPGRADES.iter().find(|p| pick(p) == g.card(*c).id).copied())
+            g.players[0].deck.iter().find_map(|c| TRANSCENDENCE_UPGRADES.iter().find(|p| pick(p) == g.card(*c).id).copied())
         };
         let pair = if inst.is_some() { in_deck(|p| p.1) } else { in_deck(|p| p.0) };
         match pair {

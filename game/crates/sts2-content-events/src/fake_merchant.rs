@@ -160,7 +160,7 @@ pub fn stocked_entries(g: &Game) -> Vec<(usize, RelicId, i32)> {
 /// entry is never restocked (`ClearAfterPurchase`).
 fn try_purchase(cx: &mut Cx, slot: usize, relic: RelicId, cost: i32) -> R<bool> {
     // `!EnoughGold && !ignoreCost`
-    if cost > cx.player.gold {
+    if cost > cx.players[0].gold {
         return Ok(false);
     }
     // MerchantRelicEntry.OnTryPurchase
@@ -211,7 +211,7 @@ impl EventBehavior for FakeMerchant {
         if g.act_index < 1 {
             return false;
         }
-        g.player.gold >= 100 || g.player.potions.iter().flatten().any(|p| p.id == PotionId::FoulPotion)
+        g.players[0].gold >= 100 || g.players[0].potions.iter().flatten().any(|p| p.id == PotionId::FoulPotion)
     }
 
     fn before_event_started(&self, cx: &mut Cx) -> R {
@@ -236,7 +236,7 @@ impl EventBehavior for FakeMerchant {
         flush_enter_hooks(cx)?;
         loop {
             let list = stocked_entries(cx.g);
-            let gold = cx.player.gold;
+            let gold = cx.players[0].gold;
             let items: Vec<ChoiceItem> =
                 list.iter().map(|(_, relic, cost)| ChoiceItem::ShopEntry { entry: ShopEntryInfo::Relic(*relic), cost: *cost, affordable: *cost <= gold }).collect();
             let req = ChoiceRequest {

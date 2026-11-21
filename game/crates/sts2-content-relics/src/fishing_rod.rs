@@ -65,7 +65,7 @@ hooks! { impl Hooks<RelicRef> for FishingRod {
         cx.relic_mut(me).expect("relic").state[COMBATS_SEEN] += 1;
         let seen = cx.relic(me).expect("relic").state[COMBATS_SEEN];
         if seen % cx.relic_var(RelicId::FishingRod, Var::Combats).trunc_i32() == 0 {
-            let items: Vec<CardUid> = cx.player.deck.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
+            let items: Vec<CardUid> = cx.players[0].deck.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
             let card = cx.rng(Stream::Niche).next_item(&items);
             if let Some(card) = card {
                 CardCmd::upgrade(cx.g, card);

@@ -28,7 +28,7 @@ hooks! { impl Hooks<CardUid> for PerfectFit {
         // `cards` is the list being shuffled: the engine exposes it as `Combat::shuffle_scratch` while
         // the hook runs for a non-initial shuffle (`CardPileCmd::shuffle`).
         if !is_initial_shuffle {
-            let cards = &mut cx.combat_mut().shuffle_scratch;
+            let cards = &mut cx.combat_mut().pcs[0].shuffle_scratch;
             if let Some(i) = cards.iter().position(|c| *c == me) {
                 cards.remove(i);
                 cards.insert(0, me);

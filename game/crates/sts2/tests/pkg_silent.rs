@@ -15,13 +15,13 @@ const SHIV: CardId = CardId::Shiv;
 
 fn energy(sim: &mut Sim, n: i32) {
     sim.with_cx(|cx| {
-        cx.combat_mut().energy = n;
+        cx.combat_mut().pcs[0].energy = n;
         Ok(())
     });
 }
 
 fn en(sim: &Sim) -> i32 {
-    sim.g.combat().energy
+    sim.g.combat().pcs[0].energy
 }
 
 /// A fight with 20 energy on turn 1 (so costs never get in the way).
@@ -56,7 +56,7 @@ fn e0(sim: &Sim) -> CreatureId {
 }
 
 fn find(sim: &Sim, pile: PileType, id: CardId) -> CardUid {
-    sim.g.combat().pile(pile).iter().copied().find(|c| sim.g.card(*c).id == id).unwrap_or_else(|| panic!("{id:?} not in {pile:?}"))
+    sim.g.combat().pcs[0].pile(pile).iter().copied().find(|c| sim.g.card(*c).id == id).unwrap_or_else(|| panic!("{id:?} not in {pile:?}"))
 }
 
 /// Plays the first copy of `id`, at the first enemy if it needs a target.
@@ -150,7 +150,7 @@ fn count_in(sim: &Sim, pile: PileType, id: CardId) -> usize {
 }
 
 fn hand_len(sim: &Sim) -> usize {
-    sim.g.combat().hand.len()
+    sim.g.combat().pcs[0].hand.len()
 }
 
 fn has_kw(sim: &Sim, c: CardUid, k: Keywords) -> bool {
@@ -158,7 +158,7 @@ fn has_kw(sim: &Sim, c: CardUid, k: Keywords) -> bool {
 }
 
 fn upgraded(sim: &Sim, pile: PileType, id: CardId) -> usize {
-    sim.g.combat().pile(pile).iter().filter(|c| sim.g.card(**c).id == id && sim.g.card(**c).is_upgraded()).count()
+    sim.g.combat().pcs[0].pile(pile).iter().filter(|c| sim.g.card(**c).id == id && sim.g.card(**c).is_upgraded()).count()
 }
 
 // ------------------------------------------------------------------ powers
@@ -358,7 +358,7 @@ fn nightmare_power_adds_copies_next_turn() {
     // Three upgraded copies come first, then the normal draw of five.
     assert_eq!(hand_len(&s), 8);
     assert_eq!(&hand_ids(&s)[..3], &[STRIKE, STRIKE, STRIKE]);
-    assert!(s.g.combat().hand[..3].iter().all(|c| s.g.card(*c).is_upgraded()));
+    assert!(s.g.combat().pcs[0].hand[..3].iter().all(|c| s.g.card(*c).is_upgraded()));
 }
 
 #[test]
@@ -563,7 +563,7 @@ fn tools_of_the_trade_power_draws_and_discards_one_more() {
     assert_eq!(s.context(), Context::CombatPlay);
     assert_eq!(hand_len(&s), 5);
     // The five flushed on turn 1 plus the one just discarded.
-    assert_eq!(s.g.combat().discard.len(), 6);
+    assert_eq!(s.g.combat().pcs[0].discard.len(), 6);
 }
 
 #[test]
@@ -589,7 +589,7 @@ fn tracking_power_multiplies_card_attacks_against_weak_enemies() {
 fn well_laid_plans_power_retains_chosen_cards() {
     let mut s = start(&of(DEF, 10), &[], &[DUMMY]);
     apply_by_player(&mut s, P, PowerId::WellLaidPlansPower, 1);
-    let first = s.g.combat().hand[0];
+    let first = s.g.combat().pcs[0].hand[0];
     s.step(Action::EndTurn);
     assert_eq!(s.context(), Context::Choice(SelectKind::Hand));
     let (req, _) = s.pending_choice().unwrap();
@@ -598,7 +598,7 @@ fn well_laid_plans_power_retains_chosen_cards() {
     s.step(Action::Confirm);
     assert_eq!(s.context(), Context::CombatPlay);
     assert_eq!(hand_len(&s), 6);
-    assert!(s.g.combat().hand.contains(&first));
+    assert!(s.g.combat().pcs[0].hand.contains(&first));
     // Declining retains nothing; the retained card no longer counts as retained next turn.
     s.step(Action::EndTurn);
     let (req, _) = s.pending_choice().unwrap();
@@ -739,7 +739,7 @@ fn cunning_potion_adds_three_upgraded_shivs() {
     s.step(Action::UsePotion { slot: 0, target: Some(P) });
     assert_eq!(count_in(&s, PileType::Hand, SHIV), 3);
     assert_eq!(upgraded(&s, PileType::Hand, SHIV), 3);
-    assert!(s.g.player.potions[0].is_none());
+    assert!(s.g.players[0].potions[0].is_none());
 }
 
 #[test]
@@ -1170,7 +1170,7 @@ fn power_card_costs_and_keywords_follow_the_upgrade() {
         (CardId::Murder, 3, 2),
     ] {
         let s = start(&[(c, 0), (c, 1), (DEF, 0), (DEF, 0), (DEF, 0)], &[], &[DUMMY]);
-        let h = &s.g.combat().hand;
+        let h = &s.g.combat().pcs[0].hand;
         let costs: Vec<i32> = h.iter().filter(|u| s.g.card(**u).id == c).map(|u| s.g.card(*u).cost.base).collect();
         let mut sorted = costs.clone();
         sorted.sort();
@@ -1332,7 +1332,7 @@ fn blade_dance_adds_shivs() {
 fn blade_of_ink_adds_inky_shivs() {
     for (up, n) in [(0, 2), (1, 3)] {
         let s = played(CardId::BladeOfInk, up);
-        let shivs: Vec<CardUid> = s.g.combat().hand.iter().copied().filter(|c| s.g.card(*c).id == SHIV).collect();
+        let shivs: Vec<CardUid> = s.g.combat().pcs[0].hand.iter().copied().filter(|c| s.g.card(*c).id == SHIV).collect();
         assert_eq!(shivs.len(), n);
         for c in shivs {
             let e = s.g.card(c).enchant.as_ref().expect("enchanted");
@@ -1395,7 +1395,7 @@ fn bullet_time_makes_the_hand_free_and_stops_draws() {
 #[test]
 fn calculated_gamble_redraws_the_hand() {
     let mut s = big();
-    let old: Vec<CardUid> = s.g.combat().hand.clone();
+    let old: Vec<CardUid> = s.g.combat().pcs[0].hand.clone();
     give(&mut s, CardId::CalculatedGamble, 0);
     go(&mut s, CardId::CalculatedGamble);
     assert_eq!(hand_len(&s), 5);
@@ -1673,7 +1673,7 @@ fn tactician_gains_energy_and_is_sly() {
 fn shadow_step_discards_the_hand_and_applies_its_power() {
     let s = played(CardId::ShadowStep, 0);
     assert_eq!(hand_len(&s), 0);
-    assert_eq!(s.g.combat().discard.len(), 5);
+    assert_eq!(s.g.combat().pcs[0].discard.len(), 5);
     assert_eq!(power(&s, P, PowerId::ShadowStepPower), 1);
 }
 

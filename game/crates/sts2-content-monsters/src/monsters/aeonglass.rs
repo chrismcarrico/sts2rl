@@ -211,7 +211,7 @@ fn increasing_intensity_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]
             continue;
         }
         // PlayerCombatState.AllCards
-        let all_cards: Vec<CardUid> = ALL_PILES.iter().flat_map(|p| cx.combat().pile(*p).iter().copied()).collect();
+        let all_cards: Vec<CardUid> = ALL_PILES.iter().flat_map(|p| cx.combat().pcs[0].pile(*p).iter().copied()).collect();
         for all_card in all_cards {
             if cx.card(all_card).id == CardId::Wither {
                 wither_fake_upgrade(cx.g, all_card);

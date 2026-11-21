@@ -433,11 +433,11 @@ pub fn observe(sim: &Sim) -> Observation {
     let player = g.creature(CreatureId::PLAYER);
     let act = run_state.and_then(|r| r.acts.get(g.act_index as usize));
     let global = Global {
-        character: g.player.character,
+        character: g.players[0].character,
         ascension: g.ascension,
         act: g.act_index,
         floor: g.total_floor,
-        gold: g.player.gold,
+        gold: g.players[0].gold,
         hp: player.hp,
         max_hp: player.max_hp,
         block: player.block,
@@ -449,17 +449,17 @@ pub fn observe(sim: &Sim) -> Observation {
         encounter: combat.and_then(|c| c.encounter),
         event: run_state.and_then(|r| r.event.as_ref()).map(|e| e.id),
         event_page: run_state.and_then(|r| r.event.as_ref()).map_or(0, |e| e.page),
-        energy: combat.map_or(0, |c| c.energy),
-        max_energy: g.player.max_energy,
-        stars: combat.map_or(0, |c| c.stars),
+        energy: combat.map_or(0, |c| c.pcs[0].energy),
+        max_energy: g.players[0].max_energy,
+        stars: combat.map_or(0, |c| c.pcs[0].stars),
         turn: combat.map_or(0, |c| c.turn_number),
         round: combat.map_or(0, |c| c.round),
-        orb_capacity: combat.map_or(0, |c| c.orb_capacity),
-        draw_count: combat.map_or(0, |c| c.draw.len()),
-        discard_count: combat.map_or(0, |c| c.discard.len()),
-        exhaust_count: combat.map_or(0, |c| c.exhaust.len()),
-        deck_count: g.player.deck.len(),
-        potion_slots: g.player.potions.len(),
+        orb_capacity: combat.map_or(0, |c| c.pcs[0].orb_capacity),
+        draw_count: combat.map_or(0, |c| c.pcs[0].draw.len()),
+        discard_count: combat.map_or(0, |c| c.pcs[0].discard.len()),
+        exhaust_count: combat.map_or(0, |c| c.pcs[0].exhaust.len()),
+        deck_count: g.players[0].deck.len(),
+        potion_slots: g.players[0].potions.len(),
         incoming_damage: if combat.is_some() { view::incoming_damage(g) } else { 0 },
         boss: act.and_then(|a| a.boss),
         second_boss: act.and_then(|a| a.second_boss),
@@ -468,24 +468,24 @@ pub fn observe(sim: &Sim) -> Observation {
     let (mut powers, mut enemies, mut allies, mut orbs) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     match combat {
         Some(c) => {
-            hand.extend(c.hand.iter().map(|u| card_obs(g, *u)));
+            hand.extend(c.pcs[0].hand.iter().map(|u| card_obs(g, *u)));
             // The game lists the draw pile by rarity and id (`view::sorted_draw_pile`); here ties
             // are broken by fields that say nothing about a card's position.
-            let mut draw = c.draw.clone();
+            let mut draw = c.pcs[0].draw.clone();
             draw.sort_by_key(|u| {
                 let card = g.card(*u);
                 (card.def().rarity as u8, card.id as u16, card.upgrade, u.0)
             });
             cards.extend(draw.into_iter().map(|u| card_obs(g, u)));
-            cards.extend(c.discard.iter().chain(c.exhaust.iter()).map(|u| card_obs(g, *u)));
+            cards.extend(c.pcs[0].discard.iter().chain(c.pcs[0].exhaust.iter()).map(|u| card_obs(g, *u)));
             powers = powers_obs(g, CreatureId::PLAYER);
             enemies.extend(c.enemies.iter().map(|e| creature_obs(g, *e)));
             allies.extend(c.allies.iter().filter(|a| **a != CreatureId::PLAYER).map(|a| creature_obs(g, *a)));
-            orbs.extend(c.orbs.iter().map(|o| OrbObs { id: o.id, value: o.value.to_f64() }));
+            orbs.extend(c.pcs[0].orbs.iter().map(|o| OrbObs { id: o.id, value: o.value.to_f64() }));
         }
-        None => cards.extend(g.player.deck.iter().map(|u| card_obs(g, *u))),
+        None => cards.extend(g.players[0].deck.iter().map(|u| card_obs(g, *u))),
     }
-    let relics = g.player.relics.iter().map(|r| RelicObs { id: r.id, counter: view::relic_counter(g, r.uid), used_up: view::relic_used_up(g, r.uid) }).collect();
-    let potions = g.player.potions.iter().map(|p| p.as_ref().map(|p| p.id)).collect();
+    let relics = g.players[0].relics.iter().map(|r| RelicObs { id: r.id, counter: view::relic_counter(g, r.uid), used_up: view::relic_used_up(g, r.uid) }).collect();
+    let potions = g.players[0].potions.iter().map(|p| p.as_ref().map(|p| p.id)).collect();
     Observation { global, hand, cards, powers, enemies, allies, orbs, relics, potions, choice: choice_obs(sim), map: map_obs(g) }
 }

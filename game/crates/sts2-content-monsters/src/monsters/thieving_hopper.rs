@@ -336,7 +336,7 @@ fn thievery_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
         }
         // `CardPile.GetCards(player, PileType.Draw, PileType.Discard).Where(c => c.DeckVersion != null)`
         let list: Vec<CardUid> =
-            cx.combat().draw.iter().chain(cx.combat().discard.iter()).copied().filter(|&c| cx.card(c).deck_version.is_some()).collect();
+            cx.combat().pcs[0].draw.iter().chain(cx.combat().pcs[0].discard.iter()).copied().filter(|&c| cx.card(c).deck_version.is_some()).collect();
         let mut enumerable: Vec<CardUid> = list.clone();
         for predicate in STEAL_PRIORITIES {
             let enumerable2: Vec<CardUid> = list.iter().copied().filter(|&c| predicate(cx.card(c))).collect();

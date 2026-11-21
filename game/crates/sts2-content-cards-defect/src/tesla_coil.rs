@@ -45,7 +45,7 @@ impl CardBehavior for TeslaCoil {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
         DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
-        let list: Vec<OrbRef> = cx.combat().orbs.iter().filter(|o| o.id == OrbId::LightningOrb).map(|o| o.uid).collect();
+        let list: Vec<OrbRef> = cx.combat().pcs[0].orbs.iter().filter(|o| o.id == OrbId::LightningOrb).map(|o| o.uid).collect();
         for lightning_orb in list {
             OrbCmd::passive(cx, lightning_orb, Some(target))?;
             if cx.card(me).is_upgraded() {

@@ -295,10 +295,10 @@ pub fn creature_detail(g: &Game, c: CreatureId, width: usize) -> Vec<Line<'stati
     }
     if cr.is_player {
         let cb = g.combat();
-        if cb.orb_capacity > 0 || !cb.orbs.is_empty() {
+        if cb.pcs[0].orb_capacity > 0 || !cb.pcs[0].orbs.is_empty() {
             out.push(Line::default());
-            out.push(plain_line(format!("Orbs ({}/{})", cb.orbs.len(), cb.orb_capacity), bold()));
-            for orb in &cb.orbs {
+            out.push(plain_line(format!("Orbs ({}/{})", cb.pcs[0].orbs.len(), cb.pcs[0].orb_capacity), bold()));
+            for orb in &cb.pcs[0].orbs {
                 let mut segs: Vec<Seg> = vec![(format!("{}: ", text::orb_name(orb.id)), Style::default().fg(text::orb_short(orb.id).1).add_modifier(Modifier::BOLD))];
                 segs.extend(text::orb_desc(g, orb));
                 push_wrapped(&mut out, &segs, width);

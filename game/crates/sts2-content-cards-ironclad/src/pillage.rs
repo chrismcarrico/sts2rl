@@ -44,7 +44,7 @@ impl CardBehavior for Pillage {
         loop {
             let card_model = CardPileCmd::draw_one(cx)?;
             let again = match card_model {
-                Some(c) => cx.card(c).ty() == CardType::Attack && cx.combat().hand.len() < MAX_CARDS_IN_HAND,
+                Some(c) => cx.card(c).ty() == CardType::Attack && cx.combat().pcs[0].hand.len() < MAX_CARDS_IN_HAND,
                 None => false,
             };
             if !again {

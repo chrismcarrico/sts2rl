@@ -64,7 +64,7 @@ impl PotionBehavior for SneckoOil {
         let _target = target.expect("target");
         CardPileCmd::draw(cx, cx.potion_var(PotionId::SneckoOil, Var::Cards), false)?;
         // LAZY: the `Where` over the hand is enumerated here, after the draw; setting a cost does not change the hand.
-        let enumerable: Vec<CardUid> = cx.combat().hand.iter().copied().filter(|c| !cx.card(*c).cost.costs_x).collect();
+        let enumerable: Vec<CardUid> = cx.combat().pcs[0].hand.iter().copied().filter(|c| !cx.card(*c).cost.costs_x).collect();
         for item in enumerable {
             if card::cost_with_modifiers(cx.g, item, false, false) >= 0 {
                 // NextEnergyCost()

@@ -118,13 +118,13 @@ hooks! { impl Hooks<RelicRef> for WhisperingEarring {
                 break;
             }
             // `CombatManager.Instance.IsPlayerReadyToEndTurn(player)`
-            if cx.combat().ready_to_end_turn {
+            if cx.combat().pcs[0].ready_to_end_turn {
                 break;
             }
             if cx.combat().turn_number != start_turn {
                 break;
             }
-            let hand: Vec<CardUid> = cx.combat().hand.clone();
+            let hand: Vec<CardUid> = cx.combat().pcs[0].hand.clone();
             let Some(card) = hand.into_iter().find(|c| card::can_play(cx.g, *c)) else { break };
             let target = get_target(cx, card);
             card::spend_resources(cx, card)?;

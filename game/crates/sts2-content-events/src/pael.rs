@@ -186,7 +186,7 @@ impl EventBehavior for Pael {
         if count_enchantable(cx.g, EnchantmentId::Goopy) >= 3 {
             list.push(RelicId::PaelsClaw);
         }
-        if cx.player.deck.iter().filter(|c| card::is_removable(cx.g, **c)).count() >= 5 {
+        if cx.players[0].deck.iter().filter(|c| card::is_removable(cx.g, **c)).count() >= 5 {
             list.push(RelicId::PaelsTooth);
         }
         // `list.AddRange(list)`: every entry so far appears twice, Pael's Growth once.

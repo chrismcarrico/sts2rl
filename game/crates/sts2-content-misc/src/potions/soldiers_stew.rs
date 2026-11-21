@@ -36,7 +36,7 @@ impl PotionBehavior for SoldiersStew {
         let _target = target.expect("target");
         // `target.Player.PlayerCombatState.AllCards`: every card in the five combat piles.
         let c = cx.combat();
-        let list: Vec<CardUid> = ALL_PILES.iter().flat_map(|p| c.pile(*p).iter().copied()).filter(|u| cx.card(*u).tags().contains(Tags::STRIKE)).collect();
+        let list: Vec<CardUid> = ALL_PILES.iter().flat_map(|p| c.pcs[0].pile(*p).iter().copied()).filter(|u| cx.card(*u).tags().contains(Tags::STRIKE)).collect();
         for item in list {
             cx.card_mut(item).base_replay_count += 1;
         }

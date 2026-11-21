@@ -53,7 +53,7 @@ impl EventBehavior for MorphicGrove {
     }
 
     fn is_allowed(&self, g: &Game) -> bool {
-        g.player.gold >= 100 && g.player.deck.iter().filter(|c| card::is_transformable(g, **c)).count() >= 2
+        g.players[0].gold >= 100 && g.players[0].deck.iter().filter(|c| card::is_transformable(g, **c)).count() >= 2
     }
 
     fn run(&self, cx: &mut Cx) -> R {
@@ -61,7 +61,7 @@ impl EventBehavior for MorphicGrove {
         match event::choose_option(cx, "MORPHIC_GROVE.pages.INITIAL.description", &options)? {
             0 => {
                 // Group
-                let gold = cx.player.gold;
+                let gold = cx.players[0].gold;
                 PlayerCmd::lose_gold(cx, Dec::from_i32(gold))?;
                 let list = CardSelectCmd::from_deck_for_transformation(cx, Prefs::transform(TRANSFORM_COUNT))?;
                 for item in list {

@@ -74,7 +74,7 @@ impl EventBehavior for SapphireSeed {
             }
             _ => {
                 // Plant
-                let cards: Vec<CardUid> = cx.player.deck.iter().copied().filter(|c| CardCmd::can_enchant(cx.g, EnchantmentId::Sown, *c)).collect();
+                let cards: Vec<CardUid> = cx.players[0].deck.iter().copied().filter(|c| CardCmd::can_enchant(cx.g, EnchantmentId::Sown, *c)).collect();
                 let card_model = CardSelectCmd::from_deck_for_enchantment_cards(cx, &cards, EnchantmentId::Sown, Prefs::enchant(1))?.first().copied();
                 if let Some(c) = card_model {
                     CardCmd::enchant(cx.g, EnchantmentId::Sown, c, dec!(1));

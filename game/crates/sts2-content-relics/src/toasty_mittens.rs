@@ -48,7 +48,7 @@ pub struct ToastyMittens;
 hooks! { impl Hooks<RelicRef> for ToastyMittens {
     fn before_hand_draw(&self, cx: &mut Cx, _me: RelicRef) -> R {
         CardPileCmd::shuffle_if_necessary(cx)?;
-        let cards: Vec<CardUid> = cx.combat().draw.clone();
+        let cards: Vec<CardUid> = cx.combat().pcs[0].draw.clone();
         let mut card_model: Option<CardUid> = None;
         if cx.combat().turn_number == 1 {
             card_model = cards.iter().copied().find(|c| !card::has_keyword(cx.g, *c, Keywords::INNATE));

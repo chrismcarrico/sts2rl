@@ -200,7 +200,7 @@ impl EventBehavior for RelicTrader {
         // `<Top|Middle|Bottom>Relic<Owned|New>`: the relics' titles (display only). `NewRelics` always
         // holds three once generated, so slot `i` is set whenever `OwnedRelics.Count > i`.
         for (i, slot) in ["Top", "Middle", "Bottom"].into_iter().enumerate().take(owned.len()) {
-            let owned_title = cx.player.relics.iter().find(|r| r.uid == owned[i]).map(|r| r.id.title());
+            let owned_title = cx.players[0].relics.iter().find(|r| r.uid == owned[i]).map(|r| r.id.title());
             if let Some(title) = owned_title {
                 event::set_str_var(cx.g, &format!("{slot}RelicOwned"), title);
             }

@@ -43,7 +43,7 @@ hooks! { impl Hooks<PowerRef> for StampedePower {
         while i < cx.power(me).amount {
             let items: Vec<CardUid> = cx
                 .combat()
-                .hand
+                .pcs[0].hand
                 .iter()
                 .copied()
                 .filter(|c| cx.card(*c).ty() == CardType::Attack && !card::has_keyword(cx.g, *c, Keywords::UNPLAYABLE))

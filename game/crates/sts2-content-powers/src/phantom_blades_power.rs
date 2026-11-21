@@ -100,7 +100,7 @@ impl PowerBehavior for PhantomBladesPower {
     fn after_applied(&self, cx: &mut Cx, _me: PowerRef, _applier: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
         // Owner.Player.PlayerCombatState.AllCards
         for pile in ALL_PILES {
-            for c in cx.combat().pile(pile).clone() {
+            for c in cx.combat().pcs[0].pile(pile).clone() {
                 if shared::shiv::is_shiv(cx.g, c) {
                     CardCmd::apply_keyword(cx.g, c, Keywords::RETAIN);
                 }

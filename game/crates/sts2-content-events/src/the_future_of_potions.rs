@@ -200,12 +200,12 @@ fn potion_to_card_type(cx: &mut Cx, owned: &[(u8, PotionId)]) -> Vec<CardType> {
 
 impl EventBehavior for TheFutureOfPotions {
     fn before_event_started(&self, cx: &mut Cx) -> R {
-        cx.player.can_remove_potions = false;
+        cx.players[0].can_remove_potions = false;
         Ok(())
     }
 
     fn on_event_finished(&self, cx: &mut Cx) -> R {
-        cx.player.can_remove_potions = true;
+        cx.players[0].can_remove_potions = true;
         Ok(())
     }
 
@@ -239,7 +239,7 @@ impl EventBehavior for TheFutureOfPotions {
         let (slot, potion) = list2[pick];
         let target_rarity = get_card_rarity(potion);
         PotionCmd::discard(cx, slot)?;
-        let pool = cx.player.character.def().card_pool.expect("character has a card pool");
+        let pool = cx.players[0].character.def().card_pool.expect("character has a card pool");
         let options = CardCreationOptions::for_non_combat_with_uniform_odds(vec![pool], CardFilter::TypeAndRarity(card_types[pick], target_rarity))
             .with_flags(CardCreationFlags::NO_RARITY_MODIFICATION | CardCreationFlags::NO_CARD_POOL_MODIFICATIONS);
         // `reward.AfterGenerated += UpgradeCardsInReward`

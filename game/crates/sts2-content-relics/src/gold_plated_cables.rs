@@ -36,7 +36,7 @@ pub struct GoldPlatedCables;
 hooks! { impl Hooks<RelicRef> for GoldPlatedCables {
     fn modify_orb_passive_trigger_counts(&self, g: &Game, _me: RelicRef, orb: OrbRef, trigger_count: i32) -> i32 {
         // `orb != Owner.PlayerCombatState.OrbQueue.Orbs[0]` (C# would throw on an empty queue; here that is "not the first orb").
-        if g.combat().orbs.first().map(|o| o.uid) != Some(orb) {
+        if g.combat().pcs[0].orbs.first().map(|o| o.uid) != Some(orb) {
             return trigger_count;
         }
         trigger_count + 1

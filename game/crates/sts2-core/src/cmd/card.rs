@@ -39,7 +39,7 @@ pub fn auto_play(cx: &mut Cx, c: CardUid, target: Option<CreatureId>, ty: AutoPl
             return move_to_result_pile_without_playing(cx, c);
         }
     }
-    let (energy, stars) = (cx.combat().energy, cx.combat().stars);
+    let (energy, stars) = (cx.combat().pcs[0].energy, cx.combat().pcs[0].stars);
     if cx.card(c).cost.costs_x && !skip_x_capture {
         cx.card_mut(c).cost.captured_x = energy;
     }
@@ -202,7 +202,7 @@ pub fn can_afflict(g: &Game, id: AfflictionId, c: CardUid) -> bool {
 /// `PlayerCombatState.RecalculateCardValues()`
 pub fn recalculate_card_values(g: &mut Game) {
     let Some(cb) = g.combat.as_deref() else { return };
-    let all: Vec<CardUid> = ALL_PILES.iter().flat_map(|p| cb.pile(*p).iter().copied()).collect();
+    let all: Vec<CardUid> = ALL_PILES.iter().flat_map(|p| cb.pcs[0].pile(*p).iter().copied()).collect();
     for c in all {
         if let Some(e) = g.card(c).enchant.as_ref().map(|e| e.id) {
             enchantment_b(e).recalculate_values(g, c);

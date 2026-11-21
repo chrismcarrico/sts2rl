@@ -58,7 +58,7 @@ hooks! { impl Hooks<RelicRef> for MummifiedHand {
         }
         // `Rng combatCardSelection = Owner.RunState.Rng.CombatCardSelection;`
         let next_item = |cx: &mut Cx, items: &[CardUid]| cx.rng(Stream::CombatCardSelection).next_item(items);
-        let cards = cx.combat().hand.clone();
+        let cards = cx.combat().pcs[0].hand.clone();
         let list: Vec<CardUid> =
             cards.iter().copied().filter(|&c| card::cost_with_modifiers(cx.g, c, false, false) > 0 || cx.card(c).base_star_cost > 0).collect();
         let first: Vec<CardUid> = list.iter().copied().filter(|&c| card::costs_energy_or_stars(cx.g, c, true)).collect();

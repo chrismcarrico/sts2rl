@@ -40,7 +40,7 @@ impl CardCreationOptions {
             RoomType::Shop => CardRarityOddsType::Shop,
             _ => CardRarityOddsType::RegularEncounter,
         };
-        Self::pools(vec![g.player.character.def().card_pool.expect("card pool")], source, odds, CardFilter::None)
+        Self::pools(vec![g.players[0].character.def().card_pool.expect("card pool")], source, odds, CardFilter::None)
     }
     /// `ForNonCombatWithDefaultOdds(cardPools, filter)`
     pub fn for_non_combat_with_default_odds(card_pools: Vec<CardPoolId>, filter: CardFilter) -> Self {
@@ -515,7 +515,7 @@ fn offer_generated(cx: &mut Cx, mut rewards: Vec<Reward>, disallow_skipping: boo
         let picks = cx.choose(req)?;
         let Some(&pick) = picks.first() else { break };
         let (i, sub) = flat[pick as usize];
-        let relics_before: Vec<RelicRef> = cx.player.relics.iter().map(|r| r.uid).collect();
+        let relics_before: Vec<RelicRef> = cx.players[0].relics.iter().map(|r| r.uid).collect();
         let taken = match sub {
             None => {
                 let mut r = rewards[i].clone();
@@ -542,7 +542,7 @@ fn offer_generated(cx: &mut Cx, mut rewards: Vec<Reward>, disallow_skipping: boo
         let _ = taken;
         // `CardReward.OnRelicObtained`: card rewards still on offer let each newly obtained relic
         // modify their cards (rewards built from a fixed card list do not subscribe).
-        let new_relics: Vec<RelicRef> = cx.player.relics.iter().map(|r| r.uid).filter(|u| !relics_before.contains(u)).collect();
+        let new_relics: Vec<RelicRef> = cx.players[0].relics.iter().map(|r| r.uid).filter(|u| !relics_before.contains(u)).collect();
         for relic in new_relics {
             for r in rewards.iter_mut() {
                 if let Reward::Card(c) = r {
@@ -728,7 +728,7 @@ pub fn removable(g: &Game, c: CardUid) -> bool {
 pub fn rng_snapshot(g: &Game, sel: RngSel) -> Rng {
     match sel {
         RngSel::Run(s) => g.rngs[s as usize].clone(),
-        RngSel::Player(s) => g.player_rngs[s as usize].clone(),
+        RngSel::Player(s) => g.players[0].rngs[s as usize].clone(),
         RngSel::Event => g.run().event.as_ref().expect("event").rng.clone(),
     }
 }
@@ -736,8 +736,8 @@ pub fn rng_snapshot(g: &Game, sel: RngSel) -> Rng {
 /// With every potion slot full, lets the player discard one (the belt is usable on these
 /// screens in the game). Returns whether a slot was freed.
 pub fn make_room_for_potion(cx: &mut Cx) -> R<bool> {
-    let slots: Vec<u8> = (0..cx.player.potions.len() as u8).filter(|i| cx.player.potions[*i as usize].is_some()).collect();
-    if slots.is_empty() || !cx.player.can_remove_potions {
+    let slots: Vec<u8> = (0..cx.players[0].potions.len() as u8).filter(|i| cx.players[0].potions[*i as usize].is_some()).collect();
+    if slots.is_empty() || !cx.players[0].can_remove_potions {
         return Ok(false);
     }
     let req = ChoiceRequest {
@@ -751,7 +751,7 @@ pub fn make_room_for_potion(cx: &mut Cx) -> R<bool> {
         prompt: Prompt::None,
         pile: PileType::None,
         groups: Vec::new(),
-        items: slots.iter().map(|i| ChoiceItem::Potion(cx.player.potions[*i as usize].as_ref().expect("potion").id)).collect(),
+        items: slots.iter().map(|i| ChoiceItem::Potion(cx.players[0].potions[*i as usize].as_ref().expect("potion").id)).collect(),
         page: None,
         board: None,
     };

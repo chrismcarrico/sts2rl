@@ -152,7 +152,7 @@ fn current_hp_loss(number_of_hold_ons: i32) -> i32 {
 
 /// `GetNewRandomCard()`
 fn get_new_random_card(cx: &mut Cx, random_card_to_lose: &mut Option<CardUid>, skipped_removals: &mut Vec<CardUid>) {
-    let deck: Vec<CardUid> = cx.player.deck.clone();
+    let deck: Vec<CardUid> = cx.players[0].deck.clone();
     let mut list: Vec<CardUid> = match *random_card_to_lose {
         None => deck.iter().copied().filter(|c| cx.card(*c).rarity() != CardRarity::Basic).collect(),
         Some(prev) => {
@@ -202,7 +202,7 @@ impl EventBehavior for SlipperyBridge {
 
     fn is_allowed(&self, g: &Game) -> bool {
         if run::total_floor_of(g) > 6 {
-            return g.player.deck.iter().any(|c| card::is_removable(g, *c));
+            return g.players[0].deck.iter().any(|c| card::is_removable(g, *c));
         }
         false
     }

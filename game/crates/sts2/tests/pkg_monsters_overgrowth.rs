@@ -234,7 +234,7 @@ fn slow_power_scales_damage_with_cards_played_this_turn() {
     let en = enemy(&s, 0);
     let slow = s.g.get_power(en, PowerId::SlowPower).unwrap();
     s.with_cx(|cx| {
-        cx.combat_mut().energy = 10;
+        cx.combat_mut().pcs[0].energy = 10;
         Ok(())
     });
     let h = hp(&s, en);

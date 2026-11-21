@@ -82,7 +82,7 @@ impl EventBehavior for Symbiote {
     }
 
     fn run(&self, cx: &mut Cx) -> R {
-        let event_option = if !cx.player.deck.iter().any(|c| can_enchant(cx.g, *c)) {
+        let event_option = if !cx.players[0].deck.iter().any(|c| can_enchant(cx.g, *c)) {
             EventOption::locked("SYMBIOTE.pages.INITIAL.options.APPROACH_LOCKED")
         } else {
             EventOption::new("SYMBIOTE.pages.INITIAL.options.APPROACH")

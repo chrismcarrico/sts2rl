@@ -55,7 +55,7 @@ impl RelicBehavior for MassiveScroll {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         // Multiplayer only (see `is_allowed`); ported literally. With one player the custom pool of
         // multiplayer-only cards is rejected by `CardFactory.CreateForReward`, as in C#.
-        let own = cx.player.character.def().card_pool.expect("Character.CardPool");
+        let own = cx.players[0].character.def().card_pool.expect("Character.CardPool");
         let custom: Vec<CardId> = card_pools_members(CardPoolId::ColorlessCardPool)
             .iter()
             .chain(card_pools_members(own).iter())

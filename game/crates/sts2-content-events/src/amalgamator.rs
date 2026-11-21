@@ -96,7 +96,7 @@ impl EventBehavior for Amalgamator {
     }
 
     fn is_allowed(&self, g: &Game) -> bool {
-        let deck = &g.player.deck;
+        let deck = &g.players[0].deck;
         deck.iter().filter(|c| is_valid(g, Tags::STRIKE, **c)).count() >= 2 && deck.iter().filter(|c| is_valid(g, Tags::DEFEND, **c)).count() >= 2
     }
 

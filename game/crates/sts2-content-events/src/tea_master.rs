@@ -89,19 +89,19 @@ impl EventBehavior for TeaMaster {
 
     fn is_allowed(&self, g: &Game) -> bool {
         if g.act_index < 2 {
-            return g.player.gold >= 150;
+            return g.players[0].gold >= 150;
         }
         false
     }
 
     fn run(&self, cx: &mut Cx) -> R {
         let mut list = Vec::new();
-        if Dec::from_i32(cx.player.gold) >= event::var(cx.g, "BoneTeaCost") {
+        if Dec::from_i32(cx.players[0].gold) >= event::var(cx.g, "BoneTeaCost") {
             list.push(EventOption::new("TEA_MASTER.pages.INITIAL.options.BONE_TEA"));
         } else {
             list.push(EventOption::locked("TEA_MASTER.pages.INITIAL.options.BONE_TEA_LOCKED"));
         }
-        if Dec::from_i32(cx.player.gold) >= event::var(cx.g, "EmberTeaCost") {
+        if Dec::from_i32(cx.players[0].gold) >= event::var(cx.g, "EmberTeaCost") {
             list.push(EventOption::new("TEA_MASTER.pages.INITIAL.options.EMBER_TEA"));
         } else {
             list.push(EventOption::locked("TEA_MASTER.pages.INITIAL.options.EMBER_TEA_LOCKED"));

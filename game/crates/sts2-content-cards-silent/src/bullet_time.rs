@@ -37,7 +37,7 @@ impl Hooks<CardUid> for BulletTime {}
 
 impl CardBehavior for BulletTime {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        for c in cx.combat().hand.clone() {
+        for c in cx.combat().pcs[0].hand.clone() {
             if !cx.card(c).cost.costs_x {
                 cx.card_mut(c).set_to_free_this_turn();
             }

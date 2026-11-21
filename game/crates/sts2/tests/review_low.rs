@@ -30,14 +30,14 @@ fn orb_removed_during_the_orb_loop_still_fires_its_passive() {
     });
     let enemy = sim.g.combat().enemies[0];
     let hp = sim.g.creature(enemy).hp;
-    let snapshot = sim.g.combat().orbs.clone();
+    let snapshot = sim.g.combat().pcs[0].orbs.clone();
     // Both orbs leave the queue after the snapshot was taken (what `RemoveSlots` or an evoke
     // from inside an earlier orb's trigger would do).
-    sim.g.combat_mut().orbs.clear();
+    sim.g.combat_mut().pcs[0].orbs.clear();
     sim.with_cx(|cx| orbs::trigger_snapshot(cx, &snapshot, false));
     assert_eq!(sim.g.creature(CreatureId::PLAYER).block, 2, "Frost passive");
     assert_eq!(sim.g.creature(enemy).hp, hp - 4, "Glass passive");
-    assert!(sim.g.combat().orbs.is_empty());
+    assert!(sim.g.combat().pcs[0].orbs.is_empty());
 }
 
 /// `CombatManager.StartTurn` passes the `creaturesStartingTurn` list it captured at its top to
@@ -100,7 +100,7 @@ fn deck_card_transformed_during_combat_survives_the_combat() {
     use sts2::core::types::PileType;
     let mut sim = sandbox("DECKTRANSFORM", CharacterId::Ironclad, &[(CardId::StrikeIronclad, 0); 5], &[]);
     sim.start_combat(SandboxCombat::Monsters(vec![MonsterId::BigDummy]));
-    let original = sim.g.player.deck[2];
+    let original = sim.g.players[0].deck[2];
     assert_eq!(sim.g.card(original).pile, PileType::Deck);
     let replacement = sim.with_cx(|cx| {
         let mut rng = cx.rngs[Stream::Niche as usize].clone();
@@ -109,7 +109,7 @@ fn deck_card_transformed_during_combat_survives_the_combat() {
         Ok(replacement)
     });
     // `pile.AddInternal(replacement)`: a deck replacement goes to the end of the deck.
-    assert_eq!(sim.g.player.deck.last(), Some(&replacement));
+    assert_eq!(sim.g.players[0].deck.last(), Some(&replacement));
     assert!(!sim.g.combat().all_cards.contains(&replacement));
     sim.end_combat();
     let card = sim.g.card(replacement);
@@ -127,7 +127,7 @@ fn listener_snapshot_does_not_revive_a_reused_card_slot() {
     use sts2::core::state::ModelRef;
     use sts2::core::run;
     let mut sim = sandbox("SLOTREUSE", CharacterId::Ironclad, &[(CardId::StrikeIronclad, 0); 5], &[]);
-    let (kept, removed) = (sim.g.player.deck[0], sim.g.player.deck[3]);
+    let (kept, removed) = (sim.g.players[0].deck[0], sim.g.players[0].deck[3]);
     // A dispatch snapshots its listeners here...
     let epoch = sim.g.reused_cards.0.len() as u32;
     assert!(still_listening_at(&sim.g, ModelRef::Card(removed), epoch));
@@ -186,8 +186,8 @@ fn at_map(seed: &str) -> Sim {
         let a = sim.legal_actions()[0];
         sim.step(a);
     }
-    sim.g.player.relics.clear();
-    for p in sim.g.player.potions.iter_mut() {
+    sim.g.players[0].relics.clear();
+    for p in sim.g.players[0].potions.iter_mut() {
         *p = None;
     }
     sim
@@ -207,7 +207,7 @@ fn potion_belt_is_usable_under_a_selection_overlay_outside_combat() {
     assert!(add_potion_silently(&mut sim.g, PotionId::BloodPotion));
     assert!(add_potion_silently(&mut sim.g, PotionId::BlockPotion));
     sim.g.creatures[0].hp = 10;
-    let deck = sim.g.player.deck.len();
+    let deck = sim.g.players[0].deck.len();
     // Empty Cage: its pickup opens a deck selection (remove two cards) over the rewards screen.
     sim.debug_offer_rewards(vec![Reward::relic(RelicId::EmptyCage)]);
     sim.step(Action::Select { idx: 0 });
@@ -224,7 +224,7 @@ fn potion_belt_is_usable_under_a_selection_overlay_outside_combat() {
     assert!(!sim.legal_actions().iter().any(|a| matches!(a, Action::DiscardPotion { .. })));
     sim.step(Action::Deselect { idx: 0 });
     sim.step(Action::DiscardPotion { slot: 1 });
-    assert!(sim.g.player.potions.iter().all(|p| p.is_none()));
+    assert!(sim.g.players[0].potions.iter().all(|p| p.is_none()));
     assert_eq!(sim.context(), Context::Choice(SelectKind::DeckForRemoval));
     // The selection still completes.
     sim.step(Action::Select { idx: 0 });
@@ -232,8 +232,8 @@ fn potion_belt_is_usable_under_a_selection_overlay_outside_combat() {
     if matches!(sim.context(), Context::Choice(SelectKind::DeckForRemoval)) {
         sim.step(Action::Confirm);
     }
-    assert_eq!(sim.g.player.deck.len(), deck - 2);
-    assert!(sim.g.player.relics.iter().any(|r| r.id == RelicId::EmptyCage));
+    assert_eq!(sim.g.players[0].deck.len(), deck - 2);
+    assert!(sim.g.players[0].relics.iter().any(|r| r.id == RelicId::EmptyCage));
     while sim.context() != Context::Map {
         sim.step(Action::Skip);
     }
@@ -241,7 +241,7 @@ fn potion_belt_is_usable_under_a_selection_overlay_outside_combat() {
     // A Foul Potion is thrown at the merchant, who is behind the card-removal overlay: it can be
     // discarded there but not thrown.
     assert!(add_potion_silently(&mut sim.g, PotionId::FoulPotion));
-    sim.g.player.gold = 999;
+    sim.g.players[0].gold = 999;
     let next = run::travelable_coords(&sim.g);
     {
         let map = sim.g.run_mut().map.as_mut().unwrap();
@@ -280,7 +280,7 @@ fn turn_end_listeners_after_a_choosing_one_run_before_its_choice_is_answered() {
     use sts2::core::cmd::power;
     let mut sim = sandbox("JOINED", CharacterId::Ironclad, &[(CardId::DefendIronclad, 0); 5], &[]);
     sim.start_combat(SandboxCombat::Monsters(vec![MonsterId::BigDummy]));
-    assert!(sim.g.combat().draw.is_empty(), "the whole deck is in hand");
+    assert!(sim.g.combat().pcs[0].draw.is_empty(), "the whole deck is in hand");
     sim.with_cx(|cx| {
         let p = CreatureId::PLAYER;
         power::apply(cx, PowerId::DarkEmbracePower, p, Dec::from_i32(1), None, None)?;
@@ -305,7 +305,7 @@ fn turn_end_listeners_after_a_choosing_one_run_before_its_choice_is_answered() {
         assert_eq!(s.context(), Context::CombatPlay);
         assert!(!s.g.has_power(CreatureId::PLAYER, PowerId::RagePower));
         // Only five cards exist: the pick, Dark Embrace's draw and the next turn's draw take them all.
-        assert_eq!(s.g.combat().hand.len(), 5);
+        assert_eq!(s.g.combat().pcs[0].hand.len(), 5);
     }
     assert_eq!(sim.state_hash(), loaded.state_hash());
 }
@@ -328,15 +328,15 @@ fn death_hook_choice_in_the_first_turn_waits_for_the_play_phase() {
     let victim = sim.g.combat().enemies[0];
     sim.with_cx(|cx| {
         power::apply(cx, PowerId::StratagemPower, CreatureId::PLAYER, Dec::from_i32(1), None, None)?;
-        let mut cards = cx.combat().hand.clone();
-        cards.extend_from_slice(&cx.combat().draw[..2]);
+        let mut cards = cx.combat().pcs[0].hand.clone();
+        cards.extend_from_slice(&cx.combat().pcs[0].draw[..2]);
         for c in cards {
             card_pile::add_to(cx, c, PileType::Discard)?;
         }
         cx.creature_mut(victim).hp = 1;
         Ok(())
     });
-    assert_eq!((sim.g.combat().draw.len(), sim.g.combat().discard.len()), (5, 7));
+    assert_eq!((sim.g.combat().pcs[0].draw.len(), sim.g.combat().pcs[0].discard.len()), (5, 7));
     sim.debug_first_turn();
     assert_eq!(sim.context(), Context::Choice(SelectKind::CombatPile));
     let (req, _) = sim.pending_choice().unwrap();
@@ -349,8 +349,8 @@ fn death_hook_choice_in_the_first_turn_waits_for_the_play_phase() {
             s.step(Action::Confirm);
         }
         assert_eq!(s.context(), Context::CombatPlay);
-        assert_eq!(s.g.combat().hand.len(), 7, "the hand, the pick and the horn's draw");
-        assert_eq!(s.g.combat().draw.len(), 5);
+        assert_eq!(s.g.combat().pcs[0].hand.len(), 7, "the hand, the pick and the horn's draw");
+        assert_eq!(s.g.combat().pcs[0].draw.len(), 5);
     }
     assert_eq!(sim.state_hash(), loaded.state_hash());
 }

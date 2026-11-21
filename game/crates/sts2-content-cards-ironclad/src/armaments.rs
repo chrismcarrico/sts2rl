@@ -42,7 +42,7 @@ impl CardBehavior for Armaments {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
         if cx.card(me).is_upgraded() {
-            let cards: Vec<CardUid> = cx.combat().hand.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
+            let cards: Vec<CardUid> = cx.combat().pcs[0].hand.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
             for c in cards {
                 CardCmd::upgrade(cx.g, c);
             }

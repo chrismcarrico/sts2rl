@@ -84,7 +84,7 @@ impl Game {
     /// `Player.Osty`
     pub fn osty(&self) -> Option<CreatureId> {
         let c = self.combat.as_deref()?;
-        c.pets.iter().copied().find(|&p| self.creature(p).monster_id() == Some(MonsterId::Osty))
+        c.pcs[0].pets.iter().copied().find(|&p| self.creature(p).monster_id() == Some(MonsterId::Osty))
     }
     pub fn is_osty_alive(&self) -> bool {
         self.osty().is_some_and(|o| self.is_alive(o))
@@ -127,7 +127,7 @@ impl Game {
 
     /// `Player.GetRelic<T>()`
     pub fn get_relic(&self, id: RelicId) -> Option<RelicRef> {
-        self.player.relics.iter().find(|r| r.id == id).map(|r| r.uid)
+        self.players[0].relics.iter().find(|r| r.id == id).map(|r| r.uid)
     }
     #[inline]
     pub fn has_relic(&self, id: RelicId) -> bool {
@@ -187,7 +187,7 @@ impl Game {
             return true;
         }
         match dealer {
-            Some(d) => self.creature(owner).is_player && self.combat().pets.contains(&d),
+            Some(d) => self.creature(owner).is_player && self.combat().pcs[0].pets.contains(&d),
             None => false,
         }
     }
@@ -195,7 +195,7 @@ impl Game {
     /// `PlayerCombatState.AllCards` as a snapshot (hand, draw, discard, exhaust, play); empty outside combat.
     pub fn all_combat_cards(&self) -> Vec<CardUid> {
         let Some(cb) = self.combat.as_deref() else { return Vec::new() };
-        ALL_PILES.iter().flat_map(|p| cb.pile(*p).iter().copied()).collect()
+        ALL_PILES.iter().flat_map(|p| cb.pcs[0].pile(*p).iter().copied()).collect()
     }
 
     /// `creature.PetOwner?.Creature`: the player's creature for a pet, else `None`.

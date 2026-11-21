@@ -134,7 +134,7 @@ fn deck_filter(g: &Game, card: CardUid, enchantment: EnchantmentId, ty: CardType
 
 /// `PlayerHasCardsAvailable<T>(player, typeRestriction)`
 fn player_has_cards_available(g: &Game, enchantment: EnchantmentId, type_restriction: CardType) -> bool {
-    g.player.deck.iter().any(|c| deck_filter(g, *c, enchantment, type_restriction))
+    g.players[0].deck.iter().any(|c| deck_filter(g, *c, enchantment, type_restriction))
 }
 
 /// `SelectAndEnchant<T>(amount, typeRestriction, finalDescription)`

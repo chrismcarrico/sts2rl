@@ -148,7 +148,7 @@ fn status_intent(sim: &Sim, c: CreatureId) -> Option<i32> {
 
 fn set_energy(sim: &mut Sim, n: i32) {
     sim.with_cx(|cx| {
-        cx.combat_mut().energy = n;
+        cx.combat_mut().pcs[0].energy = n;
         Ok(())
     });
 }
@@ -811,7 +811,7 @@ fn noisebot_adds_dazed_to_discard_and_draw() {
         let en = enemy(&s, 0);
         assert!(hp_range.contains(&hp(&s, en)));
         assert_eq!(status_intent(&s, en), Some(2));
-        let draw_before = s.g.combat().draw.len();
+        let draw_before = s.g.combat().pcs[0].draw.len();
         let from = history_len(&s);
         assert_eq!(observe(&mut s, 0, 1), vec![("NOISE_MOVE", 0)]);
         // One into the discard pile, one at a random spot of the draw pile (then the new hand is drawn).
@@ -829,7 +829,7 @@ fn noisebot_adds_dazed_to_discard_and_draw() {
         assert_eq!(s.g.card(generated[0]).id, CardId::Dazed);
         assert_eq!(s.g.card(generated[0]).pile, PileType::Discard);
         assert_ne!(s.g.card(generated[1]).pile, PileType::Discard);
-        assert_eq!(s.g.combat().draw.len() + s.g.combat().hand.len(), draw_before + 1);
+        assert_eq!(s.g.combat().pcs[0].draw.len() + s.g.combat().pcs[0].hand.len(), draw_before + 1);
         assert_eq!(observe(&mut s, 0, 5), vec![("NOISE_MOVE", 0); 5]);
         assert_eq!(count_all(&s, CardId::Dazed), 12);
     }
@@ -940,7 +940,7 @@ fn magi_knight_shields_dampens_and_bombs() {
 
 fn upgrades(sim: &Sim) -> Vec<u8> {
     let cb = sim.g.combat();
-    let mut v: Vec<(CardUid, u8)> = [&cb.hand, &cb.draw, &cb.discard, &cb.exhaust].iter().flat_map(|p| p.iter().map(|c| (*c, sim.g.card(*c).upgrade))).collect();
+    let mut v: Vec<(CardUid, u8)> = [&cb.pcs[0].hand, &cb.pcs[0].draw, &cb.pcs[0].discard, &cb.pcs[0].exhaust].iter().flat_map(|p| p.iter().map(|c| (*c, sim.g.card(*c).upgrade))).collect();
     v.sort_by_key(|(c, _)| c.0);
     v.into_iter().map(|(_, u)| u).collect()
 }
@@ -1031,7 +1031,7 @@ fn mecha_knight_charges_then_cycles_flamethrower_windup_cleave() {
         assert_eq!(status_intent(&s, en), Some(4));
         assert_eq!(observe(&mut s, 0, 1), vec![("FLAMETHROWER_MOVE", 0)]);
         assert_eq!(count(&s, PileType::Hand, CardId::Burn), 4, "the Burns go to the hand");
-        assert_eq!(s.g.combat().hand.len(), 9);
+        assert_eq!(s.g.combat().pcs[0].hand.len(), 9);
         assert_eq!(observe(&mut s, 0, 1), vec![("WINDUP_MOVE", 0)]);
         assert_eq!(block(&s, en), 15);
         assert_eq!(strength(&s, en), 5);
@@ -1417,7 +1417,7 @@ fn painful_stabs_adds_wounds_per_unblocked_hit_of_its_owners_attacks() {
 
 fn wither_damages(sim: &Sim) -> Vec<i32> {
     let cb = sim.g.combat();
-    let mut v: Vec<(CardUid, i32)> = [&cb.hand, &cb.draw, &cb.discard, &cb.exhaust]
+    let mut v: Vec<(CardUid, i32)> = [&cb.pcs[0].hand, &cb.pcs[0].draw, &cb.pcs[0].discard, &cb.pcs[0].exhaust]
         .iter()
         .flat_map(|p| p.iter())
         .filter(|c| sim.g.card(**c).id == CardId::Wither)

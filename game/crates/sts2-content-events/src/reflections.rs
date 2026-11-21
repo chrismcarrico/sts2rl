@@ -75,7 +75,7 @@ impl EventBehavior for Reflections {
         match event::choose_option(cx, "REFLECTIONS.pages.INITIAL.description", &options)? {
             0 => {
                 // TouchAMirror
-                let mut upgraded_cards: Vec<CardUid> = cx.player.deck.iter().copied().filter(|c| cx.card(*c).is_upgraded()).collect();
+                let mut upgraded_cards: Vec<CardUid> = cx.players[0].deck.iter().copied().filter(|c| cx.card(*c).is_upgraded()).collect();
                 for _ in 0..2 {
                     if upgraded_cards.is_empty() {
                         break;
@@ -84,7 +84,7 @@ impl EventBehavior for Reflections {
                     upgraded_cards.retain(|c| *c != card_model);
                     CardCmd::downgrade(cx.g, card_model);
                 }
-                let mut upgradable_cards: Vec<CardUid> = cx.player.deck.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
+                let mut upgradable_cards: Vec<CardUid> = cx.players[0].deck.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
                 for _ in 0..4 {
                     if upgradable_cards.is_empty() {
                         break;
@@ -97,9 +97,9 @@ impl EventBehavior for Reflections {
             }
             _ => {
                 // Shatter
-                let original_deck_size = cx.player.deck.len();
+                let original_deck_size = cx.players[0].deck.len();
                 for i in 0..original_deck_size {
-                    let original = cx.player.deck[i];
+                    let original = cx.players[0].deck[i];
                     let card = run::clone_card(cx.g, original);
                     CardPileCmd::add_to(cx, card, PileType::Deck)?;
                 }

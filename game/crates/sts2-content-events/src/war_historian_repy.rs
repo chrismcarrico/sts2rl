@@ -122,7 +122,7 @@ pub struct WarHistorianRepy;
 
 /// `ShouldGetSecondReward` (one player)
 fn should_get_second_reward(g: &Game) -> bool {
-    g.player.deck.iter().any(|c| g.card(*c).id == CardId::LanternKey)
+    g.players[0].deck.iter().any(|c| g.card(*c).id == CardId::LanternKey)
 }
 
 /// `UnlockChest()`
@@ -139,7 +139,7 @@ fn unlock_cage(cx: &mut Cx) -> R {
 
 /// `RemoveLanternKeysForInitialChoice()`: with one player, `RemoveFirstLanternKey()`.
 fn remove_first_lantern_key(cx: &mut Cx) -> R {
-    let card_model = cx.player.deck.iter().copied().find(|c| cx.card(*c).id == CardId::LanternKey);
+    let card_model = cx.players[0].deck.iter().copied().find(|c| cx.card(*c).id == CardId::LanternKey);
     if let Some(c) = card_model {
         CardPileCmd::remove_from_deck(cx, &[c])?;
     }
@@ -148,7 +148,7 @@ fn remove_first_lantern_key(cx: &mut Cx) -> R {
 
 /// `RemoveLanternKeysForSecondChoice()`
 fn remove_lantern_keys_for_second_choice(cx: &mut Cx) -> R {
-    let list: Vec<CardUid> = cx.player.deck.iter().copied().filter(|c| cx.card(*c).id == CardId::LanternKey).collect();
+    let list: Vec<CardUid> = cx.players[0].deck.iter().copied().filter(|c| cx.card(*c).id == CardId::LanternKey).collect();
     for item in list {
         CardPileCmd::remove_from_deck(cx, &[item])?;
     }

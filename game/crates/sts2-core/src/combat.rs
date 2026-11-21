@@ -20,29 +20,29 @@ const CAP: i32 = 999_999_999;
 
 /// `PlayerCombatState.MaxEnergy`
 pub fn max_energy(g: &Game) -> i32 {
-    hook::modify_max_energy(g, Dec::from_i32(g.player.max_energy)).trunc_i32()
+    hook::modify_max_energy(g, Dec::from_i32(g.players[0].max_energy)).trunc_i32()
 }
 
 /// `PlayerCombatState.LoseEnergy`
 pub fn lose_energy(cx: &mut Cx, amount: Dec) {
-    let before = cx.combat().energy;
+    let before = cx.combat().pcs[0].energy;
     let v = (Dec::from_i32(before) - amount).max(Dec::ZERO).min(Dec::from_i32(CAP)).trunc_i32();
-    cx.combat_mut().energy = v;
+    cx.combat_mut().pcs[0].energy = v;
     cx.log(LogEvent::EnergyChanged { delta: v - before });
 }
 
 /// `PlayerCombatState.GainEnergy`
 pub fn gain_energy(cx: &mut Cx, amount: Dec) {
-    let before = cx.combat().energy;
+    let before = cx.combat().pcs[0].energy;
     let v = (Dec::from_i32(before) + amount).max(Dec::ZERO).min(Dec::from_i32(CAP)).trunc_i32();
-    cx.combat_mut().energy = v;
+    cx.combat_mut().pcs[0].energy = v;
     cx.log(LogEvent::EnergyChanged { delta: v - before });
 }
 
 fn set_stars(cx: &mut Cx, v: i32) {
-    let before = cx.combat().stars;
+    let before = cx.combat().pcs[0].stars;
     if before != v {
-        cx.combat_mut().stars = v;
+        cx.combat_mut().pcs[0].stars = v;
         cx.history_add(Some(CreatureId::PLAYER), HistoryKind::StarsModified { amount: v - before });
         cx.log(LogEvent::StarsChanged { delta: v - before });
     }
@@ -50,13 +50,13 @@ fn set_stars(cx: &mut Cx, v: i32) {
 
 /// `PlayerCombatState.LoseStars`
 pub fn lose_stars(cx: &mut Cx, amount: Dec) {
-    let v = (Dec::from_i32(cx.combat().stars) - amount).max(Dec::ZERO).trunc_i32();
+    let v = (Dec::from_i32(cx.combat().pcs[0].stars) - amount).max(Dec::ZERO).trunc_i32();
     set_stars(cx, v);
 }
 
 /// `PlayerCombatState.GainStars`
 pub fn gain_stars(cx: &mut Cx, amount: Dec) {
-    let v = (Dec::from_i32(cx.combat().stars) + amount).max(Dec::ZERO).trunc_i32();
+    let v = (Dec::from_i32(cx.combat().pcs[0].stars) + amount).max(Dec::ZERO).trunc_i32();
     set_stars(cx, v);
 }
 
@@ -64,7 +64,7 @@ pub fn gain_stars(cx: &mut Cx, amount: Dec) {
 fn end_of_turn_cleanup(g: &mut Game) {
     let all: Vec<CardUid> = {
         let cb = g.combat();
-        ALL_PILES.iter().flat_map(|p| cb.pile(*p).iter().copied()).collect()
+        ALL_PILES.iter().flat_map(|p| cb.pcs[0].pile(*p).iter().copied()).collect()
     };
     for c in all {
         g.card_mut(c).end_of_turn_cleanup();
@@ -84,7 +84,7 @@ pub fn end_card_or_potion_effect(g: &mut Game) {
 /// `CombatManager.CheckForEmptyHand`
 pub fn check_for_empty_hand(cx: &mut Cx) -> R {
     let c = cx.combat();
-    if c.in_progress && c.effect_depth == 0 && c.hand.is_empty() {
+    if c.in_progress && c.effect_depth == 0 && c.pcs[0].hand.is_empty() {
         hook::after_hand_emptied(cx)?;
     }
     Ok(())
@@ -205,7 +205,9 @@ pub fn create_creature(g: &mut Game, id: MonsterId, side: CombatSide, slot: Opti
             state: [0; 8],
         }),
         is_player: false,
+        player: None,
         is_pet: false,
+        pet_owner: None,
         powers: Default::default(),
         monster_max_hp_before_modification: hp,
         hp_display: HpDisplay::Normal,
@@ -322,7 +324,7 @@ pub enum CombatSetup {
     Layout(EncounterId, Vec<Spawn>),
 }
 
-fn new_combat(encounter: Option<EncounterId>, room_type: RoomType) -> Combat {
+fn new_combat(encounter: Option<EncounterId>, room_type: RoomType, players: usize) -> Combat {
     Combat {
         encounter,
         slot_layout: None,
@@ -336,25 +338,14 @@ fn new_combat(encounter: Option<EncounterId>, room_type: RoomType) -> Combat {
         round: 1,
         side: CombatSide::Player,
         powers: Vec::new(),
-        hand: Vec::new(),
-        draw: Vec::new(),
-        discard: Vec::new(),
-        exhaust: Vec::new(),
-        play: Vec::new(),
+        pcs: (0..players).map(|_| PlayerCombat::default()).collect(),
         all_cards: Vec::new(),
-        shuffle_scratch: Vec::new(),
-        energy: 0,
-        stars: 0,
         turn_number: 1,
         phase: TurnPhase::None,
-        pets: Vec::new(),
-        orbs: Vec::new(),
-        orb_capacity: 0,
         next_orb_uid: 0,
         in_progress: false,
         is_starting: false,
         pending_loss: false,
-        ready_to_end_turn: false,
         is_enemy_turn_started: false,
         taking_extra_turn: false,
         effect_depth: 0,
@@ -382,7 +373,8 @@ pub fn start_combat(cx: &mut Cx, setup: CombatSetup) -> R {
     };
     // Drop anything left over from a previous combat.
     dispose_in(cx);
-    cx.g.combat = Some(Box::new(new_combat(encounter, room_type)));
+    let players = cx.g.players.len();
+    cx.g.combat = Some(Box::new(new_combat(encounter, room_type, players)));
     if let CombatSetup::Layout(layout, _) = &setup {
         cx.combat_mut().slot_layout = Some(*layout);
     }
@@ -424,11 +416,11 @@ pub fn start_combat(cx: &mut Cx, setup: CombatSetup) -> R {
     cx.combat_mut().is_starting = true;
     {
         // Player.ResetCombatState: a fresh PlayerCombatState.
-        let slots = cx.player.base_orb_slots;
-        cx.combat_mut().orb_capacity = slots;
+        let slots = cx.players[0].base_orb_slots;
+        cx.combat_mut().pcs[0].orb_capacity = slots;
     }
     // Player.PopulateCombatState
-    let deck: Vec<CardUid> = cx.player.deck.clone();
+    let deck: Vec<CardUid> = cx.players[0].deck.clone();
     for d in deck {
         let c = clone_card(cx.g, d);
         cx.card_mut(c).deck_version = Some(d);
@@ -436,9 +428,9 @@ pub fn start_combat(cx: &mut Cx, setup: CombatSetup) -> R {
     }
     {
         // CardPile.RandomizeOrderInternal
-        let mut pile = std::mem::take(&mut cx.combat_mut().draw);
+        let mut pile = std::mem::take(&mut cx.combat_mut().pcs[0].draw);
         cx.rng(Stream::Shuffle).shuffle(&mut pile);
-        cx.combat_mut().draw = pile;
+        cx.combat_mut().pcs[0].draw = pile;
         hook::modify_shuffle_order(cx, true)?;
     }
     for c in cx.all_creatures() {
@@ -497,7 +489,7 @@ pub fn start_turn(cx: &mut Cx) -> R {
     let side = cx.combat().side;
     if side == CombatSide::Player {
         // `_playersReadyToEndTurn.Clear()` at every player `StartTurn`.
-        cx.combat_mut().ready_to_end_turn = false;
+        cx.combat_mut().pcs[0].ready_to_end_turn = false;
     }
     let is_extra = cx.combat().taking_extra_turn;
     let mut creatures: Vec<CreatureId> = if side == CombatSide::Player && is_extra { vec![CreatureId::PLAYER] } else { cx.creatures_on_side(side).to_vec() };
@@ -609,11 +601,11 @@ fn setup_player_turn(cx: &mut Cx) -> R {
     }
     let max = max_energy(cx.g);
     if hook::should_player_reset_energy(cx.g) {
-        let before = cx.combat().energy;
-        cx.combat_mut().energy = max;
+        let before = cx.combat().pcs[0].energy;
+        cx.combat_mut().pcs[0].energy = max;
         cx.log(LogEvent::EnergyChanged { delta: max - before });
     } else {
-        cx.combat_mut().energy += max;
+        cx.combat_mut().pcs[0].energy += max;
         cx.log(LogEvent::EnergyChanged { delta: max });
     }
     hook::after_energy_reset(cx)?;
@@ -621,7 +613,7 @@ fn setup_player_turn(cx: &mut Cx) -> R {
     let (mut hand_draw, mods) = hook::modify_hand_draw(cx.g, Dec::from_i32(BASE_HAND_DRAW_COUNT));
     hook::after_modifying_hand_draw(cx, &mods)?;
     if cx.combat().turn_number == 1 {
-        let pile: Vec<CardUid> = cx.combat().draw.clone();
+        let pile: Vec<CardUid> = cx.combat().pcs[0].draw.clone();
         let bottom: Vec<CardUid> = pile
             .iter()
             .copied()
@@ -629,15 +621,15 @@ fn setup_player_turn(cx: &mut Cx) -> R {
             .collect();
         for &c in &bottom {
             // CardPile.MoveToBottomInternal
-            let d = &mut cx.combat_mut().draw;
+            let d = &mut cx.combat_mut().pcs[0].draw;
             d.retain(|x| *x != c);
             d.push(c);
         }
-        let pile: Vec<CardUid> = cx.combat().draw.clone();
+        let pile: Vec<CardUid> = cx.combat().pcs[0].draw.clone();
         let innate: Vec<CardUid> = pile.iter().copied().filter(|&c| card::has_keyword(cx.g, c, Keywords::INNATE) && !bottom.contains(&c)).collect();
         for &c in &innate {
             // CardPile.MoveToTopInternal
-            let d = &mut cx.combat_mut().draw;
+            let d = &mut cx.combat_mut().pcs[0].draw;
             d.retain(|x| *x != c);
             d.insert(0, c);
         }
@@ -675,7 +667,7 @@ pub fn end_player_turn(cx: &mut Cx) -> R {
     if !hook::in_progress(cx.g) {
         return Ok(());
     }
-    cx.combat_mut().ready_to_end_turn = false;
+    cx.combat_mut().pcs[0].ready_to_end_turn = false;
     end_player_turn_phase_one(cx)?;
     if hook::in_progress(cx.g) {
         // ReadyToBeginEnemyTurnAction -> AfterAllPlayersReadyToBeginEnemyTurn
@@ -707,7 +699,7 @@ fn do_turn_end(cx: &mut Cx) -> R {
     if hook::is_over_or_ending(cx.g) {
         return Ok(());
     }
-    let hand: Vec<CardUid> = cx.combat().hand.clone();
+    let hand: Vec<CardUid> = cx.combat().pcs[0].hand.clone();
     let mut turn_end_cards = Vec::new();
     let mut ethereal = Vec::new();
     for c in hand {
@@ -744,7 +736,7 @@ fn flush_player_hand(cx: &mut Cx) -> R {
     let should_flush = hook::should_flush(cx.g);
     let mut to_flush = Vec::new();
     let mut to_retain = Vec::new();
-    for c in cx.combat().hand.clone() {
+    for c in cx.combat().pcs[0].hand.clone() {
         if !should_flush || card::should_retain_this_turn(cx.g, c) {
             to_retain.push(c);
         } else {
@@ -862,9 +854,9 @@ fn end_combat_internal(cx: &mut Cx) -> R {
     {
         let cb = cx.combat_mut();
         for p in ALL_PILES {
-            cb.pile_mut(p).clear();
+            cb.pcs[0].pile_mut(p).clear();
         }
-        cb.pets.clear();
+        cb.pcs[0].pets.clear();
     }
     let all: Vec<CardUid> = cx.combat().all_cards.clone();
     for c in all {
@@ -942,7 +934,7 @@ pub fn debug_apply_power(cx: &mut Cx, id: PowerId, target: CreatureId, amount: i
 pub fn end_turn_if_requested(cx: &mut Cx) -> R {
     // The next turn's start can request another end of turn (e.g. an auto-played Void Form).
     let mut guard = 0;
-    while cx.combat.as_deref().is_some_and(|c| c.ready_to_end_turn && c.in_progress && !c.ended && c.phase == TurnPhase::Play && c.side == CombatSide::Player) {
+    while cx.combat.as_deref().is_some_and(|c| c.pcs[0].ready_to_end_turn && c.in_progress && !c.ended && c.phase == TurnPhase::Play && c.side == CombatSide::Player) {
         end_player_turn(cx)?;
         guard += 1;
         assert!(guard < 1000, "endless end-of-turn requests");

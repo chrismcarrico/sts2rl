@@ -25,10 +25,10 @@ pub fn remove_from_current_pile(g: &mut Game, card: CardUid) {
     match pile {
         PileType::None => {}
         // A pile holds a card at most once.
-        PileType::Deck => remove_first(&mut g.player.deck, card),
+        PileType::Deck => remove_first(&mut g.players[0].deck, card),
         p => {
             if let Some(c) = g.combat.as_deref_mut() {
-                remove_first(c.pile_mut(p), card);
+                remove_first(c.pcs[0].pile_mut(p), card);
             }
         }
     }
@@ -44,7 +44,7 @@ fn remove_first(v: &mut Vec<CardUid>, card: CardUid) {
 
 /// `CardPile.AddInternal(card, index)`; `index < 0` appends (bottom), 0 is the top.
 pub fn pile_add_internal(g: &mut Game, card: CardUid, pile: PileType, index: i32) {
-    let v = if pile == PileType::Deck { &mut g.player.deck } else { g.combat_mut().pile_mut(pile) };
+    let v = if pile == PileType::Deck { &mut g.players[0].deck } else { g.combat_mut().pcs[0].pile_mut(pile) };
     debug_assert!(!v.contains(&card), "Card pile already contains {card:?}");
     if index >= 0 {
         v.insert(index as usize, card);
@@ -62,9 +62,9 @@ pub fn remove_from_state(g: &mut Game, card: CardUid) {
 
 pub fn pile_cards(g: &Game, pile: PileType) -> &[CardUid] {
     if pile == PileType::Deck {
-        &g.player.deck
+        &g.players[0].deck
     } else {
-        g.combat().pile(pile)
+        g.combat().pcs[0].pile(pile)
     }
 }
 
@@ -204,7 +204,7 @@ fn add_core(cx: &mut Cx, cards: &[CardUid], results: &mut [AddResult], new_pile:
         }
         let mut card = r.card;
         let mut target = new_pile;
-        let full_hand_add = target == PileType::Hand && cx.combat().hand.len() >= MAX_CARDS_IN_HAND;
+        let full_hand_add = target == PileType::Hand && cx.combat().pcs[0].hand.len() >= MAX_CARDS_IN_HAND;
         if full_hand_add {
             target = PileType::Discard;
         }
@@ -250,10 +250,10 @@ pub fn add_during_manual_card_play(cx: &mut Cx, card: CardUid) -> R {
 
 fn draw_is_possible(g: &Game) -> bool {
     let c = g.combat();
-    if c.draw.len() + c.discard.len() == 0 {
+    if c.pcs[0].draw.len() + c.pcs[0].discard.len() == 0 {
         return false;
     }
-    if c.hand.len() >= MAX_CARDS_IN_HAND {
+    if c.pcs[0].hand.len() >= MAX_CARDS_IN_HAND {
         return false;
     }
     true
@@ -278,7 +278,7 @@ pub fn draw(cx: &mut Cx, count: Dec, from_hand_draw: bool) -> R<Vec<CardUid>> {
     if requested == 0 {
         return Ok(result);
     }
-    let mut room = MAX_CARDS_IN_HAND.saturating_sub(cx.combat().hand.len());
+    let mut room = MAX_CARDS_IN_HAND.saturating_sub(cx.combat().pcs[0].hand.len());
     if room == 0 {
         return Ok(result);
     }
@@ -296,8 +296,8 @@ pub fn draw(cx: &mut Cx, count: Dec, from_hand_draw: bool) -> R<Vec<CardUid>> {
         if !draw_is_possible(cx.g) {
             break;
         }
-        let Some(&card) = cx.combat().draw.first() else { break };
-        if cx.combat().hand.len() >= MAX_CARDS_IN_HAND {
+        let Some(&card) = cx.combat().pcs[0].draw.first() else { break };
+        if cx.combat().pcs[0].hand.len() >= MAX_CARDS_IN_HAND {
             break;
         }
         result.push(card);
@@ -306,7 +306,7 @@ pub fn draw(cx: &mut Cx, count: Dec, from_hand_draw: bool) -> R<Vec<CardUid>> {
         cx.history_add(Some(CreatureId::PLAYER), HistoryKind::CardDrawn { card, from_hand_draw });
         cx.log(LogEvent::CardDrawn { card });
         hook::after_card_drawn(cx, card, from_hand_draw)?;
-        room = MAX_CARDS_IN_HAND.saturating_sub(cx.combat().hand.len());
+        room = MAX_CARDS_IN_HAND.saturating_sub(cx.combat().pcs[0].hand.len());
     }
     Ok(result)
 }
@@ -331,17 +331,17 @@ pub fn shuffle(cx: &mut Cx) -> R {
     if hook::is_over_or_ending(cx.g) {
         return Ok(());
     }
-    let mut list: Vec<CardUid> = cx.combat().discard.clone();
-    let draw_pile_cards: Vec<CardUid> = cx.combat().draw.clone();
+    let mut list: Vec<CardUid> = cx.combat().pcs[0].discard.clone();
+    let draw_pile_cards: Vec<CardUid> = cx.combat().pcs[0].draw.clone();
     list.extend(draw_pile_cards.iter().copied());
     stable_shuffle_cards(cx.g, &mut list, Stream::Shuffle);
     // `Hook.ModifyShuffleOrder` reorders the pending list (`shuffle_scratch`). It runs while the
     // old draw-pile cards are still in the draw pile, so they (and their enchantments) listen too.
-    cx.combat_mut().shuffle_scratch = list;
+    cx.combat_mut().pcs[0].shuffle_scratch = list;
     hook::modify_shuffle_order(cx, false)?;
-    let list = std::mem::take(&mut cx.combat_mut().shuffle_scratch);
+    let list = std::mem::take(&mut cx.combat_mut().pcs[0].shuffle_scratch);
     for &c in &draw_pile_cards {
-        cx.combat_mut().draw.retain(|x| *x != c);
+        cx.combat_mut().pcs[0].draw.retain(|x| *x != c);
         cx.card_mut(c).pile = PileType::None;
     }
     cx.log(LogEvent::Shuffled);
@@ -364,7 +364,7 @@ pub fn shuffle(cx: &mut Cx) -> R {
 /// `CardPileCmd.ShuffleIfNecessary`
 pub fn shuffle_if_necessary(cx: &mut Cx) -> R {
     let c = cx.combat();
-    if c.draw.is_empty() && !c.discard.is_empty() {
+    if c.pcs[0].draw.is_empty() && !c.pcs[0].discard.is_empty() {
         shuffle(cx)?;
     }
     Ok(())
@@ -379,10 +379,10 @@ pub fn auto_play_from_draw_pile(cx: &mut Cx, count: i32, position: CardPilePosit
     for _ in 0..count {
         shuffle_if_necessary(cx)?;
         let pick = match position {
-            CardPilePosition::Bottom => cx.combat().draw.last().copied(),
-            CardPilePosition::Top => cx.combat().draw.first().copied(),
+            CardPilePosition::Bottom => cx.combat().pcs[0].draw.last().copied(),
+            CardPilePosition::Top => cx.combat().pcs[0].draw.first().copied(),
             CardPilePosition::Random => {
-                let pile = cx.combat().draw.clone();
+                let pile = cx.combat().pcs[0].draw.clone();
                 cx.rng(Stream::CombatCardSelection).next_item(&pile)
             }
             CardPilePosition::None => panic!("position"),

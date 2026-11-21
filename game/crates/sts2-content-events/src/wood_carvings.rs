@@ -92,11 +92,11 @@ impl EventBehavior for WoodCarvings {
     }
 
     fn is_allowed(&self, g: &Game) -> bool {
-        g.player.deck.iter().any(|c| g.card(*c).rarity() == CardRarity::Basic && card::is_removable(g, *c))
+        g.players[0].deck.iter().any(|c| g.card(*c).rarity() == CardRarity::Basic && card::is_removable(g, *c))
     }
 
     fn run(&self, cx: &mut Cx) -> R {
-        let event_option = if !cx.player.deck.iter().any(|c| CardCmd::can_enchant(cx.g, EnchantmentId::Slither, *c)) {
+        let event_option = if !cx.players[0].deck.iter().any(|c| CardCmd::can_enchant(cx.g, EnchantmentId::Slither, *c)) {
             EventOption::locked("WOOD_CARVINGS.pages.INITIAL.options.SNAKE_LOCKED")
         } else {
             EventOption::new("WOOD_CARVINGS.pages.INITIAL.options.SNAKE")

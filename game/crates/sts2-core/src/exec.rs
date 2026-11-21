@@ -252,7 +252,7 @@ pub enum DebugEdit {
 impl DebugEdit {
     pub fn apply(self, g: &mut Game) {
         match self {
-            DebugEdit::AddGold(n) => g.player.gold = (g.player.gold + n).max(0),
+            DebugEdit::AddGold(n) => g.players[0].gold = (g.players[0].gold + n).max(0),
             DebugEdit::GivePotion(id) => {
                 crate::api::add_potion_silently(g, id);
             }
@@ -553,7 +553,7 @@ impl<'a> Cx<'a> {
                 return Err(Interrupt::Abort);
             }
             // The request was built before the potion took effect; refresh what the potion can change.
-            let gold = self.player.gold;
+            let gold = self.players[0].gold;
             for item in req.items.iter_mut() {
                 if let ChoiceItem::ShopEntry { cost, affordable, .. } = item {
                     *affordable = *cost <= gold;

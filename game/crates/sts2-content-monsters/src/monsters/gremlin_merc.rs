@@ -158,8 +158,8 @@ impl MonsterBehavior for GremlinMerc {
 /// `ThieveryPower.Steal()` (a public method of the power, called only from here).
 fn steal(cx: &mut Cx, power: PowerRef) -> R {
     let Some(target) = cx.power(power).target else { return Ok(()) };
-    if !cx.is_dead(target) && cx.g.player.gold > 0 {
-        let amount = cx.power(power).amount.min(cx.g.player.gold);
+    if !cx.is_dead(target) && cx.g.players[0].gold > 0 {
+        let amount = cx.power(power).amount.min(cx.g.players[0].gold);
         // GoldLossType.Stolen only changes which run-history counter is bumped.
         PlayerCmd::lose_gold(cx, Dec::from_i32(amount))?;
         cx.power_mut(power).data[THIEVERY_GOLD] += amount;

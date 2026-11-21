@@ -93,7 +93,7 @@ hooks! { impl Hooks<PowerRef> for DampenPower {
 impl PowerBehavior for DampenPower {
     fn after_applied(&self, cx: &mut Cx, me: PowerRef, _applier: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
         // Owner.Player.PlayerCombatState.AllCards.Where(c => c.IsUpgraded)
-        let all_cards: Vec<CardUid> = ALL_PILES.iter().flat_map(|p| cx.combat().pile(*p).iter().copied()).collect();
+        let all_cards: Vec<CardUid> = ALL_PILES.iter().flat_map(|p| cx.combat().pcs[0].pile(*p).iter().copied()).collect();
         for item in all_cards {
             // LAZY: the filter runs per card as the loop reaches it (a downgrade only touches that card).
             if !cx.card(item).is_upgraded() {

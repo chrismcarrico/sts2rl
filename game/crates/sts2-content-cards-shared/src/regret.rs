@@ -63,7 +63,7 @@ hooks! { impl Hooks<CardUid> for Regret {
         if cx.card(me).pile != PileType::Hand {
             return Ok(());
         }
-        let n = cx.combat().hand.len() as i32;
+        let n = cx.combat().pcs[0].hand.len() as i32;
         cx.card_mut(me).state[CARDS_IN_HAND] = n;
         Ok(())
     }

@@ -9,7 +9,7 @@ use crate::state::*;
 /// `PlayerCmd.EndTurn(player, canBackOut: false)`: the turn ends after the current action.
 pub fn end_turn(cx: &mut Cx) {
     if let Some(c) = cx.combat.as_deref_mut() {
-        c.ready_to_end_turn = true;
+        c.pcs[0].ready_to_end_turn = true;
     }
 }
 
@@ -37,7 +37,7 @@ pub fn lose_energy(cx: &mut Cx, amount: Dec) -> R {
 /// `PlayerCmd.SetEnergy`
 pub fn set_energy(cx: &mut Cx, amount: Dec) -> R {
     if !hook::is_ending(cx.g) {
-        let energy = Dec::from_i32(cx.combat().energy);
+        let energy = Dec::from_i32(cx.combat().pcs[0].energy);
         if energy < amount {
             gain_energy(cx, amount - energy)?;
         } else if energy > amount {
@@ -68,7 +68,7 @@ pub fn lose_stars(cx: &mut Cx, amount: Dec) -> R {
 /// `PlayerCmd.SetStars`
 pub fn set_stars(cx: &mut Cx, amount: Dec) -> R {
     if !hook::is_ending(cx.g) {
-        let stars = Dec::from_i32(cx.combat().stars);
+        let stars = Dec::from_i32(cx.combat().pcs[0].stars);
         if stars < amount {
             gain_stars(cx, amount - stars)?;
         } else if stars > amount {
@@ -85,23 +85,23 @@ pub fn gain_gold(cx: &mut Cx, amount: Dec) -> R {
     if !(amount > Dec::ZERO) {
         return Ok(());
     }
-    cx.player.gold += amount.trunc_i32();
+    cx.players[0].gold += amount.trunc_i32();
     cx.log(LogEvent::GoldChanged { delta: amount.trunc_i32() });
     hook::after_gold_gained(cx)
 }
 
 /// `PlayerCmd.LoseGold`
 pub fn lose_gold(cx: &mut Cx, amount: Dec) -> R {
-    let before = cx.player.gold;
-    cx.player.gold = (cx.player.gold - amount.trunc_i32()).max(0);
-    let delta = cx.player.gold - before;
+    let before = cx.players[0].gold;
+    cx.players[0].gold = (cx.players[0].gold - amount.trunc_i32()).max(0);
+    let delta = cx.players[0].gold - before;
     cx.log(LogEvent::GoldChanged { delta });
     Ok(())
 }
 
 /// `PlayerCmd.SetGold`
 pub fn set_gold(cx: &mut Cx, amount: Dec) -> R {
-    let gold = Dec::from_i32(cx.player.gold);
+    let gold = Dec::from_i32(cx.players[0].gold);
     if gold < amount {
         gain_gold(cx, amount - gold)?;
     } else if gold > amount {
@@ -112,7 +112,7 @@ pub fn set_gold(cx: &mut Cx, amount: Dec) -> R {
 
 /// `Player.SetMaxPotionCountInternal`
 fn set_max_potion_count(g: &mut Game, new_max: usize) {
-    let slots = &mut g.player.potions;
+    let slots = &mut g.players[0].potions;
     if new_max > slots.len() {
         slots.resize(new_max, None);
     } else if new_max < slots.len() {
@@ -133,12 +133,12 @@ fn set_max_potion_count(g: &mut Game, new_max: usize) {
 
 /// `PlayerCmd.GainMaxPotionCount`
 pub fn gain_max_potion_count(g: &mut Game, amount: i32) {
-    let n = g.player.potions.len() as i32 + amount;
+    let n = g.players[0].potions.len() as i32 + amount;
     set_max_potion_count(g, n.max(0) as usize);
 }
 
 /// `PlayerCmd.LoseMaxPotionCount`
 pub fn lose_max_potion_count(g: &mut Game, amount: i32) {
-    let n = g.player.potions.len() as i32 - amount;
+    let n = g.players[0].potions.len() as i32 - amount;
     set_max_potion_count(g, n.max(0) as usize);
 }

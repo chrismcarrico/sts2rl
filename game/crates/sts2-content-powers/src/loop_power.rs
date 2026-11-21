@@ -30,11 +30,11 @@ pub struct LoopPower;
 hooks! { impl Hooks<PowerRef> for LoopPower {
     fn after_player_turn_start(&self, cx: &mut Cx, me: PowerRef) -> R {
         // player == Owner.Player
-        if cx.creature(me.owner).is_player && !cx.combat().orbs.is_empty() {
+        if cx.creature(me.owner).is_player && !cx.combat().pcs[0].orbs.is_empty() {
             let mut i = 0;
             while i < cx.power(me).amount {
                 // `OrbQueue.Orbs[0]`, re-read every iteration.
-                let orb = cx.combat().orbs[0].uid;
+                let orb = cx.combat().pcs[0].orbs[0].uid;
                 OrbCmd::passive(cx, orb, None)?;
                 i += 1;
             }

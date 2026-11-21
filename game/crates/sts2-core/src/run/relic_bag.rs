@@ -198,7 +198,7 @@ pub fn pull_next_relic_from_back(g: &mut Game, rarity: RelicRarity, filter: &dyn
 /// `PotionFactory.GetPotionOptions(player, blacklist)`
 pub fn potion_options(g: &Game, blacklist: &[PotionId]) -> Vec<PotionId> {
     let mut out: Vec<PotionId> = Vec::new();
-    if let Some(p) = g.player.character.def().potion_pool {
+    if let Some(p) = g.players[0].character.def().potion_pool {
         out.extend(potion_pools_members(p));
     }
     out.extend(potion_pools_members(PotionPoolId::SharedPotionPool));

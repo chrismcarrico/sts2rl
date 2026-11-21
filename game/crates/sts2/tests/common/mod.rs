@@ -18,11 +18,11 @@ pub fn fight(sim: &mut Sim, monsters: &[MonsterId]) {
 }
 
 pub fn hand_ids(sim: &Sim) -> Vec<CardId> {
-    sim.g.combat().hand.iter().map(|u| sim.g.card(*u).id).collect()
+    sim.g.combat().pcs[0].hand.iter().map(|u| sim.g.card(*u).id).collect()
 }
 
 pub fn pile_ids(sim: &Sim, pile: PileType) -> Vec<CardId> {
-    sim.g.combat().pile(pile).iter().map(|u| sim.g.card(*u).id).collect()
+    sim.g.combat().pcs[0].pile(pile).iter().map(|u| sim.g.card(*u).id).collect()
 }
 
 pub fn hand_index(sim: &Sim, id: CardId) -> u8 {

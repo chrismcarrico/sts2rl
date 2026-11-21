@@ -47,6 +47,6 @@ impl CardBehavior for ExpectAFight {
     }
 
     fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
-        Dec::from_i32(g.combat().hand.iter().filter(|c| g.card(**c).ty() == CardType::Attack).count() as i32)
+        Dec::from_i32(g.combat().pcs[0].hand.iter().filter(|c| g.card(**c).ty() == CardType::Attack).count() as i32)
     }
 }

@@ -339,20 +339,20 @@ pub fn combat_listeners(g: &Game, hook: HookId, out: &mut Listeners) {
                 }
             }
         } else {
-            if !g.player.active_for_hooks {
+            if !g.players[0].active_for_hooks {
                 continue;
             }
-            for rel in &g.player.relics {
+            for rel in &g.players[0].relics {
                 if !rel.is_melted && r.relic_masks[rel.id as usize].has(hook) {
                     out.push(ModelRef::Relic(rel.uid));
                 }
             }
-            for p in g.player.potions.iter().flatten() {
+            for p in g.players[0].potions.iter().flatten() {
                 if r.potion_masks[p.id as usize].has(hook) {
                     out.push(ModelRef::Potion(p.uid));
                 }
             }
-            for o in &c.orbs {
+            for o in &c.pcs[0].orbs {
                 if r.orb_masks[o.id as usize].has(hook) {
                     out.push(ModelRef::Orb(o.uid));
                 }
@@ -360,7 +360,7 @@ pub fn combat_listeners(g: &Game, hook: HookId, out: &mut Listeners) {
             // Most hooks have no card listeners at all: skip the walk over every pile.
             if g.card_hooks.has(hook) {
                 for pile in ALL_PILES {
-                    for &card in c.pile(pile) {
+                    for &card in c.pcs[0].pile(pile) {
                         push_card(g, card, hook, out, true);
                     }
                 }
@@ -369,7 +369,7 @@ pub fn combat_listeners(g: &Game, hook: HookId, out: &mut Listeners) {
                 {
                     let n = out.len();
                     for pile in ALL_PILES {
-                        for &card in c.pile(pile) {
+                        for &card in c.pcs[0].pile(pile) {
                             push_card(g, card, hook, out, true);
                         }
                     }
@@ -383,31 +383,31 @@ pub fn combat_listeners(g: &Game, hook: HookId, out: &mut Listeners) {
 /// First stage of `RunState.IterateHookListeners`: deck cards with their enchantments, then
 /// (only when not delegating to a combat) relics and potions.
 pub fn run_listeners(g: &Game, hook: HookId, with_relics_and_potions: bool, out: &mut Listeners) {
-    if !g.player.active_for_hooks {
+    if !g.players[0].active_for_hooks {
         return;
     }
     let r = reg();
     if g.card_hooks.has(hook) {
-        for &card in &g.player.deck {
+        for &card in &g.players[0].deck {
             push_card(g, card, hook, out, false);
         }
     } else {
         #[cfg(debug_assertions)]
         {
             let n = out.len();
-            for &card in &g.player.deck {
+            for &card in &g.players[0].deck {
                 push_card(g, card, hook, out, false);
             }
             assert!(out.len() == n, "card hook mask missed a deck listener of {hook:?}: {:?}", &out[n..]);
         }
     }
     if with_relics_and_potions {
-        for rel in &g.player.relics {
+        for rel in &g.players[0].relics {
             if !rel.is_melted && r.relic_masks[rel.id as usize].has(hook) {
                 out.push(ModelRef::Relic(rel.uid));
             }
         }
-        for p in g.player.potions.iter().flatten() {
+        for p in g.players[0].potions.iter().flatten() {
             if r.potion_masks[p.id as usize].has(hook) {
                 out.push(ModelRef::Potion(p.uid));
             }
@@ -428,13 +428,13 @@ pub fn still_listening(g: &Game, m: ModelRef) -> bool {
 pub fn still_listening_at(g: &Game, m: ModelRef, epoch: u32) -> bool {
     let card_ok = |c: CardUid| !g.card(c).removed && !g.reused_cards.reused_since(c, epoch);
     match m {
-        ModelRef::Power(p) => g.creature(p.owner).in_combat && (!g.creature(p.owner).is_player || g.player.active_for_hooks),
+        ModelRef::Power(p) => g.creature(p.owner).in_combat && (!g.creature(p.owner).is_player || g.players[0].active_for_hooks),
         ModelRef::Monster(c) => g.creature(c).in_combat,
-        ModelRef::Relic(r) => g.player.relics.iter().any(|x| x.uid == r) && g.player.active_for_hooks,
-        ModelRef::Potion(p) => g.player.potions.iter().flatten().any(|x| x.uid == p) && g.player.active_for_hooks,
-        ModelRef::Orb(o) => g.combat.as_deref().is_some_and(|c| c.orbs.iter().any(|x| x.uid == o)) && g.player.active_for_hooks,
-        ModelRef::Card(c) => card_ok(c) && g.player.active_for_hooks,
-        ModelRef::Affliction(c) => g.card(c).afflict.is_some() && card_ok(c) && g.player.active_for_hooks,
-        ModelRef::Enchantment(c) => g.card(c).enchant.is_some() && card_ok(c) && g.player.active_for_hooks,
+        ModelRef::Relic(r) => g.players[0].relics.iter().any(|x| x.uid == r) && g.players[0].active_for_hooks,
+        ModelRef::Potion(p) => g.players[0].potions.iter().flatten().any(|x| x.uid == p) && g.players[0].active_for_hooks,
+        ModelRef::Orb(o) => g.combat.as_deref().is_some_and(|c| c.pcs[0].orbs.iter().any(|x| x.uid == o)) && g.players[0].active_for_hooks,
+        ModelRef::Card(c) => card_ok(c) && g.players[0].active_for_hooks,
+        ModelRef::Affliction(c) => g.card(c).afflict.is_some() && card_ok(c) && g.players[0].active_for_hooks,
+        ModelRef::Enchantment(c) => g.card(c).enchant.is_some() && card_ok(c) && g.players[0].active_for_hooks,
     }
 }

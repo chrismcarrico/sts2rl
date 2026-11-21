@@ -97,9 +97,9 @@ fn prefix(line: Line<'static>, p: Vec<Span<'static>>) -> Line<'static> {
 fn top_bar_fields(sim: &Sim, ui: &UiState, wide: bool) -> Vec<(u8, Vec<Span<'static>>)> {
     let g = &sim.g;
     let p = &g.creatures[0];
-    let name = text::character_name(g.player.character);
+    let name = text::character_name(g.players[0].character);
     let mut potions = vec![Span::raw(if wide { "Potions " } else { "Pot " })];
-    for slot in &g.player.potions {
+    for slot in &g.players[0].potions {
         potions.push(match slot {
             Some(_) => Span::styled("●", Style::default().fg(Color::LightCyan)),
             None => Span::styled("○", dim()),
@@ -108,9 +108,9 @@ fn top_bar_fields(sim: &Sim, ui: &UiState, wide: bool) -> Vec<(u8, Vec<Span<'sta
     let mut f: Vec<(u8, Vec<Span<'static>>)> = vec![
         (0, vec![Span::styled(if wide { name } else { name.trim_start_matches("The ").to_string() }, bold().fg(Color::LightCyan))]),
         (0, vec![Span::styled(format!("HP {}/{}", p.hp, p.max_hp), Style::default().fg(Color::LightRed))]),
-        (0, vec![Span::styled(format!("{} {}", if wide { "Gold" } else { "G" }, g.player.gold), accent())]),
+        (0, vec![Span::styled(format!("{} {}", if wide { "Gold" } else { "G" }, g.players[0].gold), accent())]),
         (5, potions),
-        (7, vec![Span::raw(format!("{} {}", if wide { "Relics" } else { "Rel" }, g.player.relics.len()))]),
+        (7, vec![Span::raw(format!("{} {}", if wide { "Relics" } else { "Rel" }, g.players[0].relics.len()))]),
     ];
     match g.run.as_deref() {
         Some(run) => {
@@ -417,17 +417,17 @@ fn draw_enemies(buf: &mut Buffer, area: Rect, sim: &Sim, ui: &UiState) {
 
 fn orb_line(g: &Game) -> Option<Line<'static>> {
     let cb = g.combat();
-    if cb.orb_capacity <= 0 && cb.orbs.is_empty() {
+    if cb.pcs[0].orb_capacity <= 0 && cb.pcs[0].orbs.is_empty() {
         return None;
     }
     let mut s = vec![Span::styled("Orbs ", dim())];
-    for orb in &cb.orbs {
+    for orb in &cb.pcs[0].orbs {
         let (short, color) = text::orb_short(orb.id);
         let p = sts2::core::orbs::passive_val(g, orb).trunc_i32();
         let e = sts2::core::orbs::evoke_val(g, orb).trunc_i32();
         s.push(Span::styled(format!("{short} {p}/{e}  "), Style::default().fg(color)));
     }
-    for _ in cb.orbs.len()..cb.orb_capacity.max(0) as usize {
+    for _ in cb.pcs[0].orbs.len()..cb.pcs[0].orb_capacity.max(0) as usize {
         s.push(Span::styled("( )  ", dim()));
     }
     s.push(Span::styled("passive/evoke", dim()));
@@ -451,10 +451,10 @@ fn player_lines(sim: &Sim, ui: &UiState, width: u16) -> Vec<Line<'static>> {
     let incoming = view::incoming_damage(g);
     let mut s = vec![
         Span::raw("   "),
-        Span::styled(format!("Energy {}/{} {ENERGY_ICON}", cb.energy, g.player.max_energy), Style::default().fg(Color::Indexed(208)).add_modifier(Modifier::BOLD)),
+        Span::styled(format!("Energy {}/{} {ENERGY_ICON}", cb.pcs[0].energy, g.players[0].max_energy), Style::default().fg(Color::Indexed(208)).add_modifier(Modifier::BOLD)),
     ];
-    if cb.stars > 0 || g.player.character == CharacterId::Regent {
-        s.push(Span::styled(format!("  Stars {} {STAR_ICON}", cb.stars), Style::default().fg(Color::LightYellow)));
+    if cb.pcs[0].stars > 0 || g.players[0].character == CharacterId::Regent {
+        s.push(Span::styled(format!("  Stars {} {STAR_ICON}", cb.pcs[0].stars), Style::default().fg(Color::LightYellow)));
     }
     s.push(Span::styled(format!("  Turn {}", cb.round), dim()));
     if incoming > 0 {
@@ -465,9 +465,9 @@ fn player_lines(sim: &Sim, ui: &UiState, width: u16) -> Vec<Line<'static>> {
     if let Some(l) = orb_line(g) {
         out.push(prefix(l, vec![Span::raw("   ")]));
     }
-    if !g.player.relics.is_empty() {
+    if !g.players[0].relics.is_empty() {
         let mut s = vec![Span::styled("   Relics (r) ", dim())];
-        for r in &g.player.relics {
+        for r in &g.players[0].relics {
             let counter = view::relic_counter(g, r.uid).map(|n| format!(" {n}")).unwrap_or_default();
             let st = if view::relic_used_up(g, r.uid) { dim() } else { Style::default().fg(Color::Yellow) };
             s.push(Span::styled(format!("{}{counter}", text::relic_name(r.id)), st));
@@ -524,7 +524,7 @@ fn action_bar(sim: &Sim, ui: &UiState) -> Line<'static> {
     let g = &sim.g;
     let cb = g.combat();
     let mut s = potion_spans(ui);
-    s.push(Span::styled(format!(" | Draw {} (w)  Discard {} (g)  Exhaust {} (x) | ", cb.draw.len(), cb.discard.len(), cb.exhaust.len()), Style::default().fg(Color::Gray)));
+    s.push(Span::styled(format!(" | Draw {} (w)  Discard {} (g)  Exhaust {} (x) | ", cb.pcs[0].draw.len(), cb.pcs[0].discard.len(), cb.pcs[0].exhaust.len()), Style::default().fg(Color::Gray)));
     let bf = region_focus(ui, RegionKind::Buttons);
     if let Some((_, r)) = ui.screen.region(RegionKind::Buttons) {
         for (i, e) in r.entries.iter().enumerate() {
@@ -654,7 +654,7 @@ fn draw_combat(buf: &mut Buffer, area: Rect, sim: &Sim, ui: &UiState) -> Rect {
     let player = player_lines(sim, ui, main.width);
     let player_h = player.len() as u16 + 2;
     let bottom_log_h: u16 = if !side_log && main.height >= 22 { 4 } else { 0 };
-    let boxes = hand_boxes(main.width, main.height, cb.hand.len());
+    let boxes = hand_boxes(main.width, main.height, cb.pcs[0].hand.len());
     // Enemies get what they need, but the hand keeps at least 6 rows.
     let fixed = player_h + 1 + bottom_log_h;
     let enemies_h = (alive + 2).min(main.height.saturating_sub(fixed + 6).max(3));
@@ -663,7 +663,7 @@ fn draw_combat(buf: &mut Buffer, area: Rect, sim: &Sim, ui: &UiState) -> Rect {
     let (bar_area, rest) = split_top(rest, 1);
     let (rest, blog) = split_bottom(rest, bottom_log_h);
     // Card boxes have a fixed height; spare rows show the focused entry in full.
-    let hand_h = if boxes { 13 } else { (cb.hand.len() as u16 + 2).max(6) };
+    let hand_h = if boxes { 13 } else { (cb.pcs[0].hand.len() as u16 + 2).max(6) };
     let (focus_area, hand_area) = if rest.height >= hand_h + 5 { split_bottom(rest, hand_h) } else { (Rect::default(), rest) };
     draw_enemies(buf, enemies_area, sim, ui);
     boxed(buf, player_area, "You", region_focus(ui, RegionKind::Allies).is_some(), player);
@@ -853,9 +853,9 @@ fn draw_choice(buf: &mut Buffer, area: Rect, sim: &Sim, ui: &UiState, kind: Sele
         }
         SelectKind::Shop if text::is_fake_merchant(req) => {
             header.extend(fmt::wrap(&text::event_page(g, "FAKE_MERCHANT"), w));
-            header.push(Line::from(vec![Span::raw("Your gold: "), Span::styled(g.player.gold.to_string(), accent())]));
+            header.push(Line::from(vec![Span::raw("Your gold: "), Span::styled(g.players[0].gold.to_string(), accent())]));
         }
-        SelectKind::Shop => header.push(Line::from(vec![Span::raw("Your gold: "), Span::styled(g.player.gold.to_string(), accent())])),
+        SelectKind::Shop => header.push(Line::from(vec![Span::raw("Your gold: "), Span::styled(g.players[0].gold.to_string(), accent())])),
         SelectKind::RestSite => {
             let p = &g.creatures[0];
             header.push(Line::from(format!("HP {}/{}", p.hp, p.max_hp)));
@@ -914,7 +914,7 @@ fn draw_over(buf: &mut Buffer, area: Rect, sim: &Sim, victory: bool) {
         Line::default(),
         Line::from(Span::styled(banner.to_string(), bold().fg(if victory { Color::LightGreen } else { Color::LightRed }))),
         Line::default(),
-        Line::from(format!("{}  -  HP {}/{}", text::character_name(g.player.character), p.hp.max(0), p.max_hp)),
+        Line::from(format!("{}  -  HP {}/{}", text::character_name(g.players[0].character), p.hp.max(0), p.max_hp)),
     ];
     if let Some(run) = g.run.as_deref() {
         let sum = view::run_summary(g);
@@ -931,7 +931,7 @@ fn draw_over(buf: &mut Buffer, area: Rect, sim: &Sim, victory: bool) {
     } else {
         out.push(Line::from("Sandbox combat finished."));
     }
-    out.push(Line::from(format!("Gold: {}   Deck: {} cards   Relics: {}", g.player.gold, g.player.deck.len(), g.player.relics.len())));
+    out.push(Line::from(format!("Gold: {}   Deck: {} cards   Relics: {}", g.players[0].gold, g.players[0].deck.len(), g.players[0].relics.len())));
     out.push(Line::from(Span::styled(format!("Seed: {}", g.seed_string), dim())));
     out.push(Line::default());
     if !victory {
@@ -1009,7 +1009,7 @@ fn draw_popup(buf: &mut Buffer, area: Rect, sim: &Sim, ui: &UiState, popup: &Pop
             let title = match kind {
                 PopupKind::Deck => format!("Deck ({})", things.len()),
                 PopupKind::Relics => format!("Relics ({})", things.len()),
-                PopupKind::Potions => format!("Potions ({}/{})", things.len(), g.player.potions.len()),
+                PopupKind::Potions => format!("Potions ({}/{})", things.len(), g.players[0].potions.len()),
                 PopupKind::Pile(p) => format!("{} ({})", text::pile_name(*p), things.len()),
                 _ => String::new(),
             };

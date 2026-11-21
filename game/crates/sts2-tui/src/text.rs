@@ -176,7 +176,7 @@ fn keyword_text(slug: &str) -> String {
 
 fn card_template_vars(g: &Game, card: CardUid, target: Option<CreatureId>) -> Vars {
     let c = g.card(card);
-    let mut vars = base_vars(g.player.character);
+    let mut vars = base_vars(g.players[0].character);
     for v in view::card_vars(g, card, target) {
         vars.set(v.key.name(), Val::Num { value: dec(v.value), base: dec(v.base) });
     }
@@ -271,7 +271,7 @@ pub fn enchantment_name(id: EnchantmentId) -> String {
     title_or("enchantments", &format!("{}.title", id.slug()), id.title(), id.slug())
 }
 pub fn enchantment_desc(g: &Game, id: EnchantmentId, amount: i32) -> Vec<Seg> {
-    let mut vars = base_vars(g.player.character).int("Amount", amount as i64);
+    let mut vars = base_vars(g.players[0].character).int("Amount", amount as i64);
     def_vars_keep(&mut vars, id.def().vars);
     fmt::format(loc::raw("enchantments", &format!("{}.description", id.slug())), &vars, Style::default())
 }
@@ -279,7 +279,7 @@ pub fn affliction_name(id: AfflictionId) -> String {
     title_or("afflictions", &format!("{}.title", id.slug()), id.title(), id.slug())
 }
 pub fn affliction_desc(g: &Game, id: AfflictionId, amount: i32) -> Vec<Seg> {
-    let vars = base_vars(g.player.character).int("Amount", amount as i64);
+    let vars = base_vars(g.players[0].character).int("Amount", amount as i64);
     fmt::format(loc::raw("afflictions", &format!("{}.description", id.slug())), &vars, Style::default())
 }
 
@@ -290,7 +290,7 @@ pub fn relic_name(id: RelicId) -> String {
 }
 
 fn relic_vars(g: &Game, id: RelicId) -> Vars {
-    let mut vars = base_vars(g.player.character);
+    let mut vars = base_vars(g.players[0].character);
     def_vars(&mut vars, id.def().vars);
     text_vars(&mut vars, g, view::relic_text_vars(g, id));
     vars
@@ -299,7 +299,7 @@ fn relic_vars(g: &Game, id: RelicId) -> Vars {
 /// The vars of a relic on offer whose instance was configured beforehand (an ancient's option).
 fn offered_relic_vars(g: &Game, id: RelicId, state: Option<[i32; 6]>) -> Vars {
     let Some(state) = state else { return relic_vars(g, id) };
-    let mut vars = base_vars(g.player.character);
+    let mut vars = base_vars(g.players[0].character);
     def_vars(&mut vars, id.def().vars);
     text_vars(&mut vars, g, view::offered_relic_text_vars(g, id, state));
     vars
@@ -338,7 +338,7 @@ pub fn potion_name(id: PotionId) -> String {
 }
 
 pub fn potion_desc(g: &Game, id: PotionId) -> Vec<Seg> {
-    let mut vars = base_vars(g.player.character);
+    let mut vars = base_vars(g.players[0].character);
     def_vars(&mut vars, id.def().vars);
     fmt::format(loc::raw("potions", &format!("{}.description", id.slug())), &vars, Style::default())
 }
@@ -351,7 +351,7 @@ pub fn creature_name(g: &Game, c: CreatureId) -> String {
     let cr = g.creature(c);
     match cr.monster_id() {
         Some(m) => monster_name(m),
-        None => character_name(g.player.character),
+        None => character_name(g.players[0].character),
     }
 }
 
@@ -359,7 +359,7 @@ pub fn power_desc(g: &Game, p: PowerRef) -> Vec<Seg> {
     let inst = g.power(p);
     let id = inst.id;
     let (amount, _) = view::power_display(g, p);
-    let mut vars = base_vars(g.player.character)
+    let mut vars = base_vars(g.players[0].character)
         .int("Amount", amount as i64)
         .flag("OnPlayer", g.creature(inst.owner).is_player)
         .text("OwnerName", creature_name(g, inst.owner));
@@ -399,7 +399,7 @@ pub fn orb_short(id: OrbId) -> (&'static str, Color) {
 }
 
 pub fn orb_desc(g: &Game, orb: &OrbInst) -> Vec<Seg> {
-    let vars = base_vars(g.player.character)
+    let vars = base_vars(g.players[0].character)
         .with("Passive", Val::num(dec(sts2::core::orbs::passive_val(g, orb))))
         .with("Evoke", Val::num(dec(sts2::core::orbs::evoke_val(g, orb))));
     let tpl = loc::get("orbs", &format!("{}.smartDescription", orb.id.slug())).or_else(|| loc::get("orbs", &format!("{}.description", orb.id.slug()))).unwrap_or("");
@@ -571,7 +571,7 @@ fn str_var_text(g: &Game, value: &str, vars: &Vars) -> String {
 }
 
 fn event_vars(g: &Game) -> Vars {
-    let ch = g.player.character;
+    let ch = g.players[0].character;
     let mut vars = base_vars(ch).text("character", character_name(ch));
     for p in ["pronounSubject", "pronounObject", "pronounPossessive", "possessiveAdjective"] {
         if let Some(s) = loc::get("characters", &format!("{}.{p}", ch.slug())) {
@@ -668,7 +668,7 @@ pub fn event_page(g: &Game, key: &str) -> Vec<Seg> {
             Some(e) => parts.push(format!("[gold]{}[/gold], [i]{}[/i]", event_title(ev.id), e)),
             None => parts.push(format!("[gold]{}[/gold]", event_title(ev.id))),
         }
-        for l in ancient_dialogue(ev.id, g.player.character) {
+        for l in ancient_dialogue(ev.id, g.players[0].character) {
             parts.push(talk_markup(ev.id, &l));
         }
         return fmt::format(&parts.join("\n"), &event_vars(g), Style::default());
@@ -685,7 +685,7 @@ pub fn event_page_for(g: &Game, req: &ChoiceRequest) -> Vec<Seg> {
         ChoiceItem::EventOption { key, .. } => dialogue_line(key),
         _ => None,
     });
-    let lines = ancient_dialogue(ev.id, g.player.character);
+    let lines = ancient_dialogue(ev.id, g.players[0].character);
     let upto = match line {
         Some(n) => n + 1,
         // The page after the last dialogue button shows the whole conversation.
@@ -724,7 +724,7 @@ pub fn event_option(g: &Game, key: &str, relic: Option<RelicId>, text: &OptionTe
     let (title_vars, desc_vars) = (option_vars(g, &base, &text.title_vars), option_vars(g, &base, &text.description_vars));
     // A dialogue button is labelled by the line it follows.
     if let (Some(n), Some(ev)) = (dialogue_line(key), g.run.as_deref().and_then(|r| r.event.as_ref())) {
-        let label = ancient_dialogue(ev.id, g.player.character).get(n).and_then(|l| l.next).unwrap_or_else(|| loc::raw("ancients", "THE_ARCHITECT.CONTINUE"));
+        let label = ancient_dialogue(ev.id, g.players[0].character).get(n).and_then(|l| l.next).unwrap_or_else(|| loc::raw("ancients", "THE_ARCHITECT.CONTINUE"));
         return (if label.is_empty() { "Continue".to_string() } else { fmt::format_plain(label, &title_vars) }, Vec::new());
     }
     let title = event_lookup(&format!("{key}.title")).filter(|s| !s.is_empty()).map(|s| fmt::format_plain(s, &title_vars));
@@ -828,7 +828,7 @@ pub fn source_name(g: &Game, src: ModelRef) -> Option<String> {
     match src {
         ModelRef::Card(c) | ModelRef::Affliction(c) | ModelRef::Enchantment(c) => (c.idx() < g.cards.len()).then(|| card_name(g, c)),
         ModelRef::Relic(r) => g.relic(r).map(|r| relic_name(r.id)),
-        ModelRef::Potion(p) => g.player.potions.iter().flatten().find(|x| x.uid == p).map(|x| potion_name(x.id)),
+        ModelRef::Potion(p) => g.players[0].potions.iter().flatten().find(|x| x.uid == p).map(|x| potion_name(x.id)),
         ModelRef::Power(p) => g.combat.as_deref().and_then(|c| c.powers.get(p.uid.idx())).map(|p| power_name(p.id)),
         _ => None,
     }
@@ -874,7 +874,7 @@ fn source_prompt(g: &Game, src: ModelRef) -> Option<&'static str> {
         ModelRef::Card(c) | ModelRef::Affliction(c) | ModelRef::Enchantment(c) => loc::get("cards", &format!("{}.selectionScreenPrompt", g.card(c).id.slug())),
         ModelRef::Relic(r) => g.relic(r).and_then(|r| loc::get("relics", &format!("{}.selectionScreenPrompt", r.id.slug()))),
         ModelRef::Potion(p) => {
-            let id = g.player.potions.iter().flatten().find(|x| x.uid == p).map(|x| x.id)?;
+            let id = g.players[0].potions.iter().flatten().find(|x| x.uid == p).map(|x| x.id)?;
             loc::get("potions", &format!("{}.selectionScreenPrompt", id.slug()))
         }
         ModelRef::Power(p) => g.combat.as_deref().and_then(|c| c.powers.get(p.uid.idx())).and_then(|p| loc::get("powers", &format!("{}.selectionScreenPrompt", p.id.slug()))),
@@ -889,14 +889,14 @@ fn source_vars(g: &Game, src: ModelRef) -> Vars {
         ModelRef::Card(c) | ModelRef::Affliction(c) | ModelRef::Enchantment(c) if c.idx() < g.cards.len() => card_template_vars(g, c, None),
         ModelRef::Relic(r) => g.relic(r).map(|r| relic_vars(g, r.id)).unwrap_or_default(),
         ModelRef::Potion(p) => {
-            let mut vars = base_vars(g.player.character);
-            if let Some(x) = g.player.potions.iter().flatten().find(|x| x.uid == p) {
+            let mut vars = base_vars(g.players[0].character);
+            if let Some(x) = g.players[0].potions.iter().flatten().find(|x| x.uid == p) {
                 def_vars(&mut vars, x.id.def().vars);
             }
             vars
         }
         ModelRef::Power(p) => {
-            let mut vars = base_vars(g.player.character);
+            let mut vars = base_vars(g.players[0].character);
             if let Some(inst) = g.combat.as_deref().and_then(|c| c.powers.get(p.uid.idx())) {
                 def_vars(&mut vars, inst.id.def().vars);
             }
@@ -1020,7 +1020,7 @@ impl Names {
 
     pub fn name(&self, g: &Game, c: CreatureId) -> String {
         if c == CreatureId::PLAYER {
-            return character_name(g.player.character);
+            return character_name(g.players[0].character);
         }
         match self.monster(g, c) {
             Some(m) => monster_name(m),

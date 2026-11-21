@@ -38,7 +38,7 @@ impl Hooks<CardUid> for Enlightenment {}
 impl CardBehavior for Enlightenment {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         let upgraded = cx.card(me).is_upgraded();
-        for card in cx.combat().hand.clone() {
+        for card in cx.combat().pcs[0].hand.clone() {
             if upgraded {
                 cx.card_mut(card).cost.set_this_combat(1, true);
             } else {

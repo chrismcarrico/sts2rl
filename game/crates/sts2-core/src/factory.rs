@@ -16,7 +16,7 @@ pub fn unlocked_cards(pool: CardPoolId) -> Vec<CardId> {
 
 /// `Owner.Character.CardPool.GetUnlockedCards(...)`
 pub fn character_cards(g: &Game) -> Vec<CardId> {
-    unlocked_cards(g.player.character.def().card_pool.expect("character has a card pool"))
+    unlocked_cards(g.players[0].character.def().card_pool.expect("character has a card pool"))
 }
 
 /// `CardFactory.FilterForPlayerCount` (single player).

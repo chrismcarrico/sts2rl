@@ -37,7 +37,7 @@ impl Hooks<CardUid> for Stack {}
 
 impl CardBehavior for Stack {
     fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
-        Dec::from_i32(g.combat().discard.len() as i32)
+        Dec::from_i32(g.combat().pcs[0].discard.len() as i32)
     }
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let amount = vars::calculate(cx.g, me, Var::CalculatedBlock, play.target);

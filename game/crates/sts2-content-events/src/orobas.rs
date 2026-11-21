@@ -238,7 +238,7 @@ fn option_pool_3(g: &Game) -> Vec<EventOption> {
 impl EventBehavior for Orobas {
     fn run(&self, cx: &mut Cx) -> R {
         // GenerateInitialOptions
-        let character = cx.player.character;
+        let character = cx.players[0].character;
         // `Owner.UnlockState.Characters.Where(c => c.Id != character.Id)`
         let others: Vec<CharacterId> = run::unlocked_characters().iter().copied().filter(|c| *c != character).collect();
         let character_model = event::with_rng(cx, |r| r.next_item(&others)).unwrap_or(character);

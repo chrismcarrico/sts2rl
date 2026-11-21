@@ -114,7 +114,7 @@ pub struct BeltBuckle;
 const DEXTERITY_APPLIED: usize = 0;
 
 fn any_potions(g: &Game) -> bool {
-    g.player.potions.iter().flatten().next().is_some()
+    g.players[0].potions.iter().flatten().next().is_some()
 }
 
 /// `ApplyDexterity()`

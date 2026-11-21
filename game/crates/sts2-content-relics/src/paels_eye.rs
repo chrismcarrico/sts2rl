@@ -172,7 +172,7 @@ hooks! { impl Hooks<RelicRef> for PaelsEye {
         if !participants.contains(&cx.player_creature()) || st[USED_THIS_COMBAT] != 0 || any_cards_played_this_turn(cx.g) || st[WAS_NOT_PART_OF_LAST_PLAYER_TURN] != 0 {
             return Ok(());
         }
-        let hand: Vec<CardUid> = cx.combat().hand.clone();
+        let hand: Vec<CardUid> = cx.combat().pcs[0].hand.clone();
         for item in hand {
             CardCmd::exhaust(cx, item, false)?;
         }

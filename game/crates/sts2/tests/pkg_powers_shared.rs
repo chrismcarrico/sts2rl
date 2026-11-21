@@ -34,7 +34,7 @@ fn e(sim: &Sim, i: usize) -> CreatureId {
 }
 
 fn find(sim: &Sim, pile: PileType, id: CardId) -> CardUid {
-    sim.g.combat().pile(pile).iter().copied().find(|c| sim.g.card(*c).id == id).unwrap_or_else(|| panic!("{id:?} not in {pile:?}"))
+    sim.g.combat().pcs[0].pile(pile).iter().copied().find(|c| sim.g.card(*c).id == id).unwrap_or_else(|| panic!("{id:?} not in {pile:?}"))
 }
 
 fn give(sim: &mut Sim, id: CardId) -> CardUid {
@@ -67,7 +67,7 @@ fn affliction(sim: &Sim, c: CardUid) -> Option<AfflictionId> {
 }
 
 fn hand(sim: &Sim) -> Vec<CardUid> {
-    sim.g.combat().hand.clone()
+    sim.g.combat().pcs[0].hand.clone()
 }
 
 /// `Hook.ModifyDamage` for a powered attack of 10.
@@ -169,12 +169,12 @@ fn draw_cards_next_turn_adds_to_the_hand_draw_once() {
 fn energy_next_turn_grants_energy_once() {
     let mut s = basic(&[DUMMY]);
     apply_power(&mut s, P, PowerId::EnergyNextTurnPower, 2);
-    assert_eq!(s.g.combat().energy, 3);
+    assert_eq!(s.g.combat().pcs[0].energy, 3);
     end_turns(&mut s, 1);
-    assert_eq!(s.g.combat().energy, 5);
+    assert_eq!(s.g.combat().pcs[0].energy, 5);
     assert!(!s.g.has_power(P, PowerId::EnergyNextTurnPower));
     end_turns(&mut s, 1);
-    assert_eq!(s.g.combat().energy, 3);
+    assert_eq!(s.g.combat().pcs[0].energy, 3);
 }
 
 #[test]
@@ -200,8 +200,8 @@ fn mayhem_auto_plays_the_top_of_the_draw_pile() {
     // Hand of 5 drawn, then one Strike auto-played for free.
     assert_eq!(hp(&s, en), h - 6);
     assert_eq!(hand(&s).len(), 5);
-    assert_eq!(s.g.combat().energy, 3);
-    assert_eq!(s.g.combat().draw.len(), 0);
+    assert_eq!(s.g.combat().pcs[0].energy, 3);
+    assert_eq!(s.g.combat().pcs[0].draw.len(), 0);
     assert_eq!(power(&s, P, PowerId::MayhemPower), 1);
 }
 

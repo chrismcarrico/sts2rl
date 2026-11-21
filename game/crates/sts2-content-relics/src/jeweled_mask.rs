@@ -33,7 +33,7 @@ pub struct JeweledMask;
 hooks! { impl Hooks<RelicRef> for JeweledMask {
     fn before_hand_draw(&self, cx: &mut Cx, _me: RelicRef) -> R {
         if cx.combat().turn_number <= 1 {
-            let list: Vec<CardUid> = cx.combat().draw.iter().copied().filter(|c| cx.card(*c).ty() == CardType::Power).collect();
+            let list: Vec<CardUid> = cx.combat().pcs[0].draw.iter().copied().filter(|c| cx.card(*c).ty() == CardType::Power).collect();
             if !list.is_empty() {
                 let card = cx.rng(Stream::CombatCardSelection).next_item(&list).expect("non-empty");
                 cx.card_mut(card).set_to_free_this_turn();

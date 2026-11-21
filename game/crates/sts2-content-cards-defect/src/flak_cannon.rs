@@ -53,7 +53,7 @@ impl Hooks<CardUid> for FlakCannon {}
 fn get_statuses(g: &Game) -> Vec<CardUid> {
     let mut out = Vec::new();
     for pile in ALL_PILES {
-        for &c in g.combat().pile(pile) {
+        for &c in g.combat().pcs[0].pile(pile) {
             if g.card(c).ty() == CardType::Status && g.card(c).pile != PileType::Exhaust {
                 out.push(c);
             }

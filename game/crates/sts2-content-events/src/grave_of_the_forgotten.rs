@@ -61,7 +61,7 @@ pub struct GraveOfTheForgotten;
 
 /// `HasEnchantableCards(player)`
 fn has_enchantable_cards(g: &Game) -> bool {
-    g.player.deck.iter().any(|c| CardCmd::can_enchant(g, EnchantmentId::SoulsPower, *c))
+    g.players[0].deck.iter().any(|c| CardCmd::can_enchant(g, EnchantmentId::SoulsPower, *c))
 }
 
 impl EventBehavior for GraveOfTheForgotten {

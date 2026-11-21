@@ -76,10 +76,10 @@ hooks! { impl Hooks<RelicRef> for Byrdpip {
 
 impl RelicBehavior for Byrdpip {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        let mut list: Vec<CardUid> = cx.player.deck.iter().copied().filter(|c| cx.card(*c).id == CardId::ByrdonisEgg).collect();
+        let mut list: Vec<CardUid> = cx.players[0].deck.iter().copied().filter(|c| cx.card(*c).id == CardId::ByrdonisEgg).collect();
         if hook::in_progress(cx.g) {
             for pile in ALL_PILES {
-                list.extend(cx.combat().pile(pile).iter().copied().filter(|c| cx.card(*c).id == CardId::ByrdonisEgg));
+                list.extend(cx.combat().pcs[0].pile(pile).iter().copied().filter(|c| cx.card(*c).id == CardId::ByrdonisEgg));
             }
         }
         for item in list {

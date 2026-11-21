@@ -11,10 +11,10 @@ pub const MAX_CAPACITY: i32 = 10;
 
 impl Game {
     pub fn orb(&self, o: OrbRef) -> Option<&OrbInst> {
-        self.combat.as_deref()?.orbs.iter().find(|x| x.uid == o)
+        self.combat.as_deref()?.pcs[0].orbs.iter().find(|x| x.uid == o)
     }
     pub fn orb_mut(&mut self, o: OrbRef) -> Option<&mut OrbInst> {
-        self.combat.as_deref_mut()?.orbs.iter_mut().find(|x| x.uid == o)
+        self.combat.as_deref_mut()?.pcs[0].orbs.iter_mut().find(|x| x.uid == o)
     }
 }
 
@@ -55,8 +55,8 @@ pub fn add_slots(cx: &mut Cx, amount: i32) -> R {
         return Ok(());
     }
     let c = cx.combat_mut();
-    let amount = (MAX_CAPACITY - c.orb_capacity).min(amount);
-    c.orb_capacity += amount;
+    let amount = (MAX_CAPACITY - c.pcs[0].orb_capacity).min(amount);
+    c.pcs[0].orb_capacity += amount;
     Ok(())
 }
 
@@ -64,10 +64,10 @@ pub fn add_slots(cx: &mut Cx, amount: i32) -> R {
 pub fn remove_slots(cx: &mut Cx, amount: i32) {
     if !hook::is_over_or_ending(cx.g) {
         let c = cx.combat_mut();
-        let amount = c.orb_capacity.min(amount);
-        c.orb_capacity = (c.orb_capacity - amount).max(0);
-        while c.orbs.len() as i32 > c.orb_capacity {
-            c.orbs.pop();
+        let amount = c.pcs[0].orb_capacity.min(amount);
+        c.pcs[0].orb_capacity = (c.pcs[0].orb_capacity - amount).max(0);
+        while c.pcs[0].orbs.len() as i32 > c.pcs[0].orb_capacity {
+            c.pcs[0].orbs.pop();
         }
     }
 }
@@ -77,24 +77,24 @@ pub fn channel(cx: &mut Cx, id: OrbId) -> R {
     if hook::is_over_or_ending(cx.g) {
         return Ok(());
     }
-    if cx.player.character.def().orb_slots == 0 && cx.combat().orb_capacity == 0 {
+    if cx.players[0].character.def().orb_slots == 0 && cx.combat().pcs[0].orb_capacity == 0 {
         add_slots(cx, 1)?;
     }
-    if cx.combat().orbs.len() as i32 >= cx.combat().orb_capacity {
+    if cx.combat().pcs[0].orbs.len() as i32 >= cx.combat().pcs[0].orb_capacity {
         evoke_next(cx, true)?;
     }
     // OrbQueue.TryEnqueue
-    if cx.combat().orb_capacity == 0 {
+    if cx.combat().pcs[0].orb_capacity == 0 {
         return Ok(());
     }
-    assert!((cx.combat().orbs.len() as i32) < cx.combat().orb_capacity, "OrbQueue is full");
+    assert!((cx.combat().pcs[0].orbs.len() as i32) < cx.combat().pcs[0].orb_capacity, "OrbQueue is full");
     crate::coverage::hit(crate::coverage::Kind::Orb, id as usize);
     cx.g.note_listener(crate::registry::reg().orb_masks[id as usize]);
     let uid = {
         let c = cx.combat_mut();
         let uid = OrbRef(c.next_orb_uid);
         c.next_orb_uid += 1;
-        c.orbs.push(OrbInst { id, uid, value: orb_b(id).initial_value() });
+        c.pcs[0].orbs.push(OrbInst { id, uid, value: orb_b(id).initial_value() });
         uid
     };
     cx.history_add(Some(CreatureId::PLAYER), HistoryKind::OrbChanneled { orb: id });
@@ -104,7 +104,7 @@ pub fn channel(cx: &mut Cx, id: OrbId) -> R {
 
 /// `OrbCmd.EvokeNext(ctx, player, dequeue)`
 pub fn evoke_next(cx: &mut Cx, dequeue: bool) -> R {
-    match cx.combat().orbs.first().map(|o| o.uid) {
+    match cx.combat().pcs[0].orbs.first().map(|o| o.uid) {
         Some(o) => evoke(cx, o, dequeue),
         None => Ok(()),
     }
@@ -112,7 +112,7 @@ pub fn evoke_next(cx: &mut Cx, dequeue: bool) -> R {
 
 /// `OrbCmd.EvokeLast(ctx, player, dequeue)`
 pub fn evoke_last(cx: &mut Cx, dequeue: bool) -> R {
-    match cx.combat().orbs.last().map(|o| o.uid) {
+    match cx.combat().pcs[0].orbs.last().map(|o| o.uid) {
         Some(o) => evoke(cx, o, dequeue),
         None => Ok(()),
     }
@@ -122,12 +122,12 @@ fn evoke(cx: &mut Cx, orb: OrbRef, dequeue: bool) -> R {
     if hook::is_over_or_ending(cx.g) {
         return Ok(());
     }
-    if cx.combat().orbs.is_empty() {
+    if cx.combat().pcs[0].orbs.is_empty() {
         return Ok(());
     }
     let Some(inst) = cx.orb(orb).cloned() else { return Ok(()) };
     if dequeue {
-        cx.combat_mut().orbs.retain(|o| o.uid != orb);
+        cx.combat_mut().pcs[0].orbs.retain(|o| o.uid != orb);
     }
     cx.log(crate::exec::LogEvent::OrbEvoked { orb: inst.id });
     let targets = orb_b(inst.id).evoke(cx, &inst)?;
@@ -149,7 +149,7 @@ pub fn passive(cx: &mut Cx, orb: OrbRef, target: Option<CreatureId>) -> R {
 
 fn trigger_all(cx: &mut Cx, turn_start: bool) -> R {
     // `Orbs.ToList()`
-    let orbs: Vec<OrbInst> = cx.combat().orbs.clone();
+    let orbs: Vec<OrbInst> = cx.combat().pcs[0].orbs.clone();
     trigger_snapshot(cx, &orbs, turn_start)
 }
 

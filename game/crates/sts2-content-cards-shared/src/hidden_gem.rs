@@ -62,7 +62,7 @@ impl Hooks<CardUid> for HiddenGem {}
 
 impl CardBehavior for HiddenGem {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let list: Vec<CardUid> = cx.combat().draw.clone();
+        let list: Vec<CardUid> = cx.combat().pcs[0].draw.clone();
         if list.is_empty() {
             return Ok(());
         }

@@ -18,7 +18,7 @@ fn main() {
             let mut spec = SandboxSpec::new("DUMP", CharacterId::Ironclad);
             spec.deck = Some(vec![(id, up)]);
             let sim = Sim::sandbox(&spec);
-            let uid = sim.g.player.deck[0];
+            let uid = sim.g.players[0].deck[0];
             show("card", format!("{} ({})", text::card_name(&sim.g, uid), text::card_cost(&sim.g, uid)), fmt::plain_text(&text::card_desc(&sim.g, uid, None)));
         }
     }

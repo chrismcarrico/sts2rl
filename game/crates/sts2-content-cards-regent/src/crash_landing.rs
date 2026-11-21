@@ -42,7 +42,7 @@ impl Hooks<CardUid> for CrashLanding {}
 impl CardBehavior for CrashLanding {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting_all_opponents(cx.g).execute(cx)?;
-        let num = MAX_CARDS_IN_HAND as i32 - cx.combat().hand.len() as i32;
+        let num = MAX_CARDS_IN_HAND as i32 - cx.combat().pcs[0].hand.len() as i32;
         let mut list = Vec::new();
         for _ in 0..num {
             list.push(combat::create_card(cx.g, CardId::Debris));

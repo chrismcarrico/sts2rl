@@ -58,7 +58,7 @@ impl EventBehavior for SpiralingWhirlpool {
     }
 
     fn is_allowed(&self, g: &Game) -> bool {
-        g.player.deck.iter().any(|c| CardCmd::can_enchant(g, EnchantmentId::Spiral, *c))
+        g.players[0].deck.iter().any(|c| CardCmd::can_enchant(g, EnchantmentId::Spiral, *c))
     }
 
     fn run(&self, cx: &mut Cx) -> R {

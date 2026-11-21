@@ -69,10 +69,10 @@ fn draw_pile_order_is_not_observable() {
         let a = sim.legal_actions()[0];
         sim.step(a);
     }
-    assert!(sim.g.combat().draw.len() >= 3);
+    assert!(sim.g.combat().pcs[0].draw.len() >= 3);
     let mut other = sim.clone();
-    other.g.combat_mut().draw.reverse();
-    assert_ne!(sim.g.combat().draw, other.g.combat().draw);
+    other.g.combat_mut().pcs[0].draw.reverse();
+    assert_ne!(sim.g.combat().pcs[0].draw, other.g.combat().pcs[0].draw);
     let (mut a, mut b) = (Encoded::new(), Encoded::new());
     encode(&observe(&sim), &mut a);
     encode(&observe(&other), &mut b);

@@ -32,8 +32,8 @@ fn at_map_with(seed: &str, character: CharacterId, asc: u8, keep_starter: bool) 
     sts2::init();
     let mut sim = Sim::new_run(seed, character, asc);
     settle(&mut sim);
-    sim.g.player.relics.retain(|r| keep_starter && r.id.def().rarity == RelicRarity::Starter);
-    for p in sim.g.player.potions.iter_mut() {
+    sim.g.players[0].relics.retain(|r| keep_starter && r.id.def().rarity == RelicRarity::Starter);
+    for p in sim.g.players[0].potions.iter_mut() {
         *p = None;
     }
     sim
@@ -45,21 +45,21 @@ fn at_map(seed: &str, character: CharacterId) -> Sim {
 
 /// Replaces the deck with `cards`, in order.
 fn set_deck(sim: &mut Sim, cards: &[CardId]) -> Vec<CardUid> {
-    let old = sim.g.player.deck.clone();
+    let old = sim.g.players[0].deck.clone();
     sim.with_cx(|cx| core::cmd::card_pile::remove_from_deck(cx, &old));
     cards.iter().map(|id| run::add_starting_card(&mut sim.g, *id)).collect()
 }
 
 fn deck_ids(sim: &Sim) -> Vec<CardId> {
-    sim.g.player.deck.iter().map(|c| sim.g.card(*c).id).collect()
+    sim.g.players[0].deck.iter().map(|c| sim.g.card(*c).id).collect()
 }
 
 fn has_relic(sim: &Sim, id: RelicId) -> bool {
-    sim.g.player.relics.iter().any(|r| r.id == id)
+    sim.g.players[0].relics.iter().any(|r| r.id == id)
 }
 
 fn relic_state(sim: &Sim, id: RelicId) -> [i32; 6] {
-    sim.g.player.relics.iter().find(|r| r.id == id).unwrap_or_else(|| panic!("no {id:?}")).state
+    sim.g.players[0].relics.iter().find(|r| r.id == id).unwrap_or_else(|| panic!("no {id:?}")).state
 }
 
 /// Puts a bare relic instance in the player's list (no pickup effects).
@@ -164,11 +164,11 @@ fn picking_an_option_grants_its_relic_and_finishes() {
                 continue;
             }
             let relic = relic.expect("an ancient option shows its relic");
-            let relics_before = sim.g.player.relics.len();
+            let relics_before = sim.g.players[0].relics.len();
             sim.step(Action::Select { idx });
             assert!(has_relic(&sim, relic), "{id:?} option {idx} should grant {relic:?}");
             // Exactly one relic was added (Touch of Orobas swaps the starter relic in place).
-            assert_eq!(sim.g.player.relics.len(), relics_before + 1, "{id:?} {relic:?}");
+            assert_eq!(sim.g.players[0].relics.len(), relics_before + 1, "{id:?} {relic:?}");
             for other in opts.iter().filter_map(|o| o.2).filter(|r| *r != relic) {
                 assert!(!has_relic(&sim, other), "{id:?}: {other:?} was not picked");
             }
@@ -584,7 +584,7 @@ fn darv_offers_by_act_and_sets_up_the_dusty_tome() {
                 assert_eq!(relic_state(&sim, RelicId::DustyTome)[0], tome_card as i32 + 1, "AncientCard slot");
                 // The chosen Ancient card joins the deck, upgraded; nothing else is drawn.
                 assert_eq!(deck_ids(&sim), vec![Strike, Defend, tome_card]);
-                let added = *sim.g.player.deck.last().unwrap();
+                let added = *sim.g.players[0].deck.last().unwrap();
                 assert!(sim.g.card(added).is_upgraded());
                 assert_eq!(sim.g.card(added).rarity(), CardRarity::Ancient);
                 assert_eq!(sim.g.player_rng(PStream::Rewards).counter() - rewards_before, 1);
@@ -608,7 +608,7 @@ enum Pool3 {
 /// only when Sea Glass is the first option).
 fn orobas_expected(sim: &Sim, touch: bool, tooth: bool) -> (RelicId, RelicId, Pool3, CharacterId) {
     let mut rng = event_rng(sim, EventId::Orobas);
-    let own = sim.g.player.character;
+    let own = sim.g.players[0].character;
     let others: Vec<CharacterId> = CHARS.iter().copied().filter(|c| *c != own).collect();
     assert_eq!(others.len(), 4);
     let sea_glass_character = item(&mut rng, &others);
@@ -720,7 +720,7 @@ fn orobas_touch_of_orobas_is_set_up_with_the_starter_relic_and_its_upgrade() {
             assert_eq!((state[0], state[1]), (starter_relic as i32 + 1, upgraded_relic as i32 + 1), "{seed} {ch:?}");
             assert!(!has_relic(&sim, starter_relic));
             assert!(has_relic(&sim, upgraded_relic));
-            assert_eq!(sim.g.player.relics.len(), 2);
+            assert_eq!(sim.g.players[0].relics.len(), 2);
         }
     }
 }

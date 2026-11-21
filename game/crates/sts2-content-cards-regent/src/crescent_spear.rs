@@ -48,7 +48,7 @@ impl CardBehavior for CrescentSpear {
         let c = g.combat();
         let n = ALL_PILES
             .iter()
-            .flat_map(|p| c.pile(*p).iter())
+            .flat_map(|p| c.pcs[0].pile(*p).iter())
             .filter(|u| {
                 let d = g.card(**u).def();
                 d.star_cost >= 0 || d.star_x

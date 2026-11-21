@@ -74,7 +74,7 @@ impl EventBehavior for WhisperingHollow {
     }
 
     fn is_allowed(&self, g: &Game) -> bool {
-        g.player.gold >= 44
+        g.players[0].gold >= 44
     }
 
     fn run(&self, cx: &mut Cx) -> R {

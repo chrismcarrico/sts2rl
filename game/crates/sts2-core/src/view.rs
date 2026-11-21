@@ -126,7 +126,7 @@ pub fn monster_move_ids(g: &Game, me: CreatureId) -> Vec<&'static str> {
 /// The draw pile as the game shows it: sorted by rarity then id, so the order is not revealed.
 pub fn sorted_draw_pile(g: &Game) -> Vec<CardUid> {
     let Some(c) = g.combat.as_deref() else { return Vec::new() };
-    let mut list = c.draw.clone();
+    let mut list = c.pcs[0].draw.clone();
     list.sort_by(|a, b| {
         let (ca, cb) = (g.card(*a), g.card(*b));
         (ca.rarity() as u8).cmp(&(cb.rarity() as u8)).then(ca.id.sort_rank().cmp(&cb.id.sort_rank()))

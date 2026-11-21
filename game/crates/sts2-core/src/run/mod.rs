@@ -60,7 +60,7 @@ pub fn add_starting_card(g: &mut Game, id: CardId) -> CardUid {
     let uid = create_card(g, id);
     g.card_mut(uid).floor_added = 1;
     g.card_mut(uid).pile = PileType::Deck;
-    g.player.deck.push(uid);
+    g.players[0].deck.push(uid);
     uid
 }
 
@@ -77,13 +77,13 @@ pub fn with_rng<T>(g: &mut Game, sel: RngSel, f: impl FnOnce(&mut Game, &mut Rng
     let placeholder = Rng::new(0);
     let mut rng = match sel {
         RngSel::Run(s) => std::mem::replace(&mut g.rngs[s as usize], placeholder),
-        RngSel::Player(s) => std::mem::replace(&mut g.player_rngs[s as usize], placeholder),
+        RngSel::Player(s) => std::mem::replace(&mut g.players[0].rngs[s as usize], placeholder),
         RngSel::Event => std::mem::replace(&mut g.run_mut().event.as_mut().expect("event").rng, placeholder),
     };
     let out = f(g, &mut rng);
     match sel {
         RngSel::Run(s) => g.rngs[s as usize] = rng,
-        RngSel::Player(s) => g.player_rngs[s as usize] = rng,
+        RngSel::Player(s) => g.players[0].rngs[s as usize] = rng,
         RngSel::Event => g.run_mut().event.as_mut().expect("event").rng = rng,
     }
     out
@@ -187,7 +187,7 @@ pub fn start_run(cx: &mut Cx) -> R {
     with_rng(cx.g, RngSel::Run(Stream::UpFront), |g, rng| {
         let shared = relic_bag::unlocked_relics(RelicPoolId::SharedRelicPool);
         g.run_mut().shared_bag.populate(shared, rng);
-        let ch = g.player.character;
+        let ch = g.players[0].character;
         g.run_mut().player_bag.populate_for_player(ch, rng);
     });
     // AscensionManager.ApplyEffectsTo
@@ -199,7 +199,7 @@ pub fn start_run(cx: &mut Cx) -> R {
     }
     generate_rooms(cx.g);
     // FinalizeStartingRelics
-    let relics: Vec<(RelicRef, RelicId)> = cx.player.relics.iter().map(|r| (r.uid, r.id)).collect();
+    let relics: Vec<(RelicRef, RelicId)> = cx.players[0].relics.iter().map(|r| (r.uid, r.id)).collect();
     for (r, id) in relics {
         relic_b(id).after_obtained(cx, r)?;
     }
@@ -694,7 +694,7 @@ pub fn treasure_extra_gold(cx: &mut Cx) -> R {
     if !has_quest {
         return Ok(());
     }
-    let list: Vec<CardUid> = cx.player.deck.iter().copied().filter(|c| cx.card(*c).id == CardId::SpoilsMap).collect();
+    let list: Vec<CardUid> = cx.players[0].deck.iter().copied().filter(|c| cx.card(*c).id == CardId::SpoilsMap).collect();
     for c in list {
         card_b(CardId::SpoilsMap).on_quest_complete(cx, c)?;
     }
@@ -732,7 +732,7 @@ pub fn add_extra_reward(g: &mut Game, reward: Reward) {
 
 /// `Player.HasEventPet()`: a relic with `AddsPet` (Byrdpip, Pael's Legion) is owned, or a Byrdonis Egg is in the deck.
 pub fn has_event_pet(g: &Game) -> bool {
-    g.player.relics.iter().any(|r| r.id.def().adds_pet) || g.player.deck.iter().any(|c| g.card(*c).id == CardId::ByrdonisEgg)
+    g.players[0].relics.iter().any(|r| r.id.def().adds_pet) || g.players[0].deck.iter().any(|c| g.card(*c).id == CardId::ByrdonisEgg)
 }
 
 /// `RunManager.Abandon()`: the run ends as a loss (`GuaranteeKillAllPlayers`); the phase becomes

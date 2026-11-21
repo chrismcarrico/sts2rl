@@ -15,24 +15,24 @@ const BLADE: CardId = CardId::SovereignBlade;
 
 fn energy(sim: &mut Sim, n: i32) {
     sim.with_cx(|cx| {
-        cx.combat_mut().energy = n;
+        cx.combat_mut().pcs[0].energy = n;
         Ok(())
     });
 }
 
 fn set_stars(sim: &mut Sim, n: i32) {
     sim.with_cx(|cx| {
-        cx.combat_mut().stars = n;
+        cx.combat_mut().pcs[0].stars = n;
         Ok(())
     });
 }
 
 fn en(sim: &Sim) -> i32 {
-    sim.g.combat().energy
+    sim.g.combat().pcs[0].energy
 }
 
 fn stars(sim: &Sim) -> i32 {
-    sim.g.combat().stars
+    sim.g.combat().pcs[0].stars
 }
 
 /// A fight with 20 energy and 20 stars on turn 1 (so costs never get in the way).
@@ -64,7 +64,7 @@ fn e0(sim: &Sim) -> CreatureId {
 }
 
 fn find(sim: &Sim, pile: PileType, id: CardId) -> CardUid {
-    sim.g.combat().pile(pile).iter().copied().find(|c| sim.g.card(*c).id == id).unwrap_or_else(|| panic!("{id:?} not in {pile:?}"))
+    sim.g.combat().pcs[0].pile(pile).iter().copied().find(|c| sim.g.card(*c).id == id).unwrap_or_else(|| panic!("{id:?} not in {pile:?}"))
 }
 
 /// Plays the first copy of `id`, at the first enemy if it needs a target.
@@ -376,8 +376,8 @@ fn charge_transforms_draw_pile_cards() {
         pick_card(&mut s, STRIKE);
         assert_eq!(count_in(&s, PileType::Draw, CardId::MinionDiveBomb), 2);
         assert_eq!(count_in(&s, PileType::Draw, STRIKE), 1);
-        assert_eq!(s.g.combat().draw.len(), 3);
-        for c in s.g.combat().draw.clone() {
+        assert_eq!(s.g.combat().pcs[0].draw.len(), 3);
+        for c in s.g.combat().pcs[0].draw.clone() {
             if s.g.card(c).id == CardId::MinionDiveBomb {
                 assert_eq!(s.g.card(c).upgrade, up);
             }
@@ -514,7 +514,7 @@ fn crash_landing_fills_the_hand_with_debris() {
         let (ha, hb) = (hp(&s, a), hp(&s, b));
         go(&mut s, CardId::CrashLanding);
         assert_eq!((ha - hp(&s, a), hb - hp(&s, b)), (dmg, dmg));
-        assert_eq!(s.g.combat().hand.len(), 10);
+        assert_eq!(s.g.combat().pcs[0].hand.len(), 10);
         assert_eq!(count_in(&s, PileType::Hand, CardId::Debris), 6);
     }
 }
@@ -613,11 +613,11 @@ fn foregone_conclusion_and_power() {
     s.step(Action::EndTurn);
     let (req, _) = s.pending_choice().expect("a choice before the hand draw");
     assert_eq!((req.min, req.max, req.pile), (2, 2, PileType::Draw));
-    assert_eq!(s.g.combat().hand.len(), 0);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 0);
     pick_card(&mut s, CardId::Venerate);
     pick_card(&mut s, CardId::Glow);
     // The two chosen cards plus the normal draw of 5.
-    assert_eq!(s.g.combat().hand.len(), 7);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 7);
     assert_eq!((count_in(&s, PileType::Hand, CardId::Venerate), count_in(&s, PileType::Hand, CardId::Glow)), (1, 1));
     assert_eq!(power(&s, P, PowerId::ForegoneConclusionPower), 0);
 }
@@ -665,8 +665,8 @@ fn glimmer_draws_then_puts_one_back() {
         assert_eq!(count_in(&s, PileType::Hand, STRIKE), n);
         pick_card(&mut s, DEF);
         assert_eq!(count_in(&s, PileType::Hand, DEF), 3);
-        assert_eq!(s.g.card(s.g.combat().draw[0]).id, DEF);
-        assert_eq!(s.g.combat().draw.len(), 5 - n + 1);
+        assert_eq!(s.g.card(s.g.combat().pcs[0].draw[0]).id, DEF);
+        assert_eq!(s.g.combat().pcs[0].draw.len(), 5 - n + 1);
     }
 }
 
@@ -722,7 +722,7 @@ fn guards_transforms_any_number_of_cards() {
     go(&mut s, CardId::Guards);
     s.step(Action::Confirm);
     assert_eq!(count_in(&s, PileType::Hand, CardId::MinionSacrifice), 0);
-    assert_eq!(s.g.combat().hand.len(), 4);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 4);
 }
 
 #[test]
@@ -792,14 +792,14 @@ fn heirloom_hammer_copies_a_colorless_card() {
     // No colorless card in hand: no choice.
     let s = played(CardId::HeirloomHammer, 0);
     assert!(s.pending_choice().is_none());
-    assert_eq!(s.g.combat().hand.len(), 4);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 4);
     // One colorless card: copied without asking (upgrade state included).
     let col = colorless()[0];
     let mut s = solo(CardId::HeirloomHammer, 0);
     let orig = give(&mut s, col, 1);
     go(&mut s, CardId::HeirloomHammer);
     assert_eq!(count_in(&s, PileType::Hand, col), 2);
-    let copy = s.g.combat().hand.iter().copied().find(|c| s.g.card(*c).id == col && *c != orig).unwrap();
+    let copy = s.g.combat().pcs[0].hand.iter().copied().find(|c| s.g.card(*c).id == col && *c != orig).unwrap();
     assert_eq!(s.g.card(copy).upgrade, 1);
     assert!(s.g.card(copy).is_clone());
     // Two candidates: only the colorless ones are offered. A token (Minion Strike) counts as
@@ -998,7 +998,7 @@ fn make_it_so_stays_put_while_in_hand() {
     go(&mut s, DEF);
     go(&mut s, DEF);
     assert_eq!(count_in(&s, PileType::Hand, CardId::MakeItSo), 1);
-    assert_eq!(s.g.combat().hand.len(), 2);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 2);
 }
 
 #[test]
@@ -1007,7 +1007,7 @@ fn manifest_authority() {
         let mut s = solo(CardId::ManifestAuthority, up);
         go(&mut s, CardId::ManifestAuthority);
         assert_eq!(block(&s, P), b);
-        let new: Vec<CardUid> = s.g.combat().hand.iter().copied().filter(|c| s.g.card(*c).id != DEF).collect();
+        let new: Vec<CardUid> = s.g.combat().pcs[0].hand.iter().copied().filter(|c| s.g.card(*c).id != DEF).collect();
         assert_eq!(new.len(), 1);
         assert!(colorless().contains(&s.g.card(new[0]).id));
         assert_eq!(s.g.card(new[0]).upgrade, up);
@@ -1145,10 +1145,10 @@ fn pale_blue_dot_and_power() {
             go(&mut s, DEF);
         }
         end_turns(&mut s, 1);
-        assert_eq!(s.g.combat().hand.len(), 5 + extra);
+        assert_eq!(s.g.combat().pcs[0].hand.len(), 5 + extra);
         // Nothing played that turn: the normal draw.
         end_turns(&mut s, 1);
-        assert_eq!(s.g.combat().hand.len(), 5);
+        assert_eq!(s.g.combat().pcs[0].hand.len(), 5);
     }
     // Four cards are not enough.
     let mut s = solo(CardId::PaleBlueDot, 0);
@@ -1160,7 +1160,7 @@ fn pale_blue_dot_and_power() {
         go(&mut s, DEF);
     }
     end_turns(&mut s, 1);
-    assert_eq!(s.g.combat().hand.len(), 5);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 5);
 }
 
 #[test]
@@ -1187,8 +1187,8 @@ fn photon_cut() {
         assert_eq!(h - hp(&s, e), dmg);
         assert_eq!(count_in(&s, PileType::Hand, STRIKE), n);
         pick_card(&mut s, DEF);
-        assert_eq!(s.g.card(s.g.combat().draw[0]).id, DEF);
-        assert_eq!(s.g.combat().hand.len(), 4 + n - 1);
+        assert_eq!(s.g.card(s.g.combat().pcs[0].draw[0]).id, DEF);
+        assert_eq!(s.g.combat().pcs[0].hand.len(), 4 + n - 1);
     }
 }
 
@@ -1240,13 +1240,13 @@ fn quasar_offers_three_colorless_cards() {
         let chosen = s.g.card(opts[1]).id;
         s.step(Action::Select { idx: 1 });
         assert_eq!(count_in(&s, PileType::Hand, chosen), 1);
-        assert_eq!(s.g.combat().hand.len(), 5);
+        assert_eq!(s.g.combat().pcs[0].hand.len(), 5);
     }
     // Skipping adds nothing.
     let mut s = solo(CardId::Quasar, 0);
     go(&mut s, CardId::Quasar);
     s.step(Action::Skip);
-    assert_eq!(s.g.combat().hand.len(), 4);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 4);
 }
 
 #[test]
@@ -1370,7 +1370,7 @@ fn royalties_power_adds_a_gold_reward_in_a_run() {
         }
         cx.creature_mut(enemies[0]).hp = 1;
         cx.creature_mut(enemies[0]).block = 0;
-        cx.combat_mut().energy = 5;
+        cx.combat_mut().pcs[0].energy = 5;
         Ok(enemies[0])
     });
     give(&mut s, STRIKE, 0);
@@ -1403,9 +1403,9 @@ fn shining_strike_returns_to_the_draw_pile() {
     top_of_draw(&mut s, STRIKE);
     go(&mut s, CardId::ShiningStrike);
     assert_eq!(stars(&s), 22);
-    assert_eq!(s.g.card(s.g.combat().draw[0]).id, CardId::ShiningStrike);
+    assert_eq!(s.g.card(s.g.combat().pcs[0].draw[0]).id, CardId::ShiningStrike);
     assert_eq!(count_in(&s, PileType::Discard, CardId::ShiningStrike), 0);
-    assert_eq!(s.g.combat().draw.len(), 2);
+    assert_eq!(s.g.combat().pcs[0].draw.len(), 2);
 }
 
 #[test]
@@ -1432,9 +1432,9 @@ fn spectrum_shift_and_power() {
     for _ in 0..2 {
         end_turns(&mut s, 1);
         // One colorless card, then the normal draw of 5.
-        assert_eq!(s.g.combat().hand.len(), 6);
+        assert_eq!(s.g.combat().pcs[0].hand.len(), 6);
         assert_eq!(hand_ids(&s).iter().filter(|c| pool.contains(c)).count(), 1);
-        assert!(pool.contains(&s.g.card(s.g.combat().hand[0]).id), "generated before the hand draw");
+        assert!(pool.contains(&s.g.card(s.g.combat().pcs[0].hand[0]).id), "generated before the hand draw");
     }
     // Stacked: two distinct cards.
     apply_by_player(&mut s, P, PowerId::SpectrumShiftPower, 1);
@@ -1602,8 +1602,8 @@ fn tyranny_and_power() {
     let (req, _) = s.pending_choice().expect("an exhaust choice");
     assert_eq!((req.cards.len(), req.min, req.max, req.prompt), (6, 1, 1, sts2::core::exec::Prompt::Exhaust));
     s.step(Action::Select { idx: 0 });
-    assert_eq!(s.g.combat().hand.len(), 5);
-    assert_eq!(s.g.combat().exhaust.len(), 1);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 5);
+    assert_eq!(s.g.combat().pcs[0].exhaust.len(), 1);
 }
 
 #[test]
@@ -1654,9 +1654,9 @@ fn void_form_power_only_discounts_hand_and_play() {
     apply_by_player(&mut s, P, PowerId::VoidFormPower, 1);
     let c = top_of_draw(&mut s, DEF);
     end_turns(&mut s, 1);
-    let in_hand = s.g.combat().hand[0];
+    let in_hand = s.g.combat().pcs[0].hand[0];
     assert_eq!(cost(&s, in_hand), 0);
-    let elsewhere = ALL_PILES.iter().filter(|p| **p != PileType::Hand).flat_map(|p| s.g.combat().pile(*p).clone()).next();
+    let elsewhere = ALL_PILES.iter().filter(|p| **p != PileType::Hand).flat_map(|p| s.g.combat().pcs[0].pile(*p).clone()).next();
     if let Some(o) = elsewhere {
         assert_eq!(cost(&s, o), s.g.card(o).def().cost as i32);
     }
@@ -1697,7 +1697,7 @@ fn cosmic_concoction() {
     let mut s = with_potion(PotionId::CosmicConcoction);
     s.step(Action::UsePotion { slot: 0, target: Some(P) });
     let pool = colorless();
-    let new: Vec<CardUid> = s.g.combat().hand.iter().copied().filter(|c| s.g.card(*c).id != DEF).collect();
+    let new: Vec<CardUid> = s.g.combat().pcs[0].hand.iter().copied().filter(|c| s.g.card(*c).id != DEF).collect();
     assert_eq!(new.len(), 3);
     assert!(new.iter().all(|c| pool.contains(&s.g.card(*c).id) && (s.g.card(*c).upgrade == 1 || s.g.card(*c).def().max_upgrade == 0)));
     let mut ids: Vec<usize> = new.iter().map(|c| s.g.card(*c).id as usize).collect();
@@ -1796,9 +1796,9 @@ fn orange_dough_adds_colorless_cards_on_turn_one() {
     let got: Vec<CardId> = hand_ids(&s).into_iter().filter(|c| pool.contains(c)).collect();
     assert_eq!(got.len(), 2);
     assert_ne!(got[0], got[1]);
-    assert_eq!(s.g.combat().hand.len(), 7);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 7);
     end_turns(&mut s, 1);
-    assert_eq!(s.g.combat().hand.len(), 5);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 5);
 }
 
 #[test]
@@ -1840,5 +1840,5 @@ fn vitruvian_minion_doubles_minion_cards() {
 }
 
 fn count_in_pile(s: &Sim, pile: PileType, id: CardId) -> usize {
-    s.g.combat().pile(pile).iter().filter(|c| s.g.card(**c).id == id).count()
+    s.g.combat().pcs[0].pile(pile).iter().filter(|c| s.g.card(**c).id == id).count()
 }

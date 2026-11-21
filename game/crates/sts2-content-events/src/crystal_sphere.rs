@@ -425,7 +425,7 @@ pub mod minigame {
                         list.push(Reward::potion(potion).with_rng(RngSel::Event));
                     }
                     ItemKind::CardReward(rarity) => {
-                        let pool = cx.player.character.def().card_pool.expect("card pool");
+                        let pool = cx.players[0].character.def().card_pool.expect("card pool");
                         let options = CardCreationOptions::pools(vec![pool], CardCreationSource::Other, CardRarityOddsType::Uniform, CardFilter::Rarity(rarity))
                             .with_rng_override(RngSel::Event);
                         list.push(Reward::cards(options, 3));
@@ -555,7 +555,7 @@ pub mod minigame {
 // dialogue. The screen's proceed button (`ProceedFromTerminalRewardsScreen`) is the event's ordinary end.
 impl EventBehavior for CrystalSphere {
     fn is_allowed(&self, g: &Game) -> bool {
-        if g.player.gold >= 100 {
+        if g.players[0].gold >= 100 {
             return g.act_index > 0;
         }
         false

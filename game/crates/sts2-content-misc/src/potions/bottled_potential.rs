@@ -31,7 +31,7 @@ impl PotionBehavior for BottledPotential {
     fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
         // PotionModel.AssertValidForTargetedPotion(target)
         let _target = target.expect("target");
-        let hand: Vec<CardUid> = cx.combat().hand.clone();
+        let hand: Vec<CardUid> = cx.combat().pcs[0].hand.clone();
         CardPileCmd::add_many(cx, &hand, PileType::Draw, CardPilePosition::Bottom, None)?;
         CardPileCmd::shuffle(cx)?;
         CardPileCmd::draw(cx, cx.potion_var(PotionId::BottledPotential, Var::Cards), false)?;

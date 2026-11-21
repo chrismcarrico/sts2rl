@@ -100,17 +100,17 @@ impl EventBehavior for WaterloggedScriptorium {
     }
 
     fn is_allowed(&self, g: &Game) -> bool {
-        g.player.gold >= 55
+        g.players[0].gold >= 55
     }
 
     fn run(&self, cx: &mut Cx) -> R {
         let mut list2 = vec![EventOption::new("WATERLOGGED_SCRIPTORIUM.pages.INITIAL.options.BLOODY_INK")];
-        if cx.player.gold >= event::var_int(cx.g, "Gold") {
+        if cx.players[0].gold >= event::var_int(cx.g, "Gold") {
             list2.push(EventOption::new("WATERLOGGED_SCRIPTORIUM.pages.INITIAL.options.TENTACLE_QUILL"));
         } else {
             list2.push(EventOption::locked("WATERLOGGED_SCRIPTORIUM.pages.INITIAL.options.TENTACLE_QUILL_LOCKED"));
         }
-        if cx.player.gold >= event::var_int(cx.g, "PricklySpongeGold") {
+        if cx.players[0].gold >= event::var_int(cx.g, "PricklySpongeGold") {
             list2.push(EventOption::new("WATERLOGGED_SCRIPTORIUM.pages.INITIAL.options.PRICKLY_SPONGE"));
         } else {
             list2.push(EventOption::locked("WATERLOGGED_SCRIPTORIUM.pages.INITIAL.options.PRICKLY_SPONGE_LOCKED"));

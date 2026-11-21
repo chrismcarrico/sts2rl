@@ -191,7 +191,7 @@ impl EventBehavior for WelcomeToWongos {
 
     fn is_allowed(&self, g: &Game) -> bool {
         if g.act_index == 1 {
-            return g.player.gold >= 100;
+            return g.players[0].gold >= 100;
         }
         false
     }
@@ -200,7 +200,7 @@ impl EventBehavior for WelcomeToWongos {
         // GenerateInitialOptions
         let featured_item = relic_bag::pull_next_relic_from_front_filtered(cx.g, RelicRarity::Rare, &allowed_in_shops);
         event::set_str_var(cx.g, "RandomRelic", featured_item.title());
-        let gold = Dec::from_i32(cx.player.gold);
+        let gold = Dec::from_i32(cx.players[0].gold);
         let mut list = Vec::new();
         if gold >= event::var(cx.g, "BargainBinCost") {
             list.push(EventOption::new("WELCOME_TO_WONGOS.pages.INITIAL.options.BARGAIN_BIN"));
@@ -246,7 +246,7 @@ impl EventBehavior for WelcomeToWongos {
             }
             _ => {
                 // Leave
-                let upgraded: Vec<CardUid> = cx.player.deck.iter().copied().filter(|c| cx.card(*c).is_upgraded()).collect();
+                let upgraded: Vec<CardUid> = cx.players[0].deck.iter().copied().filter(|c| cx.card(*c).is_upgraded()).collect();
                 let card_model = event::with_rng(cx, |r| r.next_item(&upgraded));
                 if let Some(c) = card_model {
                     CardCmd::downgrade(cx.g, c);

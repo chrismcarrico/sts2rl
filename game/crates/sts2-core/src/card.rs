@@ -85,7 +85,7 @@ pub fn cost(g: &Game, card: CardUid) -> i32 {
 /// `CardEnergyCost.GetAmountToSpend()`
 pub fn amount_to_spend(g: &Game, card: CardUid) -> i32 {
     if g.card(card).cost.costs_x {
-        return g.combat.as_deref().map_or(0, |c| c.energy);
+        return g.combat.as_deref().map_or(0, |c| c.pcs[0].energy);
     }
     cost(g, card).max(0)
 }
@@ -235,7 +235,7 @@ impl CardInst {
 pub fn star_cost_with_modifiers(g: &Game, card: CardUid) -> i32 {
     let c = g.card(card);
     if c.def().star_x {
-        return g.combat.as_deref().map_or(0, |cb| cb.stars);
+        return g.combat.as_deref().map_or(0, |cb| cb.pcs[0].stars);
     }
     if c.pile.is_combat_pile() && g.in_combat() {
         return hook::modify_star_cost(g, card, Dec::from_i32(c.current_star_cost())).trunc_i32();
@@ -302,15 +302,15 @@ pub fn resource_shortfall(g: &Game, card: CardUid) -> Unplayable {
     let cb = g.combat();
     let mut energy_needed = cost(g, card).max(0);
     let mut stars_needed = star_cost_with_modifiers(g, card).max(0);
-    if energy_needed > cb.energy && g.card(card).pile.is_combat_pile() && hook::should_pay_excess_energy_cost_with_stars(g) {
-        stars_needed += (energy_needed - cb.energy) * 2;
-        energy_needed = cb.energy;
+    if energy_needed > cb.pcs[0].energy && g.card(card).pile.is_combat_pile() && hook::should_pay_excess_energy_cost_with_stars(g) {
+        stars_needed += (energy_needed - cb.pcs[0].energy) * 2;
+        energy_needed = cb.pcs[0].energy;
     }
     let mut r = Unplayable::empty();
-    if energy_needed > cb.energy {
+    if energy_needed > cb.pcs[0].energy {
         r |= Unplayable::ENERGY_COST_TOO_HIGH;
     }
-    if stars_needed > cb.stars {
+    if stars_needed > cb.pcs[0].stars {
         r |= Unplayable::STAR_COST_TOO_HIGH;
     }
     r
@@ -372,7 +372,7 @@ pub fn can_play_targeting(g: &Game, card: CardUid, target: Option<CreatureId>) -
 
 /// `CardModel.SpendResources()`: returns `(energySpent, starsSpent)`.
 pub fn spend_resources(cx: &mut Cx, card: CardUid) -> R<(i32, i32)> {
-    let energy = cx.combat().energy;
+    let energy = cx.combat().pcs[0].energy;
     let mut energy_to_spend = amount_to_spend(cx.g, card);
     let mut stars_to_spend = star_cost_with_modifiers(cx.g, card).max(0);
     if energy_to_spend > energy && hook::should_pay_excess_energy_cost_with_stars(cx.g) {

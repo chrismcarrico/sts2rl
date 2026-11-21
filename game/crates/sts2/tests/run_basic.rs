@@ -58,9 +58,9 @@ fn run_report() {
             sim.g.total_floor,
             sim.g.act_index,
             sim.g.creatures[0].hp,
-            sim.g.player.gold,
-            sim.g.player.deck.len(),
-            sim.g.player.relics.iter().map(|r| r.id).collect::<Vec<_>>(),
+            sim.g.players[0].gold,
+            sim.g.players[0].deck.len(),
+            sim.g.players[0].relics.iter().map(|r| r.id).collect::<Vec<_>>(),
             run.acts.iter().map(|a| (a.id, a.boss, a.ancient)).collect::<Vec<_>>(),
             rooms.join("\n  ")
         );

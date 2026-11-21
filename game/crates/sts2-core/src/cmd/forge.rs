@@ -15,7 +15,7 @@ pub fn sovereign_blades(g: &Game, include_exhausted: bool) -> Vec<CardUid> {
     let cb = g.combat();
     ALL_PILES
         .iter()
-        .flat_map(|p| cb.pile(*p).iter().copied())
+        .flat_map(|p| cb.pcs[0].pile(*p).iter().copied())
         .filter(|&c| {
             let ci = g.card(c);
             ci.id == CardId::SovereignBlade && !ci.is_dupe && (include_exhausted || ci.pile != PileType::Exhaust)

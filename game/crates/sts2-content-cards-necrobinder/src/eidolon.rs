@@ -61,7 +61,7 @@ impl Hooks<CardUid> for Eidolon {}
 
 impl CardBehavior for Eidolon {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let list: Vec<CardUid> = cx.combat().hand.clone();
+        let list: Vec<CardUid> = cx.combat().pcs[0].hand.clone();
         let mut exhausted_count = 0;
         for item in list {
             CardCmd::exhaust(cx, item, false)?;

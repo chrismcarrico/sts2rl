@@ -75,7 +75,7 @@ impl EventBehavior for SunkenTreasury {
                 PlayerCmd::gain_gold(cx, gold)?;
                 CardPileCmd::add_curse_to_deck(cx, CardId::Greed)?;
                 // locString.Add("Monologue", new LocString("characters", "<CHARACTER>.goldMonologue"))
-                let monologue = format!("@characters:{}.goldMonologue", cx.player.character.slug());
+                let monologue = format!("@characters:{}.goldMonologue", cx.players[0].character.slug());
                 event::set_str_var(cx.g, "Monologue", monologue);
                 event::finish(cx, "SUNKEN_TREASURY.pages.SECOND_CHEST.description")
             }

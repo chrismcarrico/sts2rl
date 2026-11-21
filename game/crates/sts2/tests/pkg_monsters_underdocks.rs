@@ -311,7 +311,7 @@ fn fat_gremlin_moves() {
 
 fn merc(asc: u8, gimme: i32, smash: i32, hehe: i32) {
     let mut sim = new_sim("MERC", asc, &defends());
-    sim.g.player.gold = 100;
+    sim.g.players[0].gold = 100;
     sim.start_combat(SandboxCombat::Encounter(EncounterId::GremlinMercNormal));
     tough(&mut sim);
     let e = enemy(&sim, 0);
@@ -320,21 +320,21 @@ fn merc(asc: u8, gimme: i32, smash: i32, hehe: i32) {
     let thievery = sim.g.get_power(e, PowerId::ThieveryPower).unwrap();
     assert_eq!(sim.g.power(thievery).target, Some(P));
     assert_eq!(turn(&mut sim, e), ("GIMME_MOVE", vec![gimme, gimme]));
-    assert_eq!(sim.g.player.gold, 80);
+    assert_eq!(sim.g.players[0].gold, 80);
     assert_eq!(turn(&mut sim, e), ("DOUBLE_SMASH_MOVE", vec![smash, smash]));
-    assert_eq!(sim.g.player.gold, 60);
+    assert_eq!(sim.g.players[0].gold, 60);
     assert_eq!(power(&sim, P, PowerId::WeakPower), 2);
     assert_eq!(turn(&mut sim, e), ("HEHE_MOVE", vec![hehe]));
-    assert_eq!(sim.g.player.gold, 40);
+    assert_eq!(sim.g.players[0].gold, 40);
     assert_eq!(strength(&sim, e), 2);
     assert_eq!(turn(&mut sim, e), ("GIMME_MOVE", vec![gimme + 2, gimme + 2]));
-    assert_eq!(sim.g.player.gold, 20);
+    assert_eq!(sim.g.players[0].gold, 20);
     assert_eq!(turn(&mut sim, e), ("DOUBLE_SMASH_MOVE", vec![smash + 2, smash + 2]));
-    assert_eq!(sim.g.player.gold, 0);
+    assert_eq!(sim.g.players[0].gold, 0);
     assert_eq!(sim.g.power(thievery).data[0], 100, "DynamicVars.Gold: everything stolen so far");
     // Nothing left to steal.
     assert_eq!(turn(&mut sim, e), ("HEHE_MOVE", vec![hehe + 2]));
-    assert_eq!(sim.g.player.gold, 0);
+    assert_eq!(sim.g.players[0].gold, 0);
     assert_eq!(sim.g.power(thievery).data[0], 100);
     assert_eq!(strength(&sim, e), 4);
     assert_eq!(turn(&mut sim, e), ("GIMME_MOVE", vec![gimme + 4, gimme + 4]));
@@ -352,30 +352,30 @@ fn gremlin_merc_moves_and_thievery() {
 #[test]
 fn thievery_steals_at_most_what_the_player_has() {
     let mut sim = new_sim("THIEF", 0, &defends());
-    sim.g.player.gold = 27;
+    sim.g.players[0].gold = 27;
     sim.start_combat(SandboxCombat::Encounter(EncounterId::GremlinMercNormal));
     tough(&mut sim);
     let e = enemy(&sim, 0);
     let thievery = sim.g.get_power(e, PowerId::ThieveryPower).unwrap();
     sim.step(Action::EndTurn);
-    assert_eq!((sim.g.player.gold, sim.g.power(thievery).data[0]), (7, 20));
+    assert_eq!((sim.g.players[0].gold, sim.g.power(thievery).data[0]), (7, 20));
     sim.step(Action::EndTurn);
-    assert_eq!((sim.g.player.gold, sim.g.power(thievery).data[0]), (0, 27));
+    assert_eq!((sim.g.players[0].gold, sim.g.power(thievery).data[0]), (0, 27));
     sim.step(Action::EndTurn);
-    assert_eq!((sim.g.player.gold, sim.g.power(thievery).data[0]), (0, 27));
+    assert_eq!((sim.g.players[0].gold, sim.g.power(thievery).data[0]), (0, 27));
 }
 
 #[test]
 fn surprise_power_spawns_the_gremlins_and_hands_the_loot_to_the_fat_one() {
     for (asc, tackle) in [(0u8, 9), (10, 10)] {
         let mut sim = new_sim("SURPRISE", asc, &defends());
-        sim.g.player.gold = 50;
+        sim.g.players[0].gold = 50;
         sim.start_combat(SandboxCombat::Encounter(EncounterId::GremlinMercNormal));
         tough(&mut sim);
         let gold = encounter_b(EncounterId::GremlinMercNormal);
         let merc = enemy(&sim, 0);
         end_turns(&mut sim, 2);
-        assert_eq!(sim.g.player.gold, 10);
+        assert_eq!(sim.g.players[0].gold, 10);
         assert_eq!(gold.gold_proportion(&sim.g), 1.0);
         kill(&mut sim, merc);
         // The combat does not end: Sneaky and Fat Gremlin appear, in that order.
@@ -396,7 +396,7 @@ fn surprise_power_spawns_the_gremlins_and_hands_the_loot_to_the_fat_one() {
         assert_eq!(t, vec![(sneaky, "TACKLE_MOVE", vec![tackle]), (fat, "FLEE_MOVE", vec![])]);
         assert_eq!(monster_ids(&sim), vec![MonsterId::SneakyGremlin]);
         assert_eq!(gold.gold_proportion(&sim.g), 0.0, "escaped with stolen gold");
-        assert_eq!(sim.g.player.gold, 10);
+        assert_eq!(sim.g.players[0].gold, 10);
         kill(&mut sim, sneaky);
         assert_eq!(sim.context(), Context::CombatOver { victory: true });
     }
@@ -405,7 +405,7 @@ fn surprise_power_spawns_the_gremlins_and_hands_the_loot_to_the_fat_one() {
 #[test]
 fn gremlin_merc_gold_proportion_without_stolen_gold() {
     let mut sim = new_sim("BROKE", 0, &defends());
-    sim.g.player.gold = 0;
+    sim.g.players[0].gold = 0;
     sim.start_combat(SandboxCombat::Encounter(EncounterId::GremlinMercNormal));
     tough(&mut sim);
     let gold = encounter_b(EncounterId::GremlinMercNormal);
@@ -430,13 +430,13 @@ fn heist_power_returns_the_gold_as_a_reward_when_its_owner_dies() {
     // Leave Neow's choice aside and fight in the run's context.
     sim.pending = None;
     assert!(sim.g.in_run());
-    sim.g.player.gold = 99;
+    sim.g.players[0].gold = 99;
     sim.start_combat(SandboxCombat::Encounter(EncounterId::GremlinMercNormal));
     sim.g.run_mut().phase = Phase::Combat;
     tough(&mut sim);
     let merc = enemy(&sim, 0);
     end_turns(&mut sim, 3);
-    assert_eq!(sim.g.player.gold, 39);
+    assert_eq!(sim.g.players[0].gold, 39);
     kill(&mut sim, merc);
     let (sneaky, fat) = (enemy(&sim, 0), enemy(&sim, 1));
     assert_eq!(power(&sim, fat, PowerId::HeistPower), 60);

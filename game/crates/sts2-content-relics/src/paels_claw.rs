@@ -44,7 +44,7 @@ impl RelicBehavior for PaelsClaw {
     }
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         // As in C#: every enchantable deck card is enchanted (`cardsCount`/the Cards var are not read here).
-        let enumerable: Vec<CardUid> = cx.player.deck.clone();
+        let enumerable: Vec<CardUid> = cx.players[0].deck.clone();
         for item in enumerable {
             if CardCmd::can_enchant(cx.g, EnchantmentId::Goopy, item) {
                 CardCmd::enchant(cx.g, EnchantmentId::Goopy, item, Dec::ONE);

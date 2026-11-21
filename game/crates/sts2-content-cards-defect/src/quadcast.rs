@@ -43,7 +43,7 @@ impl Hooks<CardUid> for Quadcast {}
 
 impl CardBehavior for Quadcast {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        if cx.combat().orbs.is_empty() {
+        if cx.combat().pcs[0].orbs.is_empty() {
             return Ok(());
         }
         let mut i = 0;

@@ -37,7 +37,7 @@ pub fn is_valid_target(g: &Game, id: PotionId, target: Option<CreatureId>) -> bo
 /// Potion uses and discards available right now (combat play phase).
 pub fn legal_potion_actions(g: &Game, out: &mut Vec<Action>) {
     let in_play = g.combat.as_deref().is_some_and(|c| c.in_progress && c.phase == TurnPhase::Play);
-    for (slot, p) in g.player.potions.iter().enumerate() {
+    for (slot, p) in g.players[0].potions.iter().enumerate() {
         let Some(p) = p else { continue };
         let def = p.id.def();
         let usable = match def.usage {
@@ -46,7 +46,7 @@ pub fn legal_potion_actions(g: &Game, out: &mut Vec<Action>) {
             _ => false,
         };
         // `CanRemovePotions` false (some events) disables both Use and Discard.
-        if usable && g.player.can_remove_potions && potion_b(p.id).passes_custom_usability_check(g, p.uid) {
+        if usable && g.players[0].can_remove_potions && potion_b(p.id).passes_custom_usability_check(g, p.uid) {
             match potion_b(p.id).target_type(g, p.id) {
                 TargetType::AnyEnemy => {
                     if let Some(c) = g.combat.as_deref() {
@@ -66,7 +66,7 @@ pub fn legal_potion_actions(g: &Game, out: &mut Vec<Action>) {
                 _ => out.push(Action::UsePotion { slot: slot as u8, target: None }),
             }
         }
-        if g.player.can_remove_potions {
+        if g.players[0].can_remove_potions {
             out.push(Action::DiscardPotion { slot: slot as u8 });
         }
     }
@@ -74,7 +74,7 @@ pub fn legal_potion_actions(g: &Game, out: &mut Vec<Action>) {
 
 /// `UsePotionAction.ExecuteAction` -> `PotionModel.OnUseWrapper`, then the executor's win check.
 pub fn use_potion_action(cx: &mut Cx, slot: u8, target: Option<CreatureId>) -> R {
-    let Some(p) = cx.player.potions.get(slot as usize).cloned().flatten() else { return Ok(()) };
+    let Some(p) = cx.players[0].potions.get(slot as usize).cloned().flatten() else { return Ok(()) };
     if !is_valid_target(cx.g, p.id, target) {
         return Ok(());
     }
@@ -87,10 +87,10 @@ pub fn use_potion_action(cx: &mut Cx, slot: u8, target: Option<CreatureId>) -> R
 
 /// `PotionModel.OnUseWrapper(ctx, target)` for a potion still in the belt.
 pub fn on_use_wrapper(cx: &mut Cx, me: PotionRef, target: Option<CreatureId>) -> R {
-    let Some(slot) = cx.player.potions.iter().position(|p| p.as_ref().is_some_and(|p| p.uid == me)) else { return Ok(()) };
-    let p = cx.player.potions[slot].clone().expect("potion");
+    let Some(slot) = cx.players[0].potions.iter().position(|p| p.as_ref().is_some_and(|p| p.uid == me)) else { return Ok(()) };
+    let p = cx.players[0].potions[slot].clone().expect("potion");
     // RemoveBeforeUse
-    cx.player.potions[slot] = None;
+    cx.players[0].potions[slot] = None;
     let in_combat = cx.in_combat();
     hook::before_potion_used(cx, p.uid, p.id, target)?;
     cx.log(LogEvent::PotionUsed { potion: p.id });
@@ -115,8 +115,8 @@ pub fn on_use_wrapper(cx: &mut Cx, me: PotionRef, target: Option<CreatureId>) ->
 
 /// `PotionCmd.Discard(potion)` by slot.
 pub fn discard(cx: &mut Cx, slot: u8) -> R {
-    let Some(p) = cx.player.potions.get(slot as usize).cloned().flatten() else { return Ok(()) };
-    cx.player.potions[slot as usize] = None;
+    let Some(p) = cx.players[0].potions.get(slot as usize).cloned().flatten() else { return Ok(()) };
+    cx.players[0].potions[slot as usize] = None;
     hook::after_potion_discarded(cx, p.uid, p.id)
 }
 
@@ -132,27 +132,27 @@ pub fn try_to_procure_at(cx: &mut Cx, id: PotionId, slot: Option<usize>) -> R<bo
     }
     let i = match slot {
         Some(i) => {
-            if !matches!(cx.player.potions.get(i), Some(None)) {
+            if !matches!(cx.players[0].potions.get(i), Some(None)) {
                 return Ok(false);
             }
             i
         }
         None => {
-            let Some(i) = cx.player.potions.iter().position(|p| p.is_none()) else { return Ok(false) };
+            let Some(i) = cx.players[0].potions.iter().position(|p| p.is_none()) else { return Ok(false) };
             i
         }
     };
-    let uid = PotionRef(cx.player.next_potion_uid);
-    cx.player.next_potion_uid += 1;
+    let uid = PotionRef(cx.players[0].next_potion_uid);
+    cx.players[0].next_potion_uid += 1;
     cx.g.note_listener(crate::registry::reg().potion_masks[id as usize]);
-    cx.player.potions[i] = Some(PotionInst { id, uid, queued: false });
+    cx.players[0].potions[i] = Some(PotionInst { id, uid, queued: false });
     hook::after_potion_procured(cx, uid)?;
     Ok(true)
 }
 
 /// `Player.HasOpenPotionSlots`
 pub fn has_open_potion_slots(g: &Game) -> bool {
-    g.player.potions.iter().any(|p| p.is_none())
+    g.players[0].potions.iter().any(|p| p.is_none())
 }
 
 /// Belt potions that can be drunk right now outside combat (`Usage == AnyTime` and the potion's
@@ -162,7 +162,7 @@ pub fn usable_belt_potions(g: &Game) -> Vec<(u8, PotionId)> {
     if hook::in_progress(g) {
         return Vec::new();
     }
-    g.player
+    g.players[0]
         .potions
         .iter()
         .enumerate()
@@ -174,7 +174,7 @@ pub fn usable_belt_potions(g: &Game) -> Vec<(u8, PotionId)> {
 
 /// Drinks the belt potion in `slot` outside combat (targets the player where a target is needed).
 pub fn use_belt_potion(cx: &mut Cx, slot: u8) -> R {
-    let Some(p) = cx.player.potions.get(slot as usize).cloned().flatten() else { return Ok(()) };
+    let Some(p) = cx.players[0].potions.get(slot as usize).cloned().flatten() else { return Ok(()) };
     let target = match potion_b(p.id).target_type(cx.g, p.id) {
         TargetType::Self_ | TargetType::AnyPlayer => Some(CreatureId::PLAYER),
         _ => None,

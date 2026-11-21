@@ -62,7 +62,7 @@ impl EventBehavior for InfestedAutomaton {
             EventOption::new("INFESTED_AUTOMATON.pages.INITIAL.options.STUDY"),
             EventOption::new("INFESTED_AUTOMATON.pages.INITIAL.options.TOUCH_CORE"),
         ];
-        let pool = cx.player.character.def().card_pool.expect("character has a card pool");
+        let pool = cx.players[0].character.def().card_pool.expect("character has a card pool");
         match event::choose_option(cx, "INFESTED_AUTOMATON.pages.INITIAL.description", &options)? {
             0 => {
                 // Study

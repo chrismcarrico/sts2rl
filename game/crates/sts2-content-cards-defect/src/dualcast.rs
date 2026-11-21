@@ -37,7 +37,7 @@ impl Hooks<CardUid> for Dualcast {}
 
 impl CardBehavior for Dualcast {
     fn on_play(&self, cx: &mut Cx, _me: CardUid, _play: &CardPlay) -> R {
-        if !cx.combat().orbs.is_empty() {
+        if !cx.combat().pcs[0].orbs.is_empty() {
             OrbCmd::evoke_next(cx, false)?;
             OrbCmd::evoke_next(cx, true)?;
         }

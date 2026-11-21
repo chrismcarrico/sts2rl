@@ -11,9 +11,10 @@ use crate::types::*;
 
 /// `PlayerCombatState.AddPetInternal`
 fn add_pet_internal(g: &mut Game, pet: CreatureId) {
-    if !g.combat().pets.contains(&pet) {
+    if !g.combat().pcs[0].pets.contains(&pet) {
         g.creature_mut(pet).is_pet = true;
-        g.combat_mut().pets.push(pet);
+        g.creature_mut(pet).pet_owner = Some(PlayerId::P0);
+        g.combat_mut().pcs[0].pets.push(pet);
     }
 }
 

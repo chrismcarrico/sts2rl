@@ -62,7 +62,7 @@ impl EventBehavior for FieldOfManSizedHoles {
     }
 
     fn is_allowed(&self, g: &Game) -> bool {
-        g.player.deck.iter().any(|c| CardCmd::can_enchant(g, EnchantmentId::PerfectFit, *c))
+        g.players[0].deck.iter().any(|c| CardCmd::can_enchant(g, EnchantmentId::PerfectFit, *c))
     }
 
     fn run(&self, cx: &mut Cx) -> R {

@@ -85,11 +85,11 @@ impl EventBehavior for ZenWeaver {
 
     fn is_allowed(&self, g: &Game) -> bool {
         // `DynamicVars["EmotionalAwarenessCost"]` of the canonical event: 125.
-        g.player.gold >= 125
+        g.players[0].gold >= 125
     }
 
     fn run(&self, cx: &mut Cx) -> R {
-        let gold = cx.player.gold;
+        let gold = cx.players[0].gold;
         let event_option = EventOption::new("ZEN_WEAVER.pages.INITIAL.options.BREATHING_TECHNIQUES");
         let event_option2 = if gold < event::var_int(cx.g, "EmotionalAwarenessCost") {
             create_locked_option()

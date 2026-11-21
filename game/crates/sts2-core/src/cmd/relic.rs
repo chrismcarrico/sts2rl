@@ -27,17 +27,17 @@ pub fn obtain_wax(cx: &mut Cx, id: RelicId) -> R<RelicRef> {
 }
 
 fn obtain_configured(cx: &mut Cx, id: RelicId, index: Option<usize>, state: [i32; 6], is_wax: bool) -> R<RelicRef> {
-    let uid = RelicRef(cx.player.next_relic_uid);
-    cx.player.next_relic_uid += 1;
+    let uid = RelicRef(cx.players[0].next_relic_uid);
+    cx.players[0].next_relic_uid += 1;
     let inst = RelicInst { id, uid, is_wax, is_melted: false, stack_count: 1, floor_added: cx.total_floor, state };
     crate::coverage::hit(crate::coverage::Kind::Relic, id as usize);
     cx.g.note_listener(crate::registry::reg().relic_masks[id as usize]);
     match index {
         Some(i) => {
-            let n = cx.player.relics.len();
-            cx.player.relics.insert(i.min(n), inst)
+            let n = cx.players[0].relics.len();
+            cx.players[0].relics.insert(i.min(n), inst)
         }
-        None => cx.player.relics.push(inst),
+        None => cx.players[0].relics.push(inst),
     }
     if !id.def().stackable {
         crate::run::remove_relic_from_grab_bags(cx.g, id);
@@ -49,8 +49,8 @@ fn obtain_configured(cx: &mut Cx, id: RelicId, index: Option<usize>, state: [i32
 
 /// `RelicCmd.Remove(relic)`
 pub fn remove(cx: &mut Cx, relic: RelicRef) -> R {
-    let Some(i) = cx.player.relics.iter().position(|r| r.uid == relic) else { return Ok(()) };
-    let inst = cx.player.relics.remove(i);
+    let Some(i) = cx.players[0].relics.iter().position(|r| r.uid == relic) else { return Ok(()) };
+    let inst = cx.players[0].relics.remove(i);
     // `AfterRemoved` runs on the detached instance; put it back temporarily so handles resolve.
     cx.g.removed_relic = Some(inst.clone());
     let r = relic_b(inst.id).after_removed(cx, relic);
@@ -60,7 +60,7 @@ pub fn remove(cx: &mut Cx, relic: RelicRef) -> R {
 
 /// `RelicCmd.Replace(original, replacement)`
 pub fn replace(cx: &mut Cx, original: RelicRef, replacement: RelicId) -> R<RelicRef> {
-    let index = cx.player.relics.iter().position(|r| r.uid == original);
+    let index = cx.players[0].relics.iter().position(|r| r.uid == original);
     remove(cx, original)?;
     obtain_at(cx, replacement, index)
 }

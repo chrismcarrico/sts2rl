@@ -47,7 +47,7 @@ impl CardBehavior for GrandFinale {
 
     /// `IsPlayable => PileType.Draw.GetPile(Owner).Cards.Count == 0`
     fn is_playable(&self, g: &Game, _me: CardUid) -> bool {
-        g.combat().draw.is_empty()
+        g.combat().pcs[0].draw.is_empty()
     }
 
 }

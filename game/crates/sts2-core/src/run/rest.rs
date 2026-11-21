@@ -79,8 +79,8 @@ pub fn execute_rest_site_heal(cx: &mut Cx, is_mimicked: bool) -> R {
 /// `RestSiteOption.IsEnabled`
 pub fn is_enabled(g: &Game, o: RestOption) -> bool {
     match o {
-        RestOption::Smith { .. } => g.player.deck.iter().any(|c| g.card(*c).is_upgradable()),
-        RestOption::Cook => g.player.deck.iter().filter(|c| card::is_removable(g, **c)).count() >= COOK_CARDS_TO_REMOVE as usize,
+        RestOption::Smith { .. } => g.players[0].deck.iter().any(|c| g.card(*c).is_upgradable()),
+        RestOption::Cook => g.players[0].deck.iter().filter(|c| card::is_removable(g, **c)).count() >= COOK_CARDS_TO_REMOVE as usize,
         _ => true,
     }
 }
@@ -131,7 +131,7 @@ fn on_select(cx: &mut Cx, o: RestOption) -> R<bool> {
         }
         RestOption::Clone => {
             let cards: Vec<CardUid> =
-                cx.player.deck.iter().copied().filter(|c| cx.card(*c).enchant.as_ref().is_some_and(|e| e.id == EnchantmentId::Clone)).collect();
+                cx.players[0].deck.iter().copied().filter(|c| cx.card(*c).enchant.as_ref().is_some_and(|e| e.id == EnchantmentId::Clone)).collect();
             for c in cards {
                 let copy = super::clone_card(cx.g, c);
                 card_pile::add_to(cx, copy, PileType::Deck)?;

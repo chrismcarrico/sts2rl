@@ -14,10 +14,10 @@ pub fn hp_loss(cx: &mut Cx, amount: Dec) -> R {
 
 /// `Owner.Potions`: the potions in the belt, in slot order, with their slot index.
 pub fn potions(g: &Game) -> Vec<(u8, PotionId)> {
-    g.player.potions.iter().enumerate().filter_map(|(i, p)| p.as_ref().map(|p| (i as u8, p.id))).collect()
+    g.players[0].potions.iter().enumerate().filter_map(|(i, p)| p.as_ref().map(|p| (i as u8, p.id))).collect()
 }
 
 /// `GetValidRelics(player)`: `player.Relics.Where(r => r.IsTradable)` (`RanwidTheElder`, `RelicTrader`).
 pub fn valid_relics(g: &Game) -> Vec<(RelicRef, RelicId)> {
-    g.player.relics.iter().filter(|r| shared::relics::is_tradable(g, r)).map(|r| (r.uid, r.id)).collect()
+    g.players[0].relics.iter().filter(|r| shared::relics::is_tradable(g, r)).map(|r| (r.uid, r.id)).collect()
 }

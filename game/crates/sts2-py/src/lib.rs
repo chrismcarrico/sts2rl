@@ -263,9 +263,9 @@ impl Sim {
         d.set_item("act", g.act_index)?;
         d.set_item("hp", p.hp)?;
         d.set_item("max_hp", p.max_hp)?;
-        d.set_item("gold", g.player.gold)?;
-        d.set_item("deck", g.player.deck.len())?;
-        d.set_item("relics", g.player.relics.len())?;
+        d.set_item("gold", g.players[0].gold)?;
+        d.set_item("deck", g.players[0].deck.len())?;
+        d.set_item("relics", g.players[0].relics.len())?;
         let combat = g.combat.as_deref().filter(|c| !c.ended);
         d.set_item("in_combat", combat.is_some())?;
         d.set_item("enemy_hp", combat.map_or(0, |c| c.enemies.iter().filter(|e| g.is_alive(**e)).map(|e| g.creature(*e).hp).sum::<i32>()))?;

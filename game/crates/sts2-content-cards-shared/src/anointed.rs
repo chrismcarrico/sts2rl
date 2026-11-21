@@ -33,7 +33,7 @@ impl Hooks<CardUid> for Anointed {}
 impl CardBehavior for Anointed {
     fn on_play(&self, cx: &mut Cx, _me: CardUid, _play: &CardPlay) -> R {
         let count = crate::helpers_cards_shared::free_hand_slots(cx.g);
-        let cards: Vec<CardUid> = cx.combat().draw.iter().copied().filter(|c| cx.card(*c).rarity() == CardRarity::Rare).collect();
+        let cards: Vec<CardUid> = cx.combat().pcs[0].draw.iter().copied().filter(|c| cx.card(*c).rarity() == CardRarity::Rare).collect();
         let cards = cx.rng(Stream::CombatCardSelection).take_random(cards, count);
         CardPileCmd::add_many(cx, &cards, PileType::Hand, CardPilePosition::Bottom, None)?;
         Ok(())

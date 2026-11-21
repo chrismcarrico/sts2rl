@@ -19,7 +19,7 @@ fn sandbox_with(deck: Vec<(CardId, u8)>, ch: CharacterId) -> Sim {
 
 fn deck_desc(id: CardId, upgrades: u8) -> String {
     let sim = sandbox_with(vec![(id, upgrades)], CharacterId::Ironclad);
-    let uid = sim.g.player.deck[0];
+    let uid = sim.g.players[0].deck[0];
     fmt::plain_text(&text::card_desc(&sim.g, uid, None))
 }
 
@@ -38,8 +38,8 @@ fn exact_card_texts() {
 #[test]
 fn card_names_show_upgrades() {
     let sim = sandbox_with(vec![(CardId::Bash, 0), (CardId::Bash, 1)], CharacterId::Ironclad);
-    assert_eq!(text::card_name(&sim.g, sim.g.player.deck[0]), "Bash");
-    assert_eq!(text::card_name(&sim.g, sim.g.player.deck[1]), "Bash+");
+    assert_eq!(text::card_name(&sim.g, sim.g.players[0].deck[0]), "Bash");
+    assert_eq!(text::card_name(&sim.g, sim.g.players[0].deck[1]), "Bash+");
 }
 
 #[test]
@@ -95,7 +95,7 @@ fn every_card_renders_clean_base_and_upgraded() {
         let max = id.def().max_upgrade.min(1);
         for up in 0..=max {
             let sim = sandbox_with(vec![(id, up)], CharacterId::Ironclad);
-            let uid = sim.g.player.deck[0];
+            let uid = sim.g.players[0].deck[0];
             let desc = fmt::plain_text(&text::card_desc(&sim.g, uid, None));
             assert_clean(&format!("card {id:?}+{up}"), &desc);
             if desc.contains('?') && !loc::raw("cards", &format!("{}.description", id.slug())).contains('?') {
@@ -122,7 +122,7 @@ fn every_card_renders_clean_in_combat_hand() {
             sim.start_combat(SandboxCombat::Monsters(vec![MonsterId::BigDummy]));
             let Some(cb) = sim.g.combat.as_deref() else { continue };
             let enemy = cb.enemies.first().copied();
-            for &uid in cb.hand.iter().chain(cb.draw.iter()) {
+            for &uid in cb.pcs[0].hand.iter().chain(cb.pcs[0].draw.iter()) {
                 for target in [None, enemy] {
                     let desc = fmt::plain_text(&text::card_desc(&sim.g, uid, target));
                     assert_clean(&format!("card {:?} in combat", sim.g.card(uid).id), &desc);

@@ -127,7 +127,7 @@ fn act_of(mut actions: Vec<Action>) -> Act {
 
 /// One entry per held potion, with a use / discard menu built from the legal actions.
 fn potion_entries(g: &Game, legal: &[Action]) -> Vec<Entry> {
-    g.player
+    g.players[0]
         .potions
         .iter()
         .enumerate()
@@ -187,7 +187,7 @@ impl Screen {
             Context::CombatPlay => {
                 let c = g.combat();
                 let hand = c
-                    .hand
+                    .pcs[0].hand
                     .iter()
                     .enumerate()
                     .map(|(i, &uid)| {

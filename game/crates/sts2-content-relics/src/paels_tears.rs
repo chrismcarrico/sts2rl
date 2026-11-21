@@ -60,7 +60,7 @@ hooks! { impl Hooks<RelicRef> for PaelsTears {
         if !participants.contains(&cx.player_creature()) {
             return Ok(());
         }
-        let v = (cx.combat().energy > 0) as i32;
+        let v = (cx.combat().pcs[0].energy > 0) as i32;
         cx.relic_mut(me).unwrap().state[HAD_LEFTOVER_ENERGY] = v;
         Ok(())
     }

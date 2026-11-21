@@ -49,7 +49,7 @@ impl Hooks<CardUid> for Compact {}
 impl CardBehavior for Compact {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
-        let list: Vec<CardUid> = cx.combat().hand.iter().copied().filter(|&c| card::is_transformable(cx.g, c) && cx.card(c).ty() == CardType::Status).collect();
+        let list: Vec<CardUid> = cx.combat().pcs[0].hand.iter().copied().filter(|&c| card::is_transformable(cx.g, c) && cx.card(c).ty() == CardType::Status).collect();
         for item in list {
             let card_model = combat::create_card(cx.g, CardId::Fuel);
             if cx.card(me).is_upgraded() {

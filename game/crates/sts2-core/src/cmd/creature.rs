@@ -78,7 +78,7 @@ pub fn heal_internal(g: &mut Game, c: CreatureId, amount: Dec) {
     let hp = g.creature(c).hp;
     set_current_hp_internal(g, c, Dec::from_i32(hp) + amount);
     if was_dead && !g.is_dead(c) && g.creature(c).is_player {
-        g.player.active_for_hooks = true;
+        g.players[0].active_for_hooks = true;
     }
 }
 
@@ -225,7 +225,7 @@ fn kill_without_checking_win_condition(cx: &mut Cx, creature: CreatureId, force:
             cx.log(LogEvent::CreatureDied { creature });
             // `Died` event: PlayerCombatState.OnPetDied
             if cx.creature(creature).is_pet && in_combat && hook::should_creature_be_removed_from_combat_after_death(cx.g, creature) {
-                cx.combat_mut().pets.retain(|p| *p != creature);
+                cx.combat_mut().pcs[0].pets.retain(|p| *p != creature);
             }
             let should_remove = in_combat && hook::should_creature_be_removed_from_combat_after_death(cx.g, creature);
             hook::after_death(cx, creature, false)?;
@@ -250,15 +250,15 @@ fn kill_without_checking_win_condition(cx: &mut Cx, creature: CreatureId, force:
                 }
             } else if is_player {
                 if let Some(c) = cx.combat.as_deref_mut() {
-                    c.orbs.clear();
-                    c.orb_capacity = 0;
+                    c.pcs[0].orbs.clear();
+                    c.pcs[0].orb_capacity = 0;
                 }
                 if let Some(osty) = cx.osty() {
                     if cx.is_alive(osty) {
                         kill(cx, osty, force)?;
                     }
                 }
-                cx.player.active_for_hooks = false;
+                cx.players[0].active_for_hooks = false;
             }
         }
         Err(preventer) => {

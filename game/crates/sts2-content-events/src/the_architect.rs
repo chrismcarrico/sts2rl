@@ -504,7 +504,7 @@ const CHAR_VISITS: usize = 0;
 fn load_dialogue(cx: &mut Cx) -> Option<usize> {
     // GetValidDialogues: no first-visit-ever dialogue; the character's dialogues whose VisitIndex
     // equals charVisits; no dialogue is repeating, so otherwise the list is empty.
-    let items: Vec<usize> = character_dialogues(cx.player.character).iter().copied().enumerate().filter(|(i, _)| *i == CHAR_VISITS).map(|(_, n)| n).collect();
+    let items: Vec<usize> = character_dialogues(cx.players[0].character).iter().copied().enumerate().filter(|(i, _)| *i == CHAR_VISITS).map(|(_, n)| n).collect();
     event::with_rng(cx, |r| r.next_item(&items))
 }
 

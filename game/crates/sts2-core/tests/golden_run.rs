@@ -33,7 +33,7 @@ fn fresh(seed: &str, ch: CharacterId, asc: u8) -> Game {
 
 /// The 12 run streams in `RunRngType` order, then Rewards, Shops, Transformations.
 fn counters(g: &Game) -> Vec<i64> {
-    g.rngs.iter().chain(g.player_rngs.iter()).map(|r| r.counter() as i64).collect()
+    g.rngs.iter().chain(g.players[0].rngs.iter()).map(|r| r.counter() as i64).collect()
 }
 fn ints(v: &Value) -> Vec<i64> {
     v.as_array().unwrap().iter().map(|x| x.as_i64().unwrap()).collect()
@@ -83,7 +83,7 @@ fn run_setup_matches_oracle() {
         assert_eq!(bag_full_golden(&relics, &g["blobs"][c["shared_bag"].as_u64().unwrap() as usize]), bag_full(&run.shared_bag), "shared relic grab bag: {ctx}");
         assert_eq!(bag_full_golden(&relics, &g["blobs"][c["player_bag"].as_u64().unwrap() as usize]), bag_full(&run.player_bag), "player relic grab bag: {ctx}");
         assert_eq!(c["started_with_neow"].as_bool().unwrap(), run.started_with_neow, "started with neow: {ctx}");
-        assert_eq!(c["max_potions"].as_u64().unwrap() as usize, game.player.potions.len(), "max potion count: {ctx}");
+        assert_eq!(c["max_potions"].as_u64().unwrap() as usize, game.players[0].potions.len(), "max potion count: {ctx}");
         assert_eq!(ints(&c["counters"]), counters(&game), "rng counters after setup: {ctx}");
     }
 }

@@ -75,8 +75,8 @@ hooks! { impl Hooks<RelicRef> for EmotionChip {
         }
         // `foreach (OrbModel orb in Owner.PlayerCombatState.OrbQueue.Orbs)`: the live queue (passives never change it).
         let mut i = 0;
-        while i < cx.combat().orbs.len() {
-            let orb = cx.combat().orbs[i].uid;
+        while i < cx.combat().pcs[0].orbs.len() {
+            let orb = cx.combat().pcs[0].orbs[i].uid;
             OrbCmd::passive(cx, orb, None)?;
             i += 1;
         }

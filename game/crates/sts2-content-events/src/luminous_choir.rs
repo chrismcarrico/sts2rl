@@ -69,12 +69,12 @@ impl EventBehavior for LuminousChoir {
 
     fn is_allowed(&self, g: &Game) -> bool {
         // Evaluated on the canonical event, whose `Gold` var is still the base value.
-        g.player.gold >= BASE_GOLD && relic_bag::has_available_relics(g)
+        g.players[0].gold >= BASE_GOLD && relic_bag::has_available_relics(g)
     }
 
     fn run(&self, cx: &mut Cx) -> R {
         let mut options = vec![EventOption::new("LUMINOUS_CHOIR.pages.INITIAL.options.REACH_INTO_THE_FLESH")];
-        if cx.player.gold >= event::var_int(cx.g, "Gold") {
+        if cx.players[0].gold >= event::var_int(cx.g, "Gold") {
             options.push(EventOption::new("LUMINOUS_CHOIR.pages.INITIAL.options.OFFER_TRIBUTE"));
         } else {
             options.push(EventOption::locked("LUMINOUS_CHOIR.pages.INITIAL.options.OFFER_TRIBUTE_LOCKED"));

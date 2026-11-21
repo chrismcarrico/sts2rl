@@ -31,7 +31,7 @@ hooks! { impl Hooks<RelicRef> for PowerCell {
         if participants.contains(&cx.player_creature()) && cx.combat().turn_number <= 1 {
             let mut cards: Vec<CardUid> = cx
                 .combat()
-                .draw
+                .pcs[0].draw
                 .iter()
                 .copied()
                 .filter(|&c| !cx.card(c).cost.costs_x && card::cost_with_modifiers(cx.g, c, true, false) == 0)

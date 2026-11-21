@@ -243,7 +243,7 @@ impl Trial {
                     0 => {
                         // NondescriptGuilty
                         CardPileCmd::add_curse_to_deck(cx, CardId::Doubt)?;
-                        let pool = cx.player.character.def().card_pool.expect("card pool");
+                        let pool = cx.players[0].character.def().card_pool.expect("card pool");
                         let mut list = Vec::new();
                         for _ in 0..2 {
                             list.push(Reward::cards(CardCreationOptions::for_non_combat_with_default_odds(vec![pool], CardFilter::None), 3));

@@ -195,7 +195,7 @@ fn fresh(seed: &str, ch: CharacterId, asc: u8) -> Game {
 
 /// The 12 run streams in `RunRngType` order, then Rewards, Shops, Transformations.
 fn counters(g: &Game) -> Vec<i64> {
-    g.rngs.iter().chain(g.player_rngs.iter()).map(|r| r.counter() as i64).collect()
+    g.rngs.iter().chain(g.players[0].rngs.iter()).map(|r| r.counter() as i64).collect()
 }
 
 struct Case<'a> {
@@ -308,8 +308,8 @@ fn run_setup_matches_oracle() {
         assert_eq!(bag_full_golden(&relics, &g["blobs"][c.j["shared_bag"].i() as usize]), bag_full(&run.shared_bag), "shared relic grab bag: {ctx}");
         assert_eq!(bag_full_golden(&relics, &g["blobs"][c.j["player_bag"].i() as usize]), bag_full(&run.player_bag), "player relic grab bag: {ctx}");
         assert_eq!(c.j["started_with_neow"].b(), run.started_with_neow, "started with neow: {ctx}");
-        assert_eq!(c.j["max_potions"].i() as usize, game.player.potions.len(), "max potion count: {ctx}");
-        let banes = game.player.deck.iter().filter(|u| game.card(**u).id == CardId::AscendersBane).count();
+        assert_eq!(c.j["max_potions"].i() as usize, game.players[0].potions.len(), "max potion count: {ctx}");
+        let banes = game.players[0].deck.iter().filter(|u| game.card(**u).id == CardId::AscendersBane).count();
         assert_eq!(c.j["ascenders_bane"].i() as usize, banes, "Ascender's Bane: {ctx}");
         assert_eq!(c.j["counters"].ints(), counters(&game), "rng counters after setup: {ctx}");
     }
@@ -699,7 +699,7 @@ fn restock_script(key: &str, script_key: &str) {
             };
             let (info, cost) = listed[index];
             // The belt never fills up (the oracle's `PotionCmd.TryToProcure` always succeeds).
-            for p in g.player.potions.iter_mut() {
+            for p in g.players[0].potions.iter_mut() {
                 *p = None;
             }
             let mut x = Exec::default();

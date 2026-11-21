@@ -112,9 +112,9 @@ fn log_names_creatures_and_orbs() {
             }
         }
     }
-    let slots = sim.g.combat().orb_capacity as usize;
+    let slots = sim.g.combat().pcs[0].orb_capacity as usize;
     assert!(slots >= 1);
-    let before = sim.g.combat().orbs.len();
+    let before = sim.g.combat().pcs[0].orbs.len();
     for _ in 0..slots - before + 1 {
         let a = sim.legal_actions().iter().copied().find(|a| matches!(a, Action::PlayCard { .. })).expect("a playable Zap");
         sim.step(a);
@@ -350,7 +350,7 @@ fn relic_text_vars_come_from_the_relic_classes() {
     slot(&mut sim, RelicId::SeaGlass, 0, idx(CharacterId::ALL.iter().position(|c| *c == CharacterId::Defect).unwrap()));
     slot(&mut sim, RelicId::TouchOfOrobas, 0, idx(RelicId::ALL.iter().position(|c| *c == RelicId::RingOfTheSnake).unwrap()));
     slot(&mut sim, RelicId::TouchOfOrobas, 1, idx(RelicId::ALL.iter().position(|c| *c == RelicId::RingOfTheDrake).unwrap()));
-    let backflip = sim.g.player.deck[1];
+    let backflip = sim.g.players[0].deck[1];
     slot(&mut sim, RelicId::PaelsTooth, 0, backflip.0 as i32 + 1);
     slot(&mut sim, RelicId::WongosMysteryTicket, 0, 2);
     slot(&mut sim, RelicId::BoneTea, 0, 1);
@@ -381,7 +381,7 @@ fn relic_text_vars_come_from_the_relic_classes() {
 #[test]
 fn mad_science_text_vars_come_from_the_card() {
     let mut sim = sandbox_with("TUIMAD", CharacterId::Ironclad, Some(vec![(CardId::MadScience, 0), (CardId::StrikeIronclad, 0)]), &[]);
-    let (mad, strike) = (sim.g.player.deck[0], sim.g.player.deck[1]);
+    let (mad, strike) = (sim.g.players[0].deck[0], sim.g.players[0].deck[1]);
     assert!(view::card_text_vars(&sim.g, strike).is_empty());
     let flags = |sim: &Sim| -> Vec<&'static str> {
         view::card_text_vars(&sim.g, mad).into_iter().filter(|(_, v)| *v == TextVar::Flag(true)).map(|(k, _)| k).collect()
@@ -469,13 +469,13 @@ fn debug_gold_and_potions_survive_a_pending_choice() {
     assert_eq!(sim.context(), Context::Choice(SelectKind::Event));
     let request = sim.pending_choice().unwrap().0.clone();
     let mut plain = sim.clone();
-    let gold = sim.g.player.gold;
+    let gold = sim.g.players[0].gold;
     sim.debug_add_gold(50);
     assert!(sim.debug_give_potion(PotionId::FirePotion));
     // Same screen, new belongings, and the potion is usable from it.
     assert_eq!(sim.pending_choice().unwrap().0, &request);
-    assert_eq!(sim.g.player.gold, gold + 50);
-    assert_eq!(sim.g.player.potions[0].as_ref().map(|p| p.id), Some(PotionId::FirePotion));
+    assert_eq!(sim.g.players[0].gold, gold + 50);
+    assert_eq!(sim.g.players[0].potions[0].as_ref().map(|p| p.id), Some(PotionId::FirePotion));
     assert!(sim.legal_actions().contains(&Action::DiscardPotion { slot: 0 }));
     assert_eq!(sim.list_legal_actions(), sim.legal_actions().to_vec());
     // Answering replays the root: the edits are still there, nothing else differs in the choice made.
@@ -483,19 +483,19 @@ fn debug_gold_and_potions_survive_a_pending_choice() {
     sim.step(Action::Select { idx: 0 });
     plain.step(Action::Select { idx: 0 });
     assert_eq!(sim.context(), plain.context());
-    assert_eq!(sim.g.player.gold - plain.g.player.gold, 50);
-    assert!(sim.g.player.potions.iter().flatten().any(|p| p.id == PotionId::FirePotion));
+    assert_eq!(sim.g.players[0].gold - plain.g.players[0].gold, 50);
+    assert!(sim.g.players[0].potions.iter().flatten().any(|p| p.id == PotionId::FirePotion));
     // Survives a save while pending.
     let mut sim2 = Sim::new_run("TUIDEBUG", CharacterId::Ironclad, 0);
     sim2.debug_add_gold(-10_000);
-    assert_eq!(sim2.g.player.gold, 0);
+    assert_eq!(sim2.g.players[0].gold, 0);
     let mut loaded = Sim::from_bytes(&sim2.to_bytes()).unwrap();
     loaded.step(Action::Select { idx: 0 });
     sim2.step(Action::Select { idx: 0 });
     assert_eq!(loaded.state_hash(), sim2.state_hash());
     // A full belt takes nothing more.
     let mut full = Sim::new_run("TUIDEBUG", CharacterId::Ironclad, 0);
-    let slots = full.g.player.potions.len();
+    let slots = full.g.players[0].potions.len();
     for _ in 0..slots {
         assert!(full.debug_give_potion(PotionId::BlockPotion));
     }
@@ -504,8 +504,8 @@ fn debug_gold_and_potions_survive_a_pending_choice() {
     assert_eq!(full.state_hash(), hash);
     // With nothing pending the edit is applied directly.
     let mut map = at_map("TUIDEBUG2", CharacterId::Silent);
-    let gold = map.g.player.gold;
+    let gold = map.g.players[0].gold;
     map.debug_add_gold(7);
-    assert_eq!(map.g.player.gold, gold + 7);
-    assert!(map.debug_give_potion(PotionId::FirePotion) || map.g.player.potions.iter().all(|p| p.is_some()));
+    assert_eq!(map.g.players[0].gold, gold + 7);
+    assert!(map.debug_give_potion(PotionId::FirePotion) || map.g.players[0].potions.iter().all(|p| p.is_some()));
 }

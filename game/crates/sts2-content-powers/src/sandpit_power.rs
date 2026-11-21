@@ -204,7 +204,7 @@ impl PowerBehavior for SandpitPower {
         }
         // AllAffectedCreatures: `Target.Player.Creature`, then `Target.Pets`.
         let mut all: Vec<CreatureId> = vec![cx.player_creature()];
-        all.extend(cx.combat().pets.iter().copied());
+        all.extend(cx.combat().pcs[0].pets.iter().copied());
         for c in all {
             if cx.creature(c).is_player || cx.creature(c).monster_id() == Some(MonsterId::Osty) {
                 CreatureCmd::kill(cx, c, true)?;

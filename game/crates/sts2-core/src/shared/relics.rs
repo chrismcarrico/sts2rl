@@ -39,7 +39,7 @@ pub mod archaic_tooth {
 
     /// `GetTranscendenceStarterCard(player)`: the first deck card that has a transcendence upgrade.
     pub fn transcendence_starter_card(g: &Game) -> Option<CardUid> {
-        g.player.deck.iter().copied().find(|c| TRANSCENDENCE_UPGRADES.iter().any(|(s, _)| *s == g.card(*c).id))
+        g.players[0].deck.iter().copied().find(|c| TRANSCENDENCE_UPGRADES.iter().any(|(s, _)| *s == g.card(*c).id))
     }
 }
 
@@ -109,7 +109,7 @@ pub mod touch_of_orobas {
     /// `SetupForPlayer(player)`: `Some(slots)` where the C# returns true (the player has a
     /// Starter-rarity relic; the first one is used).
     pub fn setup_for_player(g: &Game) -> Option<[i32; 6]> {
-        let starter = g.player.relics.iter().find(|r| r.id.def().rarity == RelicRarity::Starter)?.id;
+        let starter = g.players[0].relics.iter().find(|r| r.id.def().rarity == RelicRarity::Starter)?.id;
         let mut state = [0; 6];
         state[STARTER_RELIC] = starter as i32 + 1;
         state[UPGRADED_RELIC] = upgraded_starter_relic(starter) as i32 + 1;

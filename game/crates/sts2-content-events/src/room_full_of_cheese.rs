@@ -60,7 +60,7 @@ impl EventBehavior for RoomFullOfCheese {
         match event::choose_option(cx, "ROOM_FULL_OF_CHEESE.pages.INITIAL.description", &options)? {
             0 => {
                 // Gorge
-                let pool = cx.player.character.def().card_pool.expect("character has a card pool");
+                let pool = cx.players[0].character.def().card_pool.expect("character has a card pool");
                 let options = CardCreationOptions::for_non_combat_with_uniform_odds(vec![pool], CardFilter::Rarity(CardRarity::Common))
                     .with_flags(CardCreationFlags::NO_RARITY_MODIFICATION);
                 let cards = rewards::create_for_reward(cx, 8, &options)?;

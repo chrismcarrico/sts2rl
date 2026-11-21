@@ -129,7 +129,7 @@ fn populate_card_entry(cx: &mut Cx, colorless: bool, i: usize) -> R {
     // Cards already offered anywhere in the inventory are excluded.
     let taken: Vec<CardId> =
         shop(cx.g).character_cards.iter().chain(shop(cx.g).colorless_cards.iter()).filter_map(|e| e.card).map(|c| cx.card(c).id).collect();
-    let pool_id = if colorless { CardPoolId::ColorlessCardPool } else { cx.player.character.def().card_pool.expect("card pool") };
+    let pool_id = if colorless { CardPoolId::ColorlessCardPool } else { cx.players[0].character.def().card_pool.expect("card pool") };
     let pool = crate::dotnet::linq::except(&factory::unlocked_cards(pool_id), &taken);
     let (kind, on_sale) = {
         let e = if colorless { &shop(cx.g).colorless_cards[i] } else { &shop(cx.g).character_cards[i] };
@@ -256,7 +256,7 @@ pub fn purchase_listed(cx: &mut Cx, info: ShopEntryInfo, cost: i32, listed: Opti
         let before = entries(cx.g).iter().take(l).filter(|(i, _)| matches!(i, ShopEntryInfo::Potion(_))).count();
         shop(cx.g).potions.iter().enumerate().filter(|(_, (p, _))| p.is_some()).map(|(i, _)| i).nth(before)
     });
-    if cost > cx.player.gold && !ignore_cost {
+    if cost > cx.players[0].gold && !ignore_cost {
         return Ok(false);
     }
     // `goldToSpend = ignoreCost ? 0 : Cost`
@@ -393,7 +393,7 @@ pub fn visit(cx: &mut Cx) -> R {
 pub fn browse(cx: &mut Cx) -> R {
     loop {
         let list = entries(cx.g);
-        let gold = cx.player.gold;
+        let gold = cx.players[0].gold;
         let req = ChoiceRequest {
             kind: SelectKind::Shop,
             cards: Vec::new(),

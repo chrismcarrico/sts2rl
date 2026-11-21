@@ -76,7 +76,7 @@ impl EventBehavior for ColorfulPhilosophers {
 
     fn run(&self, cx: &mut Cx) -> R {
         // GenerateInitialOptions. `Owner.UnlockState.CharacterCardPools` holds all five pools.
-        let own = cx.player.character.def().card_pool;
+        let own = cx.players[0].character.def().card_pool;
         let mut list: Vec<(CardPoolId, EventOption)> = Vec::new();
         for (pool, color) in CARD_POOL_COLOR_ORDER {
             if own != Some(pool) {

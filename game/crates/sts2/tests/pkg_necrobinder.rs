@@ -15,13 +15,13 @@ const DOOM: PowerId = PowerId::DoomPower;
 
 fn energy(sim: &mut Sim, n: i32) {
     sim.with_cx(|cx| {
-        cx.combat_mut().energy = n;
+        cx.combat_mut().pcs[0].energy = n;
         Ok(())
     });
 }
 
 fn en(sim: &Sim) -> i32 {
-    sim.g.combat().energy
+    sim.g.combat().pcs[0].energy
 }
 
 /// A fight with 20 energy on turn 1 (so costs never get in the way). No relics unless given: no Osty at start.
@@ -53,7 +53,7 @@ fn e0(sim: &Sim) -> CreatureId {
 }
 
 fn find(sim: &Sim, pile: PileType, id: CardId) -> CardUid {
-    sim.g.combat().pile(pile).iter().copied().find(|c| sim.g.card(*c).id == id).unwrap_or_else(|| panic!("{id:?} not in {pile:?}"))
+    sim.g.combat().pcs[0].pile(pile).iter().copied().find(|c| sim.g.card(*c).id == id).unwrap_or_else(|| panic!("{id:?} not in {pile:?}"))
 }
 
 /// Plays the first copy of `id`, at the first enemy if it needs a target.
@@ -285,9 +285,9 @@ fn undeath_blocks_and_adds_a_clone_to_the_discard_pile() {
         let s = played(CardId::Undeath, up);
         assert_eq!(block(&s, P), blk);
         assert_eq!(count_in(&s, PileType::Discard, CardId::Undeath), 2);
-        let ups: Vec<u8> = s.g.combat().discard.iter().map(|c| s.g.card(*c).upgrade).collect();
+        let ups: Vec<u8> = s.g.combat().pcs[0].discard.iter().map(|c| s.g.card(*c).upgrade).collect();
         assert_eq!(ups, vec![up, up]);
-        let clone = s.g.combat().discard[0];
+        let clone = s.g.combat().pcs[0].discard[0];
         assert!(s.g.card(clone).is_clone());
     }
 }
@@ -321,7 +321,7 @@ fn summon_with_a_living_osty_raises_max_hp_and_heals_by_the_same_amount() {
     hurt(&mut s, o, 4);
     go(&mut s, CardId::Bodyguard);
     assert_eq!((hp(&s, o), max_hp(&s, o)), (11, 15));
-    assert_eq!(s.g.combat().pets.len(), 1);
+    assert_eq!(s.g.combat().pcs[0].pets.len(), 1);
 }
 
 #[test]
@@ -398,7 +398,7 @@ fn dirge_summons_x_times_and_adds_x_souls() {
         let o = osty(&s);
         assert_eq!((hp(&s, o), max_hp(&s, o)), (3 * per, 3 * per));
         assert_eq!(pile_ids(&s, PileType::Draw), vec![CardId::Soul; 3]);
-        assert!(s.g.combat().draw.iter().all(|c| s.g.card(*c).upgrade == up));
+        assert!(s.g.combat().pcs[0].draw.iter().all(|c| s.g.card(*c).upgrade == up));
         assert_eq!(pile_ids(&s, PileType::Exhaust), vec![CardId::Dirge]);
         // Three summons are recorded.
         let n = s.g.history().iter().filter(|e| matches!(e.kind, HistoryKind::Summoned { .. })).count();
@@ -911,7 +911,7 @@ fn drain_power_upgrades_random_cards_in_the_discard_pile() {
         let before = counter(&s, Stream::CombatCardSelection);
         go(&mut s, CardId::DrainPower);
         assert_eq!(h - hp(&s, e), dmg);
-        let upgraded = s.g.combat().discard.iter().filter(|c| s.g.card(**c).id == DEF && s.g.card(**c).upgrade == 1).count();
+        let upgraded = s.g.combat().pcs[0].discard.iter().filter(|c| s.g.card(**c).id == DEF && s.g.card(**c).upgrade == 1).count();
         assert_eq!(upgraded, 1 + n);
         // UnstableShuffle of the four upgradable cards: three draws.
         assert_eq!(counter(&s, Stream::CombatCardSelection), before + 3);
@@ -1168,7 +1168,7 @@ fn reave_attacks_and_adds_a_soul_upgraded_with_the_card() {
         go(&mut s, CardId::Reave);
         assert_eq!(h - hp(&s, e), dmg);
         assert_eq!(pile_ids(&s, PileType::Draw), vec![CardId::Soul]);
-        assert_eq!(s.g.card(s.g.combat().draw[0]).upgrade, up);
+        assert_eq!(s.g.card(s.g.combat().pcs[0].draw[0]).upgrade, up);
     }
 }
 
@@ -1246,7 +1246,7 @@ fn soul_storm_counts_exhausted_souls() {
 fn the_scythe_grows_permanently_with_each_play() {
     for (up, inc) in [(0, 4), (1, 5)] {
         let mut s = solo(CardId::TheScythe, up);
-        let deck_card = s.g.player.deck[0];
+        let deck_card = s.g.players[0].deck[0];
         assert_eq!(s.g.card(deck_card).var(Var::Damage), Dec::from_i32(13));
         let e = e0(&s);
         let h = hp(&s, e);
@@ -1300,7 +1300,7 @@ fn veilpiercer_attacks_and_makes_the_next_ethereal_card_free() {
         let h = hp(&s, e);
         go(&mut s, CardId::Veilpiercer);
         assert_eq!((h - hp(&s, e), power(&s, P, PowerId::VeilpiercerPower)), (dmg, 1));
-        let defiles: Vec<CardUid> = s.g.combat().hand.iter().copied().filter(|c| s.g.card(*c).id == CardId::Defile).collect();
+        let defiles: Vec<CardUid> = s.g.combat().pcs[0].hand.iter().copied().filter(|c| s.g.card(*c).id == CardId::Defile).collect();
         assert_eq!((cost(&s, defiles[0]), cost(&s, defiles[1]), cost(&s, find(&s, PileType::Hand, DEF))), (0, 0, 1));
         // Not free outside the hand.
         let in_draw = give_to(&mut s, CardId::Defile, 0, PileType::Draw);
@@ -1345,7 +1345,7 @@ fn power_cards_apply_their_power() {
         assert_eq!(power(&played(c, 1), P, p), upg, "{c:?}+");
         // Power cards leave combat when played.
         let s = played(c, 0);
-        assert!(!s.g.combat().discard.iter().any(|u| s.g.card(*u).id == c));
+        assert!(!s.g.combat().pcs[0].discard.iter().any(|u| s.g.card(*u).id == c));
     }
 }
 
@@ -1392,11 +1392,11 @@ fn call_of_the_void_power_adds_random_ethereal_cards_before_each_hand_draw() {
     apply_power(&mut s, P, PowerId::CallOfTheVoidPower, 2);
     let before = counter(&s, Stream::CombatCardGeneration);
     end_turns(&mut s, 1);
-    let generated: Vec<CardUid> = s.g.combat().hand.iter().copied().filter(|c| s.g.card(*c).id != DEF).collect();
+    let generated: Vec<CardUid> = s.g.combat().pcs[0].hand.iter().copied().filter(|c| s.g.card(*c).id != DEF).collect();
     assert_eq!(generated.len(), 2);
-    assert_eq!(s.g.combat().hand.len(), 7);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 7);
     // They are added before the draw, so they sit first in the hand.
-    assert_eq!(&s.g.combat().hand[..2], &generated[..]);
+    assert_eq!(&s.g.combat().pcs[0].hand[..2], &generated[..]);
     for c in generated {
         assert!(s.g.card(c).keywords.contains(Keywords::ETHEREAL));
         let def = s.g.card(c).def();
@@ -1437,10 +1437,10 @@ fn danse_macabre_power_blocks_when_a_two_cost_card_is_played() {
 #[test]
 fn demesne_power_adds_energy_and_draw_each_turn() {
     let mut s = start("NB", &of(DEF, 8), &[], &[DUMMY]);
-    assert_eq!(s.g.combat().hand.len(), 5);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 5);
     apply_power(&mut s, P, PowerId::DemesnePower, 1);
     end_turns(&mut s, 1);
-    assert_eq!((en(&s), s.g.combat().hand.len()), (4, 6));
+    assert_eq!((en(&s), s.g.combat().pcs[0].hand.len()), (4, 6));
 }
 
 #[test]
@@ -1700,7 +1700,7 @@ fn sentry_mode_power_adds_sweeping_gaze_each_turn() {
     apply_power(&mut s, P, PowerId::SentryModePower, 2);
     end_turns(&mut s, 1);
     assert_eq!(count_in(&s, PileType::Hand, CardId::SweepingGaze), 2);
-    assert_eq!(s.g.combat().hand.len(), 7);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 7);
 }
 
 #[test]
@@ -1773,7 +1773,7 @@ fn summon_next_turn_power_summons_once_at_the_start_of_the_next_turn() {
 #[test]
 fn big_hat_adds_two_ethereal_cards_on_the_first_turn() {
     let mut s = start("NB", &of(DEF, 5), &[RelicId::BigHat], &[DUMMY]);
-    let generated: Vec<CardUid> = s.g.combat().hand.iter().copied().filter(|c| s.g.card(*c).id != DEF).collect();
+    let generated: Vec<CardUid> = s.g.combat().pcs[0].hand.iter().copied().filter(|c| s.g.card(*c).id != DEF).collect();
     assert_eq!(generated.len(), 2);
     assert_ne!(s.g.card(generated[0]).id, s.g.card(generated[1]).id);
     for c in &generated {
@@ -1781,9 +1781,9 @@ fn big_hat_adds_two_ethereal_cards_on_the_first_turn() {
         assert!(def.keywords.contains(Keywords::ETHEREAL));
         assert_eq!(def.pool, Some(CardPoolId::NecrobinderCardPool));
     }
-    assert_eq!(s.g.combat().hand.len(), 7);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 7);
     end_turns(&mut s, 1);
-    assert_eq!(s.g.combat().hand.len(), 5);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 5);
 }
 
 #[test]
@@ -1888,7 +1888,7 @@ fn funerary_mask_shuffles_three_souls_into_the_draw_pile_on_turn_one() {
     let mut s = start("NB", &of(DEF, 7), &[RelicId::FuneraryMask], &[DUMMY]);
     let souls = count_in(&s, PileType::Hand, CardId::Soul) + count_in(&s, PileType::Draw, CardId::Soul);
     assert_eq!(souls, 3);
-    assert_eq!(s.g.combat().hand.len() + s.g.combat().draw.len(), 10);
+    assert_eq!(s.g.combat().pcs[0].hand.len() + s.g.combat().pcs[0].draw.len(), 10);
     end_turns(&mut s, 1);
     let all: usize = ALL_PILES.iter().map(|p| count_in(&s, *p, CardId::Soul)).sum();
     assert_eq!(all, 3);
@@ -1939,7 +1939,7 @@ fn bone_brew_summons_fifteen() {
     s.step(Action::UsePotion { slot: 0, target: Some(P) });
     let o = osty(&s);
     assert_eq!((hp(&s, o), max_hp(&s, o)), (15, 15));
-    assert!(s.g.player.potions[0].is_none());
+    assert!(s.g.players[0].potions[0].is_none());
 }
 
 #[test]

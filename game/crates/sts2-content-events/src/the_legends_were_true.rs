@@ -59,7 +59,7 @@ impl EventBehavior for TheLegendsWereTrue {
     }
 
     fn is_allowed(&self, g: &Game) -> bool {
-        if g.act_index == 0 && !g.player.deck.is_empty() {
+        if g.act_index == 0 && !g.players[0].deck.is_empty() {
             return g.creature(CreatureId::PLAYER).hp >= 10;
         }
         false

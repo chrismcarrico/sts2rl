@@ -14,13 +14,13 @@ const STRIKE: CardId = CardId::StrikeIronclad;
 
 fn energy(sim: &mut Sim, n: i32) {
     sim.with_cx(|cx| {
-        cx.combat_mut().energy = n;
+        cx.combat_mut().pcs[0].energy = n;
         Ok(())
     });
 }
 
 fn en(sim: &Sim) -> i32 {
-    sim.g.combat().energy
+    sim.g.combat().pcs[0].energy
 }
 
 /// A fight with 20 energy on turn 1 (so costs never get in the way).
@@ -50,7 +50,7 @@ fn e0(sim: &Sim) -> CreatureId {
 }
 
 fn find(sim: &Sim, pile: PileType, id: CardId) -> CardUid {
-    sim.g.combat().pile(pile).iter().copied().find(|c| sim.g.card(*c).id == id).unwrap_or_else(|| panic!("{id:?} not in {pile:?}"))
+    sim.g.combat().pcs[0].pile(pile).iter().copied().find(|c| sim.g.card(*c).id == id).unwrap_or_else(|| panic!("{id:?} not in {pile:?}"))
 }
 
 /// Plays the first copy of `id`, at the first enemy if it needs a target.
@@ -304,7 +304,7 @@ fn cinder_exhausts_a_random_hand_card() {
         go(&mut s, CardId::Cinder);
         assert_eq!(h - hp(&s, e), dmg);
         assert_eq!(pile_ids(&s, PileType::Exhaust), vec![DEF]);
-        assert_eq!(s.g.combat().hand.len(), 3);
+        assert_eq!(s.g.combat().pcs[0].hand.len(), 3);
         assert_eq!(counter(&s, Stream::CombatCardSelection) - c, 1);
     }
 }
@@ -314,7 +314,7 @@ fn cinder_with_empty_hand_draws_no_rng() {
     let mut s = start("IC", &[(CardId::Cinder, 0)], &[], &[DUMMY]);
     let c = counter(&s, Stream::CombatCardSelection);
     go(&mut s, CardId::Cinder);
-    assert!(s.g.combat().exhaust.is_empty());
+    assert!(s.g.combat().pcs[0].exhaust.is_empty());
     assert_eq!(counter(&s, Stream::CombatCardSelection), c);
 }
 
@@ -532,8 +532,8 @@ fn fiend_fire_exhausts_the_hand_and_hits_per_card() {
         let h = hp(&s, e);
         go(&mut s, CardId::FiendFire);
         assert_eq!(h - hp(&s, e), dmg);
-        assert!(s.g.combat().hand.is_empty());
-        assert_eq!(s.g.combat().exhaust.len(), 5, "four Defends and Fiend Fire itself");
+        assert!(s.g.combat().pcs[0].hand.is_empty());
+        assert_eq!(s.g.combat().pcs[0].exhaust.len(), 5, "four Defends and Fiend Fire itself");
     }
 }
 
@@ -550,7 +550,7 @@ fn pillage_draws_until_a_non_attack() {
         let h = hp(&s, e);
         go(&mut s, CardId::Pillage);
         assert_eq!(h - hp(&s, e), dmg);
-        assert_eq!(s.g.combat().hand.len(), 4 + 3);
+        assert_eq!(s.g.combat().pcs[0].hand.len(), 4 + 3);
         assert_eq!(pile_ids(&s, PileType::Draw), vec![STRIKE]);
     }
 }
@@ -566,8 +566,8 @@ fn pillage_stops_when_the_hand_is_full() {
     }
     go(&mut s, CardId::Pillage);
     // 8 cards in hand after Pillage leaves; two Strikes fill it to 10.
-    assert_eq!(s.g.combat().hand.len(), 10);
-    assert_eq!(s.g.combat().draw.len(), 2);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 10);
+    assert_eq!(s.g.combat().pcs[0].draw.len(), 2);
 }
 
 #[test]
@@ -622,7 +622,7 @@ fn offering_hp_energy_and_cards() {
         go(&mut s, CardId::Offering);
         assert_eq!(player_hp(&s), 74);
         assert_eq!(en(&s), 22);
-        assert_eq!(s.g.combat().hand.len(), 5 + cards);
+        assert_eq!(s.g.combat().pcs[0].hand.len(), 5 + cards);
         assert_eq!(pile_ids(&s, PileType::Exhaust), vec![CardId::Offering]);
     }
 }
@@ -784,8 +784,8 @@ fn cascade_auto_plays_x_cards_from_the_draw_pile() {
         go(&mut s, CardId::Cascade);
         assert_eq!(en(&s), 0);
         assert_eq!(h - hp(&s, e), 6 * plays);
-        assert_eq!(s.g.combat().draw.len() as i32, 3 - plays);
-        assert!(s.g.combat().exhaust.is_empty(), "forceExhaust: false");
+        assert_eq!(s.g.combat().pcs[0].draw.len() as i32, 3 - plays);
+        assert!(s.g.combat().pcs[0].exhaust.is_empty(), "forceExhaust: false");
     }
 }
 
@@ -797,7 +797,7 @@ fn infernal_blade_generates_a_free_attack() {
         go(&mut s, CardId::InfernalBlade);
         assert_eq!(en(&s), left);
         assert_eq!(pile_ids(&s, PileType::Exhaust), vec![CardId::InfernalBlade]);
-        let hand = s.g.combat().hand.clone();
+        let hand = s.g.combat().pcs[0].hand.clone();
         assert_eq!(hand.len(), 5);
         let new = *hand.last().unwrap();
         let def = s.g.card(new).def();
@@ -821,7 +821,7 @@ fn stoke_replaces_the_hand_with_random_cards() {
         let c = counter(&s, Stream::CombatCardGeneration);
         go(&mut s, CardId::Stoke);
         assert_eq!(pile_ids(&s, PileType::Exhaust), vec![DEF; 4]);
-        let hand = s.g.combat().hand.clone();
+        let hand = s.g.combat().pcs[0].hand.clone();
         assert_eq!(hand.len(), 4);
         assert_eq!(counter(&s, Stream::CombatCardGeneration) - c, 4, "one independent pick per exhausted card");
         for h in hand {
@@ -842,7 +842,7 @@ fn primal_force_turns_attacks_into_giant_rocks() {
         assert_eq!(count_in(&s, PileType::Hand, CardId::GiantRock), 2);
         assert_eq!(count_in(&s, PileType::Hand, DEF), 2);
         assert_eq!(count_in(&s, PileType::Hand, STRIKE), 0);
-        for c in s.g.combat().hand.clone() {
+        for c in s.g.combat().pcs[0].hand.clone() {
             if s.g.card(c).id == CardId::GiantRock {
                 assert_eq!(s.g.card(c).is_upgraded(), up == 1);
             }
@@ -856,7 +856,7 @@ fn drum_of_battle_draws_and_refunds_energy_when_exhausted() {
         let mut s = start("IC", &of(STRIKE, 10), &[], &[DUMMY]);
         give(&mut s, CardId::DrumOfBattle, up);
         go(&mut s, CardId::DrumOfBattle);
-        assert_eq!(s.g.combat().hand.len(), 7);
+        assert_eq!(s.g.combat().pcs[0].hand.len(), 7);
         assert_eq!(en(&s), 19);
         let c = find(&s, PileType::Discard, CardId::DrumOfBattle);
         s.with_cx(|cx| CardCmd::exhaust(cx, c, false));
@@ -1071,7 +1071,7 @@ fn aggression_power_returns_upgraded_attacks_from_discard() {
         end_turns(&mut s, 1);
         // The whole 5-card discard pile is shuffled (4 draws), then `amount` cards return upgraded.
         assert_eq!(counter(&s, Stream::CombatCardSelection) - c, 4);
-        let hand = s.g.combat().hand.clone();
+        let hand = s.g.combat().pcs[0].hand.clone();
         assert_eq!(hand.len(), 5);
         assert_eq!(hand.iter().filter(|c| s.g.card(**c).is_upgraded()).count() as i32, amount);
     }
@@ -1082,7 +1082,7 @@ fn aggression_power_ignores_skills() {
     let mut s = start("AG", &of(DEF, 5), &[], &[DUMMY]);
     apply_power(&mut s, P, PowerId::AggressionPower, 1);
     end_turns(&mut s, 1);
-    assert!(s.g.combat().hand.iter().all(|c| !s.g.card(*c).is_upgraded()));
+    assert!(s.g.combat().pcs[0].hand.iter().all(|c| !s.g.card(*c).is_upgraded()));
 }
 
 #[test]
@@ -1159,11 +1159,11 @@ fn dark_embrace_power_draws_on_exhaust() {
     let mut s = start("DE", &of(STRIKE, 10), &[], &[DUMMY]);
     apply_power(&mut s, P, PowerId::DarkEmbracePower, 1);
     exhaust_from_hand(&mut s, STRIKE);
-    assert_eq!(s.g.combat().hand.len(), 5);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 5);
     // Ethereal exhausts are counted and paid out at the end of the turn.
-    let c = s.g.combat().hand[0];
+    let c = s.g.combat().pcs[0].hand[0];
     s.with_cx(|cx| CardCmd::exhaust(cx, c, true));
-    assert_eq!(s.g.combat().hand.len(), 4);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 4);
     let p = s.g.get_power(P, PowerId::DarkEmbracePower).unwrap();
     assert_eq!(s.g.power(p).data[0], 1);
     let drawn_before = s.g.history().iter().filter(|e| matches!(e.kind, HistoryKind::CardDrawn { .. })).count();
@@ -1242,8 +1242,8 @@ fn free_attack_power_pays_for_one_attack() {
 fn free_attack_power_only_discounts_hand_and_play_piles() {
     let mut s = start("FA", &of(STRIKE, 8), &[], &[DUMMY]);
     apply_power(&mut s, P, PowerId::FreeAttackPower, 1);
-    let in_draw = s.g.combat().draw[0];
-    let in_hand = s.g.combat().hand[0];
+    let in_draw = s.g.combat().pcs[0].draw[0];
+    let in_hand = s.g.combat().pcs[0].hand[0];
     assert_eq!(cost(&s, in_draw), 1);
     assert_eq!(cost(&s, in_hand), 0);
 }
@@ -1270,7 +1270,7 @@ fn hellraiser_power_auto_plays_drawn_strikes() {
     s.with_cx(|cx| CardPileCmd::draw(cx, Dec::from_i32(2), false).map(|_| ()));
     assert_eq!(h - hp(&s, e), 6);
     assert_eq!(pile_ids(&s, PileType::Discard), vec![STRIKE]);
-    assert_eq!(s.g.combat().hand.len(), 6, "the Defend is drawn normally");
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 6, "the Defend is drawn normally");
     assert_eq!(en(&s), 20, "auto-play is free");
 }
 
@@ -1322,11 +1322,11 @@ fn juggling_power_copies_the_third_attack() {
     apply_power(&mut s, P, PowerId::JugglingPower, 1);
     go(&mut s, STRIKE);
     go(&mut s, STRIKE);
-    assert_eq!(s.g.combat().hand.len(), 3);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 3);
     go(&mut s, STRIKE);
     assert_eq!(hand_ids(&s), vec![STRIKE; 3], "two left plus the copy");
     go(&mut s, STRIKE);
-    assert_eq!(s.g.combat().hand.len(), 2, "only the third attack is copied");
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 2, "only the third attack is copied");
     // The counter resets each turn.
     end_turns(&mut s, 1);
     let p = s.g.get_power(P, PowerId::JugglingPower).unwrap();
@@ -1340,7 +1340,7 @@ fn juggling_power_counts_attacks_played_before_it_was_applied() {
     go(&mut s, STRIKE);
     apply_power(&mut s, P, PowerId::JugglingPower, 2);
     go(&mut s, STRIKE);
-    assert_eq!(s.g.combat().hand.len(), 2 + 2, "two copies for amount 2");
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 2 + 2, "two copies for amount 2");
 }
 
 #[test]
@@ -1481,11 +1481,11 @@ fn vicious_power_draws_when_the_owner_applies_vulnerable() {
     let e = e0(&s);
     apply_power(&mut s, P, PowerId::ViciousPower, 1);
     apply_by_player(&mut s, e, PowerId::VulnerablePower, 1);
-    assert_eq!(s.g.combat().hand.len(), 6);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 6);
     // Not for other debuffs, and not when someone else applies it.
     apply_by_player(&mut s, e, PowerId::WeakPower, 1);
     apply_power(&mut s, e, PowerId::VulnerablePower, 1);
-    assert_eq!(s.g.combat().hand.len(), 6);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 6);
 }
 
 // ------------------------------------------------------------------ relics
@@ -1605,7 +1605,7 @@ fn blood_potion_heals_a_fifth_of_max_hp() {
     hurt(&mut s, 30);
     s.step(Action::UsePotion { slot: 0, target: Some(P) });
     assert_eq!(player_hp(&s), 50 + 16);
-    assert!(s.g.player.potions[0].is_none());
+    assert!(s.g.players[0].potions[0].is_none());
 }
 
 #[test]
@@ -1635,11 +1635,11 @@ fn ashwater_exhausts_any_number_of_hand_cards() {
     s.step(Action::Select { idx: 2 });
     s.step(Action::Confirm);
     assert_eq!(s.context(), Context::CombatPlay);
-    assert_eq!(s.g.combat().exhaust.len(), 2);
-    assert_eq!(s.g.combat().hand.len(), 3);
+    assert_eq!(s.g.combat().pcs[0].exhaust.len(), 2);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 3);
     // Picking nothing is allowed.
     let mut s = with_potion(PotionId::Ashwater, &of(DEF, 5));
     s.step(Action::UsePotion { slot: 0, target: Some(P) });
     s.step(Action::Confirm);
-    assert!(s.g.combat().exhaust.is_empty());
+    assert!(s.g.combat().pcs[0].exhaust.is_empty());
 }

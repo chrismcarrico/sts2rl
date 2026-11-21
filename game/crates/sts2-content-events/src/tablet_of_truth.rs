@@ -134,7 +134,7 @@ fn lose_max_hp_and_upgrade(cx: &mut Cx, hp: Dec, decipher_count: i32) -> R {
         return Ok(());
     }
     CreatureCmd::lose_max_hp(cx, creature, hp, false)?;
-    let list: Vec<CardUid> = cx.player.deck.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
+    let list: Vec<CardUid> = cx.players[0].deck.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
     if decipher_count == 4 {
         for item in list {
             CardCmd::upgrade(cx.g, item);

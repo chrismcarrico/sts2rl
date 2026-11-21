@@ -98,7 +98,7 @@ const CLAW_BUNDLE_CHANCE_PERCENT: i32 = 1;
 
 /// `GetCardPool(character)`: the character's pool (the `TestMode.IsOn && Deprived` branch is test-only).
 fn get_card_pool(g: &Game) -> CardPoolId {
-    g.player.character.def().card_pool.expect("character has a card pool")
+    g.players[0].character.def().card_pool.expect("character has a card pool")
 }
 
 /// `CanGenerateBundles(player)`
@@ -114,7 +114,7 @@ pub fn can_generate_bundles(g: &Game) -> bool {
 
 /// `GenerateRandomBundles(player)`
 pub fn generate_random_bundles(cx: &mut Cx) -> R<Vec<Vec<CardId>>> {
-    let flag = cx.player.character == CharacterId::Defect;
+    let flag = cx.players[0].character == CharacterId::Defect;
     let card_pool = get_card_pool(cx.g);
     let mut options = CardCreationOptions::for_non_combat_with_uniform_odds(vec![card_pool], CardFilter::Rarity(CardRarity::Common)).with_flags(CardCreationFlags::NO_RARITY_MODIFICATION);
     hook::modify_card_reward_creation_options(cx, &mut options)?;

@@ -41,7 +41,7 @@ pub struct IAmInvincible;
 
 hooks! { impl Hooks<CardUid> for IAmInvincible {
     fn after_auto_post_play_phase_entered(&self, cx: &mut Cx, me: CardUid) -> R {
-        if cx.combat().draw.first() == Some(&me) {
+        if cx.combat().pcs[0].draw.first() == Some(&me) {
             CardPileCmd::auto_play_from_draw_pile(cx, 1, CardPilePosition::Top, false)?;
         }
         Ok(())

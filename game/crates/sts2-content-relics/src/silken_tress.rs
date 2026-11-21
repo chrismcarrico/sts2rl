@@ -109,7 +109,7 @@ hooks! { impl Hooks<RelicRef> for SilkenTress {
 
 impl RelicBehavior for SilkenTress {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        let gold = cx.player.gold;
+        let gold = cx.players[0].gold;
         PlayerCmd::lose_gold(cx, Dec::from_i32(gold))
     }
     fn is_used_up(&self, g: &Game, me: RelicRef) -> bool {

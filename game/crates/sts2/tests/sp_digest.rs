@@ -49,10 +49,10 @@ fn project(sim: &Sim) -> String {
     for r in &g.rngs {
         rng_line(&mut s, r);
     }
-    for r in &g.player_rngs {
+    for r in &g.players[0].rngs {
         rng_line(&mut s, r);
     }
-    let p = &g.player;
+    let p = &g.players[0];
     let _ = write!(s, ";gold={};maxe={};orbslots={};", p.gold, p.max_energy, p.base_orb_slots);
     s.push_str("relics=");
     for r in &p.relics {
@@ -77,8 +77,8 @@ fn project(sim: &Sim) -> String {
         let _ = write!(s, ";cr{i}={}/{}/{}/{}/{}/{:?}", cr.hp, cr.max_hp, cr.block, cr.is_player, cr.is_pet, cr.monster.as_ref().map(|m| (m.id, m.next_move)));
     }
     if let Some(c) = g.combat.as_deref() {
-        let _ = write!(s, ";round={};turn={};side={:?};energy={};stars={};", c.round, c.turn_number, c.side, c.energy, c.stars);
-        for (name, pile) in [("hand", &c.hand), ("draw", &c.draw), ("discard", &c.discard), ("exhaust", &c.exhaust), ("play", &c.play)] {
+        let _ = write!(s, ";round={};turn={};side={:?};energy={};stars={};", c.round, c.turn_number, c.side, c.pcs[0].energy, c.pcs[0].stars);
+        for (name, pile) in [("hand", &c.pcs[0].hand), ("draw", &c.pcs[0].draw), ("discard", &c.pcs[0].discard), ("exhaust", &c.pcs[0].exhaust), ("play", &c.pcs[0].play)] {
             let _ = write!(s, "{name}=");
             for u in pile {
                 card(&mut s, u);
@@ -86,10 +86,10 @@ fn project(sim: &Sim) -> String {
             s.push(';');
         }
         s.push_str("orbs=");
-        for o in &c.orbs {
+        for o in &c.pcs[0].orbs {
             let _ = write!(s, "{:?}/{:?},", o.id, o.value);
         }
-        let _ = write!(s, ";cap={};pets={:?};allies={:?};enemies={:?};powers=", c.orb_capacity, c.pets, c.allies, c.enemies);
+        let _ = write!(s, ";cap={};pets={:?};allies={:?};enemies={:?};powers=", c.pcs[0].orb_capacity, c.pcs[0].pets, c.allies, c.enemies);
         for pw in c.powers.iter().filter(|p| p.attached) {
             let _ = write!(s, "{:?}@{:?}={},", pw.id, pw.owner, pw.amount);
         }

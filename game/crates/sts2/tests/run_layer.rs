@@ -14,8 +14,8 @@ fn at_map(seed: &str) -> Sim {
         let a = sim.legal_actions()[0];
         sim.step(a);
     }
-    sim.g.player.relics.clear();
-    for p in sim.g.player.potions.iter_mut() {
+    sim.g.players[0].relics.clear();
+    for p in sim.g.players[0].potions.iter_mut() {
         *p = None;
     }
     sim
@@ -85,11 +85,11 @@ fn potion_belt_is_usable_on_room_screens() {
     assert_eq!(sim.g.creatures[0].hp, 10 + 16, "20% of 80 max HP");
     assert_eq!(sim.context(), Context::Choice(SelectKind::Rewards));
     sim.step(Action::DiscardPotion { slot: 1 });
-    assert!(sim.g.player.potions.iter().all(|p| p.is_none()));
+    assert!(sim.g.players[0].potions.iter().all(|p| p.is_none()));
     // The screen is still there and still works.
-    let gold = sim.g.player.gold;
+    let gold = sim.g.players[0].gold;
     sim.step(Action::Select { idx: 0 });
-    assert_eq!(sim.g.player.gold, gold + 5);
+    assert_eq!(sim.g.players[0].gold, gold + 5);
     sim.step(Action::Skip);
     assert_eq!(sim.context(), Context::Map);
 
@@ -105,10 +105,10 @@ fn potion_belt_is_usable_on_room_screens() {
     }
     sim.step(Action::Travel { col: next[0].col as i8, row: next[0].row as i8 });
     assert_eq!(sim.context(), Context::Choice(SelectKind::Shop));
-    let gold = sim.g.player.gold;
+    let gold = sim.g.players[0].gold;
     let throw = sim.legal_actions().iter().copied().find(|a| matches!(a, Action::UsePotion { .. })).expect("foul potion usable in a shop");
     sim.step(throw);
-    assert_eq!(sim.g.player.gold, gold + 100);
+    assert_eq!(sim.g.players[0].gold, gold + 100);
     assert_eq!(sim.context(), Context::Choice(SelectKind::Shop));
 }
 
@@ -119,7 +119,7 @@ fn locked_belt_offers_no_potion_actions() {
     use sts2::core::gen::PotionId;
     let mut sim = at_map("LOCKED");
     assert!(add_potion_silently(&mut sim.g, PotionId::BloodPotion));
-    sim.g.player.can_remove_potions = false;
+    sim.g.players[0].can_remove_potions = false;
     sim.debug_offer_rewards(vec![Reward::gold(5)]);
     assert!(!sim.legal_actions().iter().any(|a| matches!(a, Action::UsePotion { .. } | Action::DiscardPotion { .. })));
 }
@@ -142,17 +142,17 @@ fn perfect_fit_in_the_draw_pile_goes_on_top_of_a_mid_combat_shuffle() {
         spec.deck = Some(deck);
         spec.relics = Some(vec![]);
         let mut sim = Sim::sandbox(&spec);
-        let marked = sim.g.player.deck[5];
+        let marked = sim.g.players[0].deck[5];
         card_cmd::enchant(&mut sim.g, EnchantmentId::PerfectFit, marked, Dec::from_i32(1));
         sim.start_combat(SandboxCombat::Monsters(vec![MonsterId::BigDummy]));
         let cb = sim.g.combat();
         let is_marked = |c: &CardUid| sim.g.card(*c).enchant.as_ref().is_some_and(|e| e.id == EnchantmentId::PerfectFit);
-        let reboot = cb.hand.iter().position(|c| sim.g.card(*c).id == CardId::Reboot);
+        let reboot = cb.pcs[0].hand.iter().position(|c| sim.g.card(*c).id == CardId::Reboot);
         // Only the interesting layout: Reboot in hand, the marked card waiting in the draw pile.
-        let (Some(reboot), true) = (reboot, cb.draw.iter().any(is_marked)) else { continue };
+        let (Some(reboot), true) = (reboot, cb.pcs[0].draw.iter().any(is_marked)) else { continue };
         sim.step(Action::PlayCard { hand: reboot as u8, target: None });
         let cb = sim.g.combat();
-        assert!(cb.pile(PileType::Hand).iter().any(|c| sim.g.card(*c).enchant.as_ref().is_some_and(|e| e.id == EnchantmentId::PerfectFit)), "seed PFIT{i}: Perfect Fit card was not drawn first");
+        assert!(cb.pcs[0].pile(PileType::Hand).iter().any(|c| sim.g.card(*c).enchant.as_ref().is_some_and(|e| e.id == EnchantmentId::PerfectFit)), "seed PFIT{i}: Perfect Fit card was not drawn first");
         checked += 1;
     }
     assert!(checked >= 5, "only {checked} seeds had the layout");
@@ -209,8 +209,8 @@ fn multi_pick_selection_can_be_deselected() {
     assert_eq!(sim.pending_choice().unwrap().1, &[2]);
     sim.step(Action::Confirm);
     use sts2::core::types::PileType;
-    assert_eq!(sim.g.combat().pile(PileType::Exhaust).len(), 1);
-    assert_eq!(sim.g.combat().pile(PileType::Hand).len(), 4);
+    assert_eq!(sim.g.combat().pcs[0].pile(PileType::Exhaust).len(), 1);
+    assert_eq!(sim.g.combat().pcs[0].pile(PileType::Hand).len(), 4);
 }
 
 /// Combat-layout events create their enemies (rolling HP on the Niche stream) when the room is

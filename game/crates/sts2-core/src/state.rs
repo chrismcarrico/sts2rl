@@ -27,6 +27,22 @@ impl CreatureId {
     }
 }
 
+/// A player's slot in the run (`Player.SlotIndex` order); player `k` is creature `k`.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, PartialOrd, Ord, Serialize, Deserialize, Default)]
+pub struct PlayerId(pub u8);
+impl PlayerId {
+    pub const P0: PlayerId = PlayerId(0);
+    #[inline]
+    pub fn idx(self) -> usize {
+        self.0 as usize
+    }
+    /// The player's creature.
+    #[inline]
+    pub fn creature(self) -> CreatureId {
+        CreatureId(self.0 as u16)
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct CardUid(pub u32);
 impl CardUid {
@@ -182,6 +198,8 @@ impl std::hash::Hash for ReuseLog {
 #[derive(PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub struct CardInst {
     pub id: CardId,
+    /// `CardModel.Owner`
+    pub owner: PlayerId,
     /// False once the arena slot has been released.
     pub live: bool,
     pub upgrade: u8,
@@ -221,6 +239,7 @@ impl CardInst {
         let d = id.def();
         CardInst {
             id,
+            owner: PlayerId::P0,
             live: true,
             upgrade: 0,
             pile: PileType::None,
@@ -420,8 +439,12 @@ pub struct Creature {
     pub slot: i8,
     pub monster: Option<MonsterInst>,
     pub is_player: bool,
-    /// `PetOwner != null` (single player: the player).
+    /// The player this creature is (`Creature.Player`).
+    pub player: Option<PlayerId>,
+    /// `PetOwner != null`
     pub is_pet: bool,
+    /// `Creature.PetOwner`
+    pub pet_owner: Option<PlayerId>,
     /// Power uids in application order.
     pub powers: SmallVec<[PowerUid; 6]>,
     pub monster_max_hp_before_modification: i32,
@@ -573,30 +596,17 @@ pub struct Combat {
     pub round: i32,
     pub side: CombatSide,
     pub powers: Vec<PowerInst>,
-    // PlayerCombatState
-    pub hand: Vec<CardUid>,
-    pub draw: Vec<CardUid>,
-    pub discard: Vec<CardUid>,
-    pub exhaust: Vec<CardUid>,
-    pub play: Vec<CardUid>,
+    /// `PlayerCombatState` of each player, in slot order.
+    pub pcs: Vec<PlayerCombat>,
     /// Every card created for this combat (`CombatState._allCards`), for cleanup.
     pub all_cards: Vec<CardUid>,
-    /// The freshly shuffled order while `ModifyShuffleOrder` listeners run (top first).
-    pub shuffle_scratch: Vec<CardUid>,
-    pub energy: i32,
-    pub stars: i32,
     pub turn_number: i32,
     pub phase: TurnPhase,
-    pub pets: Vec<CreatureId>,
-    pub orbs: Vec<OrbInst>,
-    pub orb_capacity: i32,
     pub next_orb_uid: u32,
     // CombatManager
     pub in_progress: bool,
     pub is_starting: bool,
     pub pending_loss: bool,
-    /// `PlayerCmd.EndTurn` was called: the turn ends once the current action has finished.
-    pub ready_to_end_turn: bool,
     pub is_enemy_turn_started: bool,
     pub taking_extra_turn: bool,
     pub effect_depth: i32,
@@ -614,7 +624,26 @@ pub struct Combat {
     pub victory: bool,
 }
 
-impl Combat {
+/// `PlayerCombatState` plus the player's ready flag.
+#[derive(PartialEq, Eq, Hash, Debug, Serialize, Deserialize, Default)]
+pub struct PlayerCombat {
+    pub hand: Vec<CardUid>,
+    pub draw: Vec<CardUid>,
+    pub discard: Vec<CardUid>,
+    pub exhaust: Vec<CardUid>,
+    pub play: Vec<CardUid>,
+    /// The freshly shuffled order while `ModifyShuffleOrder` listeners run (top first).
+    pub shuffle_scratch: Vec<CardUid>,
+    pub energy: i32,
+    pub stars: i32,
+    pub pets: Vec<CreatureId>,
+    pub orbs: Vec<OrbInst>,
+    pub orb_capacity: i32,
+    /// `PlayerCmd.EndTurn` was called: the turn ends once the current action has finished.
+    pub ready_to_end_turn: bool,
+}
+
+impl PlayerCombat {
     pub fn pile(&self, p: PileType) -> &Vec<CardUid> {
         match p {
             PileType::Hand => &self.hand,
@@ -685,6 +714,9 @@ pub const PSTREAM_NAMES: [&str; 3] = ["rewards", "shops", "transformations"];
 
 #[derive(PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub struct Player {
+    pub id: PlayerId,
+    /// `PlayerRngSet`
+    pub rngs: [Rng; 3],
     pub character: CharacterId,
     pub gold: i32,
     pub max_energy: i32,
@@ -706,9 +738,9 @@ pub struct Game {
     pub seed: u32,
     pub ascension: u8,
     pub rngs: [Rng; 12],
-    pub player_rngs: [Rng; 3],
-    pub player: Player,
-    /// Slot 0 is the player; monsters and pets are appended per combat.
+    /// In slot order; player `k` is creature `k`.
+    pub players: Vec<Player>,
+    /// Slots `0..players.len()` are the players; monsters and pets are appended per combat.
     pub creatures: Vec<Creature>,
     pub cards: Vec<CardInst>,
     /// Union of the hook masks of every card class ever allocated in this game and of every
@@ -788,13 +820,13 @@ impl Game {
     }
     #[inline]
     pub fn player_rng(&mut self, s: PStream) -> &mut Rng {
-        &mut self.player_rngs[s as usize]
+        &mut self.players[0].rngs[s as usize]
     }
     pub fn relic(&self, r: RelicRef) -> Option<&RelicInst> {
-        self.player.relics.iter().find(|x| x.uid == r).or_else(|| self.removed_relic.as_ref().filter(|x| x.uid == r))
+        self.players[0].relics.iter().find(|x| x.uid == r).or_else(|| self.removed_relic.as_ref().filter(|x| x.uid == r))
     }
     pub fn relic_mut(&mut self, r: RelicRef) -> Option<&mut RelicInst> {
-        match self.player.relics.iter_mut().find(|x| x.uid == r) {
+        match self.players[0].relics.iter_mut().find(|x| x.uid == r) {
             Some(x) => Some(x),
             None => self.removed_relic.as_mut().filter(|x| x.uid == r),
         }
@@ -866,14 +898,13 @@ macro_rules! clone_reusing {
 pub(crate) use clone_reusing;
 impl Clone for Game {
     fn clone(&self) -> Self {
-        let Game { seed_string, seed, ascension, rngs, player_rngs, player, creatures, cards, card_hooks, other_hooks, free_cards, reused_cards, combat, act_index, total_floor, lost, removed_relic, run } = self;
+        let Game { seed_string, seed, ascension, rngs, players, creatures, cards, card_hooks, other_hooks, free_cards, reused_cards, combat, act_index, total_floor, lost, removed_relic, run } = self;
         Game {
             seed_string: seed_string.clone(),
             seed: *seed,
             ascension: *ascension,
             rngs: rngs.clone(),
-            player_rngs: player_rngs.clone(),
-            player: player.clone(),
+            players: players.clone(),
             creatures: creatures.clone(),
             cards: cards.clone(),
             card_hooks: *card_hooks,
@@ -891,13 +922,12 @@ impl Clone for Game {
     /// Field-wise, reusing allocations (see `clone_reusing!`); the card arena is the bulk of a
     /// snapshot and is copied bitwise where that is possible.
     fn clone_from(&mut self, source: &Self) {
-        let Game { seed_string, seed, ascension, rngs, player_rngs, player, creatures, cards, card_hooks, other_hooks, free_cards, reused_cards, combat, act_index, total_floor, lost, removed_relic, run } = source;
+        let Game { seed_string, seed, ascension, rngs, players, creatures, cards, card_hooks, other_hooks, free_cards, reused_cards, combat, act_index, total_floor, lost, removed_relic, run } = source;
         self.seed_string.clone_from(seed_string);
         self.seed.clone_from(seed);
         self.ascension.clone_from(ascension);
         self.rngs.clone_from(rngs);
-        self.player_rngs.clone_from(player_rngs);
-        self.player.clone_from(player);
+        self.players.clone_from(players);
         self.creatures.clone_from(creatures);
         clone_cards_from(&mut self.cards, cards);
         self.card_hooks.clone_from(card_hooks);
@@ -928,6 +958,7 @@ impl CardInst {
         }
         let CardInst {
             id,
+            owner,
             live,
             upgrade,
             pile,
@@ -954,6 +985,7 @@ impl CardInst {
             dec_state,
         } = self;
         plain(id);
+        plain(owner);
         plain(live);
         plain(upgrade);
         plain(pile);
@@ -999,8 +1031,9 @@ fn clone_cards_from(dst: &mut Vec<CardInst>, src: &[CardInst]) {
     }
     dst.extend_from_slice(&src[n..]);
 }
-clone_reusing!(Player { character, gold, max_energy, base_orb_slots, relics, potions, deck, active_for_hooks, can_remove_potions, next_relic_uid, next_potion_uid });
-clone_reusing!(Combat { encounter, slot_layout, room_type, allies, enemies, escaped, next_combat_id, next_play_serial, last_attack_serial, round, side, powers, hand, draw, discard, exhaust, play, all_cards, shuffle_scratch, energy, stars, turn_number, phase, pets, orbs, orb_capacity, next_orb_uid, in_progress, is_starting, pending_loss, ready_to_end_turn, is_enemy_turn_started, taking_extra_turn, effect_depth, history, encounter_state, spawned_enemy_count, spawned_enemy_types, gold_proportion, ended, victory });
+clone_reusing!(PlayerCombat { hand, draw, discard, exhaust, play, shuffle_scratch, energy, stars, pets, orbs, orb_capacity, ready_to_end_turn });
+clone_reusing!(Player { id, rngs, character, gold, max_energy, base_orb_slots, relics, potions, deck, active_for_hooks, can_remove_potions, next_relic_uid, next_potion_uid });
+clone_reusing!(Combat { encounter, slot_layout, room_type, allies, enemies, escaped, next_combat_id, next_play_serial, last_attack_serial, round, side, powers, pcs, all_cards, turn_number, phase, next_orb_uid, in_progress, is_starting, pending_loss, is_enemy_turn_started, taking_extra_turn, effect_depth, history, encounter_state, spawned_enemy_count, spawned_enemy_types, gold_proportion, ended, victory });
 
 impl Clone for History {
     fn clone(&self) -> Self {
@@ -1024,5 +1057,5 @@ impl History {
         }
     }
 }
-clone_reusing!(CardInst { id, live, upgrade, pile, removed, cost, base_star_cost, temp_star_costs, last_stars_spent, base_replay_count, keywords, vars, exhaust_on_next_play, single_turn_retain, single_turn_sly, clone_of, is_dupe, enchant, afflict, current_target, current_play_index, deck_version, floor_added, state, dec_state });
-clone_reusing!(Creature { block, hp, max_hp, side, in_combat, combat_id, slot, monster, is_player, is_pet, powers, monster_max_hp_before_modification, hp_display });
+clone_reusing!(CardInst { id, owner, live, upgrade, pile, removed, cost, base_star_cost, temp_star_costs, last_stars_spent, base_replay_count, keywords, vars, exhaust_on_next_play, single_turn_retain, single_turn_sly, clone_of, is_dupe, enchant, afflict, current_target, current_play_index, deck_version, floor_added, state, dec_state });
+clone_reusing!(Creature { block, hp, max_hp, side, in_combat, combat_id, slot, monster, is_player, player, is_pet, pet_owner, powers, monster_max_hp_before_modification, hp_display });

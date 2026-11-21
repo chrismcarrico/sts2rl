@@ -19,13 +19,13 @@ const PL: OrbId = OrbId::PlasmaOrb;
 
 fn energy(sim: &mut Sim, n: i32) {
     sim.with_cx(|cx| {
-        cx.combat_mut().energy = n;
+        cx.combat_mut().pcs[0].energy = n;
         Ok(())
     });
 }
 
 fn en(sim: &Sim) -> i32 {
-    sim.g.combat().energy
+    sim.g.combat().pcs[0].energy
 }
 
 /// A Defect fight with 20 energy on turn 1 (so costs never get in the way).
@@ -55,7 +55,7 @@ fn e0(sim: &Sim) -> CreatureId {
 }
 
 fn find(sim: &Sim, pile: PileType, id: CardId) -> CardUid {
-    sim.g.combat().pile(pile).iter().copied().find(|c| sim.g.card(*c).id == id).unwrap_or_else(|| panic!("{id:?} not in {pile:?}"))
+    sim.g.combat().pcs[0].pile(pile).iter().copied().find(|c| sim.g.card(*c).id == id).unwrap_or_else(|| panic!("{id:?} not in {pile:?}"))
 }
 
 fn count_in(sim: &Sim, pile: PileType, id: CardId) -> usize {
@@ -99,19 +99,19 @@ fn chan(sim: &mut Sim, id: OrbId) {
 }
 
 fn orbs(sim: &Sim) -> Vec<OrbId> {
-    sim.g.combat().orbs.iter().map(|o| o.id).collect()
+    sim.g.combat().pcs[0].orbs.iter().map(|o| o.id).collect()
 }
 
 fn orb_value(sim: &Sim, i: usize) -> Dec {
-    sim.g.combat().orbs[i].value
+    sim.g.combat().pcs[0].orbs[i].value
 }
 
 fn cap(sim: &Sim) -> i32 {
-    sim.g.combat().orb_capacity
+    sim.g.combat().pcs[0].orb_capacity
 }
 
 fn passive(sim: &mut Sim, i: usize, target: Option<CreatureId>) {
-    let o = sim.g.combat().orbs[i].uid;
+    let o = sim.g.combat().pcs[0].orbs[i].uid;
     sim.with_cx(|cx| OrbCmd::passive(cx, o, target));
 }
 
@@ -327,7 +327,7 @@ fn essence_of_darkness_fills_every_slot_with_dark() {
     s.step(Action::UsePotion { slot: 0, target: Some(P) });
     assert_eq!(orbs(&s), vec![D, D, D]);
     assert_eq!(block(&s, P), 5, "the Frost orb was pushed out and evoked");
-    assert!(s.g.player.potions[0].is_none());
+    assert!(s.g.players[0].potions[0].is_none());
 }
 
 #[test]
@@ -536,7 +536,7 @@ fn creative_ai_adds_a_power_card_each_turn() {
     let n = counter(&s, Stream::CombatCardGeneration);
     end_turns(&mut s, 1);
     assert!(counter(&s, Stream::CombatCardGeneration) > n);
-    let hand = s.g.combat().hand.clone();
+    let hand = s.g.combat().pcs[0].hand.clone();
     // Creative AI itself is a Power and left the deck, so 4 Defends are drawn plus the generated card.
     assert_eq!(hand.len(), 5);
     let generated: Vec<CardUid> = hand.into_iter().filter(|c| s.g.card(*c).id != DEF).collect();
@@ -544,7 +544,7 @@ fn creative_ai_adds_a_power_card_each_turn() {
     assert_eq!(s.g.card(generated[0]).ty(), CardType::Power);
     assert_eq!(s.g.card(generated[0]).def().pool, Some(CardPoolId::DefectCardPool));
     // Added before the hand draw: it is the first card of the hand.
-    assert_eq!(s.g.combat().hand[0], generated[0]);
+    assert_eq!(s.g.combat().pcs[0].hand[0], generated[0]);
 }
 
 #[test]
@@ -593,7 +593,7 @@ fn feral_returns_the_first_free_attack_to_hand() {
     assert_eq!(count_in(&s, PileType::Discard, STRIKE), 1, "a 1-cost attack is not returned");
     go(&mut s, CardId::Claw);
     assert_eq!(count_in(&s, PileType::Hand, CardId::Claw), 2);
-    assert_eq!(s.g.card(s.g.combat().hand[0]).id, CardId::Claw, "returned to the top of the hand");
+    assert_eq!(s.g.card(s.g.combat().pcs[0].hand[0]).id, CardId::Claw, "returned to the top of the hand");
     go(&mut s, CardId::Claw);
     assert_eq!(count_in(&s, PileType::Hand, CardId::Claw), 1, "only once per turn");
     end_turns(&mut s, 1);
@@ -647,7 +647,7 @@ fn iteration_draws_on_the_first_status_drawn_each_turn() {
         deck.push((CardId::Iteration, up));
         let mut s = start("DF", &deck, &[], &[DUMMY]);
         let c = give(&mut s, CardId::Iteration, up);
-        let idx = s.g.combat().hand.iter().position(|x| *x == c).unwrap() as u8;
+        let idx = s.g.combat().pcs[0].hand.iter().position(|x| *x == c).unwrap() as u8;
         s.step(Action::PlayCard { hand: idx, target: None });
         assert_eq!(power(&s, P, PowerId::IterationPower), n as i32);
         let before = hand_ids(&s).len();
@@ -698,7 +698,7 @@ fn machine_learning_draws_an_extra_card_each_turn() {
     let mut s = start("DF", &deck, &[], &[DUMMY]);
     let c = give(&mut s, CardId::MachineLearning, 0);
     assert!(!card::has_keyword(&s.g, c, Keywords::INNATE));
-    let idx = s.g.combat().hand.iter().position(|x| *x == c).unwrap() as u8;
+    let idx = s.g.combat().pcs[0].hand.iter().position(|x| *x == c).unwrap() as u8;
     s.step(Action::PlayCard { hand: idx, target: None });
     assert_eq!(power(&s, P, PowerId::MachineLearningPower), 1);
     end_turns(&mut s, 1);
@@ -992,7 +992,7 @@ fn energy_surge_and_ignition_work_for_the_only_player() {
 fn adaptive_strike_adds_a_free_copy_to_the_discard() {
     for up in [0u8, 1] {
         let mut s = played(CardId::AdaptiveStrike, up);
-        let copies: Vec<CardUid> = s.g.combat().discard.iter().copied().filter(|c| s.g.card(*c).id == CardId::AdaptiveStrike).collect();
+        let copies: Vec<CardUid> = s.g.combat().pcs[0].discard.iter().copied().filter(|c| s.g.card(*c).id == CardId::AdaptiveStrike).collect();
         assert_eq!(copies.len(), 2, "the played card and its clone");
         let mut costs: Vec<i32> = copies.iter().map(|c| cost(&s, *c)).collect();
         costs.sort();
@@ -1000,7 +1000,7 @@ fn adaptive_strike_adds_a_free_copy_to_the_discard() {
         assert!(copies.iter().all(|c| s.g.card(*c).upgrade == up));
         // The discount lasts the whole combat.
         end_turns(&mut s, 2);
-        let all: Vec<i32> = ALL_PILES.iter().flat_map(|p| s.g.combat().pile(*p).to_vec()).filter(|c| s.g.card(*c).id == CardId::AdaptiveStrike).map(|c| cost(&s, c)).collect();
+        let all: Vec<i32> = ALL_PILES.iter().flat_map(|p| s.g.combat().pcs[0].pile(*p).to_vec()).filter(|c| s.g.card(*c).id == CardId::AdaptiveStrike).map(|c| cost(&s, c)).collect();
         assert!(all.contains(&0) && all.contains(&2));
     }
 }
@@ -1153,7 +1153,7 @@ fn claw_buffs_every_claw_in_combat() {
         assert_eq!(s.g.card(draw_claw).var(Var::Damage), Dec::from_i32(3 + 2 * inc));
         assert_eq!(s.g.card(draw_claw).dec_state, Dec::from_i32(2 * inc));
         // Both played Claws (in the discard) carry the buff as well.
-        for c in s.g.combat().discard.clone() {
+        for c in s.g.combat().pcs[0].discard.clone() {
             assert_eq!(s.g.card(c).var(Var::Damage), Dec::from_i32(base + 2 * inc));
         }
     }
@@ -1762,7 +1762,7 @@ fn white_noise_adds_a_free_power_to_the_hand() {
     let n = counter(&s, Stream::CombatCardGeneration);
     go(&mut s, CardId::WhiteNoise);
     assert!(counter(&s, Stream::CombatCardGeneration) > n);
-    let new: Vec<CardUid> = s.g.combat().hand.iter().copied().filter(|c| s.g.card(*c).id != DEF).collect();
+    let new: Vec<CardUid> = s.g.combat().pcs[0].hand.iter().copied().filter(|c| s.g.card(*c).id != DEF).collect();
     assert_eq!(new.len(), 1);
     assert_eq!(s.g.card(new[0]).ty(), CardType::Power);
     assert_eq!(s.g.card(new[0]).def().pool, Some(CardPoolId::DefectCardPool));

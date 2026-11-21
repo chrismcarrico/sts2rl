@@ -56,7 +56,7 @@ impl Hooks<CardUid> for FiendFire {}
 impl CardBehavior for FiendFire {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
-        let list = cx.combat().hand.clone();
+        let list = cx.combat().pcs[0].hand.clone();
         let card_count = list.len() as i32;
         for item in list {
             CardCmd::exhaust(cx, item, false)?;

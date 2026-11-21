@@ -74,7 +74,7 @@ hooks! { impl Hooks<RelicRef> for GhostSeed {
         // `PlayerCombatState.AllCards`
         let mut all_cards: Vec<CardUid> = Vec::new();
         for pile in ALL_PILES {
-            all_cards.extend(cx.combat().pile(pile).iter().copied());
+            all_cards.extend(cx.combat().pcs[0].pile(pile).iter().copied());
         }
         for item in all_cards {
             if can_affect(cx.g, item) {

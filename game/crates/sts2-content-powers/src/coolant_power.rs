@@ -32,7 +32,7 @@ hooks! { impl Hooks<PowerRef> for CoolantPower {
         if participants.contains(&me.owner) {
             // `Orbs.GroupBy(orb => orb.Id).Count()`
             let mut kinds: Vec<OrbId> = Vec::new();
-            for o in &cx.combat().orbs {
+            for o in &cx.combat().pcs[0].orbs {
                 if !kinds.contains(&o.id) {
                     kinds.push(o.id);
                 }

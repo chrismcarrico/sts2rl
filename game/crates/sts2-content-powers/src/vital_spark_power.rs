@@ -92,7 +92,7 @@ pub struct VitalSparkPower;
 fn all_cards_where(g: &Game, pred: impl Fn(&CardInst) -> bool) -> Vec<CardUid> {
     let mut out = Vec::new();
     for pile in ALL_PILES {
-        for &c in g.combat().pile(pile) {
+        for &c in g.combat().pcs[0].pile(pile) {
             if pred(g.card(c)) {
                 out.push(c);
             }

@@ -34,7 +34,7 @@ hooks! { impl Hooks<RelicRef> for Bellows {
         if cx.combat().turn_number > 1 {
             return Ok(());
         }
-        let hand = cx.combat().hand.clone();
+        let hand = cx.combat().pcs[0].hand.clone();
         CardCmd::upgrade_many(cx.g, &hand);
         Ok(())
     }

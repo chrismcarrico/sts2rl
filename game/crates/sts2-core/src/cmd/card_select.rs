@@ -106,7 +106,7 @@ fn from_hand_kind(cx: &mut Cx, kind: SelectKind, prefs: Prefs, filter: Filter, s
     if hook::is_over_or_ending(cx.g) {
         return Ok(Vec::new());
     }
-    let list = apply_filter(cx.g, &cx.combat().hand, filter);
+    let list = apply_filter(cx.g, &cx.combat().pcs[0].hand, filter);
     if list.is_empty() {
         return Ok(list);
     }
@@ -115,7 +115,7 @@ fn from_hand_kind(cx: &mut Cx, kind: SelectKind, prefs: Prefs, filter: Filter, s
     }
     // The hand is read when the selection is shown.
     cx.begin_choice()?;
-    let list = apply_filter(cx.g, &cx.combat().hand, filter);
+    let list = apply_filter(cx.g, &cx.combat().pcs[0].hand, filter);
     if list.is_empty() {
         return Ok(list);
     }
@@ -127,7 +127,7 @@ pub fn from_hand_for_upgrade(cx: &mut Cx, source: ModelRef) -> R<Option<CardUid>
     if hook::is_over_or_ending(cx.g) {
         return Ok(None);
     }
-    let list: Vec<CardUid> = cx.combat().hand.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
+    let list: Vec<CardUid> = cx.combat().pcs[0].hand.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
     if list.len() <= 1 {
         return Ok(list.first().copied());
     }
@@ -140,7 +140,7 @@ pub fn from_combat_pile(cx: &mut Cx, pile: PileType, prefs: Prefs, filter: Filte
         return Ok(Vec::new());
     }
     assert!(pile.is_combat_pile(), "Cannot perform on a non combat pile");
-    let mut list = apply_filter(cx.g, cx.combat().pile(pile), filter);
+    let mut list = apply_filter(cx.g, cx.combat().pcs[0].pile(pile), filter);
     if list.is_empty() {
         return Ok(list);
     }
@@ -149,7 +149,7 @@ pub fn from_combat_pile(cx: &mut Cx, pile: PileType, prefs: Prefs, filter: Filte
     }
     // `NCombatPileCardSelectScreen.Create(pile, prefs, filter)`: the pile is read when the screen opens.
     cx.begin_choice()?;
-    list = apply_filter(cx.g, cx.combat().pile(pile), filter);
+    list = apply_filter(cx.g, cx.combat().pcs[0].pile(pile), filter);
     if list.is_empty() {
         return Ok(list);
     }
@@ -224,7 +224,7 @@ pub fn from_choose_a_bundle_screen(cx: &mut Cx, bundles: &[Vec<CardUid>]) -> R<O
 
 /// `CardSelectCmd.FromDeckForUpgrade(player, prefs)`
 pub fn from_deck_for_upgrade(cx: &mut Cx, prefs: Prefs) -> R<Vec<CardUid>> {
-    let list: Vec<CardUid> = cx.player.deck.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
+    let list: Vec<CardUid> = cx.players[0].deck.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
     if list.is_empty() {
         return Ok(list);
     }
@@ -237,7 +237,7 @@ pub fn from_deck_for_upgrade(cx: &mut Cx, prefs: Prefs) -> R<Vec<CardUid>> {
 /// `CardSelectCmd.FromDeckForTransformation(player, prefs)`
 pub fn from_deck_for_transformation(cx: &mut Cx, prefs: Prefs) -> R<Vec<CardUid>> {
     let list: Vec<CardUid> =
-        cx.player.deck.iter().copied().filter(|c| cx.card(*c).ty() != CardType::Quest && card::is_transformable(cx.g, *c)).collect();
+        cx.players[0].deck.iter().copied().filter(|c| cx.card(*c).ty() != CardType::Quest && card::is_transformable(cx.g, *c)).collect();
     if list.is_empty() {
         return Ok(list);
     }
@@ -250,7 +250,7 @@ pub fn from_deck_for_transformation(cx: &mut Cx, prefs: Prefs) -> R<Vec<CardUid>
 /// `CardSelectCmd.FromDeckForEnchantment(player, enchantment, amount, additionalFilter, prefs)`
 pub fn from_deck_for_enchantment(cx: &mut Cx, enchantment: EnchantmentId, filter: Filter, prefs: Prefs) -> R<Vec<CardUid>> {
     let cards: Vec<CardUid> = cx
-        .player
+        .players[0]
         .deck
         .iter()
         .copied()
@@ -266,7 +266,7 @@ pub fn from_deck_for_enchantment_cards(cx: &mut Cx, cards: &[CardUid], enchantme
         "All cards must be in the player's deck and enchantable."
     );
     let mut sorted = cards.to_vec();
-    let deck = &cx.player.deck;
+    let deck = &cx.players[0].deck;
     sorted.sort_by_key(|c| deck.iter().position(|d| d == c));
     if cards.len() as i32 <= prefs.min {
         return Ok(cards.to_vec());
@@ -279,7 +279,7 @@ pub fn from_deck_for_enchantment_cards(cx: &mut Cx, cards: &[CardUid], enchantme
 
 /// `CardSelectCmd.FromDeckForRemoval(player, prefs, filter)`
 pub fn from_deck_for_removal(cx: &mut Cx, prefs: Prefs, filter: Filter) -> R<Vec<CardUid>> {
-    let deck: Vec<CardUid> = cx.player.deck.clone();
+    let deck: Vec<CardUid> = cx.players[0].deck.clone();
     let mut list: Vec<CardUid> = deck.iter().copied().filter(|c| card::is_removable(cx.g, *c) && filter.is_none_or(|f| f(cx.g, *c))).collect();
     if cx.is_dead(CreatureId::PLAYER) {
         return Ok(Vec::new());
@@ -291,7 +291,7 @@ pub fn from_deck_for_removal(cx: &mut Cx, prefs: Prefs, filter: Filter) -> R<Vec
 
 /// `CardSelectCmd.FromDeckGeneric(player, prefs, filter, sortingOrder)`
 pub fn from_deck_generic(cx: &mut Cx, prefs: Prefs, filter: Filter, sort_key: Option<&dyn Fn(&Game, CardUid) -> i64>) -> R<Vec<CardUid>> {
-    let mut list = apply_filter(cx.g, &cx.player.deck, filter);
+    let mut list = apply_filter(cx.g, &cx.players[0].deck, filter);
     if cx.is_dead(CreatureId::PLAYER) {
         return Ok(Vec::new());
     }

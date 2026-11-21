@@ -55,7 +55,7 @@ impl CardBehavior for Squeeze {
     fn calc_multiplier(&self, g: &Game, me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
         // `PlayerCombatState.AllCards`: every card in the five combat piles.
         let c = g.combat();
-        let n = ALL_PILES.iter().flat_map(|p| c.pile(*p).iter()).filter(|u| g.card(**u).tags().contains(Tags::OSTY_ATTACK) && **u != me).count();
+        let n = ALL_PILES.iter().flat_map(|p| c.pcs[0].pile(*p).iter()).filter(|u| g.card(**u).tags().contains(Tags::OSTY_ATTACK) && **u != me).count();
         Dec::from_i32(n as i32)
     }
 }

@@ -194,8 +194,9 @@ pub fn new_game(seed: &str, character: CharacterId, ascension: u8) -> Game {
         seed,
         ascension,
         rngs,
-        player_rngs,
-        player: Player {
+        players: vec![Player {
+            id: PlayerId::P0,
+            rngs: player_rngs,
             character,
             gold: ch.gold,
             max_energy: ch.max_energy,
@@ -207,7 +208,7 @@ pub fn new_game(seed: &str, character: CharacterId, ascension: u8) -> Game {
             can_remove_potions: true,
             next_relic_uid: 0,
             next_potion_uid: 0,
-        },
+        }],
         creatures: vec![Creature {
             block: 0,
             hp: ch.hp,
@@ -218,7 +219,9 @@ pub fn new_game(seed: &str, character: CharacterId, ascension: u8) -> Game {
             slot: -1,
             monster: None,
             is_player: true,
+            player: Some(PlayerId::P0),
             is_pet: false,
+            pet_owner: None,
             powers: Default::default(),
             monster_max_hp_before_modification: 0,
             hp_display: HpDisplay::Normal,
@@ -239,21 +242,21 @@ pub fn new_game(seed: &str, character: CharacterId, ascension: u8) -> Game {
 
 /// `Player.AddRelicInternal` without pickup effects.
 pub fn add_relic_silently(g: &mut Game, id: RelicId) -> RelicRef {
-    let uid = RelicRef(g.player.next_relic_uid);
-    g.player.next_relic_uid += 1;
+    let uid = RelicRef(g.players[0].next_relic_uid);
+    g.players[0].next_relic_uid += 1;
     crate::coverage::hit(crate::coverage::Kind::Relic, id as usize);
     g.note_listener(crate::registry::reg().relic_masks[id as usize]);
-    g.player.relics.push(RelicInst { id, uid, is_wax: false, is_melted: false, stack_count: 1, floor_added: g.total_floor, state: [0; 6] });
+    g.players[0].relics.push(RelicInst { id, uid, is_wax: false, is_melted: false, stack_count: 1, floor_added: g.total_floor, state: [0; 6] });
     uid
 }
 
 /// `Player.AddPotionInternal`: returns false when there is no free slot.
 pub fn add_potion_silently(g: &mut Game, id: PotionId) -> bool {
-    let Some(i) = g.player.potions.iter().position(|p| p.is_none()) else { return false };
-    let uid = PotionRef(g.player.next_potion_uid);
-    g.player.next_potion_uid += 1;
+    let Some(i) = g.players[0].potions.iter().position(|p| p.is_none()) else { return false };
+    let uid = PotionRef(g.players[0].next_potion_uid);
+    g.players[0].next_potion_uid += 1;
     g.note_listener(crate::registry::reg().potion_masks[id as usize]);
-    g.player.potions[i] = Some(PotionInst { id, uid, queued: false });
+    g.players[0].potions[i] = Some(PotionInst { id, uid, queued: false });
     true
 }
 
@@ -297,7 +300,7 @@ impl Sim {
             g.creatures[0].hp = h.min(g.creatures[0].max_hp);
         }
         if let Some(gold) = spec.gold {
-            g.player.gold = gold;
+            g.players[0].gold = gold;
         }
         Sim::from_game(g)
     }
@@ -363,7 +366,7 @@ impl Sim {
     /// Puts `id` into the first free potion slot without pickup effects, also while a choice is
     /// pending (tests and tools). Returns false, and does nothing, when the belt is full.
     pub fn debug_give_potion(&mut self, id: PotionId) -> bool {
-        if self.g.player.potions.iter().all(|p| p.is_some()) {
+        if self.g.players[0].potions.iter().all(|p| p.is_some()) {
             return false;
         }
         self.debug_edit(crate::exec::DebugEdit::GivePotion(id));
@@ -510,7 +513,7 @@ impl Sim {
                     i += 1;
                     let thrown = match a {
                         Action::UsePotion { slot, .. } => {
-                            g.player.potions[*slot as usize].as_ref().is_some_and(|p| crate::registry::potion_b(p.id).target_type(g, p.id) == TargetType::TargetedNoCreature)
+                            g.players[0].potions[*slot as usize].as_ref().is_some_and(|p| crate::registry::potion_b(p.id).target_type(g, p.id) == TargetType::TargetedNoCreature)
                         }
                         _ => false,
                     };
@@ -541,7 +544,7 @@ impl Sim {
         if !c.in_progress || c.phase != TurnPhase::Play {
             return;
         }
-        for (i, &cu) in c.hand.iter().enumerate() {
+        for (i, &cu) in c.pcs[0].hand.iter().enumerate() {
             if !card::can_play(g, cu) {
                 continue;
             }
@@ -592,7 +595,7 @@ impl Sim {
                 self.answer_pending();
             }
             Action::PlayCard { hand, target } => {
-                let card = self.g.combat().hand[hand as usize];
+                let card = self.g.combat().pcs[0].hand[hand as usize];
                 self.run_root(Root::PlayCard { card, target });
             }
             Action::UsePotion { slot, target } if self.pending.is_some() => self.belt_pending(crate::exec::BeltAction::Use { slot, target }),

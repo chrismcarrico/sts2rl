@@ -118,12 +118,12 @@ pub struct RanwidTheElder;
 
 impl EventBehavior for RanwidTheElder {
     fn before_event_started(&self, cx: &mut Cx) -> R {
-        cx.player.can_remove_potions = false;
+        cx.players[0].can_remove_potions = false;
         Ok(())
     }
 
     fn on_event_finished(&self, cx: &mut Cx) -> R {
-        cx.player.can_remove_potions = true;
+        cx.players[0].can_remove_potions = true;
         Ok(())
     }
 
@@ -141,7 +141,7 @@ impl EventBehavior for RanwidTheElder {
         if valid_relics(g).is_empty() {
             return false;
         }
-        if g.player.gold < 100 {
+        if g.players[0].gold < 100 {
             return false;
         }
         if potions(g).is_empty() {

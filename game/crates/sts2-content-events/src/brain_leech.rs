@@ -83,7 +83,7 @@ impl EventBehavior for BrainLeech {
             0 => {
                 // ShareKnowledge
                 let count = event::var_int(cx.g, "FromCardChoiceCount");
-                let pool = cx.player.character.def().card_pool.expect("character has a card pool");
+                let pool = cx.players[0].character.def().card_pool.expect("character has a card pool");
                 let options = CardCreationOptions::for_non_combat_with_default_odds(vec![pool], CardFilter::None);
                 let cards = rewards::create_for_reward(cx, count as usize, &options)?;
                 // `Cancelable = false`

@@ -199,7 +199,7 @@ impl EventBehavior for Tezcatara {
     fn run(&self, cx: &mut Cx) -> R {
         // GenerateInitialOptions
         let mut list: Vec<RelicId> = OPTION_POOL_1.to_vec();
-        if cx.player.deck.iter().any(|c| {
+        if cx.players[0].deck.iter().any(|c| {
             let c = cx.card(*c);
             c.tags().contains(Tags::STRIKE) && c.rarity() == CardRarity::Basic
         }) {

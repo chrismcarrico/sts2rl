@@ -98,12 +98,12 @@ pub struct StoneOfAllTime;
 
 impl EventBehavior for StoneOfAllTime {
     fn before_event_started(&self, cx: &mut Cx) -> R {
-        cx.player.can_remove_potions = false;
+        cx.players[0].can_remove_potions = false;
         Ok(())
     }
 
     fn on_event_finished(&self, cx: &mut Cx) -> R {
-        cx.player.can_remove_potions = true;
+        cx.players[0].can_remove_potions = true;
         Ok(())
     }
 
@@ -131,7 +131,7 @@ impl EventBehavior for StoneOfAllTime {
         } else {
             EventOption::locked("STONE_OF_ALL_TIME.pages.INITIAL.options.LIFT_LOCKED")
         };
-        let enchantable = cx.player.deck.iter().filter(|c| CardCmd::can_enchant(cx.g, EnchantmentId::Vigorous, **c)).count();
+        let enchantable = cx.players[0].deck.iter().filter(|c| CardCmd::can_enchant(cx.g, EnchantmentId::Vigorous, **c)).count();
         let event_option2 = if enchantable < 1 {
             EventOption::locked("STONE_OF_ALL_TIME.pages.INITIAL.options.PUSH_LOCKED")
         } else {
