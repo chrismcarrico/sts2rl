@@ -30,7 +30,11 @@ use sts2_core::prelude::*;
 pub struct DragonFruit;
 
 hooks! { impl Hooks<RelicRef> for DragonFruit {
-    fn after_gold_gained(&self, cx: &mut Cx, _me: RelicRef, _player: PlayerId) -> R {
+    fn after_gold_gained(&self, cx: &mut Cx, _me: RelicRef, player: PlayerId) -> R {
+        // MP: `if (player == Owner) { ... }`
+        if player != cx.owner(_me) {
+            return Ok(());
+        }
         let amount = cx.relic_var(RelicId::DragonFruit, Var::MaxHp);
         CreatureCmd::gain_max_hp(cx, cx.owner_creature(_me), amount)
     }

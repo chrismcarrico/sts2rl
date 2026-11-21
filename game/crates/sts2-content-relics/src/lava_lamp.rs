@@ -107,8 +107,12 @@ hooks! { impl Hooks<RelicRef> for LavaLamp {
         cx.relic_mut(me).unwrap().state[TOOK_DAMAGE_THIS_COMBAT] = 1;
         Ok(())
     }
-    fn try_modify_card_reward_options_late(&self, cx: &mut Cx, me: RelicRef, _player: PlayerId, cards: &mut Vec<CardUid>, _options: &CardCreationOptions, modified: &mut bool) -> R {
+    fn try_modify_card_reward_options_late(&self, cx: &mut Cx, me: RelicRef, player: PlayerId, cards: &mut Vec<CardUid>, _options: &CardCreationOptions, modified: &mut bool) -> R {
         if !helpers::current_room_is_combat(cx.g) {
+            return Ok(());
+        }
+        // MP: `if (player != Owner) return false;`
+        if player != cx.owner(me) {
             return Ok(());
         }
         if cx.relic(me).unwrap().state[TOOK_DAMAGE_THIS_COMBAT] != 0 {

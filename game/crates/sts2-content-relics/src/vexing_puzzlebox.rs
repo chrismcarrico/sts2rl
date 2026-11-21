@@ -26,8 +26,9 @@ use sts2_core::prelude::*;
 pub struct VexingPuzzlebox;
 
 hooks! { impl Hooks<RelicRef> for VexingPuzzlebox {
-    fn after_player_turn_start(&self, cx: &mut Cx, _me: RelicRef, _player: PlayerId) -> R {
-        if cx.combat().turn_number == 1 {
+    fn after_player_turn_start(&self, cx: &mut Cx, _me: RelicRef, player: PlayerId) -> R {
+        // MP: `if (player == Owner && TurnNumber == 1)`
+        if player == cx.owner(_me) && cx.combat().turn_number == 1 {
             let pool = CardFactory::character_cards(cx.g, cx.owner(_me));
             let card_model = *CardFactory::get_distinct_for_combat(cx.g, cx.owner(_me), &pool, 1, Stream::CombatCardGeneration).first().expect("First()");
             cx.card_mut(card_model).set_to_free_this_turn();

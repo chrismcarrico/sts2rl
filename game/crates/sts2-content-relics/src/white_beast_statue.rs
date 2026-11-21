@@ -34,7 +34,11 @@ use crate::helpers_relics_run as helpers;
 pub struct WhiteBeastStatue;
 
 hooks! { impl Hooks<RelicRef> for WhiteBeastStatue {
-    fn should_force_potion_reward(&self, _g: &Game, _me: RelicRef, _player: PlayerId, room_type: RoomType) -> bool {
+    fn should_force_potion_reward(&self, g: &Game, me: RelicRef, player: PlayerId, room_type: RoomType) -> bool {
+        // MP: `if (player != Owner) return ...;`
+        if player != g.owner(me) {
+            return false;
+        }
         helpers::is_combat_room(room_type)
     }
 }}

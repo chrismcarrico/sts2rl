@@ -68,7 +68,8 @@ hooks! { impl Hooks<RelicRef> for BurningSticks {
         Ok(())
     }
     fn after_card_exhausted(&self, cx: &mut Cx, me: RelicRef, card: CardUid, _caused_by_ethereal: bool) -> R {
-        if cx.relic(me).unwrap().state[WAS_USED_THIS_COMBAT] == 0 && cx.card(card).ty() == CardType::Skill {
+        // MP: `if (card.Owner == Owner && ...)`
+        if cx.card(card).owner == cx.owner(me) && cx.relic(me).unwrap().state[WAS_USED_THIS_COMBAT] == 0 && cx.card(card).ty() == CardType::Skill {
             let card2 = card::create_clone(cx.g, card);
             CardPileCmd::add_generated_card_to_combat(cx, card2, PileType::Hand, true, CardPilePosition::Bottom)?;
             cx.relic_mut(me).unwrap().state[WAS_USED_THIS_COMBAT] = 1;

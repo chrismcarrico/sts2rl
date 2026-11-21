@@ -73,7 +73,11 @@ hooks! { impl Hooks<RelicRef> for Girya {
         }
         Ok(())
     }
-    fn try_modify_rest_site_options(&self, cx: &mut Cx, me: RelicRef, _player: PlayerId, options: &mut Vec<RestOption>, modified: &mut bool) -> R {
+    fn try_modify_rest_site_options(&self, cx: &mut Cx, me: RelicRef, player: PlayerId, options: &mut Vec<RestOption>, modified: &mut bool) -> R {
+        // MP: `if (player != Owner) return ...;`
+        if player != cx.owner(me) {
+            return Ok(());
+        }
         if cx.relic(me).unwrap().state[TIMES_LIFTED] >= MAX_LIFTS {
             return Ok(());
         }

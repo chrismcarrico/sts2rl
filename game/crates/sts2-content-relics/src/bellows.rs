@@ -30,11 +30,16 @@ use sts2_core::prelude::*;
 pub struct Bellows;
 
 hooks! { impl Hooks<RelicRef> for Bellows {
-    fn after_player_turn_start(&self, cx: &mut Cx, _me: RelicRef, _player: PlayerId) -> R {
+    fn after_player_turn_start(&self, cx: &mut Cx, me: RelicRef, player: PlayerId) -> R {
+        // MP: `if (player != Owner) return ...;`
+        if player != cx.owner(me) {
+            return Ok(());
+        }
         if cx.combat().turn_number > 1 {
             return Ok(());
         }
-        let hand = cx.combat().pcs[0].hand.clone();
+        // MP: `PileType.Hand.GetPile(Owner)`
+        let hand = cx.pc(cx.owner(me)).hand.clone();
         CardCmd::upgrade_many(cx.g, &hand);
         Ok(())
     }

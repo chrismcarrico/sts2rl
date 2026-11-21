@@ -65,7 +65,11 @@ use crate::helpers_relics_run as helpers;
 pub struct MoltenEgg;
 
 hooks! { impl Hooks<RelicRef> for MoltenEgg {
-    fn try_modify_card_reward_options_late(&self, cx: &mut Cx, _me: RelicRef, _player: PlayerId, cards: &mut Vec<CardUid>, options: &CardCreationOptions, modified: &mut bool) -> R {
+    fn try_modify_card_reward_options_late(&self, cx: &mut Cx, me: RelicRef, player: PlayerId, cards: &mut Vec<CardUid>, options: &CardCreationOptions, modified: &mut bool) -> R {
+        // MP: `if (player != Owner) return ...;`
+        if player != cx.owner(me) {
+            return Ok(());
+        }
         if options.flags.contains(CardCreationFlags::NO_HOOK_UPGRADES) {
             return Ok(());
         }
@@ -73,11 +77,19 @@ hooks! { impl Hooks<RelicRef> for MoltenEgg {
         *modified = true;
         Ok(())
     }
-    fn modify_merchant_card_creation_results(&self, cx: &mut Cx, _me: RelicRef, _player: PlayerId, cards: &mut Vec<CardUid>) -> R {
+    fn modify_merchant_card_creation_results(&self, cx: &mut Cx, me: RelicRef, player: PlayerId, cards: &mut Vec<CardUid>) -> R {
+        // MP: `if (player == Owner) { ... }`
+        if player != cx.owner(me) {
+            return Ok(());
+        }
         helpers::upgrade_valid_cards(cx.g, cards, CardType::Attack);
         Ok(())
     }
-    fn try_modify_card_being_added_to_deck(&self, cx: &mut Cx, _me: RelicRef, card: CardUid, replacement: &mut Option<CardUid>) -> R {
+    fn try_modify_card_being_added_to_deck(&self, cx: &mut Cx, me: RelicRef, card: CardUid, replacement: &mut Option<CardUid>) -> R {
+        // MP: `if (card.Owner != Owner) return false;`
+        if cx.card(card).owner != cx.owner(me) {
+            return Ok(());
+        }
         helpers::egg_modify_card_being_added(cx.g, card, CardType::Attack, true, replacement);
         Ok(())
     }

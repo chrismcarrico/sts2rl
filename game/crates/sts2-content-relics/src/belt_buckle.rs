@@ -113,8 +113,9 @@ pub struct BeltBuckle;
 /// `_dexterityApplied`
 const DEXTERITY_APPLIED: usize = 0;
 
-fn any_potions(g: &Game) -> bool {
-    g.players[0].potions.iter().flatten().next().is_some()
+fn any_potions(g: &Game, me: RelicRef) -> bool {
+    // MP: `Owner.Potions`
+    g.player(g.owner(me)).potions.iter().flatten().next().is_some()
 }
 
 /// `ApplyDexterity()`
@@ -142,26 +143,26 @@ hooks! { impl Hooks<RelicRef> for BeltBuckle {
         if let Some(r) = cx.relic_mut(me) {
             r.state[DEXTERITY_APPLIED] = 0;
         }
-        if !any_potions(cx.g) {
+        if !any_potions(cx.g, me) {
             apply_dexterity(cx, me)?;
         }
         Ok(())
     }
     // DROPPED(AfterCombatEnd): RefreshStatus only.
     fn after_potion_procured(&self, cx: &mut Cx, me: RelicRef, _potion: PotionRef) -> R {
-        if hook::in_progress(cx.g) && any_potions(cx.g) {
+        if hook::in_progress(cx.g) && any_potions(cx.g, me) {
             remove_dexterity(cx, me)?;
         }
         Ok(())
     }
     fn after_potion_discarded(&self, cx: &mut Cx, me: RelicRef, _potion: PotionRef, _potion_id: PotionId) -> R {
-        if hook::in_progress(cx.g) && !any_potions(cx.g) {
+        if hook::in_progress(cx.g) && !any_potions(cx.g, me) {
             apply_dexterity(cx, me)?;
         }
         Ok(())
     }
     fn after_potion_used(&self, cx: &mut Cx, me: RelicRef, _potion: PotionRef, _potion_id: PotionId, _target: Option<CreatureId>) -> R {
-        if hook::in_progress(cx.g) && !any_potions(cx.g) {
+        if hook::in_progress(cx.g) && !any_potions(cx.g, me) {
             apply_dexterity(cx, me)?;
         }
         Ok(())
@@ -176,7 +177,7 @@ hooks! { impl Hooks<RelicRef> for BeltBuckle {
 
 impl RelicBehavior for BeltBuckle {
     fn after_obtained(&self, cx: &mut Cx, me: RelicRef) -> R {
-        if hook::in_progress(cx.g) && !any_potions(cx.g) {
+        if hook::in_progress(cx.g) && !any_potions(cx.g, me) {
             apply_dexterity(cx, me)?;
         }
         Ok(())

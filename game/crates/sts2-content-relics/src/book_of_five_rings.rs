@@ -96,7 +96,8 @@ const CARDS_ADDED: usize = 0;
 
 hooks! { impl Hooks<RelicRef> for BookOfFiveRings {
     fn after_card_changed_piles(&self, cx: &mut Cx, me: RelicRef, card: CardUid, _old_pile: PileType, _cloned_by: Option<ModelRef>) -> R {
-        if cx.is_dead(cx.owner_creature(me)) {
+        // MP: `if (Owner.Creature.IsDead || card.Owner != Owner) return;`
+        if cx.is_dead(cx.owner_creature(me)) || cx.card(card).owner != cx.owner(me) {
             return Ok(());
         }
         if cx.card(card).pile == PileType::Deck {

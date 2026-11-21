@@ -207,6 +207,10 @@ hooks! { impl Hooks<RelicRef> for PenNib {
         if cx.card(play.card).ty() != CardType::Attack {
             return Ok(());
         }
+        // MP: `if (cardPlay.Card.Owner != Owner) return;`
+        if cx.card(play.card).owner != cx.owner(me) {
+            return Ok(());
+        }
         // `NotifyAttackPlayed()`
         let r = cx.relic_mut(me).unwrap();
         r.state[ATTACKS_PLAYED] = (r.state[ATTACKS_PLAYED] + 1) % ATTACKS_THRESHOLD;

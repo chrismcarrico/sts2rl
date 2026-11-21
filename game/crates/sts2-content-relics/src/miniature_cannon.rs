@@ -38,7 +38,7 @@ use sts2_core::prelude::*;
 pub struct MiniatureCannon;
 
 hooks! { impl Hooks<RelicRef> for MiniatureCannon {
-    fn modify_damage_additive(&self, g: &Game, _me: RelicRef, _target: Option<CreatureId>, _amount: Dec, props: ValueProp, _dealer: Option<CreatureId>, card_source: Option<CardUid>) -> Dec {
+    fn modify_damage_additive(&self, g: &Game, _me: RelicRef, _target: Option<CreatureId>, _amount: Dec, props: ValueProp, dealer: Option<CreatureId>, card_source: Option<CardUid>) -> Dec {
         if !props.is_powered_attack() {
             return Dec::ZERO;
         }
@@ -46,7 +46,10 @@ hooks! { impl Hooks<RelicRef> for MiniatureCannon {
         if !g.card(card_source).is_upgraded() {
             return Dec::ZERO;
         }
-        // `dealer != Owner.Creature && cardSource.Owner != Owner`: every card belongs to the player, so this never holds.
+        // MP: `if (dealer != Owner.Creature && cardSource.Owner != Owner) return 0m;`
+        if dealer != Some(g.owner_creature(_me)) && g.card(card_source).owner != g.owner(_me) {
+            return Dec::ZERO;
+        }
         g.relic_var(RelicId::MiniatureCannon, Var::ExtraDamage)
     }
 }}
