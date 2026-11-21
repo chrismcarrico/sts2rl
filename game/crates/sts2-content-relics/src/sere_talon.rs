@@ -55,7 +55,7 @@ impl Hooks<RelicRef> for SereTalon {}
 impl RelicBehavior for SereTalon {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         let curses = cx.relic_var(RelicId::SereTalon, Var::Curses).trunc_i32();
-        add_random_curses(cx, curses)?;
+        add_random_curses(cx, cx.owner(_me), curses)?;
         for _ in 0..cx.relic_var(RelicId::SereTalon, Var::Wishes).trunc_i32() {
             let card2 = run::create_card(cx.g, cx.owner(_me), CardId::Wish);
             CardPileCmd::add_to(cx, card2, PileType::Deck)?;

@@ -99,6 +99,6 @@ impl RelicBehavior for NeowsBones {
         // `new RewardsSet(Owner).WithCustomRewards(rewards).WithSkippingDisallowed().Offer()`
         rewards::offer_custom_unskippable(cx, cx.owner(_me), rewards)?;
         let curses = cx.relic_var(RelicId::NeowsBones, Var::Curses).trunc_i32();
-        add_random_curses(cx, curses)
+        add_random_curses(cx, cx.owner(_me), curses)
     }
 }

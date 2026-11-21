@@ -138,6 +138,10 @@ fn should_modify_cost(g: &Game, me: RelicRef, card: CardUid) -> bool {
     if !hook::in_progress(g) {
         return false;
     }
+    // MP: `if (card.Owner.Creature != Owner.Creature) return false;`
+    if g.card(card).owner.creature() != g.owner_creature(me) {
+        return false;
+    }
     let played = g.relic(me).map_or(0, |r| r.state[CARDS_PLAYED]);
     if Dec::from_i32(played) != g.relic_var(RelicId::BrilliantScarf, Var::Cards) - Dec::ONE {
         return false;
@@ -170,6 +174,10 @@ hooks! { impl Hooks<RelicRef> for BrilliantScarf {
             return Ok(());
         }
         if play.is_auto_play {
+            return Ok(());
+        }
+        // MP: `if (cardPlay.Card.Owner != Owner) return;`
+        if cx.card(play.card).owner != cx.owner(me) {
             return Ok(());
         }
         cx.relic_mut(me).expect("relic").state[CARDS_PLAYED] += 1;

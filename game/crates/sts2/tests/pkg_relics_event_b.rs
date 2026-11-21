@@ -796,7 +796,7 @@ fn scroll_boxes_bundles_use_the_rewards_stream() {
         b.push(u);
         expect.push(b);
     }
-    let got = sim.with_cx(|cx| sts2_content_relics::scroll_boxes::generate_random_bundles(cx));
+    let got = sim.with_cx(|cx| sts2_content_relics::scroll_boxes::generate_random_bundles(cx, PlayerId::P0));
     assert_eq!(got, expect);
     assert_eq!(sim.g.players[0].rngs[PStream::Rewards as usize], rng);
 }

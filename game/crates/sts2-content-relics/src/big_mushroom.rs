@@ -50,7 +50,11 @@ pub struct BigMushroom;
 // DROPPED(AfterRoomEntered): only calls Grow(), which scales the creature node.
 
 hooks! { impl Hooks<RelicRef> for BigMushroom {
-    fn modify_hand_draw(&self, g: &Game, _me: RelicRef, _player: PlayerId, count: Dec) -> Dec {
+    fn modify_hand_draw(&self, g: &Game, me: RelicRef, player: PlayerId, count: Dec) -> Dec {
+        // MP: `if (player != Owner) return cardsToDraw;`
+        if player != g.owner(me) {
+            return count;
+        }
         if g.combat().turn_number != 1 {
             return count;
         }

@@ -38,12 +38,14 @@ use sts2_core::prelude::*;
 pub struct HeftyTablet;
 
 // DROPPED: CardChoiceHistoryEntry bookkeeping (run history only).
+// MP-OK: `GetEntry(Owner.NetId)` is in that run-history bookkeeping.
 
 impl Hooks<RelicRef> for HeftyTablet {}
 
 impl RelicBehavior for HeftyTablet {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        let pool = cx.players[0].character.def().card_pool.expect("Character.CardPool");
+        // MP: `Owner.Character.CardPool`
+        let pool = cx.player(cx.owner(_me)).character.def().card_pool.expect("Character.CardPool");
         let options = CardCreationOptions::pools(vec![pool], CardCreationSource::Other, CardRarityOddsType::Uniform, CardFilter::Rarity(CardRarity::Rare))
             .with_flags(CardCreationFlags::NO_UPGRADE_ROLL);
         let count = cx.relic_var(RelicId::HeftyTablet, Var::Cards).trunc_i32();

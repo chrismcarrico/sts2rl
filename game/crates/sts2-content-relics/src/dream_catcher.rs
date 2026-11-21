@@ -42,10 +42,15 @@ use sts2_core::prelude::*;
 pub struct DreamCatcher;
 
 // DROPPED(ModifyExtraRestSiteHealText): UI text.
+// MP-OK: `LocalContext.IsMe(Owner)` only gates that UI text.
 
 hooks! { impl Hooks<RelicRef> for DreamCatcher {
-    fn try_modify_rest_site_heal_rewards(&self, cx: &mut Cx, _me: RelicRef, _player: PlayerId, rewards: &mut Vec<Reward>, _is_mimicked: bool, modified: &mut bool) -> R {
-        rewards.push(Reward::cards(CardCreationOptions::for_room(cx.g, cx.owner(_me), RoomType::Monster), 3));
+    fn try_modify_rest_site_heal_rewards(&self, cx: &mut Cx, me: RelicRef, player: PlayerId, rewards: &mut Vec<Reward>, _is_mimicked: bool, modified: &mut bool) -> R {
+        // MP: `if (player != Owner) return false;`
+        if player != cx.owner(me) {
+            return Ok(());
+        }
+        rewards.push(Reward::cards(CardCreationOptions::for_room(cx.g, player, RoomType::Monster), 3));
         *modified = true;
         Ok(())
     }

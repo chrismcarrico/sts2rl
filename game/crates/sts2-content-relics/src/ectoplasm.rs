@@ -41,10 +41,18 @@ pub struct Ectoplasm;
 // DROPPED(AfterModifyingGoldGained): Flash only.
 
 hooks! { impl Hooks<RelicRef> for Ectoplasm {
-    fn modify_gold_gained(&self, _g: &Game, _me: RelicRef, _player: PlayerId, _amount: Dec) -> Dec {
+    fn modify_gold_gained(&self, g: &Game, me: RelicRef, player: PlayerId, amount: Dec) -> Dec {
+        // MP: `if (player != Owner) return amount;`
+        if player != g.owner(me) {
+            return amount;
+        }
         Dec::ZERO
     }
-    fn modify_max_energy(&self, g: &Game, _me: RelicRef, _player: PlayerId, amount: Dec) -> Dec {
+    fn modify_max_energy(&self, g: &Game, me: RelicRef, player: PlayerId, amount: Dec) -> Dec {
+        // MP: `if (player != Owner) return amount;`
+        if player != g.owner(me) {
+            return amount;
+        }
         amount + Dec::from_i32(g.relic_var(RelicId::Ectoplasm, Var::Energy).trunc_i32())
     }
 }}

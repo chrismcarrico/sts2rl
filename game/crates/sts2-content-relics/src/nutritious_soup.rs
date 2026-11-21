@@ -36,7 +36,8 @@ impl Hooks<RelicRef> for NutritiousSoup {}
 
 impl RelicBehavior for NutritiousSoup {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        let enumerable: Vec<CardUid> = cx.players[0].deck.clone();
+        // MP: `Owner` is the relic holder, not the first player
+        let enumerable: Vec<CardUid> = cx.player(cx.owner(_me)).deck.clone();
         for item in enumerable {
             let c = cx.card(item);
             if c.rarity() == CardRarity::Basic && c.tags().contains(Tags::STRIKE) && CardCmd::can_enchant(cx.g, EnchantmentId::TezcatarasEmber, item) {

@@ -33,6 +33,7 @@ use sts2_core::prelude::*;
 pub struct LeadPaperweight;
 
 // DROPPED: CardChoiceHistoryEntry bookkeeping (run history only).
+// MP-OK: `GetEntry(Owner.NetId)` is in that run-history bookkeeping.
 
 impl Hooks<RelicRef> for LeadPaperweight {}
 

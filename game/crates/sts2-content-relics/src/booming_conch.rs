@@ -56,7 +56,11 @@ fn in_elite_room(g: &Game) -> bool {
 }
 
 hooks! { impl Hooks<RelicRef> for BoomingConch {
-    fn modify_hand_draw(&self, g: &Game, _me: RelicRef, _player: PlayerId, count: Dec) -> Dec {
+    fn modify_hand_draw(&self, g: &Game, me: RelicRef, player: PlayerId, count: Dec) -> Dec {
+        // MP: `if (player != Owner) return cardsToDraw;`
+        if player != g.owner(me) {
+            return count;
+        }
         if g.combat().turn_number > 1 {
             return count;
         }

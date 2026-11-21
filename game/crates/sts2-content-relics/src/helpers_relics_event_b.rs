@@ -21,8 +21,8 @@ pub fn available_curses() -> Vec<CardId> {
 }
 
 /// The shared tail of `NeowsBones.AfterObtained` / head of `SereTalon.AfterObtained`: `count` distinct random
-/// curses (Niche stream) added to the deck.
-pub fn add_random_curses(cx: &mut Cx, count: i32) -> R {
+/// curses (Niche stream) added to `owner`'s deck.
+pub fn add_random_curses(cx: &mut Cx, owner: PlayerId, count: i32) -> R {
     let mut available = available_curses();
     for _ in 0..count {
         let card_model = cx.rng(Stream::Niche).next_item(&available);
@@ -31,7 +31,8 @@ pub fn add_random_curses(cx: &mut Cx, count: i32) -> R {
         if let Some(i) = available.iter().position(|c| *c == card_model) {
             available.remove(i);
         }
-        let card = run::create_card(cx.g, PlayerId::SOLO, card_model);
+        // MP: `Owner.RunState.CreateCard(cardModel, Owner)`
+        let card = run::create_card(cx.g, owner, card_model);
         CardPileCmd::add_to(cx, card, PileType::Deck)?;
     }
     Ok(())

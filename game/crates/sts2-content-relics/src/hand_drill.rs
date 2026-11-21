@@ -28,8 +28,8 @@ pub struct HandDrill;
 hooks! { impl Hooks<RelicRef> for HandDrill {
     fn after_damage_given(&self, cx: &mut Cx, _me: RelicRef, dealer: Option<CreatureId>, result: &DamageResult, _props: ValueProp, target: CreatureId, _card_source: Option<CardUid>) -> R {
         let owner = cx.owner_creature(_me);
-        // `dealer == Owner.Creature || dealer?.PetOwner == Owner`
-        let by_owner = dealer.is_some_and(|d| d == owner || cx.combat().pcs[0].pets.contains(&d));
+        // MP: `dealer == Owner.Creature || dealer?.PetOwner == Owner`
+        let by_owner = dealer.is_some_and(|d| d == owner || cx.creature(d).pet_owner == Some(cx.owner(_me)));
         if by_owner && !cx.creature(target).is_player && result.was_block_broken {
             let vulnerable = cx.relic_var(RelicId::HandDrill, Var::VulnerablePower);
             PowerCmd::apply(cx, PowerId::VulnerablePower, target, vulnerable, Some(owner), None)?;
