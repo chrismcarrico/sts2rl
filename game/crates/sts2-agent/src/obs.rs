@@ -88,7 +88,7 @@ pub struct CardObs {
     pub keywords: u8,
     pub enchantment: Option<(EnchantmentId, i32)>,
     pub affliction: Option<(AfflictionId, i32)>,
-    /// In hand and playable right now.
+    /// In hand and playable right now (a card that needs a target has one).
     pub playable: bool,
     /// The damage / block number on the card face, where it has one.
     pub damage: Option<i32>,
@@ -304,6 +304,16 @@ fn intent_kind(i: &Intent) -> IntentKind {
     }
 }
 
+/// A card that needs a target has one it may be played at (as `Sim::legal_actions` requires).
+fn has_target(g: &Game, uid: CardUid) -> bool {
+    let Some(c) = g.combat.as_deref() else { return false };
+    match card::target_type(g, uid) {
+        TargetType::AnyEnemy => c.enemies.iter().any(|&e| card::is_valid_target(g, uid, Some(e)) && g.is_hittable(e)),
+        TargetType::AnyAlly => card::living_teammates(g, g.card(uid).owner).into_iter().any(|t| card::is_valid_target(g, uid, Some(t))),
+        _ => true,
+    }
+}
+
 pub fn card_obs(g: &Game, uid: CardUid) -> CardObs {
     let c = g.card(uid);
     let in_combat_pile = g.in_combat() && c.pile.is_combat_pile();
@@ -337,7 +347,7 @@ pub fn card_obs(g: &Game, uid: CardUid) -> CardObs {
         keywords: c.keywords.bits(),
         enchantment: c.enchant.as_ref().map(|e| (e.id, e.amount)),
         affliction: c.afflict.as_ref().map(|a| (a.id, a.amount)),
-        playable: in_combat_pile && c.pile == PileType::Hand && card::can_play(g, uid),
+        playable: in_combat_pile && c.pile == PileType::Hand && card::can_play(g, uid) && has_target(g, uid),
         damage,
         block,
     }
@@ -353,10 +363,15 @@ fn powers_obs(g: &Game, c: CreatureId) -> Vec<PowerObs> {
 }
 
 fn creature_obs(g: &Game, c: CreatureId) -> CreatureObs {
+    creature_obs_for(g, c, PlayerId::P0)
+}
+
+/// `c` as player `who` sees it: intent damage as it would land on `who`.
+fn creature_obs_for(g: &Game, c: CreatureId, who: PlayerId) -> CreatureObs {
     let cr = g.creature(c);
     let alive = g.is_alive(c);
     let intents = if alive && cr.is_monster() && cr.side == CombatSide::Enemy {
-        view::monster_intents(g, c).into_iter().map(|i| IntentObs { kind: intent_kind(&i.intent), damage: i.damage, hits: i.hits, cards: i.cards }).collect()
+        view::monster_intents_on(g, c, who.creature()).into_iter().map(|i| IntentObs { kind: intent_kind(&i.intent), damage: i.damage, hits: i.hits, cards: i.cards }).collect()
     } else {
         Vec::new()
     };
@@ -520,7 +535,7 @@ pub fn observe_for(sim: &Sim, who: PlayerId) -> Observation {
         exhaust_count: combat.map_or(0, |c| pc_of(c, who).exhaust.len()),
         deck_count: me.deck.len(),
         potion_slots: me.potions.len(),
-        incoming_damage: if combat.is_some() { view::incoming_damage(g) } else { 0 },
+        incoming_damage: if combat.is_some() { view::incoming_damage_on(g, who.creature()) } else { 0 },
         boss: act.and_then(|a| a.boss),
         second_boss: act.and_then(|a| a.second_boss),
     };
@@ -539,7 +554,7 @@ pub fn observe_for(sim: &Sim, who: PlayerId) -> Observation {
             cards.extend(draw.into_iter().map(|u| card_obs(g, u)));
             cards.extend(pc_of(c, who).discard.iter().chain(pc_of(c, who).exhaust.iter()).map(|u| card_obs(g, *u)));
             powers = powers_obs(g, who.creature());
-            enemies.extend(c.enemies.iter().map(|e| creature_obs(g, *e)));
+            enemies.extend(c.enemies.iter().map(|e| creature_obs_for(g, *e, who)));
             // This player's pets (the other players are `teammates`).
             allies.extend(c.allies.iter().filter(|a| g.creature(**a).pet_owner == Some(who)).map(|a| creature_obs(g, *a)));
             orbs.extend(pc_of(c, who).orbs.iter().map(|o| OrbObs {

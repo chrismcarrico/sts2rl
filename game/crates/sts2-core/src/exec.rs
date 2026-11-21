@@ -77,7 +77,8 @@ pub enum ChoiceItem {
     RemoveCard,
     Linked,
     CardRewardAlt(crate::run::types::CardRewardAlt),
-    /// A shop entry with its current price.
+    /// A shop entry with its current price; `affordable` is whether it can be bought now (the gold,
+    /// and for a potion a free belt slot).
     ShopEntry { entry: crate::run::shop::ShopEntryInfo, cost: i32, affordable: bool },
     RestOption(crate::run::rest::RestOption),
     /// An event option: its localization key, whether it is locked, the relic it grants if any, and
@@ -559,10 +560,9 @@ impl<'a> Cx<'a> {
                 return Err(Interrupt::Abort);
             }
             // The request was built before the potion took effect; refresh what the potion can change.
-            let gold = self.player(who).gold;
             for item in req.items.iter_mut() {
-                if let ChoiceItem::ShopEntry { cost, affordable, .. } = item {
-                    *affordable = *cost <= gold;
+                if let ChoiceItem::ShopEntry { entry, cost, affordable } = item {
+                    *affordable = crate::run::shop::can_buy(self.g, who, entry, *cost);
                 }
             }
         }

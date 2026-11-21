@@ -147,3 +147,140 @@ fn possess_strength_gives_each_player_back_what_was_taken_from_them() {
     assert_eq!(power(&sim, P1.creature(), PowerId::StrengthPower), 0, "player 1 gets theirs back");
     assert_eq!(power(&sim, P0.creature(), PowerId::StrengthPower), 0, "player 0 gets nothing");
 }
+
+// ---- round 2
+
+fn play_at(sim: &mut Sim, p: PlayerId, id: CardId, tgt: Option<CreatureId>) {
+    let legal = sim.legal_actions_for(p).to_vec();
+    let a = legal
+        .into_iter()
+        .find(|a| matches!(a, Action::PlayCard { hand, target } if sim.g.card(sim.g.pc(p).hand[*hand as usize]).id == id && (tgt.is_none() || *target == tgt)))
+        .unwrap_or_else(|| panic!("{p:?} can play {id:?}"));
+    sim.step_as(p, a);
+}
+
+#[test]
+fn cards_generated_for_a_teammate_are_credited_to_the_player_who_played_the_card() {
+    sts2::init();
+    let d0 = [(CardId::Supermassive, 0); 5];
+    let mut d1 = vec![(CardId::GlimpseBeyond, 0), (CardId::Largesse, 0)];
+    d1.extend([(CardId::Supermassive, 0); 3]);
+    let mut a = spec(CharacterId::Regent, &d0, &[RelicId::Regalite]);
+    a.max_hp = Some(200);
+    let mut b = spec(CharacterId::Necrobinder, &d1, &[RelicId::Regalite]);
+    b.max_hp = Some(200);
+    let mut sim = Sim::sandbox_coop(&[a, b]);
+    sim.start_combat(SandboxCombat::Monsters(vec![MonsterId::BigDummy]));
+    for p in [P0, P1] {
+        sim.g.pc_mut(p).energy = 10;
+    }
+    sim.with_cx(|cx| PowerCmd::apply(cx, PowerId::ArsenalPower, P0.creature(), Dec::ONE, Some(P0.creature()), None).map(|_| ()));
+    sim.with_cx(|cx| PowerCmd::apply(cx, PowerId::PillarOfCreationPower, P0.creature(), Dec::from_i32(10), Some(P0.creature()), None).map(|_| ()));
+    play_at(&mut sim, P1, CardId::GlimpseBeyond, None);
+    play_at(&mut sim, P1, CardId::Largesse, Some(P0.creature()));
+    // P1 created 6 Souls (3 per player) and the Largesse card: only P1's Regalite reacts.
+    assert_eq!(sim.g.creature(P0.creature()).block, 0);
+    assert_eq!(power(&sim, P0.creature(), PowerId::StrengthPower), 0);
+    assert_eq!(sim.g.creature(P1.creature()).block, 14);
+    let e = sim.g.combat().enemies[0];
+    let hp = sim.g.creature(e).hp;
+    play_at(&mut sim, P0, CardId::Supermassive, Some(e));
+    assert_eq!(hp - sim.g.creature(e).hp, 5, "P0 created nothing");
+    let hp = sim.g.creature(e).hp;
+    play_at(&mut sim, P1, CardId::Supermassive, Some(e));
+    assert_eq!(hp - sim.g.creature(e).hp, 26, "P1 created 7 cards");
+}
+
+#[test]
+fn a_teammates_attack_context_uses_its_own_vigor() {
+    for card in [CardId::EchoingSlash, CardId::Omnislice] {
+        let mut a = SandboxSpec::new("VIG", CharacterId::Silent);
+        a.relics = Some(vec![]);
+        let mut b = SandboxSpec::new("VIG", CharacterId::Silent);
+        b.deck = Some(vec![(card, 0); 6]);
+        b.relics = Some(vec![]);
+        let mut sim = coop(a, b);
+        sim.with_cx(|cx| PowerCmd::apply(cx, PowerId::VigorPower, P0.creature(), Dec::from_i32(5), Some(P0.creature()), None).map(|_| ()));
+        sim.with_cx(|cx| PowerCmd::apply(cx, PowerId::VigorPower, P1.creature(), Dec::from_i32(3), Some(P1.creature()), None).map(|_| ()));
+        play(&mut sim, P1, card);
+        assert_eq!(power(&sim, P1.creature(), PowerId::VigorPower), 0, "{card:?}: the attacker's Vigor is spent");
+        assert_eq!(power(&sim, P0.creature(), PowerId::VigorPower), 5, "{card:?}: the teammate's is not");
+    }
+}
+
+/// A two-player run on the map after Neow.
+fn coop_run_on_map(seed: &str) -> Sim {
+    sts2::init();
+    let mut sim = Sim::new_coop_run(seed, &[CharacterId::Ironclad, CharacterId::Silent], 0);
+    while sim.context() != Context::Map {
+        let who = sim.default_actor();
+        let a = sim.legal_actions_for(who)[0];
+        sim.step_as(who, a);
+    }
+    sim
+}
+
+#[test]
+fn trial_double_down_kills_only_the_chooser_in_co_op() {
+    let mut sim = coop_run_on_map("TRIALMP");
+    sim.debug_enter_event(EventId::Trial);
+    let (req, _) = sim.pending_choice().expect("Trial's first page");
+    assert_eq!(req.player, P0);
+    sim.step_as(P0, Action::Select { idx: 1 }); // Reject
+    sim.step_as(P0, Action::Select { idx: 1 }); // Double Down
+    assert!(sim.g.is_dead(P0.creature()));
+    assert!(!sim.g.lost, "the party goes on");
+    assert!(sim.g.is_alive(P1.creature()));
+    assert!(!matches!(sim.context(), Context::RunOver { .. }));
+}
+
+#[test]
+fn a_shared_event_is_run_by_the_first_living_player() {
+    let mut sim = coop_run_on_map("SHAREDMP");
+    sim.g.creatures[0].hp = 0;
+    sim.debug_enter_event(EventId::JungleMazeAdventure);
+    let (req, _) = sim.pending_choice().expect("the event is not skipped");
+    assert_eq!(req.player, P1);
+}
+
+#[test]
+fn shop_potions_cannot_be_bought_with_a_full_belt() {
+    use sts2::core::exec::ChoiceItem;
+    use sts2::core::map::MapPointType;
+    use sts2::core::prelude::ShopEntryInfo;
+    sts2::init();
+    let mut sim = Sim::new_run("SHB", CharacterId::Ironclad, 0);
+    while sim.context() != Context::Map {
+        let a = sim.legal_actions()[0];
+        sim.step(a);
+    }
+    sim.g.players[0].gold = 500;
+    let coords = sts2::core::run::travelable_coords(&sim.g);
+    {
+        let m = sim.g.run_mut().map.as_mut().unwrap();
+        for c in &coords {
+            let p = m.get_point(c.col, c.row).unwrap();
+            m.points[p as usize].ty = MapPointType::Shop;
+        }
+    }
+    sim.step(Action::Travel { col: coords[0].col as i8, row: coords[0].row as i8 });
+    let potion_entries = |sim: &Sim| -> Vec<(u16, bool)> {
+        let (req, _) = sim.pending_choice().expect("shop");
+        req.items.iter().enumerate().filter_map(|(k, i)| match i {
+            ChoiceItem::ShopEntry { entry: ShopEntryInfo::Potion(_), affordable, .. } => Some((k as u16, *affordable)),
+            _ => None,
+        }).collect()
+    };
+    assert!(potion_entries(&sim).iter().all(|(_, ok)| *ok), "buyable with free slots");
+    while sim.debug_give_potion(PotionId::BloodPotion) {}
+    let entries = potion_entries(&sim);
+    assert!(!entries.is_empty());
+    let legal = sim.legal_actions().to_vec();
+    for (k, ok) in entries {
+        assert!(!ok, "a full belt makes potions unbuyable");
+        assert!(!legal.contains(&Action::Select { idx: k }));
+    }
+    // Discarding a potion makes them buyable again.
+    sim.step(Action::DiscardPotion { slot: 0 });
+    assert!(potion_entries(&sim).iter().all(|(_, ok)| *ok));
+}

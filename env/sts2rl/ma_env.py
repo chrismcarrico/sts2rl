@@ -19,6 +19,7 @@ from gymnasium import spaces
 from ray.rllib.env.multi_agent_env import MultiAgentEnv
 
 from sts2rl import rewards
+from sts2rl.guard import ReopenGuard
 from sts2rl.gym_env import observation_space
 from sts2rl.sim import CHARACTERS, Sts2Sim, layout
 
@@ -46,6 +47,8 @@ class Sts2MultiAgentEnv(MultiAgentEnv):
       `"random"`.
     - `max_steps`: decisions per episode before it is truncated (default 20,000).
     - `auto_single_action`: when the scheduled player has one legal action, take it (default true).
+    - `guard_reopen`: per player, mask an option of a room screen that opened a selection the
+      player then cancelled, until the screen is left (see `sts2rl.guard`; default false).
     """
 
     def __init__(self, config: Optional[dict] = None):
@@ -58,6 +61,11 @@ class Sts2MultiAgentEnv(MultiAgentEnv):
         if not 2 <= self.n_players <= 4:
             raise ValueError("a party is 2..4 players")
         self.characters = tuple(config.get("characters", CHARACTERS))
+        if not self.characters:
+            raise ValueError("characters: give at least one name to sample from")
+        unknown = [c for c in (self.party or ()) + self.characters if c not in CHARACTERS]
+        if unknown:
+            raise ValueError(f"unknown characters {unknown}; known: {list(CHARACTERS)}")
         asc = config.get("ascension", 0)
         self.ascension = (asc, asc) if isinstance(asc, int) else tuple(asc)
         self.mode: str = config.get("mode", "run")
@@ -73,6 +81,7 @@ class Sts2MultiAgentEnv(MultiAgentEnv):
             raise ValueError(f"schedule is one of {SCHEDULES}")
         self.max_steps: int = config.get("max_steps", 20_000)
         self.auto_single_action: bool = config.get("auto_single_action", True)
+        self.guard = ReopenGuard() if config.get("guard_reopen", False) else None
 
         self.agents = self.possible_agents = [agent_id(p) for p in range(self.n_players)]
         obs_space = observation_space()
@@ -105,6 +114,8 @@ class Sts2MultiAgentEnv(MultiAgentEnv):
         self.sim.log_enabled = self._needs_events
         self._steps = 0
         self._last = -1
+        if self.guard is not None:
+            self.guard.reset()
         self._advance()
         return self._obs(), self._infos()
 
@@ -115,7 +126,7 @@ class Sts2MultiAgentEnv(MultiAgentEnv):
         if aid not in action_dict:
             raise ValueError(f"expected an action for {aid}, got {sorted(action_dict)}")
         before = self._team_stats()
-        self.sim.step_index(int(action_dict[aid]), self._current)
+        self._take(self._current, int(action_dict[aid]))
         self._last = self._current
         self._steps += 1
         self._advance()
@@ -162,7 +173,7 @@ class Sts2MultiAgentEnv(MultiAgentEnv):
             p = self._pick(acting)
             legal = self.sim.legal_action_indices(p)
             if len(legal) == 1 and self.auto_single_action:
-                self.sim.step_index(legal[0], p)
+                self._take(p, legal[0])
                 self._last = p
             elif not legal:
                 # A state the action layout cannot express (its caps make this all but unreachable).
@@ -180,9 +191,18 @@ class Sts2MultiAgentEnv(MultiAgentEnv):
         stats["max_hp"] = sum(s["max_hp"] for s in per)
         return stats
 
+    def _take(self, p: int, index: int) -> None:
+        if self.guard is None:
+            self.sim.step_index(index, p)
+            return
+        if not self.guard.allowed(p, index):
+            raise ValueError(f"action {index} is masked by guard_reopen for player {p}")
+        self.guard.step(self.sim, p, index)
+
     def _obs_of(self, p: int) -> dict:
         arrays, _ = self.sim.encode(p)
-        arrays["action_mask"] = self.sim.action_mask(p)
+        mask = self.sim.action_mask(p)
+        arrays["action_mask"] = self.guard.mask(p, mask) if self.guard is not None else mask
         return arrays
 
     def _info_of(self, p: int) -> dict[str, Any]:

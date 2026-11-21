@@ -53,7 +53,9 @@ impl CardBehavior for GlimpseBeyond {
         for creature in creatures {
             let player = cx.player_of(creature).expect("creature.Player");
             let cards = shared::soul::create(cx.g, player, cx.card(me).var_int(Var::Cards));
-            CardPileCmd::add_generated_cards_to_combat(cx, &cards, PileType::Draw, true, CardPilePosition::Random)?;
+            // MP: `creator` is `Owner`, the player who played the card, also for a teammate's Souls.
+            let creator = Some(cx.owner(me));
+            CardPileCmd::add_generated_cards_to_combat_by(cx, &cards, PileType::Draw, creator, CardPilePosition::Random)?;
             // MP-OK: `if (LocalContext.IsMe(creature)) CardCmd.PreviewCardPileAdd(results)` is UI only
         }
         Ok(())

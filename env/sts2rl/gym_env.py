@@ -9,6 +9,7 @@ import numpy as np
 from gymnasium import spaces
 
 from sts2rl import rewards, scenarios
+from sts2rl.guard import ReopenGuard
 from sts2rl.sim import CHARACTERS, Sts2Sim, layout
 
 _LAYOUT = layout()
@@ -43,6 +44,8 @@ class Sts2Env(gym.Env):
     - `reward_fn`: see `sts2rl.rewards` (default: `rewards.sparse`).
     - `max_steps`: agent decisions per episode before it is truncated (default 10,000).
     - `auto_single_action`: when only one action is legal, take it without asking (default true).
+    - `guard_reopen`: mask an option of a room screen that opened a selection the agent then
+      cancelled, until the screen is left (see `sts2rl.guard`; default false).
 
     The action is an index into the fixed layout `layout()["actions"]`; `obs["action_mask"]`
     marks the legal ones. An illegal index raises `ValueError`.
@@ -65,6 +68,7 @@ class Sts2Env(gym.Env):
         self.reward_fn = config.get("reward_fn", rewards.sparse)
         self.max_steps: int = config.get("max_steps", 10_000)
         self.auto_single_action: bool = config.get("auto_single_action", True)
+        self.guard = ReopenGuard() if config.get("guard_reopen", False) else None
         self._needs_events = bool(getattr(self.reward_fn, "needs_events", False))
 
         self.observation_space = observation_space()
@@ -89,13 +93,15 @@ class Sts2Env(gym.Env):
         self.sim.log_enabled = self._needs_events
         self._steps = 0
         self._overflow = 0
+        if self.guard is not None:
+            self.guard.reset()
         self._advance()
         obs = self._observe()
         return obs, self._info()
 
     def step(self, action):
         before = self.sim.stats()
-        self.sim.step_index(int(action))
+        self._take(int(action))
         self._steps += 1
         self._advance()
         terminated = self.sim.done
@@ -113,16 +119,25 @@ class Sts2Env(gym.Env):
         while not self.sim.done:
             legal = self.sim.legal_action_indices()
             if len(legal) == 1 and self.auto_single_action:
-                self.sim.step_index(legal[0])
+                self._take(legal[0])
             elif not legal:
                 self.sim.step(self.sim.legal_actions()[0])
             else:
                 return
 
+    def _take(self, index: int) -> None:
+        if self.guard is None:
+            self.sim.step_index(index)
+            return
+        if not self.guard.allowed(0, index):
+            raise ValueError(f"action {index} is masked by guard_reopen")
+        self.guard.step(self.sim, 0, index)
+
     def _observe(self) -> dict:
         arrays, overflow = self.sim.encode()
         self._overflow += overflow
-        arrays["action_mask"] = self.sim.action_mask()
+        mask = self.sim.action_mask()
+        arrays["action_mask"] = self.guard.mask(0, mask) if self.guard is not None else mask
         return arrays
 
     def _info(self, stats: Optional[dict] = None) -> dict[str, Any]:

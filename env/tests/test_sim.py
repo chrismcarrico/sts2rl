@@ -180,3 +180,20 @@ def test_observed_max_energy_and_orb_values_are_the_real_ones():
     sim = Sts2Sim().reset(mode="combat", seed="S", scenario={"character": "Defect", "deck": [("Zap", 0)] * 5, "monsters": ["BigDummy"]})
     orbs = sim.observation()["orbs"]
     assert orbs and orbs[0]["id"] == "LightningOrb" and orbs[0]["passive"] == 3 and orbs[0]["evoke"] == 8
+
+
+def test_playable_matches_the_legal_actions():
+    from sts2rl import PlayCard
+
+    for seed in range(40):
+        sim = Sts2Sim().reset(seed=f"PLAY{seed}", mode="combat", scenario={"character": "Silent", "encounter": "TestSubjectBoss", "hp": 9999, "max_hp": 9999})
+        rng = random.Random(seed)
+        for _ in range(300):
+            if sim.done:
+                break
+            if sim.context == "CombatPlay":
+                hand = sim.observation()["hand"]
+                playable = {i for i, c in enumerate(hand) if c["playable"]}
+                legal = {a.hand for a in sim.legal_actions() if isinstance(a, PlayCard)}
+                assert playable == legal, (seed, playable, legal)
+            sim.step(rng.choice(sim.legal_actions()))

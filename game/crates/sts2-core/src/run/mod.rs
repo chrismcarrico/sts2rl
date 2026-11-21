@@ -622,19 +622,28 @@ fn enter_map_point(cx: &mut Cx, act_floor: i32, point_type: MapPointType) -> R {
     Ok(())
 }
 
-/// An event room for the party: a shared event (and any event in single player) runs once, for
-/// player 0; any other event runs for each player in slot order, each with their own instance.
+/// An event room for the party: a shared event runs once, for the first living player (player 0 in
+/// single player); any other event runs for each living player in slot order, each with their own
+/// instance.
 // MP-APPROX: the players go through their instances one after another; one whose event starts a
 // fight ends the room for the others.
 pub fn visit_event_room(cx: &mut Cx, ev: EventId) -> R {
-    if !cx.is_multiplayer() || event_b(ev).is_shared() {
+    if !cx.is_multiplayer() {
         return event::visit(cx, PlayerId::P0, ev);
+    }
+    if event_b(ev).is_shared() {
+        // MP-APPROX: the party's event is driven by its first living player.
+        let owner = cx.player_ids().find(|p| cx.is_alive(p.creature())).unwrap_or(PlayerId::P0);
+        return event::visit(cx, owner, ev);
     }
     for p in cx.player_ids() {
         if cx.run().phase != Phase::Room || cx.lost {
             break;
         }
-        event::visit(cx, p, ev)?;
+        // A player who died outside combat takes no part (as for shops and rest sites).
+        if cx.is_alive(p.creature()) {
+            event::visit(cx, p, ev)?;
+        }
     }
     Ok(())
 }

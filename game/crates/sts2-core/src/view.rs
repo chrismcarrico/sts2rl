@@ -79,14 +79,19 @@ pub fn intent_damage_on(g: &Game, me: CreatureId, target: CreatureId, base: i32)
         .trunc_i32()
 }
 
-/// The intents of `me`'s next move.
+/// The intents of `me`'s next move, with damage as it would land on the first player.
 pub fn monster_intents(g: &Game, me: CreatureId) -> Vec<IntentView> {
+    monster_intents_on(g, me, PlayerId::P0.creature())
+}
+
+/// The intents of `me`'s next move, with damage as it would land on `target` (a player's view).
+pub fn monster_intents_on(g: &Game, me: CreatureId, target: CreatureId) -> Vec<IntentView> {
     monster::intents(g, me)
         .into_iter()
         .map(|intent| {
             let (damage, hits) = match intent {
-                Intent::SingleAttack(a) | Intent::DeathBlow(a) => (Some(intent_damage(g, me, a.get(g, me))), Some(1)),
-                Intent::MultiAttack(a, n) => (Some(intent_damage(g, me, a.get(g, me))), Some(n.get(g, me))),
+                Intent::SingleAttack(a) | Intent::DeathBlow(a) => (Some(intent_damage_on(g, me, target, a.get(g, me))), Some(1)),
+                Intent::MultiAttack(a, n) => (Some(intent_damage_on(g, me, target, a.get(g, me))), Some(n.get(g, me))),
                 _ => (None, None),
             };
             let cards = match intent {
@@ -98,13 +103,18 @@ pub fn monster_intents(g: &Game, me: CreatureId) -> Vec<IntentView> {
         .collect()
 }
 
-/// Total damage the enemies intend to deal this turn.
+/// Total damage the enemies intend to deal this turn, as it would land on the first player.
 pub fn incoming_damage(g: &Game) -> i32 {
+    incoming_damage_on(g, PlayerId::P0.creature())
+}
+
+/// Total damage the enemies intend to deal this turn, as it would land on `target`.
+pub fn incoming_damage_on(g: &Game, target: CreatureId) -> i32 {
     let Some(c) = g.combat.as_deref() else { return 0 };
     c.enemies
         .iter()
         .filter(|e| g.is_alive(**e) && g.creature(**e).is_monster())
-        .flat_map(|e| monster_intents(g, *e))
+        .flat_map(|e| monster_intents_on(g, *e, target))
         .map(|i| i.damage.unwrap_or(0) * i.hits.unwrap_or(0).max(0))
         .sum()
 }

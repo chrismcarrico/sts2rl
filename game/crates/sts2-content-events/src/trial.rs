@@ -291,7 +291,13 @@ impl EventBehavior for Trial {
                         // DoubleDown: `NAbandonRunConfirmPopup` -> `RunManager.Abandon()`. Choosing the
                         // option stands for confirming the popup (cancelling it returns to this same
                         // page, i.e. to not having chosen): the run ends as a loss.
-                        run::abandon(cx.g);
+                        // MP-APPROX: `ThatWillKillPlayerIf(_ => true)`: in a co-op run the chooser dies and
+                        // the party goes on (abandoning would end every player's run).
+                        if cx.is_multiplayer() {
+                            CreatureCmd::kill(cx, me.creature(), true)?;
+                        } else {
+                            run::abandon(cx.g);
+                        }
                         event::finish(cx, "TRIAL.pages.REJECT.description")
                     }
                 }

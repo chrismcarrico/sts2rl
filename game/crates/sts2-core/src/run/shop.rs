@@ -406,11 +406,23 @@ pub fn visit(cx: &mut Cx) -> R {
     Ok(())
 }
 
+/// Whether player `who` can buy `info` at `cost` right now: they have the gold, and a potion has a
+/// free belt slot and may be obtained (`MerchantPotionEntry.OnTryPurchase` fails otherwise). An
+/// entry that cannot be bought is listed but is not a legal pick.
+pub fn can_buy(g: &Game, who: PlayerId, info: &ShopEntryInfo, cost: i32) -> bool {
+    if cost > g.player(who).gold {
+        return false;
+    }
+    match info {
+        ShopEntryInfo::Potion(p) => potion::has_open_potion_slots(g, who) && hook::should_procure_potion(g, who, *p),
+        _ => true,
+    }
+}
+
 /// The shop loop: buy entries until the player leaves.
 pub fn browse(cx: &mut Cx, who: PlayerId) -> R {
     loop {
         let list = entries(cx.g, who);
-        let gold = cx.players[who.idx()].gold;
         let req = ChoiceRequest {
             player: who,
             kind: SelectKind::Shop,
@@ -423,7 +435,7 @@ pub fn browse(cx: &mut Cx, who: PlayerId) -> R {
             prompt: Prompt::None,
             pile: PileType::None,
             groups: Vec::new(),
-            items: list.iter().map(|(info, cost)| ChoiceItem::ShopEntry { entry: *info, cost: *cost, affordable: *cost <= gold }).collect(),
+            items: list.iter().map(|(info, cost)| ChoiceItem::ShopEntry { entry: *info, cost: *cost, affordable: can_buy(cx.g, who, info, *cost) }).collect(),
             page: None,
             board: None,
         };

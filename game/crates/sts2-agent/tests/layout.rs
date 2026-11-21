@@ -168,3 +168,26 @@ fn layout_covers_coop_play() {
     }
     let _ = teammate_targets;
 }
+
+/// Each player sees enemy attack damage as it would land on them (a Vulnerable player sees more).
+#[test]
+fn intent_damage_is_per_player() {
+    use sts2::core::prelude::{Dec, PowerCmd};
+    use sts2::core::state::PlayerId;
+    sts2::init();
+    let specs = [SandboxSpec::new("INT", CharacterId::Ironclad), SandboxSpec::new("INT", CharacterId::Silent)];
+    let mut sim = Sim::sandbox_coop(&specs);
+    sim.start_combat(SandboxCombat::Encounter(EncounterId::NibbitsWeak));
+    let total = |sim: &Sim, p: u8| observe_for(sim, PlayerId(p)).global.incoming_damage;
+    // End turns until an attack is shown.
+    for _ in 0..3 {
+        if total(&sim, 0) > 0 {
+            break;
+        }
+        sim.step_as(PlayerId(0), Action::EndTurn);
+        sim.step_as(PlayerId(1), Action::EndTurn);
+    }
+    assert!(total(&sim, 0) > 0, "an attack intent");
+    sim.with_cx(|cx| PowerCmd::apply(cx, PowerId::VulnerablePower, PlayerId(1).creature(), Dec::from_i32(2), None, None).map(|_| ()));
+    assert!(total(&sim, 1) > total(&sim, 0), "player 1 is Vulnerable: {} vs {}", total(&sim, 1), total(&sim, 0));
+}

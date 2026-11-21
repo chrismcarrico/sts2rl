@@ -569,10 +569,17 @@ impl Sim {
                 for i in 0..n as u16 {
                     // Locked event options and shop entries the player cannot afford are listed but
                     // cannot be picked (buying one would do nothing).
-                    let locked = matches!(
-                        p.request.items.get(i as usize),
-                        Some(crate::exec::ChoiceItem::EventOption { locked: true, .. } | crate::exec::ChoiceItem::ShopEntry { affordable: false, .. })
-                    );
+                    let locked = match p.request.items.get(i as usize) {
+                        Some(crate::exec::ChoiceItem::EventOption { locked: true, .. } | crate::exec::ChoiceItem::ShopEntry { affordable: false, .. }) => true,
+                        // A potion reward that can be neither stored nor made room for (a full belt
+                        // whose potions cannot be removed) stays on the screen: taking it does nothing.
+                        Some(crate::exec::ChoiceItem::Potion(id)) if p.request.kind == SelectKind::Rewards => {
+                            let pl = self.g.player(who);
+                            let no_room = !pl.potions.iter().any(|s| s.is_none()) && (!pl.can_remove_potions || pl.potions.iter().all(|s| s.is_none()));
+                            no_room && hook::should_procure_potion(&self.g, who, *id)
+                        }
+                        _ => false,
+                    };
                     if !p.partial.contains(&i) && !locked {
                         out.push(Action::Select { idx: i });
                     }

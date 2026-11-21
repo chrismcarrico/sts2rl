@@ -89,7 +89,9 @@ while let Some(&who) = sim.acting_players().first() {   // the players the game 
   run) is lost only when every player is dead; the dead are revived at 1 HP after a win.
   `AnyAlly` cards and `AnyPlayer` potions target teammates.
 - Rooms: every player gets their own rewards, shop, rest-site and treasure screens, one after
-  another in slot order; events run per player unless shared; the party travels by vote.
+  another in slot order; events run per player unless shared (then for the first living player);
+  the party travels by vote. A player who died outside combat sits out rooms and votes until
+  the party wins its next fight, which revives them.
 - `Sim::sandbox_coop(&[spec, ...])` for co-op fights without a run.
 - With several players, enemies' HP and some of their powers scale, multiplayer-only cards enter
   the pools, and the content's owner filters and player counts (all restored from the C#) apply.

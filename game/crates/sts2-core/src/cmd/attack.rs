@@ -78,6 +78,8 @@ pub fn attack_calculated(card: CardUid, key: Var) -> AttackCommand {
 /// history entry is recorded (only `Execute` records one).
 pub fn create_context(cx: &mut Cx, card_source: CardUid) -> R<AttackCommand> {
     let mut context = attack(Dec::ZERO).from_card(card_source).targeting_all_opponents(cx.g);
+    // The attacker is the card's owner (listeners such as Vigor compare it).
+    context.resolve_attacker(cx.g);
     context.assign_serial(cx);
     hook::before_attack(cx, &context)?;
     Ok(context)
@@ -94,6 +96,16 @@ impl AttackCommand {
     pub fn add_hit(&mut self, results: Vec<DamageResult>) {
         self.increment_hits_internal();
         self.results.push(results);
+    }
+
+    /// Replaces `FromCard`'s stand-in attacker by the card owner's creature.
+    fn resolve_attacker(&mut self, g: &Game) {
+        if self.attacker_is_card_owner {
+            if let Some(ModelRef::Card(c)) = self.model_source {
+                self.attacker = Some(g.card(c).owner.creature());
+            }
+            self.attacker_is_card_owner = false;
+        }
     }
 
     /// See the `serial` field: 0 until the command has been announced with `Hook.BeforeAttack`.
@@ -217,12 +229,7 @@ impl AttackCommand {
 
     /// `Execute(choiceContext)`
     pub fn execute(mut self, cx: &mut Cx) -> R<AttackCommand> {
-        if self.attacker_is_card_owner {
-            if let Some(ModelRef::Card(c)) = self.model_source {
-                self.attacker = Some(cx.card(c).owner.creature());
-            }
-            self.attacker_is_card_owner = false;
-        }
+        self.resolve_attacker(cx.g);
         let attacker = self.attacker.expect("No attacker set.");
         if hook::is_over_or_ending(cx.g) {
             return Ok(self);

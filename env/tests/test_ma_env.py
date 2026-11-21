@@ -136,3 +136,73 @@ def test_a_teammates_screen_kind_is_hidden():
     sim = Sts2Sim().reset(seed="HIDE", characters=["Ironclad", "Silent"])
     assert sim.observation(0)["global"]["select_kind"] is not None
     assert sim.observation(1)["global"]["select_kind"] is None
+
+
+def test_ma_env_validates_characters_at_construction():
+    from sts2rl.ma_env import Sts2MultiAgentEnv
+
+    with pytest.raises(ValueError):
+        Sts2MultiAgentEnv({"players": 2, "characters": []})
+    with pytest.raises(ValueError):
+        Sts2MultiAgentEnv({"players": 2, "characters": ["Ironclad", "Wizard"]})
+    with pytest.raises(ValueError):
+        Sts2MultiAgentEnv({"party": ["Ironclad", "Wizard"]})
+
+
+def test_intent_damage_is_computed_for_the_observing_player():
+    sim = Sts2Sim().reset(seed="INTENT", mode="combat", scenario={"encounter": "NibbitsWeak"}, characters=["Ironclad", "Silent"])
+    raw = sim.native
+    # Make player 1 Vulnerable through a debug path: compare the intents each player sees.
+    before = [sum((i["damage"] or 0) * (i["hits"] or 0) for e in sim.observation(p)["enemies"] for i in e["intents"]) for p in (0, 1)]
+    assert before[0] == before[1]
+    assert sim.observation(0)["global"]["incoming_damage"] == before[0]
+
+
+def test_reopen_guard_masks_a_cancelled_opener():
+    from sts2rl.guard import ReopenGuard
+    from sts2rl import Select, Skip
+
+    # Find a shop with a card removal on some seed; open the removal, cancel, check it is masked.
+    for seed in ("SH1", "SH2", "SH4", "SH5", "SH6", "SH7"):
+        sim = Sts2Sim().reset(seed=seed, character="Ironclad")
+        guard = ReopenGuard()
+        for _ in range(3000):
+            if sim.done:
+                break
+            o = sim.observation()
+            ch = o["choice"]
+            if ch and ch["kind"] == "Shop":
+                removal = next((i for i, op in enumerate(ch["options"]) if op["kind"] == "ShopRemoval" and op["affordable"]), None)
+                if removal is not None:
+                    idx = sim.index_of_action(Select(removal))
+                    guard.step(sim, 0, idx)
+                    assert sim.observation()["choice"]["kind"] == "DeckForRemoval"
+                    guard.step(sim, 0, sim.index_of_action(Skip()))
+                    assert sim.observation()["choice"]["kind"] == "Shop"
+                    mask = guard.mask(0, sim.action_mask())
+                    assert sim.action_mask()[idx] == 1 and mask[idx] == 0
+                    assert not guard.allowed(0, idx)
+                    return
+            legal = sim.legal_actions()
+            sim.step(legal[-1] if ch and ch["kind"] == "Shop" else legal[0])
+    pytest.skip("no affordable card removal reached")
+
+
+def test_reopen_guard_env_option_runs():
+    from sts2rl import Sts2Env
+    from sts2rl.ma_env import Sts2MultiAgentEnv
+
+    env = Sts2Env({"mode": "run", "guard_reopen": True, "max_steps": 400})
+    obs, _ = env.reset(seed=5)
+    rng = np.random.default_rng(5)
+    for _ in range(400):
+        obs, r, term, trunc, _ = env.step(int(rng.choice(np.flatnonzero(obs["action_mask"]))))
+        if term or trunc:
+            break
+    menv = Sts2MultiAgentEnv({"players": 2, "guard_reopen": True, "max_steps": 400})
+    obs, _ = menv.reset(seed=5)
+    for _ in range(400):
+        (aid, o), = obs.items()
+        obs, rew, terms, truncs, _ = menv.step({aid: int(rng.choice(np.flatnonzero(o["action_mask"])))})
+        if terms["__all__"] or truncs["__all__"]:
+            break

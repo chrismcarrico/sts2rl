@@ -113,9 +113,20 @@ pub fn remove_from_combat(cx: &mut Cx, cards: &[CardUid]) -> R {
     Ok(())
 }
 
-/// `CardPileCmd.AddGeneratedCardsToCombat(cards, newPileType, creator, position)`.
-/// `by_player` is whether `creator` was non-null (the player generated it).
+/// `CardPileCmd.AddGeneratedCardsToCombat(cards, newPileType, creator, position)` with the cards'
+/// owner as the creator: `by_player` is whether `creator` was non-null (the player generated it).
 pub fn add_generated_cards_to_combat(cx: &mut Cx, cards: &[CardUid], new_pile: PileType, by_player: bool, position: CardPilePosition) -> R<Vec<AddResult>> {
+    if cards.is_empty() {
+        return Ok(Vec::new());
+    }
+    let creator = by_player.then(|| cx.card(cards[0]).owner);
+    add_generated_cards_to_combat_by(cx, cards, new_pile, creator, position)
+}
+
+/// `CardPileCmd.AddGeneratedCardsToCombat(cards, newPileType, creator, position)` with an explicit
+/// creator: a player can generate cards for a teammate (GlimpseBeyond, Largesse).
+pub fn add_generated_cards_to_combat_by(cx: &mut Cx, cards: &[CardUid], new_pile: PileType, creator: Option<PlayerId>, position: CardPilePosition) -> R<Vec<AddResult>> {
+    let by_player = creator.is_some();
     if cards.is_empty() || !hook::in_progress(cx.g) {
         return Ok(Vec::new());
     }
@@ -123,10 +134,11 @@ pub fn add_generated_cards_to_combat(cx: &mut Cx, cards: &[CardUid], new_pile: P
     assert!(new_pile.is_combat_pile(), "You are not allowed to added generated cards to a non combat pile");
     let mut results = Vec::with_capacity(cards.len());
     for &card in cards {
-        let owner = cx.card(card).owner.creature();
-        cx.history_add(Some(owner), HistoryKind::CardGenerated { card, by_player });
+        // `CardGeneratedEntry.Creator`: the history entry's actor is the creator's creature.
+        let actor = creator.unwrap_or(cx.card(card).owner).creature();
+        cx.history_add(Some(actor), HistoryKind::CardGenerated { card, by_player });
         results.push(add(cx, card, new_pile, position, None)?);
-        hook::after_card_generated_for_combat(cx, card, by_player)?;
+        hook::after_card_generated_for_combat(cx, card, creator)?;
     }
     Ok(results)
 }

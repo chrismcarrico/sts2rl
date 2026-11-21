@@ -451,7 +451,7 @@ fn player_lines(sim: &Sim, ui: &UiState, width: u16) -> Vec<Line<'static>> {
     let incoming = view::incoming_damage(g);
     let mut s = vec![
         Span::raw("   "),
-        Span::styled(format!("Energy {}/{} {ENERGY_ICON}", cb.pcs[0].energy, g.players[0].max_energy), Style::default().fg(Color::Indexed(208)).add_modifier(Modifier::BOLD)),
+        Span::styled(format!("Energy {}/{} {ENERGY_ICON}", cb.pcs[0].energy, sts2::core::combat::max_energy(g, PlayerId::P0)), Style::default().fg(Color::Indexed(208)).add_modifier(Modifier::BOLD)),
     ];
     if cb.pcs[0].stars > 0 || g.players[0].character == CharacterId::Regent {
         s.push(Span::styled(format!("  Stars {} {STAR_ICON}", cb.pcs[0].stars), Style::default().fg(Color::LightYellow)));

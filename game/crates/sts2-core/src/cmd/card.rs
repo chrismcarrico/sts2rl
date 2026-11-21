@@ -339,7 +339,8 @@ pub fn transform_many(cx: &mut Cx, pairs: &[(CardUid, CardUid)]) -> R<Vec<AddRes
     }
     for (k, r) in results.iter().enumerate() {
         if r.success && cx.card(r.card).pile.is_combat_pile() {
-            hook::after_card_generated_for_combat(cx, r.card, true)?;
+            let owner = cx.card(r.card).owner;
+            hook::after_card_generated_for_combat(cx, r.card, Some(owner))?;
         }
         card_pile::remove_from_state(cx.g, data[k].0);
     }

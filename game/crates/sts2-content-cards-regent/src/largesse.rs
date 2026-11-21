@@ -50,7 +50,9 @@ impl CardBehavior for Largesse {
             if cx.card(me).is_upgraded() {
                 CardCmd::upgrade(cx.g, card_model);
             }
-            CardPileCmd::add_generated_card_to_combat(cx, card_model, PileType::Hand, true, CardPilePosition::Bottom)?;
+            // MP: `creator` is `Owner`, the player who played the card (the card is the target's).
+            let creator = Some(cx.owner(me));
+            CardPileCmd::add_generated_cards_to_combat_by(cx, &[card_model], PileType::Hand, creator, CardPilePosition::Bottom)?;
         }
         Ok(())
     }
