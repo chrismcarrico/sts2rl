@@ -42,7 +42,11 @@ use sts2_core::prelude::*;
 pub struct ThrummingHatchet;
 
 hooks! { impl Hooks<CardUid> for ThrummingHatchet {
-    fn before_hand_draw(&self, cx: &mut Cx, me: CardUid, _player: PlayerId) -> R {
+    fn before_hand_draw(&self, cx: &mut Cx, me: CardUid, player: PlayerId) -> R {
+        // MP: `player == Owner && ...`
+        if player != cx.owner(me) {
+            return Ok(());
+        }
         let played_last_turn = {
             let g: &Game = cx.g;
             g.card_plays_finished().any(|(e, p)| e.happened_last_player_turn(g) && p.card == me)

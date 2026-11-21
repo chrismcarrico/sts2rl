@@ -46,8 +46,13 @@ impl CardBehavior for LunarBlast {
         DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(hits).from_card(me).targeting(cx.g, target).execute(cx)?;
         Ok(())
     }
-    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
-        let n = g.card_plays_finished().filter(|(e, play)| e.happened_this_turn(g) && g.card(play.card).ty() == CardType::Skill).count();
+    fn calc_multiplier(&self, g: &Game, me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        // MP: `... && e.CardPlay.Card.Owner == card.Owner`
+        let owner = g.owner(me);
+        let n = g
+            .card_plays_finished()
+            .filter(|(e, play)| e.happened_this_turn(g) && g.card(play.card).ty() == CardType::Skill && g.card(play.card).owner == owner)
+            .count();
         Dec::from_i32(n as i32)
     }
 }

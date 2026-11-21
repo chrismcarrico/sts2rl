@@ -68,8 +68,9 @@ use sts2_core::prelude::*;
 pub struct Flatten;
 
 /// `HasOstyAttackedThisTurn`
-fn has_osty_attacked_this_turn(g: &Game) -> bool {
-    let osty = g.osty();
+fn has_osty_attacked_this_turn(g: &Game, me: CardUid) -> bool {
+    // `Owner.Osty`: this card's owner's Osty
+    let osty = g.osty_of(g.owner(me));
     g.history().iter().any(|e| matches!(e.kind, HistoryKind::CreatureAttacked { .. }) && e.actor == osty && e.happened_this_turn(g))
 }
 
@@ -83,7 +84,7 @@ hooks! { impl Hooks<CardUid> for Flatten {
         if card != me {
             return Ok(());
         }
-        if !has_osty_attacked_this_turn(cx.g) {
+        if !has_osty_attacked_this_turn(cx.g, me) {
             return Ok(());
         }
         reduce_cost(cx.g, me);
@@ -105,7 +106,7 @@ hooks! { impl Hooks<CardUid> for Flatten {
 impl CardBehavior for Flatten {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
-        if !cx.g.is_osty_missing() {
+        if cx.is_osty_alive_of(cx.owner(me)) {
             let osty = cx.osty_of(cx.owner(me)).expect("Owner.Osty");
             DamageCmd::attack(cx.card(me).var(Var::OstyDamage)).from_osty(osty, me).targeting(cx.g, target).execute(cx)?;
         }

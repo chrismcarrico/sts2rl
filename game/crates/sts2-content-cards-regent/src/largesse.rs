@@ -31,16 +31,23 @@
 use sts2_core::prelude::*;
 
 
-/// Multiplayer only (`CardMultiplayerConstraint.MultiplayerOnly`, `TargetType.AnyAlly`): it cannot be
-/// obtained or targeted in single player. Ported literally with `cardPlay.Target.Player` as the player.
+/// Multiplayer only (`CardMultiplayerConstraint.MultiplayerOnly`, `TargetType.AnyAlly`): the target is a
+/// teammate, who gets a random colorless card in hand.
 pub struct Largesse;
 
 impl Hooks<CardUid> for Largesse {}
 
 impl CardBehavior for Largesse {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        let _target = play.target.expect("cardPlay.Target");
-        let card_model = CardFactory::get_distinct_for_combat(cx.g, cx.owner(me), &CardFactory::unlocked_cards(CardPoolId::ColorlessCardPool), 1, Stream::CombatCardGeneration).first().copied();
+        let target = play.target.expect("cardPlay.Target");
+        // MP: the card is generated for (and owned by) `cardPlay.Target.Player`, with the run's shared
+        // `CombatCardGeneration` stream.
+        let target_player = cx.player_of(target).expect("cardPlay.Target.Player");
+        // MP-APPROX: `GetUnlockedCards(unlockState, RunState.CardMultiplayerConstraint)` and
+        // `GetDistinctForCombat` filter with the single-player constraint (core `factory::unlocked_cards`
+        // and `filter_for_player_count` drop multiplayer-only cards); see port/core_requests/mp-cards-b.md.
+        let pool = CardFactory::unlocked_cards(CardPoolId::ColorlessCardPool);
+        let card_model = CardFactory::get_distinct_for_combat(cx.g, target_player, &pool, 1, Stream::CombatCardGeneration).first().copied();
         if let Some(card_model) = card_model {
             if cx.card(me).is_upgraded() {
                 CardCmd::upgrade(cx.g, card_model);

@@ -31,12 +31,13 @@ pub struct BelieveInYou;
 
 impl Hooks<CardUid> for BelieveInYou {}
 
-// Multiplayer only (`MultiplayerConstraint`, targets another player): ported literally; the only
-// player a target can resolve to in this engine is the owner.
+// Multiplayer only (`MultiplayerConstraint`, `AnyAlly`: the target is a teammate).
 impl CardBehavior for BelieveInYou {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        let _target = play.target.expect("cardPlay.Target");
+        let target = play.target.expect("cardPlay.Target");
+        // MP: `PlayerCmd.GainEnergy(.., cardPlay.Target.Player)`: the teammate gains the energy
+        let player = cx.player_of(target).expect("cardPlay.Target.Player");
         let amount = Dec::from_i32(cx.card(me).var_int(Var::Energy));
-        PlayerCmd::gain_energy(cx, cx.owner(me), amount)
+        PlayerCmd::gain_energy(cx, player, amount)
     }
 }

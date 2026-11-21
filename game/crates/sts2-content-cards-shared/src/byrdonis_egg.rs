@@ -30,7 +30,11 @@ use sts2_core::prelude::*;
 pub struct ByrdonisEgg;
 
 hooks! { impl Hooks<CardUid> for ByrdonisEgg {
-    fn try_modify_rest_site_options(&self, _cx: &mut Cx, _me: CardUid, _player: PlayerId, options: &mut Vec<RestOption>, modified: &mut bool) -> R {
+    fn try_modify_rest_site_options(&self, cx: &mut Cx, me: CardUid, player: PlayerId, options: &mut Vec<RestOption>, modified: &mut bool) -> R {
+        // MP: `if (player != Owner) return false;`
+        if player != cx.owner(me) {
+            return Ok(());
+        }
         options.push(RestOption::Hatch);
         *modified = true;
         Ok(())

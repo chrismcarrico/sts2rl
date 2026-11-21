@@ -45,7 +45,10 @@ pub struct Enthralled;
 
 hooks! { impl Hooks<CardUid> for Enthralled {
     fn should_play(&self, g: &Game, me: CardUid, card: CardUid, auto_play_type: AutoPlayType) -> bool {
-        // `card.Owner != Owner`: always the same player.
+        // MP: `if (card.Owner != Owner) return true;`
+        if g.card(card).owner != g.owner(me) {
+            return true;
+        }
         if g.card(me).pile != PileType::Hand {
             return true;
         }

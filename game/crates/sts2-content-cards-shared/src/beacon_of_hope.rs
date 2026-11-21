@@ -30,7 +30,7 @@ pub struct BeaconOfHope;
 
 impl Hooks<CardUid> for BeaconOfHope {}
 
-// Multiplayer only (`MultiplayerConstraint`): cannot appear in single player; ported literally.
+// Multiplayer only (`MultiplayerConstraint`): `BeaconOfHopePower` on the owner.
 impl CardBehavior for BeaconOfHope {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         PowerCmd::apply_self(cx, me, PowerId::BeaconOfHopePower, Dec::ONE)?;

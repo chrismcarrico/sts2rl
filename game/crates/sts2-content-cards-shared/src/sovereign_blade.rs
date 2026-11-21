@@ -219,8 +219,9 @@ const BASE_DAMAGE: i32 = 10;
 pub const HAS_CURRENT_DAMAGE: usize = 0;
 
 /// `HasSeekingEdge`
-fn has_seeking_edge(g: &Game) -> bool {
-    g.in_combat() && g.has_power(g.player_creature(), PowerId::SeekingEdgePower)
+fn has_seeking_edge(g: &Game, me: CardUid) -> bool {
+    // `Owner.Creature.HasPower<SeekingEdgePower>()`: this card's owner
+    g.in_combat() && g.has_power(g.owner_creature(me), PowerId::SeekingEdgePower)
 }
 
 /// `GetOwnerParryAmount(card)`
@@ -239,8 +240,8 @@ fn get_owner_parry_amount(g: &Game, card: CardUid) -> Dec {
 impl Hooks<CardUid> for SovereignBlade {}
 
 impl CardBehavior for SovereignBlade {
-    fn target_type(&self, g: &Game, _me: CardUid) -> TargetType {
-        if !has_seeking_edge(g) {
+    fn target_type(&self, g: &Game, me: CardUid) -> TargetType {
+        if !has_seeking_edge(g, me) {
             return TargetType::AnyEnemy;
         }
         TargetType::AllEnemies
@@ -257,7 +258,7 @@ impl CardBehavior for SovereignBlade {
             (c.var(Var::Damage), c.var_int(Var::Repeat))
         };
         let mut attack_command = DamageCmd::attack(damage).from_card(me).with_hit_count(repeat);
-        if has_seeking_edge(cx.g) {
+        if has_seeking_edge(cx.g, me) {
             attack_command = attack_command.targeting_all_opponents(cx.g);
         } else {
             let target = play.target.expect("cardPlay.Target");

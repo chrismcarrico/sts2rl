@@ -44,7 +44,7 @@ pub struct Restlessness;
 
 /// `IsOnlyCardInHand`
 fn is_only_card_in_hand(g: &Game, me: CardUid) -> bool {
-    !g.combat().pcs[0].hand.iter().any(|&c| c != me)
+    !g.pc(g.owner(me)).hand.iter().any(|&c| c != me)
 }
 
 impl Hooks<CardUid> for Restlessness {}

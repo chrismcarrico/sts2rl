@@ -48,28 +48,33 @@ pub struct Normality;
 const NUM_OF_CARDS_PER_TURN: i32 = 3;
 
 /// `CardsPlayedThisTurn`
-fn cards_played_this_turn(g: &Game) -> i32 {
-    g.card_plays_started().filter(|(e, _)| e.happened_this_turn(g)).count() as i32
+fn cards_played_this_turn(g: &Game, me: CardUid) -> i32 {
+    // MP: `e.HappenedThisTurn(CombatState) && e.CardPlay.Card.Owner == Owner`
+    let owner = g.owner(me);
+    g.card_plays_started().filter(|(e, play)| e.happened_this_turn(g) && g.card(play.card).owner == owner).count() as i32
 }
 
 /// `ShouldPreventCardPlay`
-fn should_prevent_card_play(g: &Game) -> bool {
-    cards_played_this_turn(g) >= NUM_OF_CARDS_PER_TURN
+fn should_prevent_card_play(g: &Game, me: CardUid) -> bool {
+    cards_played_this_turn(g, me) >= NUM_OF_CARDS_PER_TURN
 }
 
 hooks! { impl Hooks<CardUid> for Normality {
-    fn should_play(&self, g: &Game, me: CardUid, _card: CardUid, _auto_play_type: AutoPlayType) -> bool {
-        // `card.Owner != Owner`: always the same player.
+    fn should_play(&self, g: &Game, me: CardUid, card: CardUid, _auto_play_type: AutoPlayType) -> bool {
+        // MP: `if (card.Owner != Owner) return true;`
+        if g.card(card).owner != g.owner(me) {
+            return true;
+        }
         if g.card(me).pile != PileType::Hand {
             return true;
         }
-        !should_prevent_card_play(g)
+        !should_prevent_card_play(g, me)
     }
 }}
 
 impl CardBehavior for Normality {
     /// `CalculatedCards` (description only): `3 - min(3, CardsPlayedThisTurn)`.
-    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
-        Dec::from_i32(NUM_OF_CARDS_PER_TURN.min(cards_played_this_turn(g)))
+    fn calc_multiplier(&self, g: &Game, me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        Dec::from_i32(NUM_OF_CARDS_PER_TURN.min(cards_played_this_turn(g, me)))
     }
 }

@@ -50,8 +50,8 @@ impl Hooks<CardUid> for BeatDown {}
 impl CardBehavior for BeatDown {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         let mut list: Vec<CardUid> = cx
-            .combat()
-            .pcs[0].discard
+            .pc(cx.owner(me))
+            .discard
             .iter()
             .copied()
             .filter(|&c| cx.card(c).ty() == CardType::Attack && !card::has_keyword(cx.g, c, Keywords::UNPLAYABLE))

@@ -46,17 +46,19 @@ pub struct DeathsDoor;
 impl Hooks<CardUid> for DeathsDoor {}
 
 /// `WasDoomAppliedThisTurn`
-fn was_doom_applied_this_turn(g: &Game) -> bool {
+fn was_doom_applied_this_turn(g: &Game, me: CardUid) -> bool {
+    // `e.Applier == Owner.Creature` (this card's owner)
+    let owner = g.owner_creature(me);
     g.history().iter().any(|e| {
         e.happened_this_turn(g)
-            && matches!(e.kind, HistoryKind::PowerReceived { power: PowerId::DoomPower, applier, .. } if applier == Some(g.player_creature()))
+            && matches!(e.kind, HistoryKind::PowerReceived { power: PowerId::DoomPower, applier, .. } if applier == Some(owner))
     })
 }
 
 impl CardBehavior for DeathsDoor {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let mut block_gains = 1;
-        if was_doom_applied_this_turn(cx.g) {
+        if was_doom_applied_this_turn(cx.g, me) {
             block_gains += cx.card(me).var_int(Var::Repeat);
         }
         for _ in 0..block_gains {

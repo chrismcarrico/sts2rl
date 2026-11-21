@@ -68,7 +68,7 @@ impl CardBehavior for Splash {
         // Owner.UnlockState.CharacterCardPools
         let mut list: Vec<CardPoolId> = run::unlocked_characters().iter().filter_map(|c| c.def().card_pool).collect();
         if list.len() > 1 {
-            let own = cx.players[0].character.def().card_pool;
+            let own = cx.player(cx.owner(me)).character.def().card_pool;
             if let Some(i) = list.iter().position(|p| Some(*p) == own) {
                 list.remove(i);
             }

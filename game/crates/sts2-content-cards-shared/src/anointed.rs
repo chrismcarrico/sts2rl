@@ -31,9 +31,9 @@ pub struct Anointed;
 impl Hooks<CardUid> for Anointed {}
 
 impl CardBehavior for Anointed {
-    fn on_play(&self, cx: &mut Cx, _me: CardUid, _play: &CardPlay) -> R {
-        let count = crate::helpers_cards_shared::free_hand_slots(cx.g);
-        let cards: Vec<CardUid> = cx.combat().pcs[0].draw.iter().copied().filter(|c| cx.card(*c).rarity() == CardRarity::Rare).collect();
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let count = crate::helpers_cards_shared::free_hand_slots(cx.g, me);
+        let cards: Vec<CardUid> = cx.pc(cx.owner(me)).draw.iter().copied().filter(|c| cx.card(*c).rarity() == CardRarity::Rare).collect();
         let cards = cx.rng(Stream::CombatCardSelection).take_random(cards, count);
         CardPileCmd::add_many(cx, &cards, PileType::Hand, CardPilePosition::Bottom, None)?;
         Ok(())

@@ -38,7 +38,7 @@ pub struct Knockdown;
 
 impl Hooks<CardUid> for Knockdown {}
 
-// Multiplayer only (`MultiplayerConstraint`): cannot appear in single player; ported literally.
+// Multiplayer only (`MultiplayerConstraint`): `KnockdownPower` on the enemy.
 impl CardBehavior for Knockdown {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");

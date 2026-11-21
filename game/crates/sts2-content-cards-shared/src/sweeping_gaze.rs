@@ -43,7 +43,7 @@ impl Hooks<CardUid> for SweepingGaze {}
 impl CardBehavior for SweepingGaze {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         // `Osty.CheckMissingWithAnim(Owner)`
-        if !cx.is_osty_missing() {
+        if cx.is_osty_alive_of(cx.owner(me)) {
             let osty = cx.osty_of(cx.owner(me)).expect("Owner.Osty");
             DamageCmd::attack(cx.card(me).var(Var::OstyDamage)).from_osty(osty, me).targeting_random_opponents(true).execute(cx)?;
         }

@@ -37,10 +37,12 @@ pub struct GangUp;
 
 impl Hooks<CardUid> for GangUp {}
 
-// Multiplayer only (`MultiplayerConstraint`): cannot appear in single player; ported literally.
+// Multiplayer only (`MultiplayerConstraint`): extra damage per powered attack a teammate (any other
+// creature on the owner's side) landed on the target this turn.
 impl CardBehavior for GangUp {
-    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, target: Option<CreatureId>) -> Dec {
-        let owner = g.owner_creature(_me);
+    fn calc_multiplier(&self, g: &Game, me: CardUid, _key: Var, target: Option<CreatureId>) -> Dec {
+        // `e.Dealer != card.Owner.Creature && e.Dealer.Side == card.Owner.Creature.Side`
+        let owner = g.owner_creature(me);
         let n = g
             .history()
             .iter()

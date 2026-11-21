@@ -32,7 +32,7 @@ pub struct Intercept;
 
 impl Hooks<CardUid> for Intercept {}
 
-// Multiplayer only (`MultiplayerConstraint`): cannot appear in single player; ported literally.
+// Multiplayer only (`MultiplayerConstraint`, `AnyAlly`): Block for the owner, `CoveredPower` on the teammate.
 impl CardBehavior for Intercept {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
