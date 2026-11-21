@@ -133,14 +133,15 @@ fn deck_filter(g: &Game, card: CardUid, enchantment: EnchantmentId, ty: CardType
 }
 
 /// `PlayerHasCardsAvailable<T>(player, typeRestriction)`
-fn player_has_cards_available(g: &Game, enchantment: EnchantmentId, type_restriction: CardType) -> bool {
-    g.players[0].deck.iter().any(|c| deck_filter(g, *c, enchantment, type_restriction))
+fn player_has_cards_available(g: &Game, p: PlayerId, enchantment: EnchantmentId, type_restriction: CardType) -> bool {
+    g.player(p).deck.iter().any(|c| deck_filter(g, *c, enchantment, type_restriction))
 }
 
 /// `SelectAndEnchant<T>(amount, typeRestriction, finalDescription)`
 fn select_and_enchant(cx: &mut Cx, enchantment: EnchantmentId, amount: i32, type_restriction: CardType, final_description: &str) -> R {
+    let me = event::owner(cx.g);
     let filter = |g: &Game, c: CardUid| g.card(c).ty() == type_restriction;
-    let card_model = CardSelectCmd::from_deck_for_enchantment(cx, PlayerId::SOLO, enchantment, Some(&filter), Prefs::enchant(1))?.first().copied();
+    let card_model = CardSelectCmd::from_deck_for_enchantment(cx, me, enchantment, Some(&filter), Prefs::enchant(1))?.first().copied();
     if let Some(c) = card_model {
         // ApplyEnchantment
         CardCmd::enchant(cx.g, enchantment, c, Dec::from_i32(amount));
@@ -160,10 +161,11 @@ impl EventBehavior for SelfHelpBook {
     }
 
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         let mut list = Vec::new();
-        let flag = player_has_cards_available(cx.g, EnchantmentId::Sharp, CardType::Attack);
-        let flag2 = player_has_cards_available(cx.g, EnchantmentId::Nimble, CardType::Skill);
-        let flag3 = player_has_cards_available(cx.g, EnchantmentId::Swift, CardType::Power);
+        let flag = player_has_cards_available(cx.g, event::owner(cx.g), EnchantmentId::Sharp, CardType::Attack);
+        let flag2 = player_has_cards_available(cx.g, event::owner(cx.g), EnchantmentId::Nimble, CardType::Skill);
+        let flag3 = player_has_cards_available(cx.g, event::owner(cx.g), EnchantmentId::Swift, CardType::Power);
         if flag | flag2 | flag3 {
             if flag {
                 list.push(EventOption::new("SELF_HELP_BOOK.pages.INITIAL.options.READ_THE_BACK"));
@@ -183,7 +185,7 @@ impl EventBehavior for SelfHelpBook {
         } else {
             list.push(EventOption::new("SELF_HELP_BOOK.pages.INITIAL.options.NO_OPTIONS"));
         }
-        let pick = event::choose_option(cx, PlayerId::SOLO, "SELF_HELP_BOOK.pages.INITIAL.description", &list)?;
+        let pick = event::choose_option(cx, me, "SELF_HELP_BOOK.pages.INITIAL.description", &list)?;
         if list.len() == 1 {
             // SkipBook
             return event::finish(cx, "SELF_HELP_BOOK.pages.NO_OPTIONS.description");

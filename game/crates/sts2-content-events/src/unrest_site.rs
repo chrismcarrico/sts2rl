@@ -49,36 +49,41 @@ pub struct UnrestSite;
 
 impl EventBehavior for UnrestSite {
     fn calculate_vars(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         event::set_var(cx.g, "Heal", dec!(0));
         event::set_var(cx.g, "MaxHpLoss", dec!(8));
         // CalculateVars
-        let c = cx.creature(cx.player_creature());
+        let c = cx.creature(me.creature());
         let heal = Dec::from_i32(c.max_hp - c.hp);
         event::set_var(cx.g, "Heal", heal);
         Ok(())
     }
 
     fn is_allowed(&self, g: &Game) -> bool {
-        let c = g.creature(CreatureId::PLAYER);
-        Dec::from_i32(c.hp) <= Dec::from_i32(c.max_hp) * dec!(0.70)
+        // MP: `runState.Players.All(p => CurrentHp <= MaxHp * 0.70m)`
+        g.player_ids().all(|p| {
+            let c = g.creature(p.creature());
+            Dec::from_i32(c.hp) <= Dec::from_i32(c.max_hp) * dec!(0.70)
+        })
     }
 
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         let options = [EventOption::new("UNREST_SITE.pages.INITIAL.options.REST"), EventOption::new("UNREST_SITE.pages.INITIAL.options.KILL")];
-        match event::choose_option(cx, PlayerId::SOLO, "UNREST_SITE.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, me, "UNREST_SITE.pages.INITIAL.description", &options)? {
             0 => {
                 // Rest
                 let heal = event::var(cx.g, "Heal");
-                CreatureCmd::heal(cx, cx.player_creature(), heal)?;
-                CardPileCmd::add_curses_to_deck(cx, PlayerId::SOLO, &[CardId::PoorSleep])?;
+                CreatureCmd::heal(cx, me.creature(), heal)?;
+                CardPileCmd::add_curses_to_deck(cx, me, &[CardId::PoorSleep])?;
                 event::finish(cx, "UNREST_SITE.pages.REST.description")
             }
             _ => {
                 // Kill
                 let loss = event::var(cx.g, "MaxHpLoss");
-                CreatureCmd::lose_max_hp(cx, cx.player_creature(), loss, false)?;
-                let relic = relic_bag::pull_next_relic_from_front(cx.g, PlayerId::SOLO);
-                RelicCmd::obtain(cx, PlayerId::SOLO, relic)?;
+                CreatureCmd::lose_max_hp(cx, me.creature(), loss, false)?;
+                let relic = relic_bag::pull_next_relic_from_front(cx.g, me);
+                RelicCmd::obtain(cx, me, relic)?;
                 event::finish(cx, "UNREST_SITE.pages.KILL.description")
             }
         }

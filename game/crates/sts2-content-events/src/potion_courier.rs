@@ -63,9 +63,10 @@ impl EventBehavior for PotionCourier {
     }
 
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         let options =
             [EventOption::new("POTION_COURIER.pages.INITIAL.options.GRAB_POTIONS"), EventOption::new("POTION_COURIER.pages.INITIAL.options.RANSACK")];
-        match event::choose_option(cx, PlayerId::SOLO, "POTION_COURIER.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, me, "POTION_COURIER.pages.INITIAL.description", &options)? {
             0 => {
                 // GrabPotions
                 let mut list = Vec::new();
@@ -74,15 +75,15 @@ impl EventBehavior for PotionCourier {
                     list.push(Reward::potion(PotionId::FoulPotion));
                     i += 1;
                 }
-                rewards::offer_custom(cx, PlayerId::SOLO, list)?;
+                rewards::offer_custom(cx, me, list)?;
                 event::finish(cx, "POTION_COURIER.pages.GRAB_POTIONS.description")
             }
             _ => {
                 // Ransack
-                let items: Vec<PotionId> = relic_bag::potion_options(cx.g, PlayerId::SOLO, &[]).into_iter().filter(|p| p.def().rarity == PotionRarity::Uncommon).collect();
-                let potion_model = cx.player_rng(PlayerId::SOLO, PStream::Rewards).next_item(&items);
+                let items: Vec<PotionId> = relic_bag::potion_options(cx.g, me, &[]).into_iter().filter(|p| p.def().rarity == PotionRarity::Uncommon).collect();
+                let potion_model = cx.player_rng(me, PStream::Rewards).next_item(&items);
                 if let Some(p) = potion_model {
-                    rewards::offer_custom(cx, PlayerId::SOLO, vec![Reward::potion(p)])?;
+                    rewards::offer_custom(cx, me, vec![Reward::potion(p)])?;
                 }
                 event::finish(cx, "POTION_COURIER.pages.RANSACK.description")
             }

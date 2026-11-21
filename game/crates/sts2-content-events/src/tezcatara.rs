@@ -197,9 +197,10 @@ const OPTION_POOL_3: [RelicId; 4] = [RelicId::GoldenCompass, RelicId::PumpkinCan
 
 impl EventBehavior for Tezcatara {
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         // GenerateInitialOptions
         let mut list: Vec<RelicId> = OPTION_POOL_1.to_vec();
-        if cx.players[0].deck.iter().any(|c| {
+        if cx.player(me).deck.iter().any(|c| {
             let c = cx.card(*c);
             c.tags().contains(Tags::STRIKE) && c.rarity() == CardRarity::Basic
         }) {
@@ -209,7 +210,7 @@ impl EventBehavior for Tezcatara {
         let option2 = event::with_rng(cx, |r| r.next_item(&OPTION_POOL_2)).expect("OptionPool2");
         let option3 = event::with_rng(cx, |r| r.next_item(&OPTION_POOL_3)).expect("OptionPool3");
         let options = relic_options(EventId::Tezcatara, &[option1, option2, option3]);
-        event::choose_ancient_relic(cx, PlayerId::SOLO, &options)?;
+        event::choose_ancient_relic(cx, me, &options)?;
         Ok(())
     }
 }

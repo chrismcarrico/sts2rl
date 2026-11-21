@@ -12,6 +12,6 @@ pub fn relic_options(event: EventId, relics: &[RelicId]) -> Vec<EventOption> {
 }
 
 /// `Owner.Deck.Cards.Count(ModelDb.Enchantment<T>().CanEnchant)`
-pub fn count_enchantable(g: &Game, id: EnchantmentId) -> usize {
-    g.players[0].deck.iter().filter(|c| CardCmd::can_enchant(g, id, **c)).count()
+pub fn count_enchantable(g: &Game, p: PlayerId, id: EnchantmentId) -> usize {
+    g.player(p).deck.iter().filter(|c| CardCmd::can_enchant(g, id, **c)).count()
 }

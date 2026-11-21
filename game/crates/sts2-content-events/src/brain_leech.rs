@@ -75,19 +75,20 @@ impl EventBehavior for BrainLeech {
     }
 
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         let options = [
             EventOption::new("BRAIN_LEECH.pages.INITIAL.options.SHARE_KNOWLEDGE"),
             EventOption::new("BRAIN_LEECH.pages.INITIAL.options.RIP"),
         ];
-        match event::choose_option(cx, PlayerId::SOLO, "BRAIN_LEECH.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, me, "BRAIN_LEECH.pages.INITIAL.description", &options)? {
             0 => {
                 // ShareKnowledge
                 let count = event::var_int(cx.g, "FromCardChoiceCount");
-                let pool = cx.players[0].character.def().card_pool.expect("character has a card pool");
+                let pool = cx.player(me).character.def().card_pool.expect("character has a card pool");
                 let options = CardCreationOptions::for_non_combat_with_default_odds(vec![pool], CardFilter::None);
-                let cards = rewards::create_for_reward(cx, PlayerId::SOLO, count as usize, &options)?;
+                let cards = rewards::create_for_reward(cx, me, count as usize, &options)?;
                 // `Cancelable = false`
-                let card_model = CardSelectCmd::from_simple_grid_for_rewards(cx, PlayerId::SOLO, &cards, Prefs::source(1))?.first().copied();
+                let card_model = CardSelectCmd::from_simple_grid_for_rewards(cx, me, &cards, Prefs::source(1))?.first().copied();
                 if let Some(c) = card_model {
                     CardPileCmd::add_to(cx, c, PileType::Deck)?;
                 }
@@ -96,12 +97,12 @@ impl EventBehavior for BrainLeech {
             _ => {
                 // Rip
                 let hp_loss = event::var(cx.g, "RipHpLoss");
-                CreatureCmd::damage_one(cx, cx.player_creature(), hp_loss, ValueProp::UNBLOCKABLE | ValueProp::UNPOWERED, None, None)?;
+                CreatureCmd::damage_one(cx, me.creature(), hp_loss, ValueProp::UNBLOCKABLE | ValueProp::UNPOWERED, None, None)?;
                 let mut i = 0;
                 while i < event::var_int(cx.g, "RewardCount") {
                     let options = CardCreationOptions::for_non_combat_with_default_odds(vec![CardPoolId::ColorlessCardPool], CardFilter::None)
                         .with_flags(CardCreationFlags::NO_RARITY_MODIFICATION | CardCreationFlags::NO_CARD_POOL_MODIFICATIONS);
-                    rewards::offer_custom(cx, PlayerId::SOLO, vec![Reward::cards(options, 3)])?;
+                    rewards::offer_custom(cx, me, vec![Reward::cards(options, 3)])?;
                     i += 1;
                 }
                 event::finish(cx, "BRAIN_LEECH.pages.RIP.description")

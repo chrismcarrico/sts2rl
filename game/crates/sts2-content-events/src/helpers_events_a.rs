@@ -45,7 +45,8 @@ pub fn stable_shuffle_cards_event(cx: &mut Cx, list: &mut [CardUid]) {
 /// `PileType.Deck.GetPile(Owner).Cards.Where(c => c?.IsUpgradable ?? false).ToList().StableShuffle(Rng).Take(count)`
 /// followed by `CardCmd.Upgrade` on each (`DoorsOfLightAndDark.Light`, `BattlewornDummy.Resume` setting 2).
 pub fn upgrade_random_deck_cards(cx: &mut Cx, count: usize) {
-    let mut list: Vec<CardUid> = cx.players[0].deck.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
+    let me = event::owner(cx.g);
+    let mut list: Vec<CardUid> = cx.player(me).deck.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
     stable_shuffle_cards_event(cx, &mut list);
     for c in list.into_iter().take(count) {
         CardCmd::upgrade(cx.g, c);

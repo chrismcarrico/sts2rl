@@ -57,17 +57,19 @@ impl EventBehavior for RoundTeaParty {
     }
 
     fn is_allowed(&self, g: &Game) -> bool {
-        g.creature(CreatureId::PLAYER).hp >= 12
+        // MP: `runState.Players.All(p => p.Creature.CurrentHp >= 12)`
+        g.player_ids().all(|p| g.creature(p.creature()).hp >= 12)
     }
 
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         let options =
             [EventOption::new("ROUND_TEA_PARTY.pages.INITIAL.options.ENJOY_TEA"), EventOption::new("ROUND_TEA_PARTY.pages.INITIAL.options.PICK_FIGHT")];
-        match event::choose_option(cx, PlayerId::SOLO, "ROUND_TEA_PARTY.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, me, "ROUND_TEA_PARTY.pages.INITIAL.description", &options)? {
             0 => {
                 // EnjoyTea
-                let target_creature = cx.player_creature();
-                RelicCmd::obtain(cx, PlayerId::SOLO, RelicId::RoyalPoison)?;
+                let target_creature = me.creature();
+                RelicCmd::obtain(cx, me, RelicId::RoyalPoison)?;
                 let c = cx.creature(target_creature);
                 let amount = Dec::from_i32(c.max_hp - c.hp);
                 CreatureCmd::heal(cx, target_creature, amount)?;
@@ -76,12 +78,12 @@ impl EventBehavior for RoundTeaParty {
             _ => {
                 // PickFight
                 let options = [EventOption::new("ROUND_TEA_PARTY.pages.PICK_FIGHT.options.CONTINUE_FIGHT")];
-                event::choose_option(cx, PlayerId::SOLO, "ROUND_TEA_PARTY.pages.PICK_FIGHT.description", &options)?;
+                event::choose_option(cx, me, "ROUND_TEA_PARTY.pages.PICK_FIGHT.description", &options)?;
                 // ContinueFight
                 let damage = event::var(cx.g, "Damage");
                 hp_loss(cx, damage)?;
-                let relic = relic_bag::pull_next_relic_from_front(cx.g, PlayerId::SOLO);
-                RelicCmd::obtain(cx, PlayerId::SOLO, relic)?;
+                let relic = relic_bag::pull_next_relic_from_front(cx.g, me);
+                RelicCmd::obtain(cx, me, relic)?;
                 event::finish(cx, "ROUND_TEA_PARTY.pages.CONTINUE_FIGHT.description")
             }
         }

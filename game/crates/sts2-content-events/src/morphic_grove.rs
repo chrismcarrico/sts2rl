@@ -53,17 +53,20 @@ impl EventBehavior for MorphicGrove {
     }
 
     fn is_allowed(&self, g: &Game) -> bool {
-        g.players[0].gold >= 100 && g.players[0].deck.iter().filter(|c| card::is_transformable(g, **c)).count() >= 2
+        // MP: `runState.Players.All(p => p.Gold >= 100 && transformable >= 2)`
+        g.player_ids().all(|p| g.player(p).gold >= 100 && g.player(p).deck.iter().filter(|c| card::is_transformable(g, **c)).count() >= 2)
     }
 
+    // MP: `IsShared => true`: one event for the party; its logic runs for the owner.
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         let options = [EventOption::new("MORPHIC_GROVE.pages.INITIAL.options.GROUP"), EventOption::new("MORPHIC_GROVE.pages.INITIAL.options.LONER")];
-        match event::choose_option(cx, PlayerId::SOLO, "MORPHIC_GROVE.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, me, "MORPHIC_GROVE.pages.INITIAL.description", &options)? {
             0 => {
                 // Group
-                let gold = cx.players[0].gold;
-                PlayerCmd::lose_gold(cx, PlayerId::SOLO, Dec::from_i32(gold))?;
-                let list = CardSelectCmd::from_deck_for_transformation(cx, PlayerId::SOLO, Prefs::transform(TRANSFORM_COUNT))?;
+                let gold = cx.player(me).gold;
+                PlayerCmd::lose_gold(cx, me, Dec::from_i32(gold))?;
+                let list = CardSelectCmd::from_deck_for_transformation(cx, me, Prefs::transform(TRANSFORM_COUNT))?;
                 for item in list {
                     CardCmd::transform_to_random(cx, item, RngSel::Event)?;
                 }
@@ -72,7 +75,7 @@ impl EventBehavior for MorphicGrove {
             _ => {
                 // Loner
                 let max_hp = event::var(cx.g, "MaxHp");
-                CreatureCmd::gain_max_hp(cx, cx.player_creature(), max_hp)?;
+                CreatureCmd::gain_max_hp(cx, me.creature(), max_hp)?;
                 event::finish(cx, "MORPHIC_GROVE.pages.LONER.description")
             }
         }

@@ -56,22 +56,27 @@ impl EventBehavior for TheLanternKey {
         Ok(())
     }
 
+    // MP: `IsShared => true`: one event for the party; its logic runs for the owner.
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         let options =
             [EventOption::new("THE_LANTERN_KEY.pages.INITIAL.options.RETURN_THE_KEY"), EventOption::new("THE_LANTERN_KEY.pages.INITIAL.options.KEEP_THE_KEY")];
-        match event::choose_option(cx, PlayerId::SOLO, "THE_LANTERN_KEY.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, me, "THE_LANTERN_KEY.pages.INITIAL.description", &options)? {
             0 => {
                 // ReturnTheKey
                 let gold = event::var(cx.g, "Gold");
-                PlayerCmd::gain_gold(cx, PlayerId::SOLO, gold)?;
+                PlayerCmd::gain_gold(cx, me, gold)?;
                 event::finish(cx, "THE_LANTERN_KEY.pages.DONE.options.RETURN_THE_KEY.description")
             }
             _ => {
                 // KeepTheKey
                 let options = [EventOption::new("THE_LANTERN_KEY.pages.KEEP_THE_KEY.options.FIGHT")];
-                event::choose_option(cx, PlayerId::SOLO, "THE_LANTERN_KEY.pages.KEEP_THE_KEY.description", &options)?;
+                event::choose_option(cx, me, "THE_LANTERN_KEY.pages.KEEP_THE_KEY.description", &options)?;
                 // Fight
-                let card = run::create_card(cx.g, PlayerId::SOLO, CardId::LanternKey);
+                // MP-APPROX: `foreach (Player player in Owner.RunState.Players) list.Add(new SpecialCardReward(CreateCard<LanternKey>(player), player))`:
+                // a `Reward` carries no player and the event combat's extra rewards all go to one player
+                // (core request mp-events.md #1), so only the owner's key is added.
+                let card = run::create_card(cx.g, me, CardId::LanternKey);
                 let list = vec![Reward::SpecialCard { card }];
                 event::enter_combat(cx, EncounterId::MysteriousKnightEventEncounter, list, false)
             }

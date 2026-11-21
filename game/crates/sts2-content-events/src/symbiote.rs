@@ -82,17 +82,18 @@ impl EventBehavior for Symbiote {
     }
 
     fn run(&self, cx: &mut Cx) -> R {
-        let event_option = if !cx.players[0].deck.iter().any(|c| can_enchant(cx.g, *c)) {
+        let me = event::owner(cx.g);
+        let event_option = if !cx.player(me).deck.iter().any(|c| can_enchant(cx.g, *c)) {
             EventOption::locked("SYMBIOTE.pages.INITIAL.options.APPROACH_LOCKED")
         } else {
             EventOption::new("SYMBIOTE.pages.INITIAL.options.APPROACH")
         };
         let event_option2 = EventOption::new("SYMBIOTE.pages.INITIAL.options.KILL_WITH_FIRE");
         let list = [event_option, event_option2];
-        match event::choose_option(cx, PlayerId::SOLO, "SYMBIOTE.pages.INITIAL.description", &list)? {
+        match event::choose_option(cx, me, "SYMBIOTE.pages.INITIAL.description", &list)? {
             0 => {
                 // Approach
-                let card_model = CardSelectCmd::from_deck_for_enchantment(cx, PlayerId::SOLO, EnchantmentId::Corrupted, None, Prefs::enchant(1))?.first().copied();
+                let card_model = CardSelectCmd::from_deck_for_enchantment(cx, me, EnchantmentId::Corrupted, None, Prefs::enchant(1))?.first().copied();
                 if let Some(c) = card_model {
                     CardCmd::enchant(cx.g, EnchantmentId::Corrupted, c, dec!(1));
                 }
@@ -101,7 +102,7 @@ impl EventBehavior for Symbiote {
             _ => {
                 // KillWithFire
                 let count = event::var_int(cx.g, "Cards");
-                let list = CardSelectCmd::from_deck_for_transformation(cx, PlayerId::SOLO, Prefs::transform(count))?;
+                let list = CardSelectCmd::from_deck_for_transformation(cx, me, Prefs::transform(count))?;
                 for item in list {
                     CardCmd::transform_to_random(cx, item, RngSel::Event)?;
                 }

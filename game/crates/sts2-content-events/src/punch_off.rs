@@ -132,20 +132,25 @@ impl EventBehavior for PunchOff {
         run::total_floor_of(g) >= 6
     }
 
+    // MP: `IsShared => true`: one event for the party; its logic runs for the owner.
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         let options = [EventOption::new("PUNCH_OFF.pages.INITIAL.options.NAB"), EventOption::new("PUNCH_OFF.pages.INITIAL.options.I_CAN_TAKE_THEM")];
-        match event::choose_option(cx, PlayerId::SOLO, "PUNCH_OFF.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, me, "PUNCH_OFF.pages.INITIAL.description", &options)? {
             0 => {
                 // Nab
-                CardPileCmd::add_curse_to_deck(cx, PlayerId::SOLO, CardId::Injury)?;
-                rewards::offer_custom(cx, PlayerId::SOLO, vec![Reward::random_relic()])?;
+                CardPileCmd::add_curse_to_deck(cx, me, CardId::Injury)?;
+                rewards::offer_custom(cx, me, vec![Reward::random_relic()])?;
                 event::finish(cx, "PUNCH_OFF.pages.NAB.description")
             }
             _ => {
                 // TakeThem
                 let options = [EventOption::new("PUNCH_OFF.pages.I_CAN_TAKE_THEM.options.FIGHT")];
-                event::choose_option(cx, PlayerId::SOLO, "PUNCH_OFF.pages.I_CAN_TAKE_THEM.description", &options)?;
+                event::choose_option(cx, me, "PUNCH_OFF.pages.I_CAN_TAKE_THEM.description", &options)?;
                 // Fight
+                // MP-APPROX: `foreach (Player player in Owner.RunState.Players) { RelicReward(player); PotionReward(player); }`:
+                // a `Reward` carries no player and the event combat's extra rewards all go to one player
+                // (core request mp-events.md #1), so only the owner's pair is added.
                 let list = vec![Reward::random_relic(), Reward::random_potion()];
                 event::enter_combat(cx, EncounterId::PunchOffEventEncounter, list, false)
             }
