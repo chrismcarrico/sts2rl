@@ -39,9 +39,14 @@ use sts2_core::prelude::*;
 pub struct ChemicalX;
 
 // DROPPED(BeforeCardPlayed): Flash only.
+// MP-OK: BeforeCardPlayed's `cardPlay.Card.Owner != Owner` guard only guards that Flash.
 
 hooks! { impl Hooks<RelicRef> for ChemicalX {
-    fn modify_x_value(&self, g: &Game, _me: RelicRef, _card: CardUid, original_value: i32) -> i32 {
+    fn modify_x_value(&self, g: &Game, me: RelicRef, card: CardUid, original_value: i32) -> i32 {
+        // MP: `if (Owner != card.Owner) return originalValue;`
+        if g.owner(me) != g.card(card).owner {
+            return original_value;
+        }
         original_value + g.relic_var(RelicId::ChemicalX, Var::Increase).trunc_i32()
     }
 }}

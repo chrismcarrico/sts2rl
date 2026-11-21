@@ -29,7 +29,7 @@ pub struct BronzeScales;
 
 hooks! { impl Hooks<RelicRef> for BronzeScales {
     fn after_room_entered(&self, cx: &mut Cx, _me: RelicRef, room: &RoomInfo) -> R {
-        helpers::apply_power_on_combat_room(cx, room, RelicId::BronzeScales, PowerId::ThornsPower, Var::ThornsPower)
+        helpers::apply_power_on_combat_room(cx, _me, room, RelicId::BronzeScales, PowerId::ThornsPower, Var::ThornsPower)
     }
 }}
 

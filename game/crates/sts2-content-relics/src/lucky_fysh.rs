@@ -32,7 +32,8 @@ pub struct LuckyFysh;
 
 hooks! { impl Hooks<RelicRef> for LuckyFysh {
     fn after_card_changed_piles(&self, cx: &mut Cx, _me: RelicRef, card: CardUid, _old_pile: PileType, _cloned_by: Option<ModelRef>) -> R {
-        if cx.card(card).pile == PileType::Deck {
+        // MP: `card.Owner == Owner`
+        if cx.card(card).pile == PileType::Deck && cx.card(card).owner == cx.owner(_me) {
             let gold = cx.relic_var(RelicId::LuckyFysh, Var::Gold);
             PlayerCmd::gain_gold(cx, cx.owner(_me), gold)?;
         }

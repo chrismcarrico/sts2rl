@@ -50,6 +50,10 @@ pub struct MummifiedHand;
 
 hooks! { impl Hooks<RelicRef> for MummifiedHand {
     fn after_card_played(&self, cx: &mut Cx, _me: RelicRef, play: &CardPlay) -> R {
+        // MP: `if (cardPlay.Card.Owner != Owner) return;`
+        if cx.card(play.card).owner != cx.owner(_me) {
+            return Ok(());
+        }
         if !hook::in_progress(cx.g) {
             return Ok(());
         }
@@ -58,7 +62,8 @@ hooks! { impl Hooks<RelicRef> for MummifiedHand {
         }
         // `Rng combatCardSelection = Owner.RunState.Rng.CombatCardSelection;`
         let next_item = |cx: &mut Cx, items: &[CardUid]| cx.rng(Stream::CombatCardSelection).next_item(items);
-        let cards = cx.combat().pcs[0].hand.clone();
+        // MP: `PileType.Hand.GetPile(Owner)`
+        let cards = cx.pc(cx.owner(_me)).hand.clone();
         let list: Vec<CardUid> =
             cards.iter().copied().filter(|&c| card::cost_with_modifiers(cx.g, c, false, false) > 0 || cx.card(c).base_star_cost > 0).collect();
         let first: Vec<CardUid> = list.iter().copied().filter(|&c| card::costs_energy_or_stars(cx.g, c, true)).collect();

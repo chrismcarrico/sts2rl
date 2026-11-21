@@ -54,11 +54,13 @@ use sts2_core::prelude::*;
 pub struct RippleBasin;
 
 // DROPPED(AfterCardPlayed), DROPPED(BeforeSideTurnStart), DROPPED(AfterCombatEnd): Status only.
+// MP-OK: AfterCardPlayed's `cardPlay.Card.Owner != Owner` guard only guards that Status change.
 
 hooks! { impl Hooks<RelicRef> for RippleBasin {
     fn before_side_turn_end(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
         if participants.contains(&cx.owner_creature(_me))
-            && !cx.card_plays_finished().any(|(e, play)| e.happened_this_turn(cx.g) && cx.card(play.card).ty() == CardType::Attack)
+            // MP: `... && e.CardPlay.Card.Owner == Owner`
+            && !cx.card_plays_finished().any(|(e, play)| e.happened_this_turn(cx.g) && cx.card(play.card).ty() == CardType::Attack && cx.card(play.card).owner == cx.owner(_me))
         {
             let block = cx.relic_var(RelicId::RippleBasin, Var::Block);
             CreatureCmd::gain_block(cx, cx.owner_creature(_me), block, ValueProp::UNPOWERED, None)?;

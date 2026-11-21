@@ -25,7 +25,11 @@ use sts2_core::prelude::*;
 pub struct MiniatureTent;
 
 hooks! { impl Hooks<RelicRef> for MiniatureTent {
-    fn should_disable_remaining_rest_site_options(&self, _g: &Game, _me: RelicRef, _player: PlayerId) -> bool {
+    fn should_disable_remaining_rest_site_options(&self, g: &Game, me: RelicRef, player: PlayerId) -> bool {
+        // MP: `if (player != Owner) return ...;`
+        if player != g.owner(me) {
+            return true;
+        }
         false
     }
 }}

@@ -140,7 +140,8 @@ hooks! { impl Hooks<RelicRef> for Kusarigama {
     }
 
     fn after_card_played(&self, cx: &mut Cx, me: RelicRef, play: &CardPlay) -> R {
-        if !hook::in_progress(cx.g) || cx.card(play.card).ty() != CardType::Attack {
+        // MP: `if (cardPlay.Card.Owner != Owner || ...) return;`
+        if cx.card(play.card).owner != cx.owner(me) || !hook::in_progress(cx.g) || cx.card(play.card).ty() != CardType::Attack {
             return Ok(());
         }
         cx.relic_mut(me).unwrap().state[ATTACKS_PLAYED_THIS_TURN] += 1;

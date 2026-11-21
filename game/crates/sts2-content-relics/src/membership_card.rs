@@ -30,7 +30,13 @@ use sts2_core::prelude::*;
 pub struct MembershipCard;
 
 hooks! { impl Hooks<RelicRef> for MembershipCard {
-    fn modify_merchant_price(&self, g: &Game, _me: RelicRef, _player: PlayerId, _entry: &ShopEntryInfo, cost: Dec) -> Dec {
+    fn modify_merchant_price(&self, g: &Game, me: RelicRef, player: PlayerId, _entry: &ShopEntryInfo, cost: Dec) -> Dec {
+        // MP: `if (player != Owner) return ...;`
+        if player != g.owner(me) {
+            return cost;
+        }
+        // MP-OK: `if (!LocalContext.IsMe(Owner)) return originalPrice;`: the engine has no local client;
+        // after the owner filter the price is the one the owner's own client shows and pays.
         cost * (g.relic_var(RelicId::MembershipCard, Var::Discount) / dec!(100))
     }
 }}

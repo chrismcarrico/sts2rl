@@ -35,6 +35,10 @@ pub struct RazorTooth;
 
 hooks! { impl Hooks<RelicRef> for RazorTooth {
     fn after_card_played(&self, cx: &mut Cx, _me: RelicRef, play: &CardPlay) -> R {
+        // MP: `if (cardPlay.Card.Owner != Owner) return;`
+        if cx.card(play.card).owner != cx.owner(_me) {
+            return Ok(());
+        }
         // `(uint)(type - 1) > 1u`: neither Attack nor Skill.
         if !matches!(cx.card(play.card).ty(), CardType::Attack | CardType::Skill) {
             return Ok(());

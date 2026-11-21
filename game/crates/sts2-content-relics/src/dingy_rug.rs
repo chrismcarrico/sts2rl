@@ -40,7 +40,11 @@ use sts2_core::prelude::*;
 pub struct DingyRug;
 
 hooks! { impl Hooks<RelicRef> for DingyRug {
-    fn modify_card_reward_creation_options(&self, _cx: &mut Cx, _me: RelicRef, _player: PlayerId, options: &mut CardCreationOptions) -> R {
+    fn modify_card_reward_creation_options(&self, cx: &mut Cx, me: RelicRef, player: PlayerId, options: &mut CardCreationOptions) -> R {
+        // MP: `if (Owner != player) return options;`
+        if cx.owner(me) != player {
+            return Ok(());
+        }
         if options.flags.contains(CardCreationFlags::NO_CARD_POOL_MODIFICATIONS) {
             return Ok(());
         }

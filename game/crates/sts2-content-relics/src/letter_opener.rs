@@ -147,7 +147,8 @@ hooks! { impl Hooks<RelicRef> for LetterOpener {
     }
 
     fn after_card_played(&self, cx: &mut Cx, me: RelicRef, play: &CardPlay) -> R {
-        if hook::in_progress(cx.g) && cx.card(play.card).ty() == CardType::Skill {
+        // MP: `if (cardPlay.Card.Owner == Owner && ...)`
+        if cx.card(play.card).owner == cx.owner(me) && hook::in_progress(cx.g) && cx.card(play.card).ty() == CardType::Skill {
             cx.relic_mut(me).unwrap().state[SKILLS_PLAYED_THIS_TURN] += 1;
             let int_value = cx.relic_var(RelicId::LetterOpener, Var::Cards).trunc_i32();
             if cx.relic(me).unwrap().state[SKILLS_PLAYED_THIS_TURN] % int_value == 0 {

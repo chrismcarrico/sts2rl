@@ -29,7 +29,7 @@ pub struct Gorget;
 
 hooks! { impl Hooks<RelicRef> for Gorget {
     fn after_room_entered(&self, cx: &mut Cx, _me: RelicRef, room: &RoomInfo) -> R {
-        helpers::apply_power_on_combat_room(cx, room, RelicId::Gorget, PowerId::PlatingPower, Var::PlatingPower)
+        helpers::apply_power_on_combat_room(cx, _me, room, RelicId::Gorget, PowerId::PlatingPower, Var::PlatingPower)
     }
 }}
 

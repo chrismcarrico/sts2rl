@@ -31,7 +31,8 @@ pub struct IntimidatingHelmet;
 
 hooks! { impl Hooks<RelicRef> for IntimidatingHelmet {
     fn before_card_played(&self, cx: &mut Cx, _me: RelicRef, play: &CardPlay) -> R {
-        if play.resources.energy_value >= cx.relic_var(RelicId::IntimidatingHelmet, Var::Energy).trunc_i32() {
+        // MP: `if (cardPlay.Card.Owner == Owner && ...)`
+        if cx.card(play.card).owner == cx.owner(_me) && play.resources.energy_value >= cx.relic_var(RelicId::IntimidatingHelmet, Var::Energy).trunc_i32() {
             let block = cx.relic_var(RelicId::IntimidatingHelmet, Var::Block);
             CreatureCmd::gain_block(cx, cx.owner_creature(_me), block, ValueProp::UNPOWERED, None)?;
         }

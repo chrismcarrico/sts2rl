@@ -141,7 +141,11 @@ fn draw_if_threshold_met(cx: &mut Cx, me: RelicRef) -> R {
 }
 
 hooks! { impl Hooks<RelicRef> for JossPaper {
-    fn after_card_exhausted(&self, cx: &mut Cx, me: RelicRef, _card: CardUid, caused_by_ethereal: bool) -> R {
+    fn after_card_exhausted(&self, cx: &mut Cx, me: RelicRef, card: CardUid, caused_by_ethereal: bool) -> R {
+        // MP: `if (card.Owner == Owner) { ... }`
+        if cx.card(card).owner != cx.owner(me) {
+            return Ok(());
+        }
         if caused_by_ethereal {
             cx.relic_mut(me).unwrap().state[ETHEREAL_COUNT] += 1;
             return Ok(());

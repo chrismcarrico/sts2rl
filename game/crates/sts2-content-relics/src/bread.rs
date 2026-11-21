@@ -44,7 +44,11 @@ use sts2_core::prelude::*;
 pub struct Bread;
 
 hooks! { impl Hooks<RelicRef> for Bread {
-    fn modify_max_energy(&self, g: &Game, _me: RelicRef, _player: PlayerId, amount: Dec) -> Dec {
+    fn modify_max_energy(&self, g: &Game, me: RelicRef, player: PlayerId, amount: Dec) -> Dec {
+        // MP: `if (player != Owner) return ...;`
+        if player != g.owner(me) {
+            return amount;
+        }
         // `Owner.PlayerCombatState` is null outside combat.
         if g.combat.as_deref().is_some_and(|c| c.turn_number == 1) {
             return amount;

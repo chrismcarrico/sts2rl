@@ -141,7 +141,8 @@ hooks! { impl Hooks<RelicRef> for RainbowRing {
     }
 
     fn after_card_played(&self, cx: &mut Cx, me: RelicRef, play: &CardPlay) -> R {
-        if hook::in_progress(cx.g) && cx.relic(me).unwrap().state[ACTIVATIONS] < 1 {
+        // MP: `if (cardPlay.Card.Owner == Owner && ...)`
+        if cx.card(play.card).owner == cx.owner(me) && hook::in_progress(cx.g) && cx.relic(me).unwrap().state[ACTIVATIONS] < 1 {
             let ty = cx.card(play.card).ty();
             let r = cx.relic_mut(me).unwrap();
             r.state[ATTACKS] += if ty == CardType::Attack { 1 } else { 0 };

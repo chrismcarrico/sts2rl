@@ -63,6 +63,10 @@ hooks! { impl Hooks<RelicRef> for InfusedCore {
     }
 
     fn modify_orb_value(&self, g: &Game, _me: RelicRef, orb: &OrbInst, value: Dec) -> Dec {
+        // MP: `if (orb.Owner != Owner) return value;`
+        if g.owner(orb.uid) != g.owner(_me) {
+            return value;
+        }
         if orb.id != OrbId::LightningOrb {
             return value;
         }

@@ -100,7 +100,11 @@ const CARDS_PLAYED_LAST_TURN: usize = 1;
 // DROPPED(AfterSideTurnStart): `RefreshCounter()` sets the status only.
 
 hooks! { impl Hooks<RelicRef> for Pocketwatch {
-    fn after_card_played(&self, cx: &mut Cx, me: RelicRef, _play: &CardPlay) -> R {
+    fn after_card_played(&self, cx: &mut Cx, me: RelicRef, play: &CardPlay) -> R {
+        // MP: `if (cardPlay.Card.Owner != Owner) return;`
+        if cx.card(play.card).owner != cx.owner(me) {
+            return Ok(());
+        }
         if !hook::in_progress(cx.g) {
             return Ok(());
         }
@@ -108,7 +112,11 @@ hooks! { impl Hooks<RelicRef> for Pocketwatch {
         Ok(())
     }
 
-    fn modify_hand_draw(&self, g: &Game, me: RelicRef, _player: PlayerId, count: Dec) -> Dec {
+    fn modify_hand_draw(&self, g: &Game, me: RelicRef, player: PlayerId, count: Dec) -> Dec {
+        // MP: `if (player != Owner) return ...;`
+        if player != g.owner(me) {
+            return count;
+        }
         if g.combat().turn_number == 1 {
             return count;
         }

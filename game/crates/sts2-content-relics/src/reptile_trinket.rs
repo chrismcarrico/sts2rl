@@ -27,7 +27,8 @@ pub struct ReptileTrinket;
 
 hooks! { impl Hooks<RelicRef> for ReptileTrinket {
     fn after_potion_used(&self, cx: &mut Cx, _me: RelicRef, _potion: PotionRef, _potion_id: PotionId, _target: Option<CreatureId>) -> R {
-        if hook::in_progress(cx.g) {
+        // MP: `if (potion.Owner == Owner && ...)`
+        if cx.owner(_potion) == cx.owner(_me) && hook::in_progress(cx.g) {
             let amount = cx.relic_var(RelicId::ReptileTrinket, Var::StrengthPower);
             PowerCmd::apply(cx, PowerId::ReptileTrinketPower, cx.owner_creature(_me), amount, Some(cx.owner_creature(_me)), None)?;
         }

@@ -34,7 +34,11 @@ use sts2_core::prelude::*;
 pub struct WhiteStar;
 
 hooks! { impl Hooks<RelicRef> for WhiteStar {
-    fn try_modify_rewards(&self, cx: &mut Cx, _me: RelicRef, _player: PlayerId, rewards: &mut Vec<Reward>, room: Option<&RoomInfo>, modified: &mut bool) -> R {
+    fn try_modify_rewards(&self, cx: &mut Cx, _me: RelicRef, player: PlayerId, rewards: &mut Vec<Reward>, room: Option<&RoomInfo>, modified: &mut bool) -> R {
+        // MP: `if (player != Owner) return ...;`
+        if player != cx.owner(_me) {
+            return Ok(());
+        }
         if room.is_none_or(|r| r.room_type != RoomType::Elite) {
             return Ok(());
         }

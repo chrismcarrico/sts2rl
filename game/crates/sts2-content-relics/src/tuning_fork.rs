@@ -109,7 +109,8 @@ pub const SKILLS_PLAYED: usize = 0;
 
 hooks! { impl Hooks<RelicRef> for TuningFork {
     fn after_card_played(&self, cx: &mut Cx, me: RelicRef, play: &CardPlay) -> R {
-        if cx.card(play.card).ty() == CardType::Skill {
+        // MP: `if (cardPlay.Card.Owner == Owner && ...)`
+        if cx.card(play.card).owner == cx.owner(me) && cx.card(play.card).ty() == CardType::Skill {
             cx.relic_mut(me).unwrap().state[SKILLS_PLAYED] += 1;
             let skills_threshold = cx.relic_var(RelicId::TuningFork, Var::Cards).trunc_i32();
             if cx.relic(me).unwrap().state[SKILLS_PLAYED] >= skills_threshold {

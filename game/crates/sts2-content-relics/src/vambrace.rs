@@ -144,6 +144,10 @@ hooks! { impl Hooks<RelicRef> for Vambrace {
         if triggering_card(g, me).is_some_and(|c| c != card_source) {
             return Dec::ONE;
         }
+        // MP: `if (cardSource.Owner != Owner) return 1m;`
+        if g.card(card_source).owner != g.owner(me) {
+            return Dec::ONE;
+        }
         if g.relic(me).unwrap().state[BLOCK_GAINED_THIS_COMBAT] != 0 {
             return Dec::ONE;
         }
@@ -160,6 +164,10 @@ hooks! { impl Hooks<RelicRef> for Vambrace {
     }
 
     fn after_card_played(&self, cx: &mut Cx, me: RelicRef, play: &CardPlay) -> R {
+        // MP: `if (cardPlay.Card.Owner != Owner) return;`
+        if cx.card(play.card).owner != cx.owner(me) {
+            return Ok(());
+        }
         if Some(play.card) != triggering_card(cx.g, me) {
             return Ok(());
         }
