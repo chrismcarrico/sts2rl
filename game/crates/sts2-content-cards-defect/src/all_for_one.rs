@@ -60,7 +60,7 @@ impl CardBehavior for AllForOne {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
         DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
-        let enumerable: Vec<CardUid> = cx.combat().pcs[0].discard.iter().copied().filter(|&c| filter(cx.g, c)).collect();
+        let enumerable: Vec<CardUid> = cx.pc(cx.owner(me)).discard.iter().copied().filter(|&c| filter(cx.g, c)).collect();
         for item in enumerable {
             CardPileCmd::add_to(cx, item, PileType::Hand)?;
         }

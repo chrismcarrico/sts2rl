@@ -43,7 +43,7 @@ impl CardBehavior for Cinder {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
         DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
-        let pile = cx.combat().pcs[0].hand.clone();
+        let pile = cx.pc(cx.owner(me)).hand.clone();
         let card_model = cx.rng(Stream::CombatCardSelection).next_item(&pile);
         if let Some(c) = card_model {
             CardCmd::exhaust(cx, c, false)?;

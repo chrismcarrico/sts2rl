@@ -33,8 +33,8 @@ pub struct RagePower;
 
 hooks! { impl Hooks<PowerRef> for RagePower {
     fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
-        // cardPlay.Card.Owner == Owner.Player
-        if cx.creature(me.owner).is_player && cx.card(play.card).ty() == CardType::Attack {
+        // MP: `cardPlay.Card.Owner == Owner.Player && cardPlay.Card.Type == CardType.Attack`
+        if Some(cx.card(play.card).owner) == cx.owner_of(me) && cx.card(play.card).ty() == CardType::Attack {
             let amount = Dec::from_i32(cx.power(me).amount);
             CreatureCmd::gain_block(cx, me.owner, amount, ValueProp::UNPOWERED, None)?;
         }

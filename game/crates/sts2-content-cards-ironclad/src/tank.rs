@@ -27,8 +27,13 @@ use sts2_core::prelude::*;
 
 pub struct Tank;
 
-// Multiplayer-only (`CardMultiplayerConstraint.MultiplayerOnly`): cannot appear in single player.
+// Multiplayer-only (`CardMultiplayerConstraint.MultiplayerOnly`).
 impl Hooks<CardUid> for Tank {}
 
 impl CardBehavior for Tank {
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let p = cx.owner_creature(me);
+        PowerCmd::apply(cx, PowerId::TankPower, p, Dec::ONE, Some(p), Some(me))?;
+        Ok(())
+    }
 }

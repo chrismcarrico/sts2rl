@@ -35,8 +35,8 @@ pub struct ThunderPower;
 
 hooks! { impl Hooks<PowerRef> for ThunderPower {
     fn after_orb_evoked(&self, cx: &mut Cx, me: PowerRef, orb: &OrbInst, targets: &[CreatureId]) -> R {
-        // orb.Owner == Owner.Player
-        if cx.creature(me.owner).is_player && orb.id == OrbId::LightningOrb {
+        // MP: `orb.Owner == Owner.Player && orb is LightningOrb`
+        if Some(cx.owner(orb.uid)) == cx.owner_of(me) && orb.id == OrbId::LightningOrb {
             let living_targets: Vec<CreatureId> = targets.iter().copied().filter(|&c| cx.is_alive(c)).collect();
             let amount = Dec::from_i32(cx.power(me).amount);
             CreatureCmd::damage(cx, &living_targets, amount, ValueProp::UNPOWERED, Some(me.owner), None)?;

@@ -26,8 +26,11 @@ use sts2_core::prelude::*;
 pub struct CharonsAshes;
 
 hooks! { impl Hooks<RelicRef> for CharonsAshes {
-    fn after_card_exhausted(&self, cx: &mut Cx, _me: RelicRef, _card: CardUid, _caused_by_ethereal: bool) -> R {
-        // card.Owner == Owner: always true in single player.
+    fn after_card_exhausted(&self, cx: &mut Cx, _me: RelicRef, card: CardUid, _caused_by_ethereal: bool) -> R {
+        // MP: `if (card.Owner == Owner)`
+        if cx.card(card).owner != cx.owner(_me) {
+            return Ok(());
+        }
         let damage = RelicId::CharonsAshes.def().vars.iter().find(|v| v.key == Var::Damage).expect("Damage");
         let targets = cx.hittable_enemies();
         CreatureCmd::damage(cx, &targets, damage.base, damage.props, Some(cx.owner_creature(_me)), None)?;

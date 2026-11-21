@@ -35,7 +35,7 @@ pub struct HailstormPower;
 hooks! { impl Hooks<PowerRef> for HailstormPower {
     fn before_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
         if participants.contains(&me.owner) {
-            let num = cx.combat().pcs[0].orbs.iter().filter(|o| o.id == OrbId::FrostOrb).count() as i32;
+            let num = cx.pc(cx.owner(me)).orbs.iter().filter(|o| o.id == OrbId::FrostOrb).count() as i32;
             if num >= cx.power_var(PowerId::HailstormPower, Var::FrostOrbs).trunc_i32() {
                 let targets = cx.hittable_enemies();
                 let amount = Dec::from_i32(cx.power(me).amount);

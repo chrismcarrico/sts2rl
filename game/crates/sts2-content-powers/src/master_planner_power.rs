@@ -32,8 +32,8 @@ pub struct MasterPlannerPower;
 
 hooks! { impl Hooks<PowerRef> for MasterPlannerPower {
     fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
-        // cardPlay.Card.Owner != Owner.Player
-        if !cx.creature(me.owner).is_player {
+        // MP: `if (cardPlay.Card.Owner != Owner.Player) return;`
+        if Some(cx.card(play.card).owner) != cx.owner_of(me) {
             return Ok(());
         }
         if cx.card(play.card).ty() != CardType::Skill {

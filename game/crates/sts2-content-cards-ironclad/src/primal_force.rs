@@ -36,7 +36,7 @@ impl Hooks<CardUid> for PrimalForce {}
 
 impl CardBehavior for PrimalForce {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let list: Vec<CardUid> = cx.combat().pcs[0].hand.iter().copied().filter(|c| card::is_transformable(cx.g, *c) && cx.card(*c).ty() == CardType::Attack).collect();
+        let list: Vec<CardUid> = cx.pc(cx.owner(me)).hand.iter().copied().filter(|c| card::is_transformable(cx.g, *c) && cx.card(*c).ty() == CardType::Attack).collect();
         for item in list {
             let card_model = combat::create_card(cx.g, cx.owner(me), CardId::GiantRock);
             if cx.card(me).is_upgraded() {

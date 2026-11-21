@@ -49,6 +49,6 @@ impl CardBehavior for Barrage {
     }
 
     fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
-        Dec::from_i32(g.combat().pcs[0].orbs.len() as i32)
+        Dec::from_i32(g.pc(g.owner(_me)).orbs.len() as i32)
     }
 }

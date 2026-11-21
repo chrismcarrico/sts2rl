@@ -40,8 +40,9 @@ use sts2_core::prelude::*;
 pub struct HowlFromBeyond;
 
 hooks! { impl Hooks<CardUid> for HowlFromBeyond {
-    fn after_auto_post_play_phase_entered(&self, cx: &mut Cx, me: CardUid, _player: PlayerId) -> R {
-        if cx.card(me).pile == PileType::Exhaust {
+    fn after_auto_post_play_phase_entered(&self, cx: &mut Cx, me: CardUid, player: PlayerId) -> R {
+        // MP: `pile.Type == PileType.Exhaust && player == Owner`
+        if cx.card(me).pile == PileType::Exhaust && player == cx.owner(me) {
             CardCmd::auto_play(cx, me, None, AutoPlayType::Default, false)?;
         }
         Ok(())

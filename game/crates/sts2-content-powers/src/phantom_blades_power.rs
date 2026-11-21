@@ -68,8 +68,8 @@ hooks! { impl Hooks<PowerRef> for PhantomBladesPower {
         if !shared::shiv::is_shiv(cx.g, card) {
             return Ok(());
         }
-        // card.Owner != Owner.Player
-        if !cx.creature(me.owner).is_player {
+        // MP: `if (card.Owner != Owner.Player) return;`
+        if Some(cx.card(card).owner) != cx.owner_of(me) {
             return Ok(());
         }
         CardCmd::apply_keyword(cx.g, card, Keywords::RETAIN);
@@ -87,7 +87,8 @@ hooks! { impl Hooks<PowerRef> for PhantomBladesPower {
         if dealer != Some(me.owner) {
             return Dec::ZERO;
         }
-        let num = g.card_plays_finished().filter(|(e, p)| e.happened_this_turn(g) && shared::shiv::is_shiv(g, p.card) && g.player_creature() == me.owner).count();
+        // MP: `e.CardPlay.Card.Owner.Creature == Owner`
+        let num = g.card_plays_finished().filter(|(e, p)| e.happened_this_turn(g) && shared::shiv::is_shiv(g, p.card) && g.owner_creature(p.card) == me.owner).count();
         if num > 0 {
             return Dec::ZERO;
         }
@@ -97,10 +98,11 @@ hooks! { impl Hooks<PowerRef> for PhantomBladesPower {
 }}
 
 impl PowerBehavior for PhantomBladesPower {
-    fn after_applied(&self, cx: &mut Cx, _me: PowerRef, _applier: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
+    fn after_applied(&self, cx: &mut Cx, me: PowerRef, _applier: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
         // Owner.Player.PlayerCombatState.AllCards
+        let player = cx.owner(me);
         for pile in ALL_PILES {
-            for c in cx.combat().pcs[0].pile(pile).clone() {
+            for c in cx.pc(player).pile(pile).clone() {
                 if shared::shiv::is_shiv(cx.g, c) {
                     CardCmd::apply_keyword(cx.g, c, Keywords::RETAIN);
                 }

@@ -40,7 +40,7 @@ hooks! { impl Hooks<PowerRef> for AggressionPower {
             return Ok(());
         }
         // `source.ToList().UnstableShuffle(rng).Take(Amount)`: the snapshot and the shuffle are eager.
-        let mut source: Vec<CardUid> = cx.combat().pcs[0].discard.iter().copied().filter(|c| cx.card(*c).ty() == CardType::Attack).collect();
+        let mut source: Vec<CardUid> = cx.pc(cx.owner(me)).discard.iter().copied().filter(|c| cx.card(*c).ty() == CardType::Attack).collect();
         cx.rng(Stream::CombatCardSelection).shuffle(&mut source);
         let amount = cx.power(me).amount.max(0) as usize;
         for card in source.into_iter().take(amount) {

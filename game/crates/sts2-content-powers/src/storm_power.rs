@@ -57,8 +57,8 @@ pub struct StormPower;
 
 hooks! { impl Hooks<PowerRef> for StormPower {
     fn before_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
-        // cardPlay.Card.Owner != Owner.Player
-        if !cx.creature(me.owner).is_player {
+        // MP: `if (cardPlay.Card.Owner != Owner.Player) return;`
+        if Some(cx.card(play.card).owner) != cx.owner_of(me) {
             return Ok(());
         }
         if cx.card(play.card).ty() != CardType::Power {
@@ -71,7 +71,8 @@ hooks! { impl Hooks<PowerRef> for StormPower {
     }
 
     fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
-        if !cx.creature(me.owner).is_player {
+        // MP: `cardPlay.Card.Owner == Owner.Player && amountsForPlayedCards.Remove(..) && .. > 0`
+        if Some(cx.card(play.card).owner) != cx.owner_of(me) {
             return Ok(());
         }
         // `Dictionary.Remove(card, out lightning)`
@@ -79,7 +80,7 @@ hooks! { impl Hooks<PowerRef> for StormPower {
         let (_, lightning) = cx.power_mut(me).cards.remove(pos);
         if lightning > 0 {
             for _ in 0..lightning {
-                OrbCmd::channel(cx, PlayerId::SOLO, OrbId::LightningOrb)?;
+                OrbCmd::channel(cx, cx.owner(me), OrbId::LightningOrb)?;
             }
         }
         Ok(())

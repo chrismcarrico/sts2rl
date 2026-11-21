@@ -57,7 +57,7 @@ impl OrbBehavior for PlasmaOrb {
     }
     fn evoke(&self, cx: &mut Cx, orb: &OrbInst) -> R<Vec<CreatureId>> {
         let value = self.evoke_val(cx.g, orb);
-        PlayerCmd::gain_energy(cx, PlayerId::SOLO, value)?;
-        Ok(vec![cx.player_creature()])
+        PlayerCmd::gain_energy(cx, cx.owner(orb.uid), value)?;
+        Ok(vec![cx.owner_creature(orb.uid)])
     }
 }

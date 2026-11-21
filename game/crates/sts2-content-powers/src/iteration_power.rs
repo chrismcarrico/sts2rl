@@ -30,6 +30,7 @@ pub struct IterationPower;
 
 hooks! { impl Hooks<PowerRef> for IterationPower {
     fn after_card_drawn(&self, cx: &mut Cx, me: PowerRef, card: CardUid, _from_hand_draw: bool) -> R {
+        // MP: `card.Owner.Creature == Owner && card.Type == CardType.Status`
         if cx.owner_creature(card) == me.owner && cx.card(card).ty() == CardType::Status {
             let g: &Game = cx.g;
             let num = g
@@ -42,7 +43,7 @@ hooks! { impl Hooks<PowerRef> for IterationPower {
                 .count();
             if num <= 1 {
                 let amount = Dec::from_i32(cx.power(me).amount);
-                CardPileCmd::draw(cx, cx.owner(card), amount, false)?;
+                CardPileCmd::draw(cx, cx.owner(me), amount, false)?;
             }
         }
         Ok(())

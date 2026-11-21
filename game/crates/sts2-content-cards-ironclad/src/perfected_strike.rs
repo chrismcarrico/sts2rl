@@ -53,8 +53,8 @@ impl CardBehavior for PerfectedStrike {
 
     fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
         // `PlayerCombatState.AllCards`: every card in the five combat piles.
-        let c = g.combat();
-        let n = ALL_PILES.iter().flat_map(|p| c.pcs[0].pile(*p).iter()).filter(|u| g.card(**u).tags().contains(Tags::STRIKE)).count();
+        let pc = g.pc(g.owner(_me));
+        let n = ALL_PILES.iter().flat_map(|p| pc.pile(*p).iter()).filter(|u| g.card(**u).tags().contains(Tags::STRIKE)).count();
         Dec::from_i32(n as i32)
     }
 }

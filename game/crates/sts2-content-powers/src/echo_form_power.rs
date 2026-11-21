@@ -37,6 +37,7 @@ pub struct EchoFormPower;
 // DROPPED(AfterModifyingCardPlayCount): only `Flash()`.
 hooks! { impl Hooks<PowerRef> for EchoFormPower {
     fn modify_card_play_count(&self, g: &Game, me: PowerRef, _card: CardUid, _target: Option<CreatureId>, play_count: i32) -> i32 {
+        // MP: `if (card.Owner.Creature != Owner)`
         if g.owner_creature(_card) != me.owner {
             return play_count;
         }

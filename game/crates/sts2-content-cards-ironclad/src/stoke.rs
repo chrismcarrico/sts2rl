@@ -37,7 +37,7 @@ impl Hooks<CardUid> for Stoke {}
 
 impl CardBehavior for Stoke {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let list = cx.combat().pcs[0].hand.clone();
+        let list = cx.pc(cx.owner(me)).hand.clone();
         let exhaust_count = list.len();
         for item in list {
             CardCmd::exhaust(cx, item, false)?;

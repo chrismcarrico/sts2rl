@@ -58,7 +58,8 @@ impl OrbBehavior for FrostOrb {
     }
     fn evoke(&self, cx: &mut Cx, orb: &OrbInst) -> R<Vec<CreatureId>> {
         let value = self.evoke_val(cx.g, orb);
-        CreatureCmd::gain_block(cx, cx.player_creature(), value, ValueProp::UNPOWERED, None)?;
-        Ok(vec![cx.player_creature()])
+        let owner = cx.owner_creature(orb.uid);
+        CreatureCmd::gain_block(cx, owner, value, ValueProp::UNPOWERED, None)?;
+        Ok(vec![owner])
     }
 }

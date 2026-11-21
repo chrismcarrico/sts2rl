@@ -55,10 +55,12 @@ pub struct RocketPunch;
 
 hooks! { impl Hooks<CardUid> for RocketPunch {
     fn after_card_generated_for_combat(&self, cx: &mut Cx, me: CardUid, card: CardUid, by_player: bool) -> R {
-        // creator != Owner
-        if !by_player {
+        // MP-APPROX: `if (creator != Owner) return;` -- the hook only says whether a player created the
+        // card (`by_player`), not which one; the creator is taken to be the generated card's owner.
+        if !by_player || cx.card(card).owner != cx.card(me).owner {
             return Ok(());
         }
+        // MP: `if (card.Owner != Owner) return;` (above)
         if cx.card(card).ty() != CardType::Status {
             return Ok(());
         }

@@ -50,8 +50,8 @@ pub struct SerpentFormPower;
 
 hooks! { impl Hooks<PowerRef> for SerpentFormPower {
     fn before_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
-        // cardPlay.Card.Owner != Owner.Player
-        if !cx.creature(me.owner).is_player {
+        // MP: `if (cardPlay.Card.Owner != Owner.Player) return;`
+        if Some(cx.card(play.card).owner) != cx.owner_of(me) {
             return Ok(());
         }
         // `Dictionary.Add` throws on a duplicate key.
@@ -62,7 +62,8 @@ hooks! { impl Hooks<PowerRef> for SerpentFormPower {
     }
 
     fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
-        if cx.creature(me.owner).is_player {
+        // MP: `cardPlay.Card.Owner == Owner.Player && amountsForPlayedCards.Remove(..) && damage > 0`
+        if Some(cx.card(play.card).owner) == cx.owner_of(me) {
             if let Some(i) = cx.power(me).cards.iter().position(|(k, _)| *k == play.card) {
                 let (_, damage) = cx.power_mut(me).cards.remove(i);
                 if damage > 0 {

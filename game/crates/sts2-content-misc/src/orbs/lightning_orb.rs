@@ -53,8 +53,8 @@ pub struct LightningOrb;
 impl Hooks<OrbRef> for LightningOrb {}
 
 /// `ApplyLightningDamage(value, target, choiceContext)`
-fn apply_lightning_damage(cx: &mut Cx, value: Dec, target: Option<CreatureId>) -> R<Vec<CreatureId>> {
-    let owner = cx.player_creature();
+fn apply_lightning_damage(cx: &mut Cx, me: OrbRef, value: Dec, target: Option<CreatureId>) -> R<Vec<CreatureId>> {
+    let owner = cx.owner_creature(me);
     let list: Vec<CreatureId> = cx.opponents_of(owner).into_iter().filter(|&e| cx.is_hittable(e)).collect();
     if list.is_empty() {
         return Ok(Vec::new());
@@ -80,11 +80,11 @@ impl OrbBehavior for LightningOrb {
     fn passive(&self, cx: &mut Cx, me: OrbRef, target: Option<CreatureId>) -> R {
         let Some(orb) = cx.orb(me).cloned() else { return Ok(()) };
         let value = self.passive_val(cx.g, &orb);
-        apply_lightning_damage(cx, value, target)?;
+        apply_lightning_damage(cx, me, value, target)?;
         Ok(())
     }
     fn evoke(&self, cx: &mut Cx, orb: &OrbInst) -> R<Vec<CreatureId>> {
         let value = self.evoke_val(cx.g, orb);
-        apply_lightning_damage(cx, value, None)
+        apply_lightning_damage(cx, orb.uid, value, None)
     }
 }

@@ -78,6 +78,7 @@ const ZERO_COST_ATTACKS_PLAYED: usize = 0;
 hooks! { impl Hooks<PowerRef> for FeralPower {
     fn modify_card_play_result_pile_type_and_position(&self, g: &Game, me: PowerRef, card: CardUid, _is_auto_play: bool, resources: &ResourceInfo,
                                                       pile: PileType, position: CardPilePosition) -> (PileType, CardPilePosition) {
+        // MP: `if (card.Owner.Creature != Owner)`
         if g.owner_creature(card) != me.owner {
             return (pile, position);
         }
@@ -112,8 +113,9 @@ impl PowerBehavior for FeralPower {
         let g: &Game = cx.g;
         let count = g
             .card_plays_started()
+            // MP: `e.CardPlay.Card.Owner.Creature == Owner`
             .filter(|(e, play)| {
-                g.card(play.card).ty() == CardType::Attack && g.player_creature() == me.owner && play.resources.energy_value == 0 && e.happened_this_turn(g)
+                g.card(play.card).ty() == CardType::Attack && g.owner_creature(play.card) == me.owner && play.resources.energy_value == 0 && e.happened_this_turn(g)
             })
             .count() as i32;
         cx.power_mut(me).data[ZERO_COST_ATTACKS_PLAYED] = count;

@@ -75,7 +75,7 @@ impl CardBehavior for Claw {
         // `Owner.PlayerCombatState.AllCards.OfType<Claw>()`
         let mut claws: Vec<CardUid> = Vec::new();
         for pile in ALL_PILES {
-            for &c in cx.combat().pcs[0].pile(pile) {
+            for &c in cx.pc(cx.owner(me)).pile(pile) {
                 if cx.card(c).id == CardId::Claw {
                     claws.push(c);
                 }

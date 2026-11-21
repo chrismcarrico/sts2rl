@@ -52,7 +52,7 @@ impl CardBehavior for CompileDriver {
     fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
         // `Orbs.GroupBy(orb => orb.Id).Count()`
         let mut kinds: Vec<OrbId> = Vec::new();
-        for o in &g.combat().pcs[0].orbs {
+        for o in &g.pc(g.owner(_me)).orbs {
             if !kinds.contains(&o.id) {
                 kinds.push(o.id);
             }

@@ -81,7 +81,7 @@ impl CardBehavior for Thrash {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
         DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(2).from_card(me).targeting(cx.g, target).execute(cx)?;
-        let attacks: Vec<CardUid> = cx.combat().pcs[0].hand.iter().copied().filter(|c| cx.card(*c).ty() == CardType::Attack).collect();
+        let attacks: Vec<CardUid> = cx.pc(cx.owner(me)).hand.iter().copied().filter(|c| cx.card(*c).ty() == CardType::Attack).collect();
         let card_model = cx.rng(Stream::CombatCardSelection).next_item(&attacks);
         if let Some(c) = card_model {
             let mut damage = Dec::ZERO;
