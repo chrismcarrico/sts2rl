@@ -84,7 +84,7 @@ impl OrbBehavior for DarkOrb {
             }
         }
         let value = self.evoke_val(cx.g, orb);
-        CreatureCmd::damage_one(cx, weakest, value, ValueProp::UNPOWERED, Some(cx.player_creature()), None)?;
+        CreatureCmd::damage_one(cx, weakest, value, ValueProp::UNPOWERED, Some(cx.owner_creature(orb.uid)), None)?;
         Ok(vec![weakest])
     }
 }

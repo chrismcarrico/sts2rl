@@ -44,7 +44,7 @@ impl Hooks<CardUid> for PactsEnd {}
 impl CardBehavior for PactsEnd {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         // `CanDealDamage`
-        if cx.combat().pcs[0].exhaust.len() as i32 >= cx.card(me).var_int(Var::Cards) {
+        if cx.pc(cx.owner(me)).exhaust.len() as i32 >= cx.card(me).var_int(Var::Cards) {
             DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting_all_opponents(cx.g).execute(cx)?;
         }
         Ok(())

@@ -55,7 +55,7 @@ impl CardBehavior for TrueGrit {
             }
             return Ok(());
         }
-        let hand = cx.combat().pcs[0].hand.clone();
+        let hand = cx.pc(cx.owner(me)).hand.clone();
         if let Some(c) = cx.rng(Stream::CombatCardSelection).next_item(&hand) {
             CardCmd::exhaust(cx, c, false)?;
         }

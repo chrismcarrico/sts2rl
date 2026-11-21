@@ -32,7 +32,7 @@ impl Hooks<CardUid> for ShadowStep {}
 impl CardBehavior for ShadowStep {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         // `Discard` snapshots the (live) hand with `ToList()`.
-        let hand = cx.combat().pcs[0].hand.clone();
+        let hand = cx.pc(cx.owner(me)).hand.clone();
         CardCmd::discard_many(cx, &hand)?;
         let p = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::ShadowStepPower, p, Dec::from_i32(1), Some(p), Some(me))?;

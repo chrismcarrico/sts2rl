@@ -52,8 +52,8 @@ pub struct SubroutinePower;
 
 hooks! { impl Hooks<PowerRef> for SubroutinePower {
     fn before_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
-        // cardPlay.Card.Owner != Owner.Player
-        if !cx.creature(me.owner).is_player {
+        // MP: `if (cardPlay.Card.Owner != Owner.Player) return;`
+        if Some(cx.card(play.card).owner) != cx.owner_of(me) {
             return Ok(());
         }
         if cx.card(play.card).ty() != CardType::Power {
@@ -66,7 +66,8 @@ hooks! { impl Hooks<PowerRef> for SubroutinePower {
     }
 
     fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
-        if !cx.creature(me.owner).is_player {
+        // MP: `cardPlay.Card.Owner == Owner.Player && amountsForPlayedCards.Remove(..) && .. > 0`
+        if Some(cx.card(play.card).owner) != cx.owner_of(me) {
             return Ok(());
         }
         // `Dictionary.Remove(card, out energy)`
@@ -74,7 +75,7 @@ hooks! { impl Hooks<PowerRef> for SubroutinePower {
         let (_, energy) = cx.power_mut(me).cards.remove(pos);
         if energy > 0 {
             for _ in 0..energy {
-                PlayerCmd::gain_energy(cx, PlayerId::SOLO, Dec::ONE)?;
+                PlayerCmd::gain_energy(cx, cx.owner(me), Dec::ONE)?;
             }
         }
         Ok(())

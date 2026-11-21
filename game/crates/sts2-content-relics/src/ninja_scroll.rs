@@ -27,8 +27,10 @@ use sts2_core::prelude::*;
 pub struct NinjaScroll;
 
 hooks! { impl Hooks<RelicRef> for NinjaScroll {
-    fn before_hand_draw(&self, cx: &mut Cx, _me: RelicRef, _player: PlayerId) -> R {
-        if cx.combat().turn_number <= 1 {
+    fn before_hand_draw(&self, cx: &mut Cx, _me: RelicRef, player: PlayerId) -> R {
+        // MP: `player == Owner && Owner.PlayerCombatState.TurnNumber <= 1` (every player's turn
+        // number is the combat's: the players take their turns together).
+        if player == cx.owner(_me) && cx.combat().turn_number <= 1 {
             let count = cx.relic_var(RelicId::NinjaScroll, Var::Shivs).trunc_i32();
             shared::shiv::create_in_hand(cx, cx.owner(_me), count)?;
         }

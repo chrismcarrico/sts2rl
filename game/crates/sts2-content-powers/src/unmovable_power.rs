@@ -46,8 +46,8 @@ hooks! { impl Hooks<PowerRef> for UnmovablePower {
         if !props.is_card_or_monster_move() {
             return Dec::ONE;
         }
-        // cardSource != null && cardSource.Owner.Creature != Owner
-        if card_source.is_some() && g.player_creature() != me.owner {
+        // MP: `cardSource != null && cardSource.Owner.Creature != Owner`
+        if card_source.is_some_and(|c| g.owner_creature(c) != me.owner) {
             return Dec::ONE;
         }
         let play_serial = play.map(|p| p.serial);

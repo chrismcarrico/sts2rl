@@ -29,7 +29,11 @@ use sts2_core::prelude::*;
 pub struct RingOfTheSnake;
 
 hooks! { impl Hooks<RelicRef> for RingOfTheSnake {
-    fn modify_hand_draw(&self, g: &Game, _me: RelicRef, _player: PlayerId, count: Dec) -> Dec {
+    fn modify_hand_draw(&self, g: &Game, _me: RelicRef, player: PlayerId, count: Dec) -> Dec {
+        // MP: `if (player != Owner) return count;`
+        if player != g.owner(_me) {
+            return count;
+        }
         if g.combat().turn_number > 1 {
             return count;
         }

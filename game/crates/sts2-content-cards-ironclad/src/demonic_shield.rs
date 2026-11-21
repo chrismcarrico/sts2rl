@@ -38,8 +38,24 @@ use sts2_core::prelude::*;
 
 pub struct DemonicShield;
 
-// Multiplayer-only (`CardMultiplayerConstraint.MultiplayerOnly`): cannot appear in single player.
+// Multiplayer-only (`CardMultiplayerConstraint.MultiplayerOnly`, targets `AnyAlly`: a teammate).
 impl Hooks<CardUid> for DemonicShield {}
 
 impl CardBehavior for DemonicShield {
+    /// `card.Owner.Creature.Block`
+    fn calc_multiplier(&self, g: &Game, me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        Dec::from_i32(g.creature(g.owner_creature(me)).block)
+    }
+
+    fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        let target = play.target.expect("cardPlay.Target");
+        let owner = cx.owner_creature(me);
+        let hp_loss = cx.card(me).var(Var::HpLoss);
+        CreatureCmd::damage_one(cx, owner, hp_loss, ValueProp::UNBLOCKABLE | ValueProp::UNPOWERED | ValueProp::MOVE, Some(owner), Some(me))?;
+        // The block is the owner's block after the HP loss, given to the targeted teammate.
+        let amount = vars::calculate(cx.g, me, Var::CalculatedBlock, Some(target));
+        let props = cx.card(me).var_def(Var::CalculatedBlock).props;
+        CreatureCmd::gain_block(cx, target, amount, props, Some(play))?;
+        Ok(())
+    }
 }

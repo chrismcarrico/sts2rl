@@ -45,6 +45,7 @@ impl Hooks<CardUid> for Nightmare {}
 impl CardBehavior for Nightmare {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         let cards = CardSelectCmd::from_hand(cx, cx.owner(me), Prefs::source(1), None, ModelRef::Card(me))?;
+        // MP-OK: `TestMode.IsOff && LocalContext.IsMe(Owner)` only gates VFX/animation.
         if let Some(&selected_card) = cards.first() {
             let p = cx.owner_creature(me);
             // C# dereferences the result unconditionally; `Apply` only returns null when the combat is

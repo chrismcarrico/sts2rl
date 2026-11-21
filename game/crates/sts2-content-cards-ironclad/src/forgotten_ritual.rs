@@ -42,15 +42,17 @@ use sts2_core::prelude::*;
 pub struct ForgottenRitual;
 
 /// `WasCardExhaustedThisTurn`
-fn was_card_exhausted_this_turn(g: &Game) -> bool {
-    g.history().iter().any(|e| matches!(e.kind, HistoryKind::CardExhausted { .. }) && e.happened_this_turn(g))
+fn was_card_exhausted_this_turn(g: &Game, me: CardUid) -> bool {
+    // MP: `e.Card.Owner == Owner`: only this card's owner's exhausts count.
+    let owner = g.owner(me);
+    g.history().iter().any(|e| matches!(e.kind, HistoryKind::CardExhausted { card } if g.card(card).owner == owner) && e.happened_this_turn(g))
 }
 
 impl Hooks<CardUid> for ForgottenRitual {}
 
 impl CardBehavior for ForgottenRitual {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        if was_card_exhausted_this_turn(cx.g) {
+        if was_card_exhausted_this_turn(cx.g, me) {
             let energy = Dec::from_i32(cx.card(me).var_int(Var::Energy));
             PlayerCmd::gain_energy(cx, cx.owner(me), energy)?;
         }

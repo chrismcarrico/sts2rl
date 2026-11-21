@@ -45,7 +45,8 @@ pub struct AfterimagePower;
 
 hooks! { impl Hooks<PowerRef> for AfterimagePower {
     fn before_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
-        if cx.player_creature() != me.owner {
+        // MP: `if (cardPlay.Card.Owner.Creature != Owner)`
+        if cx.owner_creature(play.card) != me.owner {
             return Ok(());
         }
         // `Dictionary.Add` throws on a duplicate key.
@@ -56,7 +57,8 @@ hooks! { impl Hooks<PowerRef> for AfterimagePower {
     }
 
     fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
-        if cx.player_creature() == me.owner {
+        // MP: `cardPlay.Card.Owner.Creature == Owner && amountsForPlayedCards.Remove(..)`
+        if cx.owner_creature(play.card) == me.owner {
             if let Some(i) = cx.power(me).cards.iter().position(|(k, _)| *k == play.card) {
                 let (_, value) = cx.power_mut(me).cards.remove(i);
                 if value > 0 {

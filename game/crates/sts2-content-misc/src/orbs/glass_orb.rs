@@ -79,7 +79,7 @@ impl OrbBehavior for GlassOrb {
             return Ok(Vec::new());
         }
         let value = self.evoke_val(cx.g, orb);
-        CreatureCmd::damage(cx, &enemies, value, ValueProp::UNPOWERED, Some(cx.player_creature()), None)?;
+        CreatureCmd::damage(cx, &enemies, value, ValueProp::UNPOWERED, Some(cx.owner_creature(orb.uid)), None)?;
         Ok(enemies)
     }
 }
