@@ -37,7 +37,8 @@ impl Hooks<RelicRef> for GlassEye {}
 
 impl RelicBehavior for GlassEye {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        let pool = cx.players[0].character.def().card_pool.expect("Character.CardPool");
+        // MP: `Owner` is the relic holder, not the first player
+        let pool = cx.player(cx.owner(_me)).character.def().card_pool.expect("Character.CardPool");
         let mut list = Vec::new();
         for rarity in [CardRarity::Common, CardRarity::Common, CardRarity::Uncommon, CardRarity::Uncommon, CardRarity::Rare] {
             let options = CardCreationOptions::for_non_combat_with_uniform_odds(vec![pool], CardFilter::Rarity(rarity)).with_flags(CardCreationFlags::NO_RARITY_MODIFICATION);

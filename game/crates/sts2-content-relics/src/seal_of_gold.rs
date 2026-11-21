@@ -33,7 +33,8 @@ pub struct SealOfGold;
 hooks! { impl Hooks<RelicRef> for SealOfGold {
     fn after_side_turn_start(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
         let gold = cx.relic_var(RelicId::SealOfGold, Var::Gold).trunc_i32();
-        if participants.contains(&cx.owner_creature(_me)) && cx.players[0].gold >= gold {
+        // MP: `Owner` is the relic holder, not the first player
+        if participants.contains(&cx.owner_creature(_me)) && cx.player(cx.owner(_me)).gold >= gold {
             PlayerCmd::gain_energy(cx, cx.owner(_me), cx.relic_var(RelicId::SealOfGold, Var::Energy))?;
             PlayerCmd::lose_gold(cx, cx.owner(_me), Dec::from_i32(gold))?;
         }

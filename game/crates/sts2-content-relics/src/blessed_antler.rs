@@ -53,11 +53,16 @@ use sts2_core::prelude::*;
 pub struct BlessedAntler;
 
 hooks! { impl Hooks<RelicRef> for BlessedAntler {
-    fn modify_max_energy(&self, g: &Game, _me: RelicRef, _player: PlayerId, amount: Dec) -> Dec {
+    fn modify_max_energy(&self, g: &Game, me: RelicRef, player: PlayerId, amount: Dec) -> Dec {
+        // MP: `if (player != Owner) return amount;`
+        if player != g.owner(me) {
+            return amount;
+        }
         amount + Dec::from_i32(g.relic_var(RelicId::BlessedAntler, Var::Energy).trunc_i32())
     }
-    fn before_hand_draw(&self, cx: &mut Cx, _me: RelicRef, _player: PlayerId) -> R {
-        if cx.combat().turn_number == 1 {
+    fn before_hand_draw(&self, cx: &mut Cx, _me: RelicRef, player: PlayerId) -> R {
+        // MP: `if (player == Owner && Owner.PlayerCombatState.TurnNumber == 1)` (turns are shared)
+        if player == cx.owner(_me) && cx.combat().turn_number == 1 {
             let mut list = Vec::new();
             for _ in 0..cx.relic_var(RelicId::BlessedAntler, Var::Cards).trunc_i32() {
                 list.push(combat::create_card(cx.g, cx.owner(_me), CardId::Dazed));

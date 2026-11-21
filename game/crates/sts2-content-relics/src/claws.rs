@@ -62,7 +62,8 @@ pub struct Claws;
 
 /// `CreateMaulFromOriginal(original, forPreview: false)` (the preview variant only feeds the selection UI).
 fn create_maul_from_original(g: &mut Game, original: CardUid) -> CardUid {
-    let card = run::create_card(g, PlayerId::SOLO, CardId::Maul);
+    // MP: `Owner.RunState.CreateCard<Maul>(Owner)`: the original's holder is the relic's owner.
+    let card = run::create_card(g, g.card(original).owner, CardId::Maul);
     if g.card(original).is_upgraded() && g.card(card).is_upgradable() {
         CardCmd::upgrade(g, card);
     }

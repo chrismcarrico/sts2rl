@@ -46,9 +46,14 @@ use sts2_core::prelude::*;
 pub struct ToastyMittens;
 
 hooks! { impl Hooks<RelicRef> for ToastyMittens {
-    fn before_hand_draw(&self, cx: &mut Cx, _me: RelicRef, _player: PlayerId) -> R {
+    fn before_hand_draw(&self, cx: &mut Cx, _me: RelicRef, player: PlayerId) -> R {
+        // MP: `if (player != Owner.Creature.Player) return;`
+        if player != cx.owner(_me) {
+            return Ok(());
+        }
         CardPileCmd::shuffle_if_necessary(cx, cx.owner(_me))?;
-        let cards: Vec<CardUid> = cx.combat().pcs[0].draw.clone();
+        // MP: `PileType.Draw.GetPile(player)`
+        let cards: Vec<CardUid> = cx.pc(player).draw.clone();
         let mut card_model: Option<CardUid> = None;
         if cx.combat().turn_number == 1 {
             card_model = cards.iter().copied().find(|c| !card::has_keyword(cx.g, *c, Keywords::INNATE));

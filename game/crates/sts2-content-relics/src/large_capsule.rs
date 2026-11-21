@@ -60,7 +60,8 @@ impl RelicBehavior for LargeCapsule {
             let relic = relic_bag::pull_next_relic_from_front(cx.g, cx.owner(_me));
             RelicCmd::obtain(cx, cx.owner(_me), relic)?;
         }
-        let character = cx.players[0].character;
+        // MP: `Owner` is the relic holder, not the first player
+        let character = cx.player(cx.owner(_me)).character;
         let strike = run::create_card(cx.g, cx.owner(_me), basic_with_tag(character, Tags::STRIKE));
         CardPileCmd::add_to(cx, strike, PileType::Deck)?;
         let defend = run::create_card(cx.g, cx.owner(_me), basic_with_tag(character, Tags::DEFEND));

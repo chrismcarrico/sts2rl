@@ -57,7 +57,8 @@ impl RelicBehavior for Kaleidoscope {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         let mut list = Vec::new();
         let reroll_options = CardCreationOptions::for_non_combat_with_default_odds_custom(Vec::new());
-        let own = cx.players[0].character.def().card_pool;
+        // MP: `Owner` is the relic holder, not the first player
+        let own = cx.player(cx.owner(_me)).character.def().card_pool;
         for _ in 0..cx.relic_var(RelicId::Kaleidoscope, Var::Cards).trunc_i32() {
             let mut list2 = Vec::new();
             let mut pools: Vec<CardPoolId> = CHARACTER_CARD_POOLS.iter().copied().filter(|p| Some(*p) != own).collect();

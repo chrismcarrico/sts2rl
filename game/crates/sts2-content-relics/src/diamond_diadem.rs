@@ -75,7 +75,11 @@ pub struct DiamondDiadem;
 const CARDS_PLAYED: usize = 0;
 
 hooks! { impl Hooks<RelicRef> for DiamondDiadem {
-    fn after_card_played(&self, cx: &mut Cx, me: RelicRef, _play: &CardPlay) -> R {
+    fn after_card_played(&self, cx: &mut Cx, me: RelicRef, play: &CardPlay) -> R {
+        // MP: `if (cardPlay.Card.Owner != Owner) return;`
+        if cx.card(play.card).owner != cx.owner(me) {
+            return Ok(());
+        }
         if !hook::in_progress(cx.g) {
             return Ok(());
         }

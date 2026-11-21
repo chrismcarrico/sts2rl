@@ -34,7 +34,11 @@ use sts2_core::prelude::*;
 pub struct BiiigHug;
 
 hooks! { impl Hooks<RelicRef> for BiiigHug {
-    fn after_shuffle(&self, cx: &mut Cx, _me: RelicRef, _player: PlayerId) -> R {
+    fn after_shuffle(&self, cx: &mut Cx, _me: RelicRef, player: PlayerId) -> R {
+        // MP: `if (shuffler == Owner)`
+        if player != cx.owner(_me) {
+            return Ok(());
+        }
         let soot = combat::create_card(cx.g, cx.owner(_me), CardId::Soot);
         CardPileCmd::add_generated_card_to_combat(cx, soot, PileType::Draw, true, CardPilePosition::Random)?;
         Ok(())

@@ -128,7 +128,11 @@ hooks! { impl Hooks<RelicRef> for PollinousCore {
         cx.relic_mut(me).unwrap().state[TURNS_SEEN] += 1;
         Ok(())
     }
-    fn modify_hand_draw(&self, g: &Game, me: RelicRef, _player: PlayerId, count: Dec) -> Dec {
+    fn modify_hand_draw(&self, g: &Game, me: RelicRef, player: PlayerId, count: Dec) -> Dec {
+        // MP: `if (player != Owner) return count;`
+        if player != g.owner(me) {
+            return count;
+        }
         if g.relic(me).unwrap().state[TURNS_SEEN] != g.relic_var(RelicId::PollinousCore, Var::Turns).trunc_i32() {
             return count;
         }

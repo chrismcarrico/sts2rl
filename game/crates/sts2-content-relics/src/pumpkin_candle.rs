@@ -88,7 +88,11 @@ fn rekindle(cx: &mut Cx, me: RelicRef) {
 }
 
 hooks! { impl Hooks<RelicRef> for PumpkinCandle {
-    fn modify_max_energy(&self, g: &Game, me: RelicRef, _player: PlayerId, amount: Dec) -> Dec {
+    fn modify_max_energy(&self, g: &Game, me: RelicRef, player: PlayerId, amount: Dec) -> Dec {
+        // MP: `if (player != Owner) return amount;`
+        if player != g.owner(me) {
+            return amount;
+        }
         if g.relic(me).unwrap().state[KINDLE_COUNT] <= 0 {
             return amount;
         }
@@ -99,7 +103,11 @@ hooks! { impl Hooks<RelicRef> for PumpkinCandle {
         st[KINDLE_COUNT] = (st[KINDLE_COUNT] - 1).max(0);
         Ok(())
     }
-    fn try_modify_rest_site_options(&self, _cx: &mut Cx, _me: RelicRef, _player: PlayerId, options: &mut Vec<RestOption>, modified: &mut bool) -> R {
+    fn try_modify_rest_site_options(&self, cx: &mut Cx, me: RelicRef, player: PlayerId, options: &mut Vec<RestOption>, modified: &mut bool) -> R {
+        // MP: `if (player != Owner) return false;`
+        if player != cx.owner(me) {
+            return Ok(());
+        }
         options.push(RestOption::Kindle);
         *modified = true;
         Ok(())

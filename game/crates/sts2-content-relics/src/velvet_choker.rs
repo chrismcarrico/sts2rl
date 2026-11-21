@@ -90,15 +90,26 @@ pub struct VelvetChoker;
 const CARDS_PLAYED_THIS_TURN: usize = 0;
 
 hooks! { impl Hooks<RelicRef> for VelvetChoker {
-    fn modify_max_energy(&self, g: &Game, _me: RelicRef, _player: PlayerId, amount: Dec) -> Dec {
+    fn modify_max_energy(&self, g: &Game, me: RelicRef, player: PlayerId, amount: Dec) -> Dec {
+        // MP: `if (player != Owner) return amount;`
+        if player != g.owner(me) {
+            return amount;
+        }
         amount + g.relic_var(RelicId::VelvetChoker, Var::Energy)
     }
-    fn should_play(&self, g: &Game, me: RelicRef, _card: CardUid, _auto_play_type: AutoPlayType) -> bool {
+    fn should_play(&self, g: &Game, me: RelicRef, card: CardUid, _auto_play_type: AutoPlayType) -> bool {
+        // MP: `if (card.Owner != Owner) return true;`
+        if g.card(card).owner != g.owner(me) {
+            return true;
+        }
         // `!ShouldPreventCardPlay`
         !(g.relic(me).unwrap().state[CARDS_PLAYED_THIS_TURN] >= g.relic_var(RelicId::VelvetChoker, Var::Cards).trunc_i32())
     }
-    fn after_card_played(&self, cx: &mut Cx, me: RelicRef, _play: &CardPlay) -> R {
-        cx.relic_mut(me).unwrap().state[CARDS_PLAYED_THIS_TURN] += 1;
+    fn after_card_played(&self, cx: &mut Cx, me: RelicRef, play: &CardPlay) -> R {
+        // MP: `if (cardPlay.Card.Owner == Owner) _cardsPlayedThisTurn++;`
+        if cx.card(play.card).owner == cx.owner(me) {
+            cx.relic_mut(me).unwrap().state[CARDS_PLAYED_THIS_TURN] += 1;
+        }
         Ok(())
     }
     fn after_room_entered(&self, cx: &mut Cx, me: RelicRef, room: &RoomInfo) -> R {

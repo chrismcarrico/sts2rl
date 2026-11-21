@@ -45,7 +45,8 @@ pub struct BingBong;
 
 hooks! { impl Hooks<RelicRef> for BingBong {
     fn after_card_changed_piles(&self, cx: &mut Cx, me: RelicRef, card: CardUid, _old_pile: PileType, cloned_by: Option<ModelRef>) -> R {
-        if cx.card(card).pile == PileType::Deck && cloned_by.is_none() {
+        // MP: `card.Owner == Owner`
+        if cx.card(card).pile == PileType::Deck && cx.card(card).owner == cx.owner(me) && cloned_by.is_none() {
             let copy = run::clone_card(cx.g, card);
             CardPileCmd::add(cx, copy, PileType::Deck, CardPilePosition::Bottom, Some(ModelRef::Relic(me)))?;
         }

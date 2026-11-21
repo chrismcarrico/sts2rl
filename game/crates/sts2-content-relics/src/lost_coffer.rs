@@ -27,7 +27,8 @@ impl Hooks<RelicRef> for LostCoffer {}
 
 impl RelicBehavior for LostCoffer {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        let pool = cx.players[0].character.def().card_pool.expect("Character.CardPool");
+        // MP: `Owner` is the relic holder, not the first player
+        let pool = cx.player(cx.owner(_me)).character.def().card_pool.expect("Character.CardPool");
         let options = CardCreationOptions::pools(vec![pool], CardCreationSource::Other, CardRarityOddsType::RegularEncounter, CardFilter::None);
         let list = vec![Reward::cards(options, 3), Reward::random_potion()];
         rewards::offer_custom(cx, cx.owner(_me), list)

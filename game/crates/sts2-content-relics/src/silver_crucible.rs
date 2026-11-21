@@ -142,7 +142,11 @@ fn cards_var(g: &Game) -> i32 {
 }
 
 hooks! { impl Hooks<RelicRef> for SilverCrucible {
-    fn try_modify_card_reward_options_late(&self, cx: &mut Cx, me: RelicRef, _player: PlayerId, cards: &mut Vec<CardUid>, options: &CardCreationOptions, modified: &mut bool) -> R {
+    fn try_modify_card_reward_options_late(&self, cx: &mut Cx, me: RelicRef, player: PlayerId, cards: &mut Vec<CardUid>, options: &CardCreationOptions, modified: &mut bool) -> R {
+        // MP: `if (player != Owner) return false;`
+        if player != cx.owner(me) {
+            return Ok(());
+        }
         if cx.relic(me).unwrap().state[TIMES_USED] >= cards_var(cx.g) {
             return Ok(());
         }
@@ -174,15 +178,20 @@ hooks! { impl Hooks<RelicRef> for SilverCrucible {
         }
         Ok(())
     }
-    fn should_generate_treasure(&self, g: &Game, me: RelicRef, _player: PlayerId) -> bool {
+    fn should_generate_treasure(&self, g: &Game, me: RelicRef, player: PlayerId) -> bool {
+        // MP: `if (player != Owner) return true;`
+        if player != g.owner(me) {
+            return true;
+        }
         g.relic(me).unwrap().state[TREASURE_ROOMS_ENTERED] > 1
     }
 }}
 
 impl RelicBehavior for SilverCrucible {
-    /// `runState.Players.Count == 1`: always true in single player.
-    fn is_allowed(&self, _g: &Game) -> bool {
-        true
+    /// `runState.Players.Count == 1`
+    fn is_allowed(&self, g: &Game) -> bool {
+        // MP: `return runState.Players.Count == 1;`
+        g.players.len() == 1
     }
     fn is_used_up(&self, g: &Game, me: RelicRef) -> bool {
         let st = g.relic(me).unwrap().state;

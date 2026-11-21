@@ -60,7 +60,8 @@ hooks! { impl Hooks<RelicRef> for PaelsTears {
         if !participants.contains(&cx.owner_creature(me)) {
             return Ok(());
         }
-        let v = (cx.combat().pcs[0].energy > 0) as i32;
+        // MP: `Owner.PlayerCombatState.Energy`
+        let v = (cx.pc(cx.owner(me)).energy > 0) as i32;
         cx.relic_mut(me).unwrap().state[HAD_LEFTOVER_ENERGY] = v;
         Ok(())
     }

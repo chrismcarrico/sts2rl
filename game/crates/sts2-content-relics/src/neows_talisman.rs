@@ -36,7 +36,8 @@ impl Hooks<RelicRef> for NeowsTalisman {}
 
 impl RelicBehavior for NeowsTalisman {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        let source: Vec<CardUid> = cx.players[0].deck.iter().copied().filter(|c| cx.card(*c).rarity() == CardRarity::Basic).collect();
+        // MP: `Owner` is the relic holder, not the first player
+        let source: Vec<CardUid> = cx.player(cx.owner(_me)).deck.iter().copied().filter(|c| cx.card(*c).rarity() == CardRarity::Basic).collect();
         let enumerable = [
             source.iter().copied().rfind(|c| cx.card(*c).tags().contains(Tags::STRIKE)),
             source.iter().copied().rfind(|c| cx.card(*c).tags().contains(Tags::DEFEND)),

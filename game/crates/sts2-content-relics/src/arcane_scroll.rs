@@ -30,7 +30,8 @@ impl Hooks<RelicRef> for ArcaneScroll {}
 
 impl RelicBehavior for ArcaneScroll {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        let pool = cx.players[0].character.def().card_pool.expect("Character.CardPool");
+        // MP: `Owner` is the relic holder, not the first player
+        let pool = cx.player(cx.owner(_me)).character.def().card_pool.expect("Character.CardPool");
         let options = CardCreationOptions::pools(vec![pool], CardCreationSource::Other, CardRarityOddsType::Uniform, CardFilter::Rarity(CardRarity::Rare))
             .with_flags(CardCreationFlags::NO_UPGRADE_ROLL);
         let count = cx.relic_var(RelicId::ArcaneScroll, Var::Cards).trunc_i32();

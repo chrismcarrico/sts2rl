@@ -54,7 +54,11 @@ use sts2_core::prelude::*;
 pub struct PhilosophersStone;
 
 hooks! { impl Hooks<RelicRef> for PhilosophersStone {
-    fn modify_max_energy(&self, g: &Game, _me: RelicRef, _player: PlayerId, amount: Dec) -> Dec {
+    fn modify_max_energy(&self, g: &Game, me: RelicRef, player: PlayerId, amount: Dec) -> Dec {
+        // MP: `if (player != Owner) return amount;`
+        if player != g.owner(me) {
+            return amount;
+        }
         amount + Dec::from_i32(g.relic_var(RelicId::PhilosophersStone, Var::Energy).trunc_i32())
     }
     fn after_creature_added_to_combat(&self, cx: &mut Cx, _me: RelicRef, creature: CreatureId) -> R {

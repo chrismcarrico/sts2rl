@@ -207,20 +207,23 @@ fn play_key(play: &CardPlay) -> i32 {
 }
 
 /// `SummonPet()`
-fn summon_pet(cx: &mut Cx) -> R {
-    OstyCmd::add_pet(cx, PlayerId::SOLO, MonsterId::PaelsLegion)?;
+fn summon_pet(cx: &mut Cx, me: RelicRef) -> R {
+    // MP: `PlayerCmd.AddPet<PaelsLegion>(Owner)`
+    OstyCmd::add_pet(cx, cx.owner(me), MonsterId::PaelsLegion)?;
     Ok(())
 }
 
 hooks! { impl Hooks<RelicRef> for PaelsLegion {
     fn before_combat_start(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        summon_pet(cx)
+        summon_pet(cx, _me)
     }
     fn modify_block_multiplicative(&self, g: &Game, me: RelicRef, _target: CreatureId, _block: Dec, props: ValueProp, card_source: Option<CardUid>, _play: Option<&CardPlay>) -> Dec {
         if !props.is_card_or_monster_move() {
             return Dec::ONE;
         }
-        if card_source.is_none() {
+        let Some(card_source) = card_source else { return Dec::ONE };
+        // MP: `if (cardSource.Owner != Owner) return 1m;`
+        if g.card(card_source).owner != g.owner(me) {
             return Dec::ONE;
         }
         if g.relic(me).unwrap().state[COOLDOWN] > 0 {
@@ -268,7 +271,7 @@ hooks! { impl Hooks<RelicRef> for PaelsLegion {
 impl RelicBehavior for PaelsLegion {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         if hook::in_progress(cx.g) {
-            summon_pet(cx)?;
+            summon_pet(cx, _me)?;
         }
         Ok(())
     }

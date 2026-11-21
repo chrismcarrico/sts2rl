@@ -40,7 +40,11 @@ use sts2_core::prelude::*;
 pub struct BloodSoakedRose;
 
 hooks! { impl Hooks<RelicRef> for BloodSoakedRose {
-    fn modify_max_energy(&self, g: &Game, _me: RelicRef, _player: PlayerId, amount: Dec) -> Dec {
+    fn modify_max_energy(&self, g: &Game, me: RelicRef, player: PlayerId, amount: Dec) -> Dec {
+        // MP: `if (player != Owner) return amount;`
+        if player != g.owner(me) {
+            return amount;
+        }
         amount + g.relic_var(RelicId::BloodSoakedRose, Var::Energy)
     }
 }}

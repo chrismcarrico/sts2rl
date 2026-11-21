@@ -31,7 +31,8 @@ impl Hooks<RelicRef> for SandCastle {}
 
 impl RelicBehavior for SandCastle {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        let mut list: Vec<CardUid> = cx.players[0].deck.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
+        // MP: `Owner` is the relic holder, not the first player
+        let mut list: Vec<CardUid> = cx.player(cx.owner(_me)).deck.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
         CardPileCmd::stable_shuffle_cards(cx.g, &mut list, Stream::Niche);
         let n = cx.relic_var(RelicId::SandCastle, Var::Cards).trunc_i32().max(0) as usize;
         for item in list.into_iter().take(n) {

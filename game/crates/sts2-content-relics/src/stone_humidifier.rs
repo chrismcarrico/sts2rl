@@ -41,9 +41,14 @@ use sts2_core::prelude::*;
 pub struct StoneHumidifier;
 
 // DROPPED(ModifyExtraRestSiteHealText): rest-site button text only.
+// MP-OK: `LocalContext.IsMe(Owner)` only gates that text.
 
 hooks! { impl Hooks<RelicRef> for StoneHumidifier {
-    fn after_rest_site_heal(&self, cx: &mut Cx, _me: RelicRef, _player: PlayerId, _is_mimicked: bool) -> R {
+    fn after_rest_site_heal(&self, cx: &mut Cx, _me: RelicRef, player: PlayerId, _is_mimicked: bool) -> R {
+        // MP: `if (player == Owner)`
+        if player != cx.owner(_me) {
+            return Ok(());
+        }
         let amount = cx.relic_var(RelicId::StoneHumidifier, Var::MaxHp);
         CreatureCmd::gain_max_hp(cx, cx.owner_creature(_me), amount)
     }

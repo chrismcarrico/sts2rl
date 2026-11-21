@@ -42,8 +42,9 @@ use sts2_core::prelude::*;
 pub struct ChoicesParadox;
 
 hooks! { impl Hooks<RelicRef> for ChoicesParadox {
-    fn after_player_turn_start(&self, cx: &mut Cx, _me: RelicRef, _player: PlayerId) -> R {
-        if cx.combat().turn_number != 1 {
+    fn after_player_turn_start(&self, cx: &mut Cx, _me: RelicRef, player: PlayerId) -> R {
+        // MP: `if (player != Owner || Owner.PlayerCombatState.TurnNumber != 1) return;`
+        if player != cx.owner(_me) || cx.combat().turn_number != 1 {
             return Ok(());
         }
         let pool = CardFactory::character_cards(cx.g, cx.owner(_me));

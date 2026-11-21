@@ -158,7 +158,8 @@ pub struct ArchaicTooth;
 fn transcendence_transformed_card(g: &mut Game, starter: CardUid) -> CardUid {
     let sid = g.card(starter).id;
     if let Some((_, value)) = TRANSCENDENCE_UPGRADES.iter().find(|(s, _)| *s == sid) {
-        let card = run::create_card(g, PlayerId::SOLO, *value);
+        // MP: `Owner.RunState.CreateCard(..., Owner)`: the starter card's holder is the relic's owner.
+        let card = run::create_card(g, g.card(starter).owner, *value);
         if g.card(starter).is_upgraded() {
             CardCmd::upgrade(g, card);
         }
@@ -167,7 +168,7 @@ fn transcendence_transformed_card(g: &mut Game, starter: CardUid) -> CardUid {
         }
         return card;
     }
-    run::create_card(g, PlayerId::SOLO, CardId::Doubt)
+    run::create_card(g, g.card(starter).owner, CardId::Doubt)
 }
 
 impl Hooks<RelicRef> for ArchaicTooth {}
@@ -177,8 +178,11 @@ impl RelicBehavior for ArchaicTooth {
     /// (`SetupForPlayer`); here they are derived: before pickup from the deck's transcendence starter
     /// card, afterwards from the ancient card it became (empty once that card has left the deck).
     fn text_vars(&self, g: &Game, inst: Option<&RelicInst>) -> Vec<(&'static str, sts2_core::view::TextVar)> {
+        // MP-APPROX: the relic's owner once held; before pickup (an offer) the first player's deck,
+        // as `text_vars` does not receive the player the offer is for.
+        let owner = inst.map_or(PlayerId::P0, |i| i.uid.owner());
         let in_deck = |pick: fn(&(CardId, CardId)) -> CardId| {
-            g.players[0].deck.iter().find_map(|c| TRANSCENDENCE_UPGRADES.iter().find(|p| pick(p) == g.card(*c).id).copied())
+            g.player(owner).deck.iter().find_map(|c| TRANSCENDENCE_UPGRADES.iter().find(|p| pick(p) == g.card(*c).id).copied())
         };
         let pair = if inst.is_some() { in_deck(|p| p.1) } else { in_deck(|p| p.0) };
         match pair {

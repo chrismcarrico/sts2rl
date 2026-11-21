@@ -90,7 +90,11 @@ const REWARDS_SACRIFICED: usize = 0;
 // DROPPED: `IsActivating` / `DoActivateVisuals` (counter display only).
 
 hooks! { impl Hooks<RelicRef> for PaelsWing {
-    fn try_modify_card_reward_alternatives(&self, _cx: &mut Cx, _me: RelicRef, _player: PlayerId, _reward: &CardReward, alternatives: &mut Vec<CardRewardAlt>, modified: &mut bool) -> R {
+    fn try_modify_card_reward_alternatives(&self, cx: &mut Cx, me: RelicRef, player: PlayerId, _reward: &CardReward, alternatives: &mut Vec<CardRewardAlt>, modified: &mut bool) -> R {
+        // MP: `if (Owner != player) return false;`
+        if cx.owner(me) != player {
+            return Ok(());
+        }
         // `new CardRewardAlternative("SACRIFICE", OnSacrifice, PostAlternateCardRewardAction.EndSelectionAndCompleteReward)`
         alternatives.push(CardRewardAlt::Custom { owner: RelicId::PaelsWing, completes_reward: true, ends_selection: true });
         *modified = true;
@@ -101,12 +105,17 @@ hooks! { impl Hooks<RelicRef> for PaelsWing {
 impl RelicBehavior for PaelsWing {
     /// `OnSacrifice()`
     fn on_card_reward_alternative(&self, cx: &mut Cx, _reward: &mut CardReward) -> R {
-        let me = cx.get_relic(RelicId::PaelsWing).expect("PaelsWing owner");
+        // MP-APPROX: `on_card_reward_alternative` does not receive the choosing player or the relic that
+        // added the alternative; the first player holding a PaelsWing is taken (exact unless two
+        // players hold one). See port/core_requests/mp-relics-b.md.
+        let me = cx.player_ids().find_map(|p| cx.get_relic_of(p, RelicId::PaelsWing)).expect("PaelsWing owner");
+        let owner = cx.owner(me);
         cx.relic_mut(me).unwrap().state[REWARDS_SACRIFICED] += 1;
         let sacrifices = cx.relic_var(RelicId::PaelsWing, Var::Sacrifices).trunc_i32();
         if cx.relic(me).unwrap().state[REWARDS_SACRIFICED] % sacrifices == 0 {
-            let relic = relic_bag::pull_next_relic_from_front(cx.g, PlayerId::SOLO);
-            RelicCmd::obtain(cx, PlayerId::SOLO, relic)?;
+            // MP: `RelicCmd.Obtain(RelicFactory.PullNextRelicFromFront(Owner), Owner)`
+            let relic = relic_bag::pull_next_relic_from_front(cx.g, owner);
+            RelicCmd::obtain(cx, owner, relic)?;
         }
         Ok(())
     }

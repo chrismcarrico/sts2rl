@@ -75,7 +75,11 @@ hooks! { impl Hooks<RelicRef> for MawBank {
         }
         Ok(())
     }
-    fn after_item_purchased(&self, cx: &mut Cx, me: RelicRef, _player: PlayerId, _entry: &ShopEntryInfo, gold_spent: i32) -> R {
+    fn after_item_purchased(&self, cx: &mut Cx, me: RelicRef, player: PlayerId, _entry: &ShopEntryInfo, gold_spent: i32) -> R {
+        // MP: `if (player != Owner) return;`
+        if player != cx.owner(me) {
+            return Ok(());
+        }
         if cx.relic(me).expect("relic").state[HAS_ITEM_BEEN_BOUGHT] != 0 {
             return Ok(());
         }

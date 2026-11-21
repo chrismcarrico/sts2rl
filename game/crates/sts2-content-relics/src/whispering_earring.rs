@@ -90,24 +90,34 @@ pub struct WhisperingEarring;
 const MAX_CARDS_TO_PLAY: i32 = 13;
 
 /// `GetTarget(card, combatState)`
-fn get_target(cx: &mut Cx, card: CardUid) -> Option<CreatureId> {
+fn get_target(cx: &mut Cx, me: RelicRef, card: CardUid) -> Option<CreatureId> {
+    let owner = cx.owner_creature(me);
     match card::target_type(cx.g, card) {
         TargetType::AnyEnemy => cx.hittable_enemies().first().copied(),
         TargetType::AnyAlly => {
-            // Other living players: none in single player, and `NextItem` of an empty list draws nothing.
-            let allies: Vec<CreatureId> = Vec::new();
+            // MP: `combatState.Allies.Where(c => c.IsAlive && c.IsPlayer && c != Owner.Creature)`; `NextItem`
+            // of an empty list (single player) draws nothing.
+            let allies: Vec<CreatureId> = cx.combat().allies.iter().copied().filter(|&c| cx.is_alive(c) && cx.player_of(c).is_some() && c != owner).collect();
             cx.rng(Stream::CombatTargets).next_item(&allies)
         }
-        TargetType::AnyPlayer => Some(cx.owner_creature(card)),
+        TargetType::AnyPlayer => Some(owner),
         _ => None,
     }
 }
 
 hooks! { impl Hooks<RelicRef> for WhisperingEarring {
-    fn modify_max_energy(&self, g: &Game, _me: RelicRef, _player: PlayerId, amount: Dec) -> Dec {
+    fn modify_max_energy(&self, g: &Game, me: RelicRef, player: PlayerId, amount: Dec) -> Dec {
+        // MP: `if (player != Owner) return amount;`
+        if player != g.owner(me) {
+            return amount;
+        }
         amount + g.relic_var(RelicId::WhisperingEarring, Var::Energy)
     }
-    fn after_auto_pre_play_phase_entered_late(&self, cx: &mut Cx, _me: RelicRef, _player: PlayerId) -> R {
+    fn after_auto_pre_play_phase_entered_late(&self, cx: &mut Cx, me: RelicRef, player: PlayerId) -> R {
+        // MP: `if (player != Owner) return;`
+        if player != cx.owner(me) {
+            return Ok(());
+        }
         if cx.combat().turn_number > 1 {
             return Ok(());
         }
@@ -118,15 +128,16 @@ hooks! { impl Hooks<RelicRef> for WhisperingEarring {
                 break;
             }
             // `CombatManager.Instance.IsPlayerReadyToEndTurn(player)`
-            if cx.combat().pcs[0].ready_to_end_turn {
+            if cx.pc(player).ready_to_end_turn {
                 break;
             }
             if cx.combat().turn_number != start_turn {
                 break;
             }
-            let hand: Vec<CardUid> = cx.combat().pcs[0].hand.clone();
+            // MP: `PileType.Hand.GetPile(Owner)`
+            let hand: Vec<CardUid> = cx.pc(player).hand.clone();
             let Some(card) = hand.into_iter().find(|c| card::can_play(cx.g, *c)) else { break };
-            let target = get_target(cx, card);
+            let target = get_target(cx, me, card);
             card::spend_resources(cx, card)?;
             CardCmd::auto_play(cx, card, target, AutoPlayType::Default, true)?;
             cards_played += 1;
