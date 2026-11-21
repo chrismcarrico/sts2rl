@@ -25,9 +25,9 @@ use sts2_core::prelude::*;
 pub struct SmokestackPower;
 
 hooks! { impl Hooks<PowerRef> for SmokestackPower {
-    fn after_card_generated_for_combat(&self, cx: &mut Cx, me: PowerRef, card: CardUid, by_player: bool) -> R {
+    fn after_card_generated_for_combat(&self, cx: &mut Cx, me: PowerRef, card: CardUid, creator: Option<PlayerId>) -> R {
         // creator != null && creator.Creature == Owner
-        if cx.card(card).ty() == CardType::Status && by_player && cx.owner_creature(card) == me.owner {
+        if cx.card(card).ty() == CardType::Status && creator.is_some_and(|p| p.creature() == me.owner) {
             let targets = cx.hittable_enemies();
             let amount = Dec::from_i32(cx.power(me).amount);
             CreatureCmd::damage(cx, &targets, amount, ValueProp::UNPOWERED, Some(me.owner), None)?;

@@ -101,7 +101,8 @@ define_hooks! {
         after_card_drawn_early(card: CardUid, from_hand_draw: bool);
         after_card_drawn(card: CardUid, from_hand_draw: bool);
         after_card_entered_combat(card: CardUid);
-        after_card_generated_for_combat(card: CardUid, by_player: bool);
+        /// `creator`: the player who generated the card (`null` for a card no player made).
+        after_card_generated_for_combat(card: CardUid, creator: Option<PlayerId>);
         after_card_exhausted(card: CardUid, caused_by_ethereal: bool);
         before_card_auto_played(card: CardUid, target: Option<CreatureId>, ty: AutoPlayType);
         before_card_played(play: &CardPlay);

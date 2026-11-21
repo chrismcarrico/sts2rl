@@ -26,9 +26,9 @@ use sts2_core::prelude::*;
 pub struct ArsenalPower;
 
 hooks! { impl Hooks<PowerRef> for ArsenalPower {
-    fn after_card_generated_for_combat(&self, cx: &mut Cx, me: PowerRef, _card: CardUid, by_player: bool) -> R {
+    fn after_card_generated_for_combat(&self, cx: &mut Cx, me: PowerRef, _card: CardUid, creator: Option<PlayerId>) -> R {
         // `creator != null && creator.Creature == Owner`
-        if by_player && cx.owner_creature(_card) == me.owner {
+        if creator.is_some_and(|p| p.creature() == me.owner) {
             let amount = Dec::from_i32(cx.power(me).amount);
             PowerCmd::apply(cx, PowerId::StrengthPower, me.owner, amount, Some(me.owner), None)?;
         }

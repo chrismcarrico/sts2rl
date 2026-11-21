@@ -29,9 +29,9 @@ use sts2_core::prelude::*;
 pub struct TrashToTreasurePower;
 
 hooks! { impl Hooks<PowerRef> for TrashToTreasurePower {
-    fn after_card_generated_for_combat(&self, cx: &mut Cx, me: PowerRef, card: CardUid, by_player: bool) -> R {
+    fn after_card_generated_for_combat(&self, cx: &mut Cx, me: PowerRef, card: CardUid, creator: Option<PlayerId>) -> R {
         // creator != null && creator.Creature == Owner
-        if cx.card(card).ty() == CardType::Status && by_player && cx.owner_creature(card) == me.owner {
+        if cx.card(card).ty() == CardType::Status && creator.is_some_and(|p| p.creature() == me.owner) {
             let mut i = 0;
             while i < cx.power(me).amount {
                 let orb = OrbCmd::get_random_orb(cx.rng(Stream::CombatOrbs));

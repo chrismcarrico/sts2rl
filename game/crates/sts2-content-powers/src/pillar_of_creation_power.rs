@@ -26,8 +26,8 @@ use sts2_core::prelude::*;
 pub struct PillarOfCreationPower;
 
 hooks! { impl Hooks<PowerRef> for PillarOfCreationPower {
-    fn after_card_generated_for_combat(&self, cx: &mut Cx, me: PowerRef, _card: CardUid, by_player: bool) -> R {
-        if by_player && cx.owner_creature(_card) == me.owner {
+    fn after_card_generated_for_combat(&self, cx: &mut Cx, me: PowerRef, _card: CardUid, creator: Option<PlayerId>) -> R {
+        if creator.is_some_and(|p| p.creature() == me.owner) {
             let amount = Dec::from_i32(cx.power(me).amount);
             CreatureCmd::gain_block(cx, me.owner, amount, ValueProp::UNPOWERED, None)?;
         }

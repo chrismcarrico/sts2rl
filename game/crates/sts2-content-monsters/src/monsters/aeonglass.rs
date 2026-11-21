@@ -157,7 +157,7 @@ const WITHER_AMOUNT: AscValue = AscValue::new(Ascension::DeadlyEnemies, 2, 1);
 hooks! { impl Hooks<CreatureId> for Aeonglass {
     // DROPPED(AfterDeath): only updates a music parameter.
 
-    fn after_card_generated_for_combat(&self, cx: &mut Cx, me: CreatureId, card: CardUid, _by_player: bool) -> R {
+    fn after_card_generated_for_combat(&self, cx: &mut Cx, me: CreatureId, card: CardUid, _creator: Option<PlayerId>) -> R {
         if cx.card(card).id != CardId::Wither {
             return Ok(());
         }

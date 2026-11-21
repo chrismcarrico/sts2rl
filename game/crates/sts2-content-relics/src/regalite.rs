@@ -25,8 +25,9 @@ use sts2_core::prelude::*;
 pub struct Regalite;
 
 hooks! { impl Hooks<RelicRef> for Regalite {
-    fn after_card_generated_for_combat(&self, cx: &mut Cx, _me: RelicRef, _card: CardUid, by_player: bool) -> R {
-        if by_player {
+    fn after_card_generated_for_combat(&self, cx: &mut Cx, _me: RelicRef, _card: CardUid, creator: Option<PlayerId>) -> R {
+        // MP: `if (creator != null && creator == Owner)`
+        if creator == Some(cx.owner(_me)) {
             // `CreatureCmd.GainBlock(Owner.Creature, DynamicVars.Block, null, fast: true)`: the var's props are Unpowered.
             let block = cx.relic_var(RelicId::Regalite, Var::Block);
             CreatureCmd::gain_block(cx, cx.owner_creature(_me), block, ValueProp::UNPOWERED, None)?;
