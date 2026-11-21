@@ -31,6 +31,7 @@
 
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
+// MP-OK: history entries are filtered by the power owner (`e.Actor == Owner`).
 
 pub struct EchoFormPower;
 

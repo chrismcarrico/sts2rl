@@ -37,6 +37,10 @@ MARKERS = [
     # `player` (a hook's player argument) or another model's owner compared with this model's owner:
     # always equal in single player, so the port dropped most of them.
     ("owner-filter", r"\bplayer\s*[!=]=\s*(base\.)?Owner\b|\b(base\.)?Owner\s*[!=]=\s*player\b|\w\.Owner(\.Creature)?\s*[!=]=\s*(base\.)?Owner\b|\b(base\.)?Owner(\.Player|\.Creature)?\s*[!=]=\s*\w+\.Owner\b"),
+    # Comparisons involving a player-typed value other than the hook's `player` argument (the
+    # spender of stars, a shuffler, a card's creator, a pet's owner, an applier's player, a history
+    # entry's actor), and the positive `== Owner` forms of player comparisons.
+    ("player-compare", r"\b(spender|shuffler|creator|gainer|drawer|summoner|forger)\b(\.Creature)?\s*[!=]=|\bCreator\b|\.PetOwner\b|Applier\??\.Player|\.Player\s*[!=]=|\bActor\s*[!=]=\s*(base\.)?Owner|\bplayer\s*==\s*(base\.)?Owner"),
     ("player-count", r"Players\.Count|\bIsMultiplayer\b|\bPlayerCount\b"),
     ("per-player-loop", r"foreach\s*\(\s*Player\b|\.Players\b(?!\.Count)|PlayerCreatures\b|GetTeammatesOf|\bTeammates\b"),
     ("mp-scaling", r"GetScaledAmountForMultiplayer|ShouldScaleInMultiplayer|ScaleHpForMultiplayer|ScaleForMultiplayer"),

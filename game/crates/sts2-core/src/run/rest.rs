@@ -159,15 +159,19 @@ pub fn generate_options(cx: &mut Cx, who: PlayerId) -> R<Vec<RestOption>> {
 pub fn visit(cx: &mut Cx) -> R {
     let mut all = Vec::new();
     for who in cx.player_ids() {
-        all.push(generate_options(cx, who)?);
+        all.push(if cx.is_alive(who.creature()) { generate_options(cx, who)? } else { Vec::new() });
     }
     let room = room_info_for(RoomType::RestSite);
     hook::after_room_entered(cx, &room)?;
+    // MP-APPROX: a player who died outside combat does not rest (as for shops).
     for (k, options) in all.into_iter().enumerate() {
         if cx.lost {
             break;
         }
-        rest_for(cx, PlayerId(k as u8), options)?;
+        let who = PlayerId(k as u8);
+        if cx.is_alive(who.creature()) {
+            rest_for(cx, who, options)?;
+        }
     }
     Ok(())
 }

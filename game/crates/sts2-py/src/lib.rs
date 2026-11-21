@@ -72,6 +72,8 @@ struct Sim {
 impl Sim {
     fn wrap(mut sim: sts2::Sim) -> Sim {
         sim.log_enabled = false;
+        // What run setup logged (Neow's heal, ...) is not part of any step.
+        sim.drain_events();
         Sim { sim, enc: Encoded::new() }
     }
 
@@ -199,7 +201,13 @@ impl Sim {
             return Err(err("start_combat is for sandbox games"));
         }
         let combat = match (encounter, monsters) {
-            (Some(e), None) => SandboxCombat::Encounter(by_name!(EncounterId, e)?),
+            (Some(e), None) => {
+                let id = by_name!(EncounterId, e)?;
+                if id == EncounterId::BattlewornDummyEventEncounter {
+                    return Err(err("BattlewornDummyEventEncounter needs its event's setting; fight monsters=[\"BattleFriendV1\"] (or V2, V3) instead"));
+                }
+                SandboxCombat::Encounter(id)
+            }
             (None, Some(m)) => {
                 let ids: Vec<MonsterId> = m.iter().map(|n| by_name!(MonsterId, n.as_str())).collect::<PyResult<_>>()?;
                 match layout {

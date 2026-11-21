@@ -39,8 +39,8 @@ class Sts2MultiAgentEnv(MultiAgentEnv):
     - `ascension`: an int, or `(low, high)` to sample from inclusively (default 0).
     - `mode`: `"run"` (default) or `"combat"` (one co-op fight against `scenario`, a dict with an
       `encounter` or `monsters`, or a function of a `numpy` generator returning one).
-    - `reward_fn`: see `sts2rl.rewards`; it sees player 0's `stats()` (which include the party's
-      `team_hp`) and the outcome (default: `rewards.sparse`).
+    - `reward_fn`: see `sts2rl.rewards`; it sees the party's stats (`hp` / `max_hp` summed over the
+      players, the rest as player 0's `stats()`) and the outcome (default: `rewards.sparse`).
     - `schedule`: who acts when several players can — `"round_robin"` (default: the next acting
       player after the last one), `"sequential"` (the same player while they can act) or
       `"random"`.
@@ -52,6 +52,8 @@ class Sts2MultiAgentEnv(MultiAgentEnv):
         super().__init__()
         config = dict(config or {})
         self.party: Optional[tuple] = tuple(config["party"]) if config.get("party") else None
+        if self.party and "players" in config and int(config["players"]) != len(self.party):
+            raise ValueError(f"players={config['players']} but the party has {len(self.party)} characters")
         self.n_players: int = len(self.party) if self.party else int(config.get("players", 2))
         if not 2 <= self.n_players <= 4:
             raise ValueError("a party is 2..4 players")
@@ -112,14 +114,14 @@ class Sts2MultiAgentEnv(MultiAgentEnv):
         aid = agent_id(self._current)
         if aid not in action_dict:
             raise ValueError(f"expected an action for {aid}, got {sorted(action_dict)}")
-        before = self.sim.stats(0)
+        before = self._team_stats()
         self.sim.step_index(int(action_dict[aid]), self._current)
         self._last = self._current
         self._steps += 1
         self._advance()
         terminated = self._current is None
         truncated = not terminated and self._steps >= self.max_steps
-        after = self.sim.stats(0)
+        after = self._team_stats()
         info = rewards.StepInfo(before, after, terminated, truncated, self.sim.victory, self.sim.events() if self._needs_events else None)
         r = float(self.reward_fn(info))
         rew = {a: r for a in self.agents}
@@ -128,8 +130,15 @@ class Sts2MultiAgentEnv(MultiAgentEnv):
         terms["__all__"] = terminated
         truncs = {a: truncated for a in self.agents}
         truncs["__all__"] = truncated
-        obs = {} if done else self._obs()
-        infos = {} if done else self._infos()
+        if terminated:
+            obs, infos = {}, {}
+        elif truncated:
+            # RLlib bootstraps a cut-off episode from every agent's last observation.
+            obs = {agent_id(p): self._obs_of(p) for p in range(self.n_players)}
+            infos = {agent_id(p): self._info_of(p) for p in range(self.n_players)}
+            self._current = None
+        else:
+            obs, infos = self._obs(), self._infos()
         return obs, rew, terms, truncs, infos
 
     # ---- internals
@@ -163,15 +172,27 @@ class Sts2MultiAgentEnv(MultiAgentEnv):
                 self._current = p
                 return
 
-    def _obs(self) -> dict:
-        p = self._current
+    def _team_stats(self) -> dict:
+        """Player 0's `stats()` with `hp` and `max_hp` summed over the party."""
+        stats = dict(self.sim.stats(0))
+        per = [self.sim.stats(p) for p in range(self.n_players)]
+        stats["hp"] = sum(s["hp"] for s in per)
+        stats["max_hp"] = sum(s["max_hp"] for s in per)
+        return stats
+
+    def _obs_of(self, p: int) -> dict:
         arrays, _ = self.sim.encode(p)
         arrays["action_mask"] = self.sim.action_mask(p)
-        return {agent_id(p): arrays}
+        return arrays
 
-    def _infos(self) -> dict[str, Any]:
-        p = self._current
+    def _info_of(self, p: int) -> dict[str, Any]:
         info = dict(self.sim.stats(p))
         info["context"] = self.sim.context
         info["steps"] = self._steps
-        return {agent_id(p): info}
+        return info
+
+    def _obs(self) -> dict:
+        return {agent_id(self._current): self._obs_of(self._current)}
+
+    def _infos(self) -> dict[str, Any]:
+        return {agent_id(self._current): self._info_of(self._current)}

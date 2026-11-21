@@ -23,14 +23,18 @@ pub fn visit(cx: &mut Cx) -> R {
     let mut relics = Vec::new();
     for who in cx.player_ids() {
         let mut relic: Option<RelicId> = None;
-        if hook::should_generate_treasure(cx.g, who) {
+        if cx.is_alive(who.creature()) && hook::should_generate_treasure(cx.g, who) {
             let rarity = with_rng(cx.g, RngSel::Run(Stream::TreasureRoomRelics), |_, r| relic_bag::roll_relic_rarity(r));
             relic = Some(relic_bag::pull_from_front(cx.g, Bag::Shared, rarity, &|_, _| true).unwrap_or(RelicId::Circlet));
         }
         relics.push(relic);
     }
+    // MP-APPROX: a player who died outside combat does not open the chest (as for shops).
     for (k, relic) in relics.into_iter().enumerate() {
-        open_chest(cx, PlayerId(k as u8), &room, relic)?;
+        let who = PlayerId(k as u8);
+        if cx.is_alive(who.creature()) {
+            open_chest(cx, who, &room, relic)?;
+        }
     }
     Ok(())
 }

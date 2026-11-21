@@ -25,8 +25,9 @@ use sts2_core::prelude::*;
 pub struct ChildOfTheStarsPower;
 
 hooks! { impl Hooks<PowerRef> for ChildOfTheStarsPower {
-    fn after_stars_spent(&self, cx: &mut Cx, me: PowerRef, _player: PlayerId, amount: i32) -> R {
-        if amount > 0 && cx.creature(me.owner).is_player {
+    fn after_stars_spent(&self, cx: &mut Cx, me: PowerRef, spender: PlayerId, amount: i32) -> R {
+        // MP: `spender == Owner.Player`
+        if amount > 0 && cx.player_of(me.owner) == Some(spender) {
             let block = Dec::from_i32(cx.power(me).amount * amount);
             CreatureCmd::gain_block(cx, me.owner, block, ValueProp::UNPOWERED, None)?;
         }

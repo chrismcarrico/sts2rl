@@ -389,12 +389,18 @@ pub fn purchase_everything(cx: &mut Cx, who: PlayerId) -> R {
 // the same time).
 pub fn visit(cx: &mut Cx) -> R {
     for who in cx.player_ids() {
-        create_inventory(cx, who)?;
+        if cx.is_alive(who.creature()) {
+            create_inventory(cx, who)?;
+        }
     }
     let room = room_info_for(RoomType::Shop);
     hook::after_room_entered(cx, &room)?;
+    // MP-APPROX: a player who died outside combat (an event's HP cost) does not shop, as they do not
+    // take part in events or map votes.
     for who in cx.player_ids() {
-        browse(cx, who)?;
+        if cx.is_alive(who.creature()) {
+            browse(cx, who)?;
+        }
     }
     cx.run_mut().shops.clear();
     Ok(())

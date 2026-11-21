@@ -80,6 +80,7 @@
 
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
+// MP-OK: history entries are filtered by the power owner.
 
 use crate::helpers_powers_shared::{clear_afflictions, has_affliction};
 

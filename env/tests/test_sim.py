@@ -141,3 +141,42 @@ def test_names_and_layout():
         assert start == first
         first += size
     assert first == lay["actions"]["n"]
+
+
+def test_run_setup_is_not_in_the_first_event_log():
+    sim = Sts2Sim().reset(seed="LOGT", character="Ironclad")
+    sim.step(sim.legal_actions()[0])
+    sim.log_enabled = True
+    sim.step(sim.legal_actions()[0])
+    assert not any("Healed" in e and e["Healed"]["amount"] == 80 for e in sim.events() if isinstance(e, dict))
+
+
+def test_unaffordable_shop_entries_are_not_legal():
+    from sts2rl import Select
+
+    for seed in ("SH1", "SH2", "SH3", "SH4", "SH5", "SH6"):
+        sim = Sts2Sim().reset(seed=seed, character="Ironclad")
+        for _ in range(3000):
+            if sim.done:
+                break
+            o = sim.observation()
+            if o["choice"] and o["choice"]["kind"] == "Shop":
+                for a in sim.legal_actions():
+                    if isinstance(a, Select):
+                        assert o["choice"]["options"][a.idx]["affordable"]
+            legal = sim.legal_actions()
+            sim.step(legal[-1] if o["choice"] and o["choice"]["kind"] == "Shop" else legal[0])
+
+
+def test_event_only_encounters_are_refused_in_combat_mode():
+    with pytest.raises(ValueError):
+        Sts2Sim().reset(mode="combat", scenario={"character": "Regent", "encounter": "BattlewornDummyEventEncounter"})
+
+
+def test_observed_max_energy_and_orb_values_are_the_real_ones():
+    sim = Sts2Sim().reset(mode="combat", seed="S", scenario={"character": "Ironclad", "deck": [("StrikeIronclad", 0)] * 5, "relics": ["Sozu"], "monsters": ["BigDummy"]})
+    g = sim.observation()["global"]
+    assert g["energy"] == g["max_energy"] == 4
+    sim = Sts2Sim().reset(mode="combat", seed="S", scenario={"character": "Defect", "deck": [("Zap", 0)] * 5, "monsters": ["BigDummy"]})
+    orbs = sim.observation()["orbs"]
+    assert orbs and orbs[0]["id"] == "LightningOrb" and orbs[0]["passive"] == 3 and orbs[0]["evoke"] == 8

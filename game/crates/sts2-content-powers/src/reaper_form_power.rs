@@ -21,6 +21,7 @@
 
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
+// MP-OK: `dealer.PetOwner?.Creature` is `pet_owner_creature`.
 
 pub struct ReaperFormPower;
 

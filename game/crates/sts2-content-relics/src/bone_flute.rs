@@ -26,6 +26,7 @@
 
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
+// MP-OK: `command.Attacker.PetOwner?.Creature` is `pet_owner_creature`.
 
 pub struct BoneFlute;
 

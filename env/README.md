@@ -130,6 +130,11 @@ Under `uv run`, Ray would launch its workers through `uv run` too, which stalls 
 per-group pooling, logits computed from the entity an action names, illegal actions masked.
 It and the example's hyperparameters are a starting point that runs, not a tuned setup.
 
+Training on a many-core machine: torch's default thread count (all cores, per process) can make
+small learner updates far slower than they need be; `torch.set_num_threads(2)` (or
+`OMP_NUM_THREADS=2`) before building the algorithm brought a 600-step run-mode iteration from
+minutes to seconds in testing.
+
 ## Speed
 
 Random agent over full runs, one core: about 10,000 steps/s through `Sts2Sim`, 6,000 through

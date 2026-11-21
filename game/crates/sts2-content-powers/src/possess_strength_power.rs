@@ -62,12 +62,9 @@ use sts2_core::prelude::*;
 
 pub struct PossessStrengthPower;
 
-// `Data.stolenStrength` is a `Dictionary<Creature, decimal>` keyed by player creatures; there is one player, so it is
-// "has an entry" plus that entry's value. Power amounts are whole numbers, so the value fits an `i32`.
-/// Whether `StolenStrength` has an entry for the player.
-const HAS_ENTRY: usize = 0;
-/// `StolenStrength[player]` (zero or negative).
-const STOLEN: usize = 1;
+// `Data.stolenStrength` (`Dictionary<Creature, decimal>`, insertion order) lives in `PowerInst::cards`:
+// one `(CardUid(creature id), amount)` entry per player creature the power has stolen from.
+// MP: one entry per player (the single-player port kept one counter for the only player).
 
 hooks! { impl Hooks<PowerRef> for PossessStrengthPower {
     fn after_power_amount_changed(&self, cx: &mut Cx, me: PowerRef, power: PowerRef, amount: Dec, applier: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
@@ -83,9 +80,12 @@ hooks! { impl Hooks<PowerRef> for PossessStrengthPower {
         if amount >= Dec::ZERO {
             return Ok(());
         }
+        let key = CardUid(power.owner.0 as u32);
         let p = cx.power_mut(me);
-        p.data[HAS_ENTRY] = 1;
-        p.data[STOLEN] += amount.trunc_i32();
+        match p.cards.iter_mut().find(|(c, _)| *c == key) {
+            Some((_, v)) => *v += amount.trunc_i32(),
+            None => p.cards.push((key, amount.trunc_i32())),
+        }
         Ok(())
     }
 
@@ -93,9 +93,10 @@ hooks! { impl Hooks<PowerRef> for PossessStrengthPower {
         if was_removal_prevented || creature != me.owner {
             return Ok(());
         }
-        if cx.power(me).data[HAS_ENTRY] != 0 {
-            let stolen = cx.power(me).data[STOLEN];
-            PowerCmd::apply(cx, PowerId::StrengthPower, CreatureId::PLAYER, Dec::from_i32(-stolen), None, None)?;
+        // `foreach (item in StolenStrength) PowerCmd.Apply<StrengthPower>(item.Key, -item.Value)`
+        let entries: Vec<(CardUid, i32)> = cx.power(me).cards.clone();
+        for (key, stolen) in entries {
+            PowerCmd::apply(cx, PowerId::StrengthPower, CreatureId(key.0 as u16), Dec::from_i32(-stolen), None, None)?;
         }
         Ok(())
     }

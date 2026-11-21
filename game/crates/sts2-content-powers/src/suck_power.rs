@@ -40,6 +40,7 @@
 
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
+// MP-OK: `petHit.Receiver.PetOwner?.Creature` is `pet_owner_creature`.
 
 pub struct SuckPower;
 

@@ -67,6 +67,7 @@
 
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
+// MP-OK: `Owner.Player` turn number: one turn number per fight.
 
 pub struct PlatingPower;
 

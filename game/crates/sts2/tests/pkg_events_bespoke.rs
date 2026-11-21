@@ -874,10 +874,9 @@ fn fake_merchant_buying_relics_until_sold_out() {
 fn fake_merchant_cannot_buy_without_gold_and_can_leave() {
     let (mut sim, expected) = fake_merchant("FAKEP", 10, false);
     assert!(merchant_entries(&sim).iter().all(|e| !e.2));
-    let before = sim.g.clone();
-    sel(&mut sim, 2);
-    // `PurchaseStatus.FailureGold`: nothing happened.
-    assert!(sim.g == before);
+    // `PurchaseStatus.FailureGold` would do nothing: an entry the player cannot afford is not a
+    // legal pick.
+    assert!(!sim.legal_actions().contains(&Action::Select { idx: 2 }));
     assert_eq!(merchant_entries(&sim).iter().map(|e| (e.0, e.1)).collect::<Vec<_>>(), expected);
     sim.step(Action::Skip);
     assert_eq!(sim.context(), Context::Map);

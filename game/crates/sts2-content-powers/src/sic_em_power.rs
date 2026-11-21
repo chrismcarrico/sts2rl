@@ -28,6 +28,8 @@
 
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
+// MP-OK: `PetOwner` is the Osty's own player (`pet_owner`).
+// MP-OK: `PetOwner` is the Osty's own player (`pet_owner`).
 
 pub struct SicEmPower;
 

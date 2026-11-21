@@ -22,6 +22,7 @@
 
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
+// MP-OK: `creator.Creature == Owner` through the hook's creator.
 
 pub struct ArsenalPower;
 

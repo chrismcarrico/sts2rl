@@ -32,6 +32,7 @@
 
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
+// MP-OK: `gainer == Owner.Player` through `player_of(me.owner)`.
 
 pub struct BlackHolePower;
 

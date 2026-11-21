@@ -100,6 +100,7 @@
 
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
+// MP-OK: every player's inventory exists when the room hook fires; the owner's is bought.
 
 pub struct LordsParasol;
 

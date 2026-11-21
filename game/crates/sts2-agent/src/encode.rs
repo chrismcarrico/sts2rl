@@ -122,7 +122,7 @@ pub fn layout() -> Vec<Group> {
             feats: vec!["present", "amount/10", "debuff"],
         },
         Group { name: "allies", rows: MAX_ALLIES, ids: vec![IdCol { name: "monster", vocab: MonsterId::COUNT + 1 }], feats: vec!["present", "hp/100", "max_hp/100", "block/50", "alive"] },
-        Group { name: "orbs", rows: MAX_ORBS, ids: vec![IdCol { name: "orb", vocab: OrbId::COUNT + 1 }], feats: vec!["present", "value/10"] },
+        Group { name: "orbs", rows: MAX_ORBS, ids: vec![IdCol { name: "orb", vocab: OrbId::COUNT + 1 }], feats: vec!["present", "value/10", "passive/10", "evoke/10"] },
         Group { name: "relics", rows: MAX_RELICS, ids: vec![IdCol { name: "relic", vocab: RelicId::COUNT + 1 }], feats: vec!["present", "has_counter", "counter/10", "used_up"] },
         // One row per belt slot, empty slots included: row `i` is the slot `UsePotion` names.
         Group { name: "potions", rows: MAX_POTIONS, ids: vec![IdCol { name: "potion", vocab: PotionId::COUNT + 1 }], feats: vec!["slot", "filled"] },
@@ -142,7 +142,7 @@ pub fn layout() -> Vec<Group> {
             ids: vec![IdCol { name: "character", vocab: CharacterId::COUNT + 1 }],
             feats: vec![
                 "present", "hp/100", "max_hp/100", "hp_fraction", "block/50", "alive", "gold/300", "deck_count/40", "energy/5", "stars/10", "hand_count/10", "ready", "acting",
-                "powers/10",
+                "powers/10", "voted", "vote_col/7", "vote_row/20",
             ],
         },
         Group {
@@ -355,7 +355,7 @@ pub fn encode(obs: &Observation, out: &mut Encoded) {
     let enemy_powers: Vec<(usize, &PowerObs)> = obs.enemies.iter().enumerate().flat_map(|(i, e)| e.powers.iter().map(move |p| (i, p))).collect();
     out.fill(5, &enemy_powers, |_, (i, p)| (vec![p.id as i32 + 1, (*i).min(MAX_TARGETS - 1) as i32 + 1], power_row(p).to_vec()));
     out.fill(6, &obs.allies, |_, a| (vec![a.monster.map_or(0, |m| m as i32 + 1)], vec![1.0, a.hp as f32 / 100.0, a.max_hp as f32 / 100.0, a.block as f32 / 50.0, b(a.alive)]));
-    out.fill(7, &obs.orbs, |_, o| (vec![o.id as i32 + 1], vec![1.0, o.value as f32 / 10.0]));
+    out.fill(7, &obs.orbs, |_, o| (vec![o.id as i32 + 1], vec![1.0, o.value as f32 / 10.0, o.passive as f32 / 10.0, o.evoke as f32 / 10.0]));
     out.fill(8, &obs.relics, |_, r| (vec![r.id as i32 + 1], vec![1.0, b(r.counter.is_some()), r.counter.unwrap_or(0) as f32 / 10.0, b(r.used_up)]));
     out.fill(9, &obs.potions, |_, p| (vec![p.map_or(0, |p| p as i32 + 1)], vec![1.0, b(p.is_some())]));
     if let Some(c) = ch {
@@ -408,6 +408,9 @@ pub fn encode(obs: &Observation, out: &mut Encoded) {
                 b(t.ready),
                 b(t.acting),
                 t.powers.len() as f32 / 10.0,
+                b(t.vote.is_some()),
+                t.vote.map_or(0, |v| v.0) as f32 / 7.0,
+                t.vote.map_or(0, |v| v.1) as f32 / 20.0,
             ],
         )
     });

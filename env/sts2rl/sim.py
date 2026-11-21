@@ -149,6 +149,8 @@ class Sts2Sim:
         A co-op fight takes the characters' own decks, relics and potions (`act` and `floor` apply).
         """
         seed = seed or random_seed()
+        if characters is not None and not 1 <= len(characters) <= 4:
+            raise ValueError(f"characters: 1 to 4 names, got {len(characters)}")
         if characters is not None and len(characters) > 1:
             if mode == "run":
                 if scenario is not None:
@@ -159,7 +161,7 @@ class Sts2Sim:
                     raise ValueError("mode='combat' needs a scenario")
                 s = dict(scenario)
                 fight = {k: s.pop(k) for k in ("encounter", "monsters", "layout", "slots") if k in s}
-                unsupported = set(s) - {"ascension", "act", "floor", "character"}
+                unsupported = set(s) - {"ascension", "act", "floor"}
                 if unsupported:
                     raise ValueError(f"a co-op scenario takes the characters' own setup; not supported: {sorted(unsupported)}")
                 self._sim = _native.Sim.sandbox_coop(seed, list(characters), s.get("ascension", ascension), s.get("act", 0), s.get("floor", 1))
@@ -207,12 +209,17 @@ class Sts2Sim:
         """The players the game waits on, in slot order (empty once nothing can be done)."""
         return self.native.acting_players()
 
+    def _player(self, player: Optional[int]) -> Optional[int]:
+        if player is not None and not 0 <= player < self.native.players():
+            raise ValueError(f"no player {player} (the game has {self.native.players()})")
+        return player
+
     def legal_actions(self, player: Optional[int] = None) -> list[Action]:
-        return [_action(t) for t in self.native.legal_actions(player)]
+        return [_action(t) for t in self.native.legal_actions(self._player(player))]
 
     def step(self, action: Action, player: Optional[int] = None) -> None:
         """Takes `player`'s `action`, which must be one of `legal_actions(player)`."""
-        self.native.step(_TO_NATIVE[type(action)](action), player)
+        self.native.step(_TO_NATIVE[type(action)](action), self._player(player))
 
     @property
     def context(self) -> str:
@@ -232,12 +239,12 @@ class Sts2Sim:
     def observation(self, player: Optional[int] = None) -> dict:
         """The game as `player` sees it, as nested dicts (hidden information left out; a
         teammate's pending choice is not shown)."""
-        return self.native.observe(player)
+        return self.native.observe(self._player(player))
 
     def stats(self, player: Optional[int] = None) -> dict:
         """A few numbers (floor, `player`'s hp, gold, ..., the party's `team_hp`) without
         building a whole observation."""
-        return self.native.stats(player)
+        return self.native.stats(self._player(player))
 
     def raw_state(self) -> dict:
         """The complete state, including what a player cannot see (draw order, RNG, ...)."""
@@ -260,24 +267,24 @@ class Sts2Sim:
     # ---- numbered actions and tensors (what `Sts2Env` uses)
 
     def legal_action_indices(self, player: Optional[int] = None) -> list[int]:
-        return self.native.legal_action_indices(player)
+        return self.native.legal_action_indices(self._player(player))
 
     def action_mask(self, player: Optional[int] = None):
-        return self.native.action_mask(player)
+        return self.native.action_mask(self._player(player))
 
     def step_index(self, index: int, player: Optional[int] = None) -> None:
-        self.native.step_index(index, player)
+        self.native.step_index(index, self._player(player))
 
     def action_of_index(self, index: int, player: Optional[int] = None) -> Optional[Action]:
-        t = self.native.action_of_index(index, player)
+        t = self.native.action_of_index(index, self._player(player))
         return None if t is None else _action(t)
 
     def index_of_action(self, action: Action, player: Optional[int] = None) -> Optional[int]:
-        return self.native.index_of_action(_TO_NATIVE[type(action)](action), player)
+        return self.native.index_of_action(_TO_NATIVE[type(action)](action), self._player(player))
 
     def encode(self, player: Optional[int] = None) -> tuple[dict, int]:
         """`player`'s observation as arrays (see `layout()`), and how many entities did not fit."""
-        return self.native.encode(player)
+        return self.native.encode(self._player(player))
 
     # ---- copies
 

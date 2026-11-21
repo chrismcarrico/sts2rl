@@ -64,6 +64,7 @@
 
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
+// MP-OK: the attacking Osty is the card owner's (`osty_of(owner)`).
 
 pub struct Flatten;
 

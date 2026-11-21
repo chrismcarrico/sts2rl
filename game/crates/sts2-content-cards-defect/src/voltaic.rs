@@ -40,6 +40,7 @@
 
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
+// MP-OK: history entries are filtered by the card owner's creature.
 
 pub struct Voltaic;
 

@@ -26,6 +26,7 @@
 
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
+// MP-OK: `forger != Owner.Player` through `player_of(me.owner)`.
 
 /// Only applied by the multiplayer-only card `HammerTime`.
 pub struct HammerTimePower;

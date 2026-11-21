@@ -49,6 +49,7 @@
 
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
+// MP-OK: history entries are filtered by the card owner's creature (`e.Actor.Player == card.Owner`).
 
 pub struct HelixDrill;
 

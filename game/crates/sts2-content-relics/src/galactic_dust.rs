@@ -102,7 +102,11 @@ const STARS_SPENT: usize = 0;
 pub struct GalacticDust;
 
 hooks! { impl Hooks<RelicRef> for GalacticDust {
-    fn after_stars_spent(&self, cx: &mut Cx, me: RelicRef, _player: PlayerId, amount: i32) -> R {
+    fn after_stars_spent(&self, cx: &mut Cx, me: RelicRef, spender: PlayerId, amount: i32) -> R {
+        // MP: `spender == Owner`
+        if spender != cx.owner(me) {
+            return Ok(());
+        }
         cx.relic_mut(me).unwrap().state[STARS_SPENT] += amount;
         let stars = cx.relic_var(RelicId::GalacticDust, Var::Stars).trunc_i32();
         if cx.relic(me).unwrap().state[STARS_SPENT] >= stars {

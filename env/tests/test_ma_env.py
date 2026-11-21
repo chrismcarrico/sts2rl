@@ -75,3 +75,64 @@ def test_ma_env_combat_mode_and_fixed_party():
         if terms["__all__"] or truncs["__all__"]:
             break
     assert seen == {"p0", "p1", "p2"}
+
+
+def test_ma_env_truncation_gives_every_agent_a_last_observation():
+    from sts2rl.ma_env import Sts2MultiAgentEnv
+
+    env = Sts2MultiAgentEnv({"players": 3, "max_steps": 5})
+    obs, _ = env.reset(seed=2)
+    rng = np.random.default_rng(2)
+    while True:
+        (aid, o), = obs.items()
+        obs, rew, terms, truncs, infos = env.step({aid: int(rng.choice(np.flatnonzero(o["action_mask"])))})
+        if truncs["__all__"]:
+            assert set(obs) == set(env.agents), "a last observation for every agent"
+            for a, o in obs.items():
+                assert env.observation_spaces[a].contains(o)
+            break
+        assert not terms["__all__"]
+
+
+def test_ma_env_team_reward_counts_every_players_hp():
+    from sts2rl import rewards
+    from sts2rl.ma_env import Sts2MultiAgentEnv
+
+    env = Sts2MultiAgentEnv({"mode": "combat", "party": ["Ironclad", "Silent"], "scenario": {"encounter": "NibbitsWeak"}, "reward_fn": rewards.hp_delta(win=0, loss=0)})
+    obs, _ = env.reset(seed=0)
+    rng = np.random.default_rng(0)
+    for _ in range(300):
+        (aid, o), = obs.items()
+        before = [env.sim.stats(p)["hp"] for p in range(2)]
+        enemy_before = env.sim.stats(0)["enemy_hp"]
+        obs, rew, terms, truncs, _ = env.step({aid: int(rng.choice(np.flatnonzero(o["action_mask"])))})
+        if terms["__all__"] or truncs["__all__"]:
+            break
+        after = [env.sim.stats(p)["hp"] for p in range(2)]
+        taken = sum(before) - sum(after)
+        dealt = enemy_before - env.sim.stats(0)["enemy_hp"]
+        assert rew["p0"] == pytest.approx(0.01 * (dealt - taken))
+
+
+def test_ma_env_rejects_a_party_that_contradicts_players():
+    from sts2rl.ma_env import Sts2MultiAgentEnv
+
+    with pytest.raises(ValueError):
+        Sts2MultiAgentEnv({"players": 3, "party": ["Ironclad", "Silent"]})
+
+
+def test_api_errors_are_value_errors():
+    with pytest.raises(ValueError):
+        Sts2Sim().reset(characters=[])
+    sim = Sts2Sim().reset(seed="ERR", characters=["Ironclad", "Silent"])
+    for bad in (-1, 2):
+        with pytest.raises(ValueError):
+            sim.observation(bad)
+    with pytest.raises(ValueError):
+        Sts2Sim().reset(mode="combat", scenario={"encounter": "NibbitsWeak", "character": "Defect"}, characters=["Ironclad", "Silent"])
+
+
+def test_a_teammates_screen_kind_is_hidden():
+    sim = Sts2Sim().reset(seed="HIDE", characters=["Ironclad", "Silent"])
+    assert sim.observation(0)["global"]["select_kind"] is not None
+    assert sim.observation(1)["global"]["select_kind"] is None

@@ -547,13 +547,14 @@ impl<'a> Cx<'a> {
             // The belt is the chooser's.
             let who = req.player;
             let was_combat = self.g.run.as_deref().is_some_and(|r| r.phase == crate::run::types::Phase::Combat);
+            let was_alive = self.is_alive(who.creature());
             match belt {
                 BeltAction::Use { slot, target } => crate::potion::use_potion_action(self, who, slot, target)?,
                 BeltAction::Discard { slot } => crate::potion::discard(self, who, slot)?,
                 BeltAction::Debug(edit) => edit.apply(self.g),
             }
             let now_combat = self.g.run.as_deref().is_some_and(|r| r.phase == crate::run::types::Phase::Combat);
-            if (now_combat && !was_combat) || self.is_dead(who.creature()) {
+            if (now_combat && !was_combat) || (was_alive && self.is_dead(who.creature())) {
                 // The potion changed the room (a fight started) or killed the player: this screen is gone.
                 return Err(Interrupt::Abort);
             }

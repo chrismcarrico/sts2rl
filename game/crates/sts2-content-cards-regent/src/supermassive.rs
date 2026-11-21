@@ -42,9 +42,11 @@ impl CardBehavior for Supermassive {
         DamageCmd::attack_calculated(me, Var::CalculatedDamage).from_card(me).targeting(cx.g, target).execute(cx)?;
         Ok(())
     }
-    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
-        // `History.Entries.OfType<CardGeneratedEntry>().Count(c => c.Creator == card.Owner)`
-        let n = g.history().iter().filter(|e| matches!(e.kind, HistoryKind::CardGenerated { by_player: true, .. })).count();
+    fn calc_multiplier(&self, g: &Game, me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        // MP: `History.Entries.OfType<CardGeneratedEntry>().Count(c => c.Creator == card.Owner)`: the
+        // entry's actor is the creator's creature.
+        let owner = Some(g.owner_creature(me));
+        let n = g.history().iter().filter(|e| matches!(e.kind, HistoryKind::CardGenerated { by_player: true, .. }) && e.actor == owner).count();
         Dec::from_i32(n as i32)
     }
 }

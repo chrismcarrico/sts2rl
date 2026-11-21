@@ -567,8 +567,12 @@ impl Sim {
             let picked = p.partial.len();
             if picked < p.request.max as usize {
                 for i in 0..n as u16 {
-                    // Locked event options are listed but cannot be picked.
-                    let locked = matches!(p.request.items.get(i as usize), Some(crate::exec::ChoiceItem::EventOption { locked: true, .. }));
+                    // Locked event options and shop entries the player cannot afford are listed but
+                    // cannot be picked (buying one would do nothing).
+                    let locked = matches!(
+                        p.request.items.get(i as usize),
+                        Some(crate::exec::ChoiceItem::EventOption { locked: true, .. } | crate::exec::ChoiceItem::ShopEntry { affordable: false, .. })
+                    );
                     if !p.partial.contains(&i) && !locked {
                         out.push(Action::Select { idx: i });
                     }

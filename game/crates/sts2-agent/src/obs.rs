@@ -162,13 +162,19 @@ pub struct TeammateObs {
     pub hand_count: usize,
     pub ready: bool,
     pub acting: bool,
+    /// Their vote for the next map point (column, row), once cast.
+    pub vote: Option<(i32, i32)>,
     pub powers: Vec<PowerObs>,
 }
 
 #[derive(Serialize, Clone, Debug)]
 pub struct OrbObs {
     pub id: OrbId,
+    /// The orb's own state (Dark's stored evoke value, Glass's current passive).
     pub value: f64,
+    /// What its passive and its evoke would do now (Focus and other modifiers applied).
+    pub passive: f64,
+    pub evoke: f64,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -478,6 +484,8 @@ pub fn observe_for(sim: &Sim, who: PlayerId) -> Observation {
     let me = g.player(who);
     let act = run_state.and_then(|r| r.acts.get(g.act_index as usize));
     let my_choice = sim.pending_choice().is_some_and(|(r, _)| r.player == who);
+    // A teammate's pending choice: only that someone is choosing, not what.
+    let select_kind = if my_choice { select_kind } else { None };
     let global = Global {
         player: who.0,
         players: g.players.len() as u8,
@@ -501,7 +509,8 @@ pub fn observe_for(sim: &Sim, who: PlayerId) -> Observation {
         event: run_state.and_then(|r| r.event.as_ref()).map(|e| e.id),
         event_page: run_state.and_then(|r| r.event.as_ref()).map_or(0, |e| e.page),
         energy: combat.map_or(0, |c| pc_of(c, who).energy),
-        max_energy: me.max_energy,
+        // `PlayerCombatState.MaxEnergy` in combat (with `ModifyMaxEnergy`), the base value otherwise.
+        max_energy: if combat.is_some() { sts2::core::combat::max_energy(g, who) } else { me.max_energy },
         stars: combat.map_or(0, |c| pc_of(c, who).stars),
         turn: combat.map_or(0, |c| c.turn_number),
         round: combat.map_or(0, |c| c.round),
@@ -533,7 +542,12 @@ pub fn observe_for(sim: &Sim, who: PlayerId) -> Observation {
             enemies.extend(c.enemies.iter().map(|e| creature_obs(g, *e)));
             // This player's pets (the other players are `teammates`).
             allies.extend(c.allies.iter().filter(|a| g.creature(**a).pet_owner == Some(who)).map(|a| creature_obs(g, *a)));
-            orbs.extend(pc_of(c, who).orbs.iter().map(|o| OrbObs { id: o.id, value: o.value.to_f64() }));
+            orbs.extend(pc_of(c, who).orbs.iter().map(|o| OrbObs {
+                id: o.id,
+                value: o.value.to_f64(),
+                passive: sts2::core::orbs::passive_val(g, o).to_f64(),
+                evoke: sts2::core::orbs::evoke_val(g, o).to_f64(),
+            }));
         }
         None => cards.extend(me.deck.iter().map(|u| card_obs(g, *u))),
     }
@@ -557,6 +571,7 @@ pub fn observe_for(sim: &Sim, who: PlayerId) -> Observation {
                 hand_count: qc.map_or(0, |p| p.hand.len()),
                 ready: qc.is_some_and(|p| p.ready_to_end_turn),
                 acting: acting.contains(&q),
+                vote: run_state.and_then(|r| r.map_votes.get(q.idx()).copied().flatten()).map(|c| (c.col, c.row)),
                 powers: if combat.is_some() { powers_obs(g, q.creature()) } else { Vec::new() },
             }
         })
