@@ -44,7 +44,7 @@ impl Hooks<CardUid> for Sacrifice {}
 
 impl CardBehavior for Sacrifice {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        if !cx.g.is_osty_missing() {
+        if cx.is_osty_alive_of(cx.owner(me)) {
             let block_gain = vars::calculate(cx.g, me, Var::CalculatedBlock, play.target);
             let osty = cx.osty_of(cx.owner(me)).expect("Owner.Osty");
             CreatureCmd::kill(cx, osty, false)?;

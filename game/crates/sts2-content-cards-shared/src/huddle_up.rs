@@ -36,14 +36,15 @@ pub struct HuddleUp;
 
 impl Hooks<CardUid> for HuddleUp {}
 
-// Multiplayer only (`MultiplayerConstraint`): cannot appear in single player; ported literally
-// (the only player among the owner's teammates is the owner).
+// Multiplayer only (`MultiplayerConstraint`): every living player draws.
 impl CardBehavior for HuddleUp {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         let p = cx.owner_creature(me);
+        // MP: `GetTeammatesOf(Owner.Creature).Where(c => c.IsAlive && c.IsPlayer)`, each draws for `item.Player`
         let enumerable: Vec<CreatureId> = cx.teammates_of(p).into_iter().filter(|&c| cx.is_alive(c) && cx.creature(c).is_player).collect();
-        for _item in enumerable {
-            CardPileCmd::draw(cx, cx.owner(me), cx.card(me).var(Var::Cards), false)?;
+        for item in enumerable {
+            let player = cx.player_of(item).expect("item.Player");
+            CardPileCmd::draw(cx, player, cx.card(me).var(Var::Cards), false)?;
         }
         Ok(())
     }

@@ -28,7 +28,8 @@ use sts2_core::prelude::*;
 
 use sts2_core::cmd::power::apply_self;
 
-/// Multiplayer only (`CardMultiplayerConstraint.MultiplayerOnly`); ported literally because it is one line.
+/// Multiplayer only (`CardMultiplayerConstraint.MultiplayerOnly`): `HammerTimePower` on the owner (the
+/// power makes the owner's forges forge for every other living player too).
 pub struct HammerTime;
 
 impl Hooks<CardUid> for HammerTime {}

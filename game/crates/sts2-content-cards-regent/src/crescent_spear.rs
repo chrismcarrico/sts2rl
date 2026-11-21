@@ -43,12 +43,12 @@ impl CardBehavior for CrescentSpear {
         DamageCmd::attack_calculated(me, Var::CalculatedDamage).from_card(me).targeting(cx.g, target).execute(cx)?;
         Ok(())
     }
-    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+    fn calc_multiplier(&self, g: &Game, me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
         // `PlayerCombatState.AllCards.Count(c => c.CanonicalStarCost >= 0 || c.HasStarCostX)`
         let c = g.combat();
         let n = ALL_PILES
             .iter()
-            .flat_map(|p| c.pcs[0].pile(*p).iter())
+            .flat_map(|p| c.pcs[g.owner(me).idx()].pile(*p).iter())
             .filter(|u| {
                 let d = g.card(**u).def();
                 d.star_cost >= 0 || d.star_x

@@ -47,7 +47,7 @@ impl CardBehavior for DrainPower {
         let target = play.target.expect("cardPlay.Target");
         DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
         // LAZY: `Where(IsUpgradable).TakeRandom(n, rng)` is materialised by the `foreach`, i.e. after the attack.
-        let list: Vec<CardUid> = cx.combat().pcs[0].discard.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
+        let list: Vec<CardUid> = cx.pc(cx.owner(me)).discard.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
         let n = cx.card(me).var_int(Var::Cards);
         for item in cx.rng(Stream::CombatCardSelection).take_random(list, n) {
             CardCmd::upgrade(cx.g, item);

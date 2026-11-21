@@ -48,7 +48,7 @@ impl Hooks<CardUid> for BoneShards {}
 
 impl CardBehavior for BoneShards {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        if !cx.g.is_osty_missing() {
+        if cx.is_osty_alive_of(cx.owner(me)) {
             let osty = cx.osty_of(cx.owner(me)).expect("Owner.Osty");
             DamageCmd::attack(cx.card(me).var(Var::OstyDamage)).from_osty(osty, me).targeting_all_opponents(cx.g).execute(cx)?;
             CreatureCmd::gain_block_var(cx, cx.owner_creature(me), me, Var::Block, Some(play))?;

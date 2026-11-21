@@ -33,7 +33,7 @@ pub struct TagTeam;
 
 impl Hooks<CardUid> for TagTeam {}
 
-// Multiplayer only (`MultiplayerConstraint`): cannot appear in single player; ported literally.
+// Multiplayer only (`MultiplayerConstraint`): `TagTeamPower` on the enemy.
 impl CardBehavior for TagTeam {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");

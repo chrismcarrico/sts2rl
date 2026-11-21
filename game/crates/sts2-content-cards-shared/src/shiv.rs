@@ -88,8 +88,9 @@ use sts2_core::prelude::*;
 pub struct Shiv;
 
 /// `HasFanOfKnives`
-fn has_fan_of_knives(g: &Game) -> bool {
-    g.in_combat() && g.has_power(g.player_creature(), PowerId::FanOfKnivesPower)
+fn has_fan_of_knives(g: &Game, me: CardUid) -> bool {
+    // `Owner.Creature.HasPower<FanOfKnivesPower>()`: this card's owner
+    g.in_combat() && g.has_power(g.owner_creature(me), PowerId::FanOfKnivesPower)
 }
 
 impl Hooks<CardUid> for Shiv {}
@@ -97,15 +98,15 @@ impl Hooks<CardUid> for Shiv {}
 // `Shiv.CreateInHand` (static) is used by other packages; they keep it in their own
 // `helpers_<pkg>.rs` (see `port/core_requests/silent.md`, `shiv-create-in-hand`).
 impl CardBehavior for Shiv {
-    fn target_type(&self, g: &Game, _me: CardUid) -> TargetType {
-        if !has_fan_of_knives(g) {
+    fn target_type(&self, g: &Game, me: CardUid) -> TargetType {
+        if !has_fan_of_knives(g, me) {
             return TargetType::AnyEnemy;
         }
         TargetType::AllEnemies
     }
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let mut attack_command = DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me);
-        if has_fan_of_knives(cx.g) {
+        if has_fan_of_knives(cx.g, me) {
             attack_command = attack_command.targeting_all_opponents(cx.g);
         } else {
             let target = play.target.expect("cardPlay.Target");

@@ -46,7 +46,7 @@ impl Hooks<CardUid> for NeowsFury {}
 impl CardBehavior for NeowsFury {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         crate::helpers_cards_shared::attack_target(cx, me, play)?;
-        let num = cx.card(me).var_int(Var::Cards).min(crate::helpers_cards_shared::free_hand_slots(cx.g));
+        let num = cx.card(me).var_int(Var::Cards).min(crate::helpers_cards_shared::free_hand_slots(cx.g, me));
         if num > 0 {
             let sel = CardSelectCmd::from_combat_pile(cx, cx.owner(me), PileType::Discard, Prefs::range(Prompt::Source, 0, num), None)?;
             CardPileCmd::add_many(cx, &sel, PileType::Hand, CardPilePosition::Bottom, None)?;

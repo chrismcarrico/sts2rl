@@ -45,7 +45,7 @@ impl Hooks<CardUid> for SeekerStrike {}
 impl CardBehavior for SeekerStrike {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         crate::helpers_cards_shared::attack_target(cx, me, play)?;
-        let mut card_options: Vec<CardUid> = cx.combat().pcs[0].draw.clone();
+        let mut card_options: Vec<CardUid> = cx.pc(cx.owner(me)).draw.clone();
         CardPileCmd::stable_shuffle_cards(cx.g, &mut card_options, Stream::CombatCardSelection);
         // LAZY: `.Take(n)` is enumerated inside the selection filter; the shuffled list does not change in between.
         card_options.truncate(cx.card(me).var_int(Var::Cards).max(0) as usize);

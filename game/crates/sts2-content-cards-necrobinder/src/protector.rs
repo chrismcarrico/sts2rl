@@ -49,7 +49,7 @@ impl Hooks<CardUid> for Protector {}
 impl CardBehavior for Protector {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
-        if !cx.g.is_osty_missing() {
+        if cx.is_osty_alive_of(cx.owner(me)) {
             let osty = cx.osty_of(cx.owner(me)).expect("Owner.Osty");
             DamageCmd::attack_calculated(me, Var::CalculatedDamage).from_osty(osty, me).targeting(cx.g, target).execute(cx)?;
         }

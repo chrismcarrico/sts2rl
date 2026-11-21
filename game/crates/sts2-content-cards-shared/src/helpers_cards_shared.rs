@@ -30,6 +30,6 @@ pub fn damage_self_var(cx: &mut Cx, me: CardUid, key: Var) -> R {
 }
 
 /// `CardPile.MaxCardsInHand - PileType.Hand.GetPile(Owner).Cards.Count`
-pub fn free_hand_slots(g: &Game) -> i32 {
-    MAX_CARDS_IN_HAND as i32 - g.combat().pcs[0].hand.len() as i32
+pub fn free_hand_slots(g: &Game, me: CardUid) -> i32 {
+    MAX_CARDS_IN_HAND as i32 - g.pc(g.owner(me)).hand.len() as i32
 }

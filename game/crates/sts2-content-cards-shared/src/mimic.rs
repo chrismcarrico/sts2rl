@@ -37,7 +37,7 @@ pub struct Mimic;
 
 impl Hooks<CardUid> for Mimic {}
 
-// Multiplayer only (`MultiplayerConstraint`): cannot appear in single player; ported literally.
+// Multiplayer only (`MultiplayerConstraint`, `AnyAlly`): the owner gains the teammate's Block.
 impl CardBehavior for Mimic {
     fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, target: Option<CreatureId>) -> Dec {
         Dec::from_i32(target.map_or(0, |t| g.creature(t).block))

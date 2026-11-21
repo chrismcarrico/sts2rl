@@ -69,13 +69,22 @@ hooks! { impl Hooks<CardUid> for BansheesCry {
         if cx.card(me).is_clone() {
             return Ok(());
         }
-        let num = cx.card_plays_finished().filter(|(e, _)| matches!(e.kind, HistoryKind::CardPlayFinished { was_ethereal: true, .. })).count() as i32;
+        // MP: `e.WasEthereal && e.CardPlay.Card.Owner == Owner`
+        let owner = cx.owner(me);
+        let num = cx
+            .card_plays_finished()
+            .filter(|(e, play)| matches!(e.kind, HistoryKind::CardPlayFinished { was_ethereal: true, .. }) && cx.card(play.card).owner == owner)
+            .count() as i32;
         let energy = cx.card(me).var_int(Var::Energy);
         cx.card_mut(me).cost.add_this_combat(-num * energy);
         Ok(())
     }
 
     fn after_card_played(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        // MP: `if (cardPlay.Card.Owner != Owner) return;`
+        if cx.card(play.card).owner != cx.owner(me) {
+            return Ok(());
+        }
         if !card::has_keyword(cx.g, play.card, Keywords::ETHEREAL) {
             return Ok(());
         }

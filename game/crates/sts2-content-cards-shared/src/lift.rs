@@ -31,7 +31,7 @@ pub struct Lift;
 
 impl Hooks<CardUid> for Lift {}
 
-// Multiplayer only (`MultiplayerConstraint`): cannot appear in single player; ported literally.
+// Multiplayer only (`MultiplayerConstraint`, `AnyAlly`): the teammate gains the Block.
 impl CardBehavior for Lift {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");

@@ -49,8 +49,14 @@ pub struct MakeItSo;
 
 hooks! { impl Hooks<CardUid> for MakeItSo {
     fn after_card_played_late(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        if cx.card(play.card).ty() == CardType::Skill && cx.card(me).pile != PileType::Hand {
-            let num = cx.card_plays_finished().filter(|(e, p)| e.happened_this_turn(cx.g) && cx.card(p.card).ty() == CardType::Skill).count() as i32;
+        // MP: `cardPlay.Card.Owner == Owner && ...`
+        let owner = cx.owner(me);
+        if cx.card(play.card).owner == owner && cx.card(play.card).ty() == CardType::Skill && cx.card(me).pile != PileType::Hand {
+            // MP: `... && e.CardPlay.Card.Owner == Owner`
+            let num = cx
+                .card_plays_finished()
+                .filter(|(e, p)| e.happened_this_turn(cx.g) && cx.card(p.card).ty() == CardType::Skill && cx.card(p.card).owner == owner)
+                .count() as i32;
             if num % cx.card(me).var_int(Var::Cards) == 0 {
                 CardPileCmd::add_to(cx, me, PileType::Hand)?;
             }

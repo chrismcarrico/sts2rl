@@ -32,7 +32,7 @@ pub struct Coordinate;
 
 impl Hooks<CardUid> for Coordinate {}
 
-// Multiplayer only (`MultiplayerConstraint`): cannot appear in single player; ported literally.
+// Multiplayer only (`MultiplayerConstraint`, `AnyAlly`): `CoordinatePower` on the teammate.
 impl CardBehavior for Coordinate {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
