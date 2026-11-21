@@ -196,6 +196,8 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_misc::add_to_combat_and_preview_targets;
+
 use sts2_core::monster::{attack, multi_attack};
 
 pub struct Vantom;
@@ -249,9 +251,10 @@ fn inky_lance_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
     multi_attack(cx, me, cx.asc(INKY_LANCE_DAMAGE), INKY_LANCE_REPEAT)
 }
 
-fn dismember_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+fn dismember_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
     attack(cx, me, cx.asc(DISMEMBER_DAMAGE))?;
-    CardPileCmd::add_to_combat_and_preview(cx, PlayerId::SOLO, CardId::Wound, PileType::Discard, DISMEMBER_WOUNDS, false, CardPilePosition::Bottom)?;
+    // MP: `AddToCombatAndPreview<..>(targets, ...)`: every targeted player gets the cards.
+    add_to_combat_and_preview_targets(cx, targets, CardId::Wound, PileType::Discard, DISMEMBER_WOUNDS)?;
     Ok(())
 }
 

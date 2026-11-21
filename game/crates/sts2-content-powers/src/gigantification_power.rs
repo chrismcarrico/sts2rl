@@ -89,8 +89,8 @@ hooks! { impl Hooks<PowerRef> for GigantificationPower {
         let Some(ModelRef::Card(card_model)) = command.model_source else {
             return Ok(());
         };
-        // `cardModel.Owner.Creature != Owner`
-        if cx.player_creature() != me.owner {
+        // MP: `if (cardModel.Owner.Creature != Owner) return;`
+        if cx.owner_creature(card_model) != me.owner {
             return Ok(());
         }
         if cx.card(card_model).ty() != CardType::Attack {
@@ -112,8 +112,8 @@ hooks! { impl Hooks<PowerRef> for GigantificationPower {
         let Some(card_source) = card_source else {
             return Dec::ONE;
         };
-        // `cardSource.Owner.Creature != Owner`
-        if g.player_creature() != me.owner {
+        // MP: `if (cardSource.Owner.Creature != Owner) return 1;`
+        if g.owner_creature(card_source) != me.owner {
             return Dec::ONE;
         }
         if !props.is_powered_attack() {

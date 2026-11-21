@@ -180,6 +180,9 @@ impl PotionBehavior for FoulPotion {
                 return Ok(());
             }
             // `FakeMerchant.FoulPotionThrown(this)`: starts the fight with the rug and the stocked relics as rewards.
+            // MP-APPROX: `foreach (Player player in Owner.RunState.Players)`: C# notifies every player's
+            // FakeMerchant instance; the engine keeps one event for the room, notified once.
+            // MP-APPROX: `EventSynchronizer.GetEventForPlayer(player)`: no per-player event instances in the engine.
             event::foul_potion_thrown(cx)?;
         }
         Ok(())

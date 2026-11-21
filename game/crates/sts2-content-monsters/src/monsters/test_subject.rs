@@ -352,6 +352,8 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_misc::{add_to_combat_and_preview_targets, scale_hp};
+
 use sts2_core::monster::{attack, multi_attack};
 
 pub struct TestSubject;
@@ -481,15 +483,17 @@ fn big_pounce_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
     attack(cx, me, BIG_POUNCE_DAMAGE)
 }
 
-fn burning_growl_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    CardPileCmd::add_to_combat_and_preview(cx, PlayerId::SOLO, CardId::Burn, PileType::Discard, cx.asc(BURNING_GROWL_BURN_COUNT), false, CardPilePosition::Bottom)?;
+fn burning_growl_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    // MP: `AddToCombatAndPreview<..>(targets, ...)`: every targeted player gets the cards.
+    add_to_combat_and_preview_targets(cx, targets, CardId::Burn, PileType::Discard, cx.asc(BURNING_GROWL_BURN_COUNT))?;
     PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(cx.asc(BURNING_GROWL_STRENGTH_GAIN)), Some(me), None)?;
     Ok(())
 }
 
-/// `Revive(baseRespawnHp)`: `ScaleHpForMultiplayer` is the identity for one player.
+/// `Revive(baseRespawnHp)`
 fn revive(cx: &mut Cx, me: CreatureId, base_respawn_hp: i32) -> R {
-    let scaled_hp = Dec::from_i32(base_respawn_hp);
+    // MP: `ScaleHpForMultiplayer(baseRespawnHp, CombatState.Encounter, Players.Count, actIndex)`
+    let scaled_hp = scale_hp(cx.g, Dec::from_i32(base_respawn_hp));
     CreatureCmd::set_max_hp(cx, me, scaled_hp)?;
     CreatureCmd::heal(cx, me, scaled_hp)?;
     Ok(())

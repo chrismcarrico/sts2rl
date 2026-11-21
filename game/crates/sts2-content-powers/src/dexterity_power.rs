@@ -39,9 +39,9 @@ pub struct DexterityPower;
 
 hooks! { impl Hooks<PowerRef> for DexterityPower {
     fn modify_block_additive(&self, g: &Game, me: PowerRef, target: CreatureId, _block: Dec, props: ValueProp, card_source: Option<CardUid>, _play: Option<&CardPlay>) -> Dec {
-        if card_source.is_some() {
-            // cardSource.Owner.Creature != Owner
-            if g.player_creature() != me.owner {
+        if let Some(card) = card_source {
+            // MP: `if (cardSource.Owner.Creature != Owner) return 0;`
+            if g.owner_creature(card) != me.owner {
                 return Dec::ZERO;
             }
         } else if me.owner != target {

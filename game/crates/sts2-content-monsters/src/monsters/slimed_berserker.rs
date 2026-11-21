@@ -92,6 +92,8 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_misc::add_to_combat_and_preview_targets;
+
 use sts2_core::monster::{attack, multi_attack};
 
 pub struct SlimedBerserker;
@@ -120,8 +122,9 @@ impl MonsterBehavior for SlimedBerserker {
     }
 }
 
-fn vomit_ichor_move(cx: &mut Cx, _me: CreatureId, _targets: &[CreatureId]) -> R {
-    CardPileCmd::add_to_combat_and_preview(cx, PlayerId::SOLO, CardId::Slimed, PileType::Discard, VOMIT_SLIME_IN_DISCARD, false, CardPilePosition::Bottom)?;
+fn vomit_ichor_move(cx: &mut Cx, _me: CreatureId, targets: &[CreatureId]) -> R {
+    // MP: `AddToCombatAndPreview<..>(targets, ...)`: every targeted player gets the cards.
+    add_to_combat_and_preview_targets(cx, targets, CardId::Slimed, PileType::Discard, VOMIT_SLIME_IN_DISCARD)?;
     Ok(())
 }
 

@@ -45,5 +45,13 @@ hooks! { impl Hooks<PowerRef> for BufferPower {
     }
 }}
 
-// DROPPED: GetScaledAmountForMultiplayer: one player, the amount is unchanged.
-impl PowerBehavior for BufferPower {}
+// MP: the `GetScaledAmountForMultiplayer` override (listed in "Other overrides") is ported here.
+// MP: its `Players.Count` is `g.players.len()`.
+impl PowerBehavior for BufferPower {
+    // MP: `GetScaledAmountForMultiplayer` => `((Players.Count - 1) * 2 + 1) * amount` (Buffer does not
+    // override `ShouldScaleInMultiplayer`; the engine consults this override for enemies in a
+    // multiplayer fight).
+    fn scaled_amount_for_multiplayer(&self, g: &Game, _applier: Option<CreatureId>, amount: Dec, _target: CreatureId, _card_source: Option<CardUid>) -> Dec {
+        Dec::from_i32((g.players.len() as i32 - 1) * 2 + 1) * amount
+    }
+}

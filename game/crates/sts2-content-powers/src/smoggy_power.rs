@@ -67,10 +67,13 @@ pub struct SmoggyPower;
 
 hooks! { impl Hooks<PowerRef> for SmoggyPower {
     fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
-        if cx.player_creature() != me.owner || cx.card(play.card).ty() != CardType::Skill {
+        // MP: `if (cardPlay.Card.Owner.Creature != Owner || ...) return;`
+        if cx.owner_creature(play.card) != me.owner || cx.card(play.card).ty() != CardType::Skill {
             return Ok(());
         }
-        for c in cx.g.all_combat_cards() {
+        // `Owner.Player.PlayerCombatState.AllCards`
+        let p = cx.card(play.card).owner;
+        for c in cx.g.combat_cards_of(p) {
             if cx.card(c).ty() == CardType::Skill && cx.card(c).afflict.is_none() {
                 CardCmd::afflict(cx, AfflictionId::Smog, c, Dec::ONE)?;
             }
@@ -79,11 +82,11 @@ hooks! { impl Hooks<PowerRef> for SmoggyPower {
     }
 
     fn after_card_entered_combat(&self, cx: &mut Cx, me: PowerRef, card: CardUid) -> R {
-        // card.Owner == Owner.Player; e.CardPlay.Card.Owner.Creature == Owner
-        if cx.creature(me.owner).is_player
+        // MP: `card.Owner == Owner.Player && ... e.CardPlay.Card.Owner.Creature == Owner`
+        if cx.player_of(me.owner) == Some(cx.card(card).owner)
             && cx.card(card).afflict.is_none()
             && cx.card(card).ty() == CardType::Skill
-            && cx.card_plays_started().any(|(e, p)| e.happened_this_turn(cx.g) && cx.card(p.card).ty() == CardType::Skill)
+            && cx.card_plays_started().any(|(e, p)| e.happened_this_turn(cx.g) && cx.card(p.card).ty() == CardType::Skill && cx.owner_creature(p.card) == me.owner)
         {
             CardCmd::afflict(cx, AfflictionId::Smog, card, Dec::ONE)?;
         }
@@ -95,15 +98,15 @@ hooks! { impl Hooks<PowerRef> for SmoggyPower {
             return Ok(());
         }
         // Owner.Player?.PlayerCombatState?.AllCards ?? empty
-        if cx.creature(me.owner).is_player {
-            clear_afflictions(cx.g, AfflictionId::Smog);
+        if let Some(p) = cx.player_of(me.owner) {
+            clear_afflictions(cx.g, p, AfflictionId::Smog);
         }
         Ok(())
     }
 
     fn should_play(&self, g: &Game, me: PowerRef, card: CardUid, _auto_play_type: AutoPlayType) -> bool {
-        // card.Owner != Owner.Player
-        if !g.creature(me.owner).is_player {
+        // MP: `if (card.Owner != Owner.Player) return true;`
+        if g.player_of(me.owner) != Some(g.card(card).owner) {
             return true;
         }
         !has_affliction(g, card, AfflictionId::Smog)

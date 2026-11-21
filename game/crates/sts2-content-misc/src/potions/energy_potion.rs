@@ -29,7 +29,9 @@ impl Hooks<PotionRef> for EnergyPotion {}
 impl PotionBehavior for EnergyPotion {
     fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
         // PotionModel.AssertValidForTargetedPotion(target)
-        let _target = target.expect("target");
-        PlayerCmd::gain_energy(cx, cx.owner(_me), cx.potion_var(PotionId::EnergyPotion, Var::Energy))
+        let target = target.expect("target");
+        // MP: `target.Player` (an AnyPlayer potion can be thrown to a teammate).
+        let tp = cx.player_of(target).expect("AnyPlayer potion target is a player");
+        PlayerCmd::gain_energy(cx, tp, cx.potion_var(PotionId::EnergyPotion, Var::Energy))
     }
 }

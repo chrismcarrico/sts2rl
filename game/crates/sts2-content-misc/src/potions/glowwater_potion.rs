@@ -32,7 +32,8 @@ impl Hooks<PotionRef> for GlowwaterPotion {}
 
 impl PotionBehavior for GlowwaterPotion {
     fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
-        let list: Vec<CardUid> = cx.combat().pcs[0].hand.clone();
+        // MP: `PileType.Hand.GetPile(Owner)`: the potion owner's hand.
+        let list: Vec<CardUid> = cx.pc(cx.owner(_me)).hand.clone();
         for item in list {
             CardCmd::exhaust(cx, item, false)?;
         }

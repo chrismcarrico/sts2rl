@@ -170,6 +170,7 @@ const RITUAL_STRENGTH: AscValue = AscValue::new(Ascension::DeadlyEnemies, 3, 2);
 /// `_beamRepeat`
 const BEAM_REPEAT: i32 = 3;
 
+// MP-OK: `GetTeammatesOf(Creature)` in AfterDeath: the enemy side (KinFollowers), music/speech only.
 // DROPPED(AfterDeath): only updates the music parameter and plays a speech line (`AllFollowerDeathResponse`).
 // DROPPED: `_speechUsed`: gates a `TalkCmd` line in `RitualMove`.
 impl Hooks<CreatureId> for KinPriest {}

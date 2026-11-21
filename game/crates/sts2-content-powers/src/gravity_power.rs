@@ -53,8 +53,8 @@ pub struct GravityPower;
 
 hooks! { impl Hooks<PowerRef> for GravityPower {
     fn before_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
-        // cardPlay.Card.Owner != Owner.Player
-        if !cx.creature(me.owner).is_player {
+        // MP: `if (cardPlay.Card.Owner != Owner.Player) return;`
+        if cx.player_of(me.owner) != Some(cx.card(play.card).owner) {
             return Ok(());
         }
         // `Dictionary.Add` throws on a duplicate key.

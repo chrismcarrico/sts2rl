@@ -88,13 +88,17 @@ use sts2_core::prelude::*;
 
 pub struct VitalSparkPower;
 
-/// `item.Player.PlayerCombatState.AllCards.Where(pred)` for the (single) player.
+/// `foreach (item in Owner.CombatState.Allies) if (item.IsPlayer) item.Player.PlayerCombatState.AllCards.Where(pred)`.
+// MP: every player among `CombatState.Allies`, in order, each with their own cards.
 fn all_cards_where(g: &Game, pred: impl Fn(&CardInst) -> bool) -> Vec<CardUid> {
     let mut out = Vec::new();
-    for pile in ALL_PILES {
-        for &c in g.combat().pcs[0].pile(pile) {
-            if pred(g.card(c)) {
-                out.push(c);
+    for &item in &g.combat().allies {
+        let Some(p) = g.player_of(item) else { continue };
+        for pile in ALL_PILES {
+            for &c in g.pc(p).pile(pile) {
+                if pred(g.card(c)) {
+                    out.push(c);
+                }
             }
         }
     }
@@ -107,7 +111,7 @@ fn is_tainted(c: &CardInst) -> bool {
 
 hooks! { impl Hooks<PowerRef> for VitalSparkPower {
     fn before_combat_start(&self, cx: &mut Cx, me: PowerRef) -> R {
-        // `Owner.CombatState.Allies` that are players: the player.
+        // MP: `Owner.CombatState.Allies` that are players.
         let cards = all_cards_where(cx.g, |c| c.ty() == CardType::Skill);
         for c in cards {
             let amount = cx.power(me).amount;
@@ -127,7 +131,9 @@ hooks! { impl Hooks<PowerRef> for VitalSparkPower {
     fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
         if is_tainted(cx.card(play.card)) {
             let amount = cx.power(me).amount;
-            PowerCmd::apply(cx, PowerId::TaintedPower, cx.player_creature(), Dec::from_i32(amount), None, None)?;
+            // MP: `cardPlay.Card.Owner.Creature`
+            let target = cx.owner_creature(play.card);
+            PowerCmd::apply(cx, PowerId::TaintedPower, target, Dec::from_i32(amount), None, None)?;
         }
         Ok(())
     }
@@ -137,6 +143,7 @@ hooks! { impl Hooks<PowerRef> for VitalSparkPower {
             return Ok(());
         }
         let amount = cx.power(me).amount;
+        // MP: `Owner.CombatState.Allies` that are players.
         for c in all_cards_where(cx.g, is_tainted) {
             cx.card_mut(c).afflict.as_mut().expect("affliction").amount = amount;
         }
@@ -150,6 +157,7 @@ impl PowerBehavior for VitalSparkPower {
         if !cx.creature(old_owner).in_combat {
             return Ok(());
         }
+        // MP: `oldOwner.CombatState.Allies` that are players.
         for c in all_cards_where(cx.g, is_tainted) {
             CardCmd::clear_affliction(cx.g, c);
         }

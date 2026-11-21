@@ -88,6 +88,8 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_misc::add_to_combat_and_preview_targets;
+
 use sts2_core::monster::attack;
 
 pub struct Wriggler;
@@ -147,8 +149,9 @@ fn bite_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
     attack(cx, me, cx.asc(BITE_DAMAGE))
 }
 
-fn wriggle_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    CardPileCmd::add_to_combat_and_preview(cx, PlayerId::SOLO, CardId::Infection, PileType::Discard, 1, false, CardPilePosition::Bottom)?;
+fn wriggle_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    // MP: `AddToCombatAndPreview<..>(targets, ...)`: every targeted player gets the cards.
+    add_to_combat_and_preview_targets(cx, targets, CardId::Infection, PileType::Discard, 1)?;
     PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(WRIGGLE_STRENGTH), Some(me), None)?;
     Ok(())
 }

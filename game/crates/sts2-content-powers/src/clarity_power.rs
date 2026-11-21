@@ -32,9 +32,9 @@ use sts2_core::prelude::*;
 pub struct ClarityPower;
 
 hooks! { impl Hooks<PowerRef> for ClarityPower {
-    fn modify_hand_draw(&self, g: &Game, me: PowerRef, _player: PlayerId, count: Dec) -> Dec {
-        // `player != Owner.Player`
-        if !g.creature(me.owner).is_player {
+    fn modify_hand_draw(&self, g: &Game, me: PowerRef, player: PlayerId, count: Dec) -> Dec {
+        // MP: `if (player != Owner.Player) return count;`
+        if g.player_of(me.owner) != Some(player) {
             return count;
         }
         count + Dec::ONE

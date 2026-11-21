@@ -54,11 +54,10 @@ hooks! { impl Hooks<PowerRef> for GalvanicPower {
     fn before_combat_start(&self, cx: &mut Cx, me: PowerRef) -> R {
         let allies: Vec<CreatureId> = cx.combat().allies.clone();
         for item in allies {
-            if !cx.creature(item).is_player {
-                continue;
-            }
+            // MP: `if (!item.IsPlayer) continue; item.Player.PlayerCombatState.AllCards`: each player's own cards.
+            let Some(p) = cx.player_of(item) else { continue };
             // LAZY: `AllCards.Where(Type == Power)` is enumerated while afflicting; afflicting moves no card.
-            for c in cx.g.all_combat_cards() {
+            for c in cx.g.combat_cards_of(p) {
                 if cx.card(c).ty() != CardType::Power {
                     continue;
                 }
@@ -80,7 +79,8 @@ hooks! { impl Hooks<PowerRef> for GalvanicPower {
     fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
         if has_affliction(cx.g, play.card, AfflictionId::Galvanized) {
             let amount = cx.power(me).amount;
-            let target = cx.player_creature();
+            // MP: `cardPlay.Card.Owner.Creature`
+            let target = cx.owner_creature(play.card);
             CreatureCmd::damage_one(cx, target, Dec::from_i32(amount), ValueProp::UNPOWERED | ValueProp::MOVE, None, None)?;
         }
         Ok(())

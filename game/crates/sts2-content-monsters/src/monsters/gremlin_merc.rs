@@ -146,6 +146,7 @@ impl MonsterBehavior for GremlinMerc {
 
     fn after_added_to_room(&self, cx: &mut Cx, me: CreatureId) -> R {
         PowerCmd::apply(cx, PowerId::SurprisePower, me, dec!(1), Some(me), None)?;
+        // MP: `foreach (Player player in Creature.CombatState.Players)`: one ThieveryPower per player.
         for player in cx.player_creatures() {
             let thievery = PowerCmd::new_instance(cx.g, PowerId::ThieveryPower, me);
             cx.power_mut(thievery).target = Some(player);
@@ -158,10 +159,12 @@ impl MonsterBehavior for GremlinMerc {
 /// `ThieveryPower.Steal()` (a public method of the power, called only from here).
 fn steal(cx: &mut Cx, power: PowerRef) -> R {
     let Some(target) = cx.power(power).target else { return Ok(()) };
-    if !cx.is_dead(target) && cx.g.players[0].gold > 0 {
-        let amount = cx.power(power).amount.min(cx.g.players[0].gold);
+    // MP: `Target.Player` is the robbed player.
+    let p = cx.player_of(target).expect("ThieveryPower.Target is a player");
+    if !cx.is_dead(target) && cx.g.player(p).gold > 0 {
+        let amount = cx.power(power).amount.min(cx.g.player(p).gold);
         // GoldLossType.Stolen only changes which run-history counter is bumped.
-        PlayerCmd::lose_gold(cx, PlayerId::SOLO, Dec::from_i32(amount))?;
+        PlayerCmd::lose_gold(cx, p, Dec::from_i32(amount))?;
         cx.power_mut(power).data[THIEVERY_GOLD] += amount;
     }
     Ok(())

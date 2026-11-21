@@ -294,6 +294,7 @@ fn youre_mine_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
 
 fn burn_bright_for_me_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
     let strength_amount = cx.asc(BURN_BRIGHT_STRENGTH);
+    // MP-OK: `GetTeammatesOf(Creature)` is the enemy side (the monster's teammates), not players.
     let source: Vec<CreatureId> = cx.teammates_of(me);
     for item in source.into_iter().filter(|teammate| *teammate != me) {
         PowerCmd::apply(cx, PowerId::StrengthPower, item, Dec::from_i32(strength_amount), Some(me), None)?;

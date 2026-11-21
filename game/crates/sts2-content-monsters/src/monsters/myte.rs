@@ -89,6 +89,8 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_misc::add_to_combat_and_preview_targets;
+
 use sts2_core::monster::multi_attack;
 
 pub struct Myte;
@@ -126,10 +128,10 @@ impl MonsterBehavior for Myte {
 }
 
 fn toxic_move(cx: &mut Cx, _me: CreatureId, targets: &[CreatureId]) -> R {
+    // MP-OK: `LocalContext.GetMe(CombatState)` (in the TestMode.IsOff block) only aims the VFX at the local player.
     // The `TestMode.IsOff` block only aims a VFX node.
-    for _ in targets {
-        CardPileCmd::add_to_combat_and_preview(cx, PlayerId::SOLO, CardId::Toxic, PileType::Hand, TOXIC_COUNT, false, CardPilePosition::Bottom)?;
-    }
+    // MP: `AddToCombatAndPreview<..>(targets, ...)`: every targeted player gets the cards.
+    add_to_combat_and_preview_targets(cx, targets, CardId::Toxic, PileType::Hand, TOXIC_COUNT)?;
     Ok(())
 }
 

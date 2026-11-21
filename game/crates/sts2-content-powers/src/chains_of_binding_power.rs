@@ -90,8 +90,8 @@ const BOUND_CARD_PLAYED: usize = 0;
 
 hooks! { impl Hooks<PowerRef> for ChainsOfBindingPower {
     fn after_card_drawn(&self, cx: &mut Cx, me: PowerRef, card: CardUid, _from_hand_draw: bool) -> R {
-        // card.Owner == Owner.Player
-        if cx.creature(me.owner).is_player && cx.combat().side == cx.creature(me.owner).side && CardCmd::can_afflict(cx.g, AfflictionId::Bound, card) {
+        // MP: `card.Owner == Owner.Player`
+        if cx.player_of(me.owner) == Some(cx.card(card).owner) && cx.combat().side == cx.creature(me.owner).side && CardCmd::can_afflict(cx.g, AfflictionId::Bound, card) {
             let amount = cx.power(me).amount;
             let num = cx
                 .history()
@@ -110,7 +110,8 @@ hooks! { impl Hooks<PowerRef> for ChainsOfBindingPower {
         if cx.card(card).is_dupe {
             return Ok(());
         }
-        if cx.player_creature() != me.owner {
+        // MP: `if (card.Owner.Creature != Owner) return;`
+        if cx.owner_creature(card) != me.owner {
             return Ok(());
         }
         if !has_affliction(cx.g, card, AfflictionId::Bound) {
@@ -121,6 +122,7 @@ hooks! { impl Hooks<PowerRef> for ChainsOfBindingPower {
     }
 
     fn should_play(&self, g: &Game, me: PowerRef, card: CardUid, _auto_play_type: AutoPlayType) -> bool {
+        // MP: `if (card.Owner.Creature != Owner) return true;`
         if g.owner_creature(card) != me.owner {
             return true;
         }
@@ -136,8 +138,8 @@ hooks! { impl Hooks<PowerRef> for ChainsOfBindingPower {
         }
         cx.power_mut(me).data[BOUND_CARD_PLAYED] = 0;
         // Owner.Player?.PlayerCombatState?.AllCards ?? empty
-        if cx.creature(me.owner).is_player {
-            clear_afflictions(cx.g, AfflictionId::Bound);
+        if let Some(p) = cx.player_of(me.owner) {
+            clear_afflictions(cx.g, p, AfflictionId::Bound);
         }
         Ok(())
     }

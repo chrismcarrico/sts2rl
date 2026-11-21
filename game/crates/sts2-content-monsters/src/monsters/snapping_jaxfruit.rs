@@ -82,6 +82,7 @@ impl MonsterBehavior for SnappingJaxfruit {
 }
 
 /// `EnergyOrb`
+// MP-OK: `LocalContext.GetMe(CombatState)` only aims the VFX node at the local player.
 fn energy_orb_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
     attack(cx, me, cx.asc(ENERGY_DAMAGE))?;
     PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(2), Some(me), None)?;

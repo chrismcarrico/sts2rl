@@ -60,6 +60,8 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_misc::add_to_combat_and_preview_targets;
+
 use sts2_core::monster::multi_attack;
 
 pub struct PhrogParasite;
@@ -97,7 +99,8 @@ fn lash_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
     multi_attack(cx, me, cx.asc(LASH_DAMAGE), LASH_REPEAT)
 }
 
-fn infect_move(cx: &mut Cx, _me: CreatureId, _targets: &[CreatureId]) -> R {
-    CardPileCmd::add_to_combat_and_preview(cx, PlayerId::SOLO, CardId::Infection, PileType::Discard, INFEST_AMT, false, CardPilePosition::Bottom)?;
+fn infect_move(cx: &mut Cx, _me: CreatureId, targets: &[CreatureId]) -> R {
+    // MP: `AddToCombatAndPreview<..>(targets, ...)`: every targeted player gets the cards.
+    add_to_combat_and_preview_targets(cx, targets, CardId::Infection, PileType::Discard, INFEST_AMT)?;
     Ok(())
 }

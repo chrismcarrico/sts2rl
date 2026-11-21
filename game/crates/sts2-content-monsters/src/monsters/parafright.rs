@@ -71,6 +71,7 @@ pub struct Parafright;
 
 const SLAM_DAMAGE: AscValue = AscValue::new(Ascension::DeadlyEnemies, 17, 16);
 
+// MP-OK: `GetTeammatesOf(Creature)` in the animator's Dead condition: enemy side, animation only.
 impl Hooks<CreatureId> for Parafright {}
 
 impl MonsterBehavior for Parafright {

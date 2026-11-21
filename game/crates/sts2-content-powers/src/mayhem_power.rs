@@ -24,11 +24,11 @@ use sts2_core::prelude::*;
 pub struct MayhemPower;
 
 hooks! { impl Hooks<PowerRef> for MayhemPower {
-    fn after_auto_pre_play_phase_entered(&self, cx: &mut Cx, me: PowerRef, _player: PlayerId) -> R {
-        // player == Owner.Player
-        if cx.creature(me.owner).is_player {
+    fn after_auto_pre_play_phase_entered(&self, cx: &mut Cx, me: PowerRef, player: PlayerId) -> R {
+        // MP: `if (player == Owner.Player) AutoPlayFromDrawPile(choiceContext, Owner.Player, ...)`
+        if cx.player_of(me.owner) == Some(player) {
             let amount = cx.power(me).amount;
-            CardPileCmd::auto_play_from_draw_pile(cx, PlayerId::SOLO, amount, CardPilePosition::Top, false)?;
+            CardPileCmd::auto_play_from_draw_pile(cx, player, amount, CardPilePosition::Top, false)?;
         }
         Ok(())
     }

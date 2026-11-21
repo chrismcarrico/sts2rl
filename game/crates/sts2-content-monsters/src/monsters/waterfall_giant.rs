@@ -389,7 +389,7 @@ fn ram_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
 }
 
 fn siphon_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    // `SiphonHeal * Creature.CombatState.Players.Count`
+    // MP: `SiphonHeal * Creature.CombatState.Players.Count`
     let players = cx.player_creatures().len() as i32;
     CreatureCmd::heal(cx, me, Dec::from_i32(cx.asc(SIPHON_HEAL) * players))?;
     PowerCmd::apply(cx, PowerId::SteamEruptionPower, me, dec!(3), Some(me), None)?;
