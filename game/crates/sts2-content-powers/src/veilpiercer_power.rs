@@ -75,7 +75,7 @@ fn in_hand_or_play(g: &Game, card: CardUid) -> bool {
 hooks! { impl Hooks<PowerRef> for VeilpiercerPower {
     fn try_modify_energy_cost_in_combat_late(&self, g: &Game, me: PowerRef, card: CardUid, _original_cost: Dec) -> Option<Dec> {
         // card.Owner.Creature != Owner
-        if g.player_creature() != me.owner {
+        if g.owner_creature(card) != me.owner {
             return None;
         }
         if !card::has_keyword(g, card, Keywords::ETHEREAL) {

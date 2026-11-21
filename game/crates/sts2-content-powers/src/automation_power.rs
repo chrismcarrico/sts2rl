@@ -61,7 +61,7 @@ hooks! { impl Hooks<PowerRef> for AutomationPower {
             cx.power_mut(me).data[CARDS_LEFT_DELTA] -= 1;
             if cards_left(cx.g, me) <= 0 {
                 let amount = Dec::from_i32(cx.power(me).amount);
-                PlayerCmd::gain_energy(cx, amount)?;
+                PlayerCmd::gain_energy(cx, cx.owner(_card), amount)?;
                 cx.power_mut(me).data[CARDS_LEFT_DELTA] = 0;
             }
         }

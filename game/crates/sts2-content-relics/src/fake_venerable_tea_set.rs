@@ -65,9 +65,9 @@ hooks! { impl Hooks<RelicRef> for FakeVenerableTeaSet {
         cx.relic_mut(me).expect("relic").state[GAIN_ENERGY_IN_NEXT_COMBAT] = 1;
         Ok(())
     }
-    fn after_energy_reset(&self, cx: &mut Cx, me: RelicRef) -> R {
+    fn after_energy_reset(&self, cx: &mut Cx, me: RelicRef, _player: PlayerId) -> R {
         if cx.relic(me).expect("relic").state[GAIN_ENERGY_IN_NEXT_COMBAT] != 0 {
-            PlayerCmd::gain_energy(cx, cx.relic_var(RelicId::FakeVenerableTeaSet, Var::Energy))?;
+            PlayerCmd::gain_energy(cx, cx.owner(me), cx.relic_var(RelicId::FakeVenerableTeaSet, Var::Energy))?;
             cx.relic_mut(me).expect("relic").state[GAIN_ENERGY_IN_NEXT_COMBAT] = 0;
         }
         Ok(())

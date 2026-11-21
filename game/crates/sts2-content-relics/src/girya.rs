@@ -69,11 +69,11 @@ hooks! { impl Hooks<RelicRef> for Girya {
     fn after_room_entered(&self, cx: &mut Cx, me: RelicRef, room: &RoomInfo) -> R {
         let times_lifted = cx.relic(me).unwrap().state[TIMES_LIFTED];
         if times_lifted > 0 && room.is_combat {
-            PowerCmd::apply(cx, PowerId::StrengthPower, cx.player_creature(), Dec::from_i32(times_lifted), Some(cx.player_creature()), None)?;
+            PowerCmd::apply(cx, PowerId::StrengthPower, cx.owner_creature(me), Dec::from_i32(times_lifted), Some(cx.owner_creature(me)), None)?;
         }
         Ok(())
     }
-    fn try_modify_rest_site_options(&self, cx: &mut Cx, me: RelicRef, options: &mut Vec<RestOption>, modified: &mut bool) -> R {
+    fn try_modify_rest_site_options(&self, cx: &mut Cx, me: RelicRef, _player: PlayerId, options: &mut Vec<RestOption>, modified: &mut bool) -> R {
         if cx.relic(me).unwrap().state[TIMES_LIFTED] >= MAX_LIFTS {
             return Ok(());
         }

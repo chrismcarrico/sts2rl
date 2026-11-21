@@ -28,7 +28,7 @@ use sts2_core::prelude::*;
 pub struct Imbued;
 
 hooks! { impl Hooks<CardUid> for Imbued {
-    fn after_auto_pre_play_phase_entered(&self, cx: &mut Cx, me: CardUid) -> R {
+    fn after_auto_pre_play_phase_entered(&self, cx: &mut Cx, me: CardUid, _player: PlayerId) -> R {
         if cx.combat().turn_number <= 1 {
             CardCmd::auto_play(cx, me, None, AutoPlayType::Default, false)?;
         }

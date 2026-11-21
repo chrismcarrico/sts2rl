@@ -50,12 +50,12 @@ impl Hooks<CardUid> for Brand {}
 impl CardBehavior for Brand {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         let hp_loss = cx.card(me).var(Var::HpLoss);
-        CreatureCmd::damage_one(cx, cx.player_creature(), hp_loss, ValueProp::UNBLOCKABLE | ValueProp::UNPOWERED | ValueProp::MOVE, Some(cx.player_creature()), Some(me))?;
-        let sel = CardSelectCmd::from_hand(cx, Prefs::exhaust(1), None, ModelRef::Card(me))?;
+        CreatureCmd::damage_one(cx, cx.owner_creature(me), hp_loss, ValueProp::UNBLOCKABLE | ValueProp::UNPOWERED | ValueProp::MOVE, Some(cx.owner_creature(me)), Some(me))?;
+        let sel = CardSelectCmd::from_hand(cx, cx.owner(me), Prefs::exhaust(1), None, ModelRef::Card(me))?;
         if let Some(&c) = sel.first() {
             CardCmd::exhaust(cx, c, false)?;
         }
-        PowerCmd::apply(cx, PowerId::StrengthPower, cx.player_creature(), cx.card(me).var(Var::StrengthPower), Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::StrengthPower, cx.owner_creature(me), cx.card(me).var(Var::StrengthPower), Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

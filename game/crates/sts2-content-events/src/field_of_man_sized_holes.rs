@@ -70,18 +70,18 @@ impl EventBehavior for FieldOfManSizedHoles {
             EventOption::new("FIELD_OF_MAN_SIZED_HOLES.pages.INITIAL.options.RESIST"),
             EventOption::new("FIELD_OF_MAN_SIZED_HOLES.pages.INITIAL.options.ENTER_YOUR_HOLE"),
         ];
-        match event::choose_option(cx, "FIELD_OF_MAN_SIZED_HOLES.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, PlayerId::SOLO, "FIELD_OF_MAN_SIZED_HOLES.pages.INITIAL.description", &options)? {
             0 => {
                 // Resist
                 let count = event::var_int(cx.g, "Cards");
-                let cards = CardSelectCmd::from_deck_for_removal(cx, Prefs::remove(count), None)?;
+                let cards = CardSelectCmd::from_deck_for_removal(cx, PlayerId::SOLO, Prefs::remove(count), None)?;
                 CardPileCmd::remove_from_deck(cx, &cards)?;
-                CardPileCmd::add_curses_to_deck(cx, &[CardId::Normality])?;
+                CardPileCmd::add_curses_to_deck(cx, PlayerId::SOLO, &[CardId::Normality])?;
                 event::finish(cx, "FIELD_OF_MAN_SIZED_HOLES.pages.RESIST.description")
             }
             _ => {
                 // EnterYourHole
-                let card_model = CardSelectCmd::from_deck_for_enchantment(cx, EnchantmentId::PerfectFit, None, Prefs::enchant(1))?.first().copied();
+                let card_model = CardSelectCmd::from_deck_for_enchantment(cx, PlayerId::SOLO, EnchantmentId::PerfectFit, None, Prefs::enchant(1))?.first().copied();
                 if let Some(c) = card_model {
                     CardCmd::enchant(cx.g, EnchantmentId::PerfectFit, c, dec!(1));
                 }

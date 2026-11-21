@@ -232,13 +232,13 @@ impl EventBehavior for Darv {
         let options = if event::with_rng(cx, |r| r.next_bool()) {
             let mut list = relic_options(EventId::Darv, &source[..2]);
             // `dustyTome.SetupForPlayer(Owner)` draws from `PlayerRng.Rewards` here, when the options are built.
-            let state = dusty_tome::state_for(dusty_tome::setup_for_player(cx.g));
+            let state = dusty_tome::state_for(dusty_tome::setup_for_player(cx.g, PlayerId::SOLO));
             list.push(event::relic_option(EventId::Darv, RelicId::DustyTome, "INITIAL").with_relic_state(state));
             list
         } else {
             relic_options(EventId::Darv, &source[..3])
         };
-        event::choose_ancient_relic(cx, &options)?;
+        event::choose_ancient_relic(cx, PlayerId::SOLO, &options)?;
         Ok(())
     }
 }

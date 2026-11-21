@@ -28,7 +28,7 @@ use sts2_core::prelude::*;
 pub struct LoopPower;
 
 hooks! { impl Hooks<PowerRef> for LoopPower {
-    fn after_player_turn_start(&self, cx: &mut Cx, me: PowerRef) -> R {
+    fn after_player_turn_start(&self, cx: &mut Cx, me: PowerRef, _player: PlayerId) -> R {
         // player == Owner.Player
         if cx.creature(me.owner).is_player && !cx.combat().pcs[0].orbs.is_empty() {
             let mut i = 0;

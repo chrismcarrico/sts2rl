@@ -27,6 +27,6 @@ impl Hooks<PotionRef> for DistilledChaos {}
 impl PotionBehavior for DistilledChaos {
     fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
         let count = cx.potion_var(PotionId::DistilledChaos, Var::Repeat).trunc_i32();
-        CardPileCmd::auto_play_from_draw_pile(cx, count, CardPilePosition::Top, false)
+        CardPileCmd::auto_play_from_draw_pile(cx, cx.owner(_me), count, CardPilePosition::Top, false)
     }
 }

@@ -72,19 +72,20 @@ impl RelicGrabBag {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Bag {
-    Player,
+    /// That player's `Player.RelicGrabBag`.
+    Player(PlayerId),
     Shared,
 }
 
 fn bag(g: &Game, which: Bag) -> &RelicGrabBag {
     match which {
-        Bag::Player => &g.run().player_bag,
+        Bag::Player(p) => &g.player(p).relic_bag,
         Bag::Shared => &g.run().shared_bag,
     }
 }
 fn bag_mut(g: &mut Game, which: Bag) -> &mut RelicGrabBag {
     match which {
-        Bag::Player => &mut g.run_mut().player_bag,
+        Bag::Player(p) => &mut g.player_mut(p).relic_bag,
         Bag::Shared => &mut g.run_mut().shared_bag,
     }
 }
@@ -162,8 +163,8 @@ pub fn roll_relic_rarity(rng: &mut Rng) -> RelicRarity {
 }
 
 /// `RelicFactory.RollRarity(player)`
-pub fn roll_relic_rarity_for_player(g: &mut Game) -> RelicRarity {
-    roll_relic_rarity(g.player_rng(PStream::Rewards))
+pub fn roll_relic_rarity_for_player(g: &mut Game, p: PlayerId) -> RelicRarity {
+    roll_relic_rarity(g.player_rng(p, PStream::Rewards))
 }
 
 fn any(_: &Game, _: RelicId) -> bool {
@@ -171,34 +172,34 @@ fn any(_: &Game, _: RelicId) -> bool {
 }
 
 /// `RelicFactory.PullNextRelicFromFront(player, rarity, filter)`
-pub fn pull_next_relic_from_front_filtered(g: &mut Game, rarity: RelicRarity, filter: &dyn Fn(&Game, RelicId) -> bool) -> RelicId {
-    let relic = pull_from_front(g, Bag::Player, rarity, filter).unwrap_or(RelicId::Circlet);
+pub fn pull_next_relic_from_front_filtered(g: &mut Game, p: PlayerId, rarity: RelicRarity, filter: &dyn Fn(&Game, RelicId) -> bool) -> RelicId {
+    let relic = pull_from_front(g, Bag::Player(p), rarity, filter).unwrap_or(RelicId::Circlet);
     g.run_mut().shared_bag.remove(relic);
     relic
 }
 
 /// `RelicFactory.PullNextRelicFromFront(player, rarity)`
-pub fn pull_next_relic_from_front_rarity(g: &mut Game, rarity: RelicRarity) -> RelicId {
-    pull_next_relic_from_front_filtered(g, rarity, &any)
+pub fn pull_next_relic_from_front_rarity(g: &mut Game, p: PlayerId, rarity: RelicRarity) -> RelicId {
+    pull_next_relic_from_front_filtered(g, p, rarity, &any)
 }
 
 /// `RelicFactory.PullNextRelicFromFront(player)`
-pub fn pull_next_relic_from_front(g: &mut Game) -> RelicId {
-    let rarity = roll_relic_rarity_for_player(g);
-    pull_next_relic_from_front_rarity(g, rarity)
+pub fn pull_next_relic_from_front(g: &mut Game, p: PlayerId) -> RelicId {
+    let rarity = roll_relic_rarity_for_player(g, p);
+    pull_next_relic_from_front_rarity(g, p, rarity)
 }
 
 /// `RelicFactory.PullNextRelicFromBack(player, rarity, filter)`
-pub fn pull_next_relic_from_back(g: &mut Game, rarity: RelicRarity, filter: &dyn Fn(&Game, RelicId) -> bool) -> RelicId {
-    let relic = pull_from_back(g, Bag::Player, rarity, filter).unwrap_or(RelicId::Circlet);
+pub fn pull_next_relic_from_back(g: &mut Game, p: PlayerId, rarity: RelicRarity, filter: &dyn Fn(&Game, RelicId) -> bool) -> RelicId {
+    let relic = pull_from_back(g, Bag::Player(p), rarity, filter).unwrap_or(RelicId::Circlet);
     g.run_mut().shared_bag.remove(relic);
     relic
 }
 
 /// `PotionFactory.GetPotionOptions(player, blacklist)`
-pub fn potion_options(g: &Game, blacklist: &[PotionId]) -> Vec<PotionId> {
+pub fn potion_options(g: &Game, p: PlayerId, blacklist: &[PotionId]) -> Vec<PotionId> {
     let mut out: Vec<PotionId> = Vec::new();
-    if let Some(p) = g.players[0].character.def().potion_pool {
+    if let Some(p) = g.player(p).character.def().potion_pool {
         out.extend(potion_pools_members(p));
     }
     out.extend(potion_pools_members(PotionPoolId::SharedPotionPool));
@@ -232,13 +233,13 @@ pub fn create_random_potions(options: Vec<PotionId>, count: usize, rng: &mut Rng
 }
 
 /// `PotionFactory.CreateRandomPotionOutOfCombat(player, rng, blacklist)`
-pub fn create_random_potion_out_of_combat(g: &Game, rng: &mut Rng, blacklist: &[PotionId]) -> Option<PotionId> {
-    create_random_potions(potion_options(g, blacklist), 1, rng).into_iter().next().flatten()
+pub fn create_random_potion_out_of_combat(g: &Game, p: PlayerId, rng: &mut Rng, blacklist: &[PotionId]) -> Option<PotionId> {
+    create_random_potions(potion_options(g, p, blacklist), 1, rng).into_iter().next().flatten()
 }
 
 /// `PotionFactory.CreateRandomPotionInCombat(player, rng, blacklist)`
-pub fn create_random_potion_in_combat(g: &Game, rng: &mut Rng, blacklist: &[PotionId]) -> Option<PotionId> {
-    let options: Vec<PotionId> = potion_options(g, blacklist).into_iter().filter(|p| p.def().gen_in_combat).collect();
+pub fn create_random_potion_in_combat(g: &Game, p: PlayerId, rng: &mut Rng, blacklist: &[PotionId]) -> Option<PotionId> {
+    let options: Vec<PotionId> = potion_options(g, p, blacklist).into_iter().filter(|p| p.def().gen_in_combat).collect();
     create_random_potions(options, 1, rng).into_iter().next().flatten()
 }
 
@@ -247,8 +248,8 @@ pub fn create_random_potion_in_combat(g: &Game, rng: &mut Rng, blacklist: &[Poti
 /// The C# also drops disallowed relics from the deques (and refreshes an empty rarity when the
 /// bag allows it) as a side effect; every pull does the same first, so this read-only form is
 /// observably identical. The multiplayer fallback deque is always empty in single player.
-pub fn has_available_relics(g: &Game) -> bool {
-    let bag = &g.run().player_bag;
+pub fn has_available_relics(g: &Game, p: PlayerId) -> bool {
+    let bag = &g.player(p).relic_bag;
     let allowed = |r: RelicId| relic_b(r).is_allowed(g);
     let deque_has_any = |rarity: RelicRarity| bag.deques.iter().any(|(r, d)| *r == rarity && d.iter().any(|x| allowed(*x)));
     // `_rarities`

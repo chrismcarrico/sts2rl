@@ -33,13 +33,13 @@ impl RelicBehavior for AlchemicalCoffer {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         let slots = cx.relic_var(RelicId::AlchemicalCoffer, Var::PotionSlots).trunc_i32();
         let original_slot_count = cx.players[0].potions.len();
-        PlayerCmd::gain_max_potion_count(cx.g, slots);
+        PlayerCmd::gain_max_potion_count(cx.g, cx.owner(_me), slots);
         let potions = run::with_rng(cx.g, RngSel::Run(Stream::CombatPotionGeneration), |g, r| {
-            relic_bag::create_random_potions(relic_bag::potion_options(g, &[]), slots as usize, r)
+            relic_bag::create_random_potions(relic_bag::potion_options(g, g.owner(_me), &[]), slots as usize, r)
         });
         for (i, p) in potions.into_iter().enumerate() {
             let p = p.expect("potions[i]");
-            PotionCmd::try_to_procure_at(cx, p, Some(original_slot_count + i))?;
+            PotionCmd::try_to_procure_at(cx, cx.owner(_me), p, Some(original_slot_count + i))?;
         }
         Ok(())
     }

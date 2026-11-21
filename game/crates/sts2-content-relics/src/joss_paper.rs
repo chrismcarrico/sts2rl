@@ -133,7 +133,7 @@ fn draw_if_threshold_met(cx: &mut Cx, me: RelicRef) -> R {
     let cards_exhausted = Dec::from_i32(cx.relic(me).unwrap().state[CARDS_EXHAUSTED]);
     if !(cards_exhausted < exhaust_amount) {
         let count = (cards_exhausted / exhaust_amount).trunc_i32();
-        CardPileCmd::draw(cx, Dec::from_i32(count), false)?;
+        CardPileCmd::draw(cx, cx.owner(me), Dec::from_i32(count), false)?;
         let r = cx.relic_mut(me).unwrap();
         r.state[CARDS_EXHAUSTED] %= exhaust_amount.trunc_i32();
     }
@@ -151,7 +151,7 @@ hooks! { impl Hooks<RelicRef> for JossPaper {
     }
 
     fn after_side_turn_end(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if participants.contains(&cx.player_creature()) {
+        if participants.contains(&cx.owner_creature(me)) {
             let r = cx.relic_mut(me).unwrap();
             r.state[CARDS_EXHAUSTED] += r.state[ETHEREAL_COUNT];
             r.state[ETHEREAL_COUNT] = 0;

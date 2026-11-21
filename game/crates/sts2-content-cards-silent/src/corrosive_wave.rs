@@ -33,7 +33,7 @@ impl Hooks<CardUid> for CorrosiveWave {}
 
 impl CardBehavior for CorrosiveWave {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let p = cx.player_creature();
+        let p = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::CorrosiveWavePower, p, cx.card(me).var(Var::CorrosiveWave), Some(p), Some(me))?;
         Ok(())
     }

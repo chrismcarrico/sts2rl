@@ -40,7 +40,7 @@ impl Hooks<CardUid> for GangUp {}
 // Multiplayer only (`MultiplayerConstraint`): cannot appear in single player; ported literally.
 impl CardBehavior for GangUp {
     fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, target: Option<CreatureId>) -> Dec {
-        let owner = g.player_creature();
+        let owner = g.owner_creature(_me);
         let n = g
             .history()
             .iter()

@@ -34,7 +34,7 @@ use sts2_core::prelude::*;
 pub struct StampedePower;
 
 hooks! { impl Hooks<PowerRef> for StampedePower {
-    fn after_auto_post_play_phase_entered(&self, cx: &mut Cx, me: PowerRef) -> R {
+    fn after_auto_post_play_phase_entered(&self, cx: &mut Cx, me: PowerRef, _player: PlayerId) -> R {
         // player != Owner.Player
         if !cx.creature(me.owner).is_player {
             return Ok(());

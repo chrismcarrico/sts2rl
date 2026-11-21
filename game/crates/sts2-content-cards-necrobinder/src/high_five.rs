@@ -50,10 +50,10 @@ impl CardBehavior for HighFive {
 
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         if !cx.g.is_osty_missing() {
-            let osty = cx.osty().expect("Owner.Osty");
+            let osty = cx.osty_of(cx.owner(me)).expect("Owner.Osty");
             DamageCmd::attack(cx.card(me).var(Var::OstyDamage)).from_osty(osty, me).targeting_all_opponents(cx.g).execute(cx)?;
             let enemies = cx.hittable_enemies();
-            PowerCmd::apply_all(cx, PowerId::VulnerablePower, &enemies, cx.card(me).var(Var::VulnerablePower), Some(cx.player_creature()), Some(me))?;
+            PowerCmd::apply_all(cx, PowerId::VulnerablePower, &enemies, cx.card(me).var(Var::VulnerablePower), Some(cx.owner_creature(me)), Some(me))?;
         }
         Ok(())
     }

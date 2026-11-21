@@ -29,7 +29,7 @@ hooks! { impl Hooks<RelicRef> for DataDisk {
     fn after_room_entered(&self, cx: &mut Cx, _me: RelicRef, room: &RoomInfo) -> R {
         if room.is_combat {
             let amount = cx.relic_var(RelicId::DataDisk, Var::FocusPower);
-            PowerCmd::apply(cx, PowerId::FocusPower, cx.player_creature(), amount, Some(cx.player_creature()), None)?;
+            PowerCmd::apply(cx, PowerId::FocusPower, cx.owner_creature(_me), amount, Some(cx.owner_creature(_me)), None)?;
         }
         Ok(())
     }

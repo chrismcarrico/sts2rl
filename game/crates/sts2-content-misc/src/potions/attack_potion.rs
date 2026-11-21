@@ -32,9 +32,9 @@ impl Hooks<PotionRef> for AttackPotion {}
 
 impl PotionBehavior for AttackPotion {
     fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
-        let pool: Vec<CardId> = CardFactory::character_cards(cx.g).into_iter().filter(|c| c.def().ty == CardType::Attack).collect();
-        let cards = CardFactory::get_distinct_for_combat(cx.g, &pool, 3, Stream::CombatCardGeneration);
-        let card_model = CardSelectCmd::from_choose_a_card_screen(cx, &cards, true)?;
+        let pool: Vec<CardId> = CardFactory::character_cards(cx.g, cx.owner(_me)).into_iter().filter(|c| c.def().ty == CardType::Attack).collect();
+        let cards = CardFactory::get_distinct_for_combat(cx.g, cx.owner(_me), &pool, 3, Stream::CombatCardGeneration);
+        let card_model = CardSelectCmd::from_choose_a_card_screen(cx, cx.owner(_me), &cards, true)?;
         if let Some(card_model) = card_model {
             cx.card_mut(card_model).set_to_free_this_turn();
             CardPileCmd::add_generated_card_to_combat(cx, card_model, PileType::Hand, true, CardPilePosition::Bottom)?;

@@ -526,13 +526,13 @@ impl EventBehavior for TheArchitect {
         // IsOnLastLine: `Dialogue == null || CurrentLineIndex >= Dialogue.Lines.Count - 1`
         while dialogue.is_some() && current_line_index + 1 < lines {
             let options = [EventOption::new(format!("THE_ARCHITECT.dialogue.{current_line_index}"))];
-            event::choose_option(cx, "PROCEED.description", &options)?;
+            event::choose_option(cx, PlayerId::SOLO, "PROCEED.description", &options)?;
             current_line_index += 1;
         }
         // CreateProceedOption -> WinRun: `ActChangeSynchronizer.SetLocalPlayerReady()`; with no act left
         // the run is won (`run::enter_next_act` does that once the event has finished).
         let options = [EventOption::new("PROCEED")];
-        event::choose_option(cx, "PROCEED.description", &options)?;
+        event::choose_option(cx, PlayerId::SOLO, "PROCEED.description", &options)?;
         event::finish(cx, "PROCEED.description")
     }
 }

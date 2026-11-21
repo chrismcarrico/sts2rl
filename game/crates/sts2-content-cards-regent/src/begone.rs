@@ -35,9 +35,9 @@ impl Hooks<CardUid> for Begone {}
 
 impl CardBehavior for Begone {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let sel = CardSelectCmd::from_hand(cx, Prefs::transform(1), None, ModelRef::Card(me))?;
+        let sel = CardSelectCmd::from_hand(cx, cx.owner(me), Prefs::transform(1), None, ModelRef::Card(me))?;
         if let Some(&card_model) = sel.first() {
-            let card_model2 = combat::create_card(cx.g, CardId::MinionStrike);
+            let card_model2 = combat::create_card(cx.g, cx.owner(me), CardId::MinionStrike);
             if cx.card(me).is_upgraded() {
                 CardCmd::upgrade(cx.g, card_model2);
             }

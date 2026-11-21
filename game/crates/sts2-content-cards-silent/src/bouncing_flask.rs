@@ -70,7 +70,7 @@ impl CardBehavior for BouncingFlask {
         for _ in 0..cx.card(me).var_int(Var::Repeat) {
             let enemies = cx.hittable_enemies();
             let Some(enemy) = cx.rng(Stream::CombatTargets).next_item(&enemies) else { continue };
-            PowerCmd::apply(cx, PowerId::PoisonPower, enemy, cx.card(me).var(Var::PoisonPower), Some(cx.player_creature()), Some(me))?;
+            PowerCmd::apply(cx, PowerId::PoisonPower, enemy, cx.card(me).var(Var::PoisonPower), Some(cx.owner_creature(me)), Some(me))?;
         }
 
         Ok(())

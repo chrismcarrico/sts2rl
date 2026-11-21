@@ -142,7 +142,7 @@ fn cards_var(g: &Game) -> i32 {
 }
 
 hooks! { impl Hooks<RelicRef> for SilverCrucible {
-    fn try_modify_card_reward_options_late(&self, cx: &mut Cx, me: RelicRef, cards: &mut Vec<CardUid>, options: &CardCreationOptions, modified: &mut bool) -> R {
+    fn try_modify_card_reward_options_late(&self, cx: &mut Cx, me: RelicRef, _player: PlayerId, cards: &mut Vec<CardUid>, options: &CardCreationOptions, modified: &mut bool) -> R {
         if cx.relic(me).unwrap().state[TIMES_USED] >= cards_var(cx.g) {
             return Ok(());
         }
@@ -174,7 +174,7 @@ hooks! { impl Hooks<RelicRef> for SilverCrucible {
         }
         Ok(())
     }
-    fn should_generate_treasure(&self, g: &Game, me: RelicRef) -> bool {
+    fn should_generate_treasure(&self, g: &Game, me: RelicRef, _player: PlayerId) -> bool {
         g.relic(me).unwrap().state[TREASURE_ROOMS_ENTERED] > 1
     }
 }}

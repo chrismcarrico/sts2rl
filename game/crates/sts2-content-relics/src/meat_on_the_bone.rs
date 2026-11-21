@@ -71,8 +71,8 @@ fn will_heal_on_combat_finished(g: &Game) -> bool {
 
 hooks! { impl Hooks<RelicRef> for MeatOnTheBone {
     fn after_combat_victory_early(&self, cx: &mut Cx, _me: RelicRef, _room: &RoomInfo) -> R {
-        if !cx.is_dead(cx.player_creature()) {
-            let creature = cx.player_creature();
+        if !cx.is_dead(cx.owner_creature(_me)) {
+            let creature = cx.owner_creature(_me);
             if will_heal_on_combat_finished(cx.g) {
                 let heal = cx.relic_var(RelicId::MeatOnTheBone, Var::Heal);
                 CreatureCmd::heal(cx, creature, heal)?;

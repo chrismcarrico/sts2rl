@@ -78,7 +78,7 @@ const ZERO_COST_ATTACKS_PLAYED: usize = 0;
 hooks! { impl Hooks<PowerRef> for FeralPower {
     fn modify_card_play_result_pile_type_and_position(&self, g: &Game, me: PowerRef, card: CardUid, _is_auto_play: bool, resources: &ResourceInfo,
                                                       pile: PileType, position: CardPilePosition) -> (PileType, CardPilePosition) {
-        if g.player_creature() != me.owner {
+        if g.owner_creature(card) != me.owner {
             return (pile, position);
         }
         if g.card(card).ty() != CardType::Attack {

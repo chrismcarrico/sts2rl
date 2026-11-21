@@ -32,7 +32,7 @@ hooks! { impl Hooks<CardUid> for Hexed {
         if card != me {
             return Ok(());
         }
-        if cx.has_power(cx.player_creature(), PowerId::HexPower) {
+        if cx.has_power(cx.owner_creature(me), PowerId::HexPower) {
             return Ok(());
         }
         CardCmd::clear_affliction(cx.g, me);

@@ -72,7 +72,7 @@ impl CardBehavior for HelixDrill {
             .iter()
             .filter_map(|e| match &e.kind {
                 // e.Actor.Player == card.Owner
-                HistoryKind::EnergySpent { amount } if e.happened_this_turn(g) && e.actor == Some(g.player_creature()) => Some(*amount),
+                HistoryKind::EnergySpent { amount } if e.happened_this_turn(g) && e.actor == Some(g.owner_creature(me)) => Some(*amount),
                 _ => None,
             })
             .sum();

@@ -49,7 +49,7 @@ use crate::helpers_regent::attack_target;
 pub struct Bombardment;
 
 hooks! { impl Hooks<CardUid> for Bombardment {
-    fn after_auto_pre_play_phase_entered_early(&self, cx: &mut Cx, me: CardUid) -> R {
+    fn after_auto_pre_play_phase_entered_early(&self, cx: &mut Cx, me: CardUid, _player: PlayerId) -> R {
         if cx.card(me).pile == PileType::Exhaust {
             CardCmd::auto_play(cx, me, None, AutoPlayType::Default, false)?;
         }

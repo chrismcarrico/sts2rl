@@ -31,7 +31,7 @@ use sts2_core::prelude::*;
 pub struct JeweledMask;
 
 hooks! { impl Hooks<RelicRef> for JeweledMask {
-    fn before_hand_draw(&self, cx: &mut Cx, _me: RelicRef) -> R {
+    fn before_hand_draw(&self, cx: &mut Cx, _me: RelicRef, _player: PlayerId) -> R {
         if cx.combat().turn_number <= 1 {
             let list: Vec<CardUid> = cx.combat().pcs[0].draw.iter().copied().filter(|c| cx.card(*c).ty() == CardType::Power).collect();
             if !list.is_empty() {

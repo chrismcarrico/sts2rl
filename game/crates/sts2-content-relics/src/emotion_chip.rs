@@ -69,7 +69,7 @@ fn lost_hp_in_previous_turn(g: &Game) -> bool {
 // DROPPED(AfterDamageReceived): only sets `Status = RelicStatus.Active` and flashes.
 // DROPPED(AfterCombatEnd): only resets `Status`.
 hooks! { impl Hooks<RelicRef> for EmotionChip {
-    fn after_player_turn_start(&self, cx: &mut Cx, _me: RelicRef) -> R {
+    fn after_player_turn_start(&self, cx: &mut Cx, _me: RelicRef, _player: PlayerId) -> R {
         if !lost_hp_in_previous_turn(cx.g) {
             return Ok(());
         }

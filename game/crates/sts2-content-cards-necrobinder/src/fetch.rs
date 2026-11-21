@@ -55,10 +55,10 @@ impl CardBehavior for Fetch {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
         if !cx.g.is_osty_missing() {
-            let osty = cx.osty().expect("Owner.Osty");
+            let osty = cx.osty_of(cx.owner(me)).expect("Owner.Osty");
             DamageCmd::attack(cx.card(me).var(Var::OstyDamage)).from_osty(osty, me).targeting(cx.g, target).execute(cx)?;
             if !has_been_played_this_turn(cx.g, me) {
-                CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+                CardPileCmd::draw(cx, cx.owner(me), cx.card(me).var(Var::Cards), false)?;
             }
         }
         Ok(())

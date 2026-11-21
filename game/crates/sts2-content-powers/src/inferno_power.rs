@@ -51,7 +51,7 @@ pub struct InfernoPower;
 pub const SELF_DAMAGE: usize = 0;
 
 hooks! { impl Hooks<PowerRef> for InfernoPower {
-    fn after_player_turn_start(&self, cx: &mut Cx, me: PowerRef) -> R {
+    fn after_player_turn_start(&self, cx: &mut Cx, me: PowerRef, _player: PlayerId) -> R {
         // player == Owner.Player
         if cx.creature(me.owner).is_player {
             let def = PowerId::InfernoPower.def().vars.iter().find(|v| v.key == Var::SelfDamage).expect("SelfDamage");

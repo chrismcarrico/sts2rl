@@ -161,7 +161,7 @@ impl EventBehavior for Nonupeipe {
         event::with_rng(cx, |r| r.shuffle(&mut list));
         list.truncate(3);
         let options = relic_options(EventId::Nonupeipe, &list);
-        event::choose_ancient_relic(cx, &options)?;
+        event::choose_ancient_relic(cx, PlayerId::SOLO, &options)?;
         Ok(())
     }
 }

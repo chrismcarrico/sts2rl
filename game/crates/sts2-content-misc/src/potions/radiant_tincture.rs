@@ -35,9 +35,9 @@ impl PotionBehavior for RadiantTincture {
         // PotionModel.AssertValidForTargetedPotion(target)
         let target = target.expect("target");
         let energy = cx.potion_var(PotionId::RadiantTincture, Var::Energy).trunc_i32();
-        PlayerCmd::gain_energy(cx, Dec::from_i32(energy))?;
+        PlayerCmd::gain_energy(cx, cx.owner(_me), Dec::from_i32(energy))?;
         let amount = cx.potion_var(PotionId::RadiantTincture, Var::RadiancePower);
-        PowerCmd::apply(cx, PowerId::RadiancePower, target, amount, Some(cx.player_creature()), None)?;
+        PowerCmd::apply(cx, PowerId::RadiancePower, target, amount, Some(cx.owner_creature(_me)), None)?;
         Ok(())
     }
 }

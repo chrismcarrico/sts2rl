@@ -151,7 +151,7 @@ fn is_in_triggering_combat(g: &Game, me: RelicRef) -> bool {
 }
 
 hooks! { impl Hooks<RelicRef> for LastingCandy {
-    fn try_modify_card_reward_options(&self, cx: &mut Cx, me: RelicRef, cards: &mut Vec<CardUid>, options: &CardCreationOptions, modified: &mut bool) -> R {
+    fn try_modify_card_reward_options(&self, cx: &mut Cx, me: RelicRef, _player: PlayerId, cards: &mut Vec<CardUid>, options: &CardCreationOptions, modified: &mut bool) -> R {
         if options.source != CardCreationSource::Encounter {
             return Ok(());
         }
@@ -178,7 +178,7 @@ hooks! { impl Hooks<RelicRef> for LastingCandy {
         // same rarity; no character pool has single-rarity Powers, so that cannot happen here.
         let options2 = CardCreationOptions::custom(enumerable, CardCreationSource::Other, options.rarity_odds)
             .with_flags(CardCreationFlags::NO_MODIFY_HOOKS | CardCreationFlags::NO_CARD_POOL_MODIFICATIONS);
-        let created = rewards::create_for_reward(cx, 1, &options2)?;
+        let created = rewards::create_for_reward(cx, cx.owner(me), 1, &options2)?;
         if let Some(&card_model) = created.first() {
             cards.push(card_model);
             *modified = true;

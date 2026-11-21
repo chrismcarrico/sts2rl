@@ -128,12 +128,12 @@ fn should_get_second_reward(g: &Game) -> bool {
 /// `UnlockChest()`
 fn unlock_chest(cx: &mut Cx) -> R {
     let list = vec![Reward::random_potion(), Reward::random_potion(), Reward::random_relic(), Reward::random_relic()];
-    rewards::offer_custom(cx, list)
+    rewards::offer_custom(cx, PlayerId::SOLO, list)
 }
 
 /// `UnlockCage()`
 fn unlock_cage(cx: &mut Cx) -> R {
-    RelicCmd::obtain(cx, RelicId::HistoryCourse)?;
+    RelicCmd::obtain(cx, PlayerId::SOLO, RelicId::HistoryCourse)?;
     Ok(())
 }
 
@@ -163,14 +163,14 @@ impl EventBehavior for WarHistorianRepy {
     fn run(&self, cx: &mut Cx) -> R {
         let options =
             [EventOption::new("WAR_HISTORIAN_REPY.pages.INITIAL.options.UNLOCK_CAGE"), EventOption::new("WAR_HISTORIAN_REPY.pages.INITIAL.options.UNLOCK_CHEST")];
-        match event::choose_option(cx, "WAR_HISTORIAN_REPY.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, PlayerId::SOLO, "WAR_HISTORIAN_REPY.pages.INITIAL.description", &options)? {
             0 => {
                 // InitialUnlockCage
                 remove_first_lantern_key(cx)?;
                 unlock_cage(cx)?;
                 if should_get_second_reward(cx.g) {
                     let options = [EventOption::new("WAR_HISTORIAN_REPY.pages.INITIAL.options.UNLOCK_CHEST")];
-                    event::choose_option(cx, "WAR_HISTORIAN_REPY.pages.UNLOCK_CAGE.description", &options)?;
+                    event::choose_option(cx, PlayerId::SOLO, "WAR_HISTORIAN_REPY.pages.UNLOCK_CAGE.description", &options)?;
                     // SecondUnlockChest
                     event::finish(cx, "WAR_HISTORIAN_REPY.pages.EXTRA_UNLOCK_CHEST.description")?;
                     remove_lantern_keys_for_second_choice(cx)?;
@@ -185,7 +185,7 @@ impl EventBehavior for WarHistorianRepy {
                 unlock_chest(cx)?;
                 if should_get_second_reward(cx.g) {
                     let options = [EventOption::new("WAR_HISTORIAN_REPY.pages.INITIAL.options.UNLOCK_CAGE")];
-                    event::choose_option(cx, "WAR_HISTORIAN_REPY.pages.UNLOCK_CHEST.description", &options)?;
+                    event::choose_option(cx, PlayerId::SOLO, "WAR_HISTORIAN_REPY.pages.UNLOCK_CHEST.description", &options)?;
                     // SecondUnlockCage
                     event::finish(cx, "WAR_HISTORIAN_REPY.pages.EXTRA_UNLOCK_CAGE.description")?;
                     remove_lantern_keys_for_second_choice(cx)?;

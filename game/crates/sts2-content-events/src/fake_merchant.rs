@@ -164,11 +164,11 @@ fn try_purchase(cx: &mut Cx, slot: usize, relic: RelicId, cost: i32) -> R<bool> 
         return Ok(false);
     }
     // MerchantRelicEntry.OnTryPurchase
-    PlayerCmd::lose_gold(cx, Dec::from_i32(cost))?;
-    RelicCmd::obtain(cx, relic)?;
+    PlayerCmd::lose_gold(cx, PlayerId::SOLO, Dec::from_i32(cost))?;
+    RelicCmd::obtain(cx, PlayerId::SOLO, relic)?;
     // ClearAfterPurchase
     event::state_mut(cx.g).state[slot] = 0;
-    hook::after_item_purchased(cx, &ShopEntryInfo::Relic(relic), cost)?;
+    hook::after_item_purchased(cx, PlayerId::SOLO, &ShopEntryInfo::Relic(relic), cost)?;
     Ok(true)
 }
 
@@ -221,7 +221,7 @@ impl EventBehavior for FakeMerchant {
         for (i, item) in list.into_iter().take(INVENTORY_SIZE).enumerate() {
             // `new MerchantRelicEntry(relic, Owner)` -> `SetModel` -> `CalcCost()`:
             // `(int)Math.Round((float)Model.MerchantCost * PlayerRng.Shops.NextFloat(0.85f, 1.15f))`
-            let roll = cx.player_rng(PStream::Shops).next_float_range(0.85, 1.15);
+            let roll = cx.player_rng(PlayerId::SOLO, PStream::Shops).next_float_range(0.85, 1.15);
             let cost = round_half_even((shop::relic_merchant_cost(item) as f32 * roll) as f64) as i32;
             event::state_mut(cx.g).state[i] = pack(item, cost);
         }
@@ -240,6 +240,7 @@ impl EventBehavior for FakeMerchant {
             let items: Vec<ChoiceItem> =
                 list.iter().map(|(_, relic, cost)| ChoiceItem::ShopEntry { entry: ShopEntryInfo::Relic(*relic), cost: *cost, affordable: *cost <= gold }).collect();
             let req = ChoiceRequest {
+                player: PlayerId::SOLO,
                 kind: SelectKind::Shop,
                 cards: Vec::new(),
                 option_count: items.len() as u16,

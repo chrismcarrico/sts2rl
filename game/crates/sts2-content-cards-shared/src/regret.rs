@@ -57,7 +57,7 @@ const CARDS_IN_HAND: usize = 0;
 
 hooks! { impl Hooks<CardUid> for Regret {
     fn before_side_turn_end(&self, cx: &mut Cx, me: CardUid, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if !participants.contains(&cx.player_creature()) {
+        if !participants.contains(&cx.owner_creature(me)) {
             return Ok(());
         }
         if cx.card(me).pile != PileType::Hand {

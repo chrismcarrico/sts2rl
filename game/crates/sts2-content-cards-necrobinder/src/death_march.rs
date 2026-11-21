@@ -49,7 +49,7 @@ impl CardBehavior for DeathMarch {
             .history()
             .iter()
             .filter(|e| {
-                matches!(e.kind, HistoryKind::CardDrawn { from_hand_draw: false, .. }) && e.happened_this_turn(g) && e.actor == Some(g.player_creature())
+                matches!(e.kind, HistoryKind::CardDrawn { from_hand_draw: false, .. }) && e.happened_this_turn(g) && e.actor == Some(g.owner_creature(_me))
             })
             .count();
         Dec::from_i32(n as i32)

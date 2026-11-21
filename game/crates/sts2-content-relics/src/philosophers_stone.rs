@@ -54,11 +54,11 @@ use sts2_core::prelude::*;
 pub struct PhilosophersStone;
 
 hooks! { impl Hooks<RelicRef> for PhilosophersStone {
-    fn modify_max_energy(&self, g: &Game, _me: RelicRef, amount: Dec) -> Dec {
+    fn modify_max_energy(&self, g: &Game, _me: RelicRef, _player: PlayerId, amount: Dec) -> Dec {
         amount + Dec::from_i32(g.relic_var(RelicId::PhilosophersStone, Var::Energy).trunc_i32())
     }
     fn after_creature_added_to_combat(&self, cx: &mut Cx, _me: RelicRef, creature: CreatureId) -> R {
-        if cx.creature(creature).side == cx.creature(cx.player_creature()).side {
+        if cx.creature(creature).side == cx.creature(cx.owner_creature(_me)).side {
             return Ok(());
         }
         PowerCmd::apply(cx, PowerId::StrengthPower, creature, cx.relic_var(RelicId::PhilosophersStone, Var::StrengthPower), None, None)?;
@@ -66,7 +66,7 @@ hooks! { impl Hooks<RelicRef> for PhilosophersStone {
     }
     fn after_room_entered(&self, cx: &mut Cx, _me: RelicRef, room: &RoomInfo) -> R {
         if room.is_combat {
-            let targets: Vec<CreatureId> = cx.opponents_of(cx.player_creature()).into_iter().filter(|c| cx.is_alive(*c)).collect();
+            let targets: Vec<CreatureId> = cx.opponents_of(cx.owner_creature(_me)).into_iter().filter(|c| cx.is_alive(*c)).collect();
             PowerCmd::apply_all(cx, PowerId::StrengthPower, &targets, cx.relic_var(RelicId::PhilosophersStone, Var::StrengthPower), None, None)?;
         }
         Ok(())

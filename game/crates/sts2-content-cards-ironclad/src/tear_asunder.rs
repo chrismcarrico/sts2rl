@@ -49,7 +49,7 @@ impl CardBehavior for TearAsunder {
     }
 
     fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
-        let player = g.player_creature();
+        let player = g.owner_creature(_me);
         let n = g
             .history()
             .iter()

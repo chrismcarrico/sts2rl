@@ -108,7 +108,7 @@ hooks! { impl Hooks<RelicRef> for Pocketwatch {
         Ok(())
     }
 
-    fn modify_hand_draw(&self, g: &Game, me: RelicRef, count: Dec) -> Dec {
+    fn modify_hand_draw(&self, g: &Game, me: RelicRef, _player: PlayerId, count: Dec) -> Dec {
         if g.combat().turn_number == 1 {
             return count;
         }
@@ -119,7 +119,7 @@ hooks! { impl Hooks<RelicRef> for Pocketwatch {
     }
 
     fn before_side_turn_start(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if !participants.contains(&cx.player_creature()) {
+        if !participants.contains(&cx.owner_creature(me)) {
             return Ok(());
         }
         let r = cx.relic_mut(me).unwrap();

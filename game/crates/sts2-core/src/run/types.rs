@@ -103,7 +103,8 @@ pub struct CardCreationOptions {
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub enum RngSel {
     Run(Stream),
-    Player(PStream),
+    /// A stream of a player's `PlayerRngSet`.
+    Player(PlayerId, PStream),
     /// The current event's own Rng.
     Event,
 }
@@ -182,12 +183,7 @@ pub struct Run {
     pub visited_events: Vec<EventId>,
     /// `UnknownMapPointOdds._nonEventOdds` (Monster, Elite, Treasure, Shop) as f32 bits.
     pub unknown_odds: [u32; 4],
-    /// `PlayerOdds.CardRarity.CurrentValue` (f32 bits).
-    pub card_rarity_offset: u32,
-    /// `PlayerOdds.PotionReward.CurrentValue` (f32 bits).
-    pub potion_odds: u32,
     pub shared_bag: RelicGrabBag,
-    pub player_bag: RelicGrabBag,
     pub started_with_neow: bool,
     /// HP rolled at room entry for the enemies of a combat-layout event, consumed in spawn order
     /// when that fight starts.
@@ -198,8 +194,6 @@ pub struct Run {
     pub pending_encounter_state: Option<[i32; 4]>,
     /// `Combat::encounter_state` of the combat that just ended, for an event resuming after it.
     pub last_encounter_state: [i32; 4],
-    /// `ExtraPlayerFields.CardShopRemovalsUsed`
-    pub card_shop_removals_used: i32,
     pub phase: Phase,
     /// The room type being visited (base room of the map point).
     pub room_type: RoomType,
@@ -249,4 +243,4 @@ impl Run {
     }
 }
 
-crate::state::clone_reusing!(Run { acts, map, visited, act_floor, history, visited_events, unknown_odds, card_rarity_offset, potion_odds, shared_bag, player_bag, started_with_neow, prerolled_monster_hp, wax_reward_relics, pending_encounter_state, last_encounter_state, card_shop_removals_used, phase, room_type, after_combat, extra_rewards, event, offered_rewards, shop, flags });
+crate::state::clone_reusing!(Run { acts, map, visited, act_floor, history, visited_events, unknown_odds, shared_bag, started_with_neow, prerolled_monster_hp, wax_reward_relics, pending_encounter_state, last_encounter_state, phase, room_type, after_combat, extra_rewards, event, offered_rewards, shop, flags });

@@ -30,6 +30,6 @@ impl RelicBehavior for LostCoffer {
         let pool = cx.players[0].character.def().card_pool.expect("Character.CardPool");
         let options = CardCreationOptions::pools(vec![pool], CardCreationSource::Other, CardRarityOddsType::RegularEncounter, CardFilter::None);
         let list = vec![Reward::cards(options, 3), Reward::random_potion()];
-        rewards::offer_custom(cx, list)
+        rewards::offer_custom(cx, cx.owner(_me), list)
     }
 }

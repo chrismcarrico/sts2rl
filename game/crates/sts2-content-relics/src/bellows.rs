@@ -30,7 +30,7 @@ use sts2_core::prelude::*;
 pub struct Bellows;
 
 hooks! { impl Hooks<RelicRef> for Bellows {
-    fn after_player_turn_start(&self, cx: &mut Cx, _me: RelicRef) -> R {
+    fn after_player_turn_start(&self, cx: &mut Cx, _me: RelicRef, _player: PlayerId) -> R {
         if cx.combat().turn_number > 1 {
             return Ok(());
         }

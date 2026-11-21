@@ -69,7 +69,7 @@ fn go(sim: &mut Sim, id: CardId) {
 /// Generates a card into the hand through the normal command (hooks included).
 fn give(sim: &mut Sim, id: CardId, up: u8) -> CardUid {
     sim.with_cx(|cx| {
-        let c = combat::create_card(cx.g, id);
+        let c = combat::create_card(cx.g, PlayerId::P0, id);
         for _ in 0..up {
             card::upgrade_internal(cx.g, c);
         }
@@ -81,7 +81,7 @@ fn give(sim: &mut Sim, id: CardId, up: u8) -> CardUid {
 /// Puts a fresh card on top of a pile without the "generated" hooks.
 fn put(sim: &mut Sim, id: CardId, pile: PileType) -> CardUid {
     sim.with_cx(|cx| {
-        let c = combat::create_card(cx.g, id);
+        let c = combat::create_card(cx.g, PlayerId::P0, id);
         CardPileCmd::add(cx, c, pile, CardPilePosition::Top, None)?;
         Ok(c)
     })
@@ -96,7 +96,7 @@ fn gain_block(sim: &mut Sim, n: i32) {
 }
 
 fn draw(sim: &mut Sim, n: i32) {
-    sim.with_cx(|cx| CardPileCmd::draw(cx, Dec::from_i32(n), false).map(|_| ()));
+    sim.with_cx(|cx| CardPileCmd::draw(cx, PlayerId::P0, Dec::from_i32(n), false).map(|_| ()));
 }
 
 /// Damage dealt to the first Big Dummy by playing `c` from a `solo` hand.
@@ -568,7 +568,7 @@ fn byrdonis_egg_adds_the_hatch_rest_option() {
     let mut s = game("CS", CharacterId::Ironclad, &[(CardId::ByrdonisEgg, 0), (STRIKE, 0)], &[]);
     let opts = s.with_cx(|cx| {
         let mut o = vec![RestOption::Heal];
-        let mods = hook::modify_rest_site_options(cx, &mut o)?;
+        let mods = hook::modify_rest_site_options(cx, PlayerId::P0, &mut o)?;
         assert_eq!(mods.len(), 1);
         Ok(o)
     });
@@ -577,7 +577,7 @@ fn byrdonis_egg_adds_the_hatch_rest_option() {
     let mut s = game("CS", CharacterId::Ironclad, &[(STRIKE, 0)], &[]);
     let opts = s.with_cx(|cx| {
         let mut o = vec![RestOption::Heal];
-        hook::modify_rest_site_options(cx, &mut o)?;
+        hook::modify_rest_site_options(cx, PlayerId::P0, &mut o)?;
         Ok(o)
     });
     assert_eq!(opts, vec![RestOption::Heal]);
@@ -752,7 +752,7 @@ fn knowledge_demon_curses_apply_their_power_when_chosen() {
     ];
     for (id, pw, n) in table {
         let mut s = solo(STRIKE, 0);
-        let c = s.with_cx(|cx| Ok(combat::create_card(cx.g, id)));
+        let c = s.with_cx(|cx| Ok(combat::create_card(cx.g, PlayerId::P0, id)));
         s.with_cx(|cx| sts2::core::registry::card_b(id).on_chosen(cx, c));
         assert_eq!(power(&s, P, pw), n, "{id:?}");
         assert_eq!(id.def().max_upgrade, 0);
@@ -1257,7 +1257,7 @@ fn mad(ty: i32, rider: i32, up: u8) -> (Sim, CardUid) {
         put(&mut s, CardId::Bash, PileType::Draw);
     }
     let c = s.with_cx(|cx| {
-        let c = combat::create_card(cx.g, CardId::MadScience);
+        let c = combat::create_card(cx.g, PlayerId::P0, CardId::MadScience);
         for _ in 0..up {
             card::upgrade_internal(cx.g, c);
         }
@@ -1851,7 +1851,7 @@ fn slimed_and_soul_draw() {
 }
 
 fn forge(sim: &mut Sim, n: i32) -> Vec<CardUid> {
-    sim.with_cx(|cx| ForgeCmd::forge(cx, Dec::from_i32(n), None))
+    sim.with_cx(|cx| ForgeCmd::forge(cx, PlayerId::P0, Dec::from_i32(n), None))
 }
 
 #[test]
@@ -1964,7 +1964,7 @@ fn spoils_map_marks_the_first_treasure_room() {
     use sts2_content_cards_shared::spoils_map as sm;
     let mut s = Sim::new_run("SPOILS", CharacterId::Ironclad, 0);
     let c = s.with_cx(|cx| {
-        let c = sts2::core::run::create_card(cx.g, CardId::SpoilsMap);
+        let c = sts2::core::run::create_card(cx.g, PlayerId::P0, CardId::SpoilsMap);
         CardPileCmd::add_to(cx, c, PileType::Deck)?;
         Ok(c)
     });
@@ -1985,7 +1985,7 @@ fn spoils_map_marks_the_first_treasure_room() {
     assert_eq!(map.points.iter().filter(|p| !p.quests.is_empty()).count(), 1);
     // Removing the card in another act leaves the marker; in its own act it clears it.
     let other = s.with_cx(|cx| {
-        let o = sts2::core::run::create_card(cx.g, CardId::SpoilsMap);
+        let o = sts2::core::run::create_card(cx.g, PlayerId::P0, CardId::SpoilsMap);
         CardPileCmd::add_to(cx, o, PileType::Deck)?;
         Ok(o)
     });
@@ -2000,7 +2000,7 @@ fn spoils_map_marks_the_first_treasure_room() {
 fn spoils_map_quest_pays_out() {
     let mut s = Sim::new_run("SPOILS", CharacterId::Ironclad, 0);
     let c = s.with_cx(|cx| {
-        let c = sts2::core::run::create_card(cx.g, CardId::SpoilsMap);
+        let c = sts2::core::run::create_card(cx.g, PlayerId::P0, CardId::SpoilsMap);
         CardPileCmd::add_to(cx, c, PileType::Deck)?;
         Ok(c)
     });
@@ -2056,7 +2056,7 @@ fn sweeping_gaze_attacks_with_osty() {
     assert_eq!(pile_ids(&s, PileType::Exhaust), vec![CardId::SweepingGaze]);
     for (up, dmg) in [(0u8, 10), (1, 15)] {
         let mut s = start_as(CharacterId::Necrobinder, "CS", &[(CardId::SweepingGaze, up), (CardId::DefendNecrobinder, 0)], &[DUMMY]);
-        s.with_cx(|cx| sts2::core::cmd::osty::summon(cx, Dec::from_i32(5), None).map(|_| ()));
+        s.with_cx(|cx| sts2::core::cmd::osty::summon(cx, PlayerId::P0, Dec::from_i32(5), None).map(|_| ()));
         assert!(s.g.is_osty_alive());
         let e = e0(&s);
         let h = hp(&s, e);

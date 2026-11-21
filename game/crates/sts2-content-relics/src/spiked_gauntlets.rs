@@ -40,7 +40,7 @@ use sts2_core::prelude::*;
 pub struct SpikedGauntlets;
 
 hooks! { impl Hooks<RelicRef> for SpikedGauntlets {
-    fn modify_max_energy(&self, g: &Game, _me: RelicRef, amount: Dec) -> Dec {
+    fn modify_max_energy(&self, g: &Game, _me: RelicRef, _player: PlayerId, amount: Dec) -> Dec {
         amount + Dec::from_i32(g.relic_var(RelicId::SpikedGauntlets, Var::Energy).trunc_i32())
     }
     fn try_modify_energy_cost_in_combat(&self, g: &Game, _me: RelicRef, card: CardUid, original_cost: Dec) -> Option<Dec> {

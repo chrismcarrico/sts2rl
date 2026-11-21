@@ -36,7 +36,7 @@ pub struct SparklingRouge;
 
 hooks! { impl Hooks<RelicRef> for SparklingRouge {
     fn after_block_cleared(&self, cx: &mut Cx, _me: RelicRef, creature: CreatureId) -> R {
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(_me);
         if creature == owner && cx.combat().turn_number == 3 {
             let strength = cx.relic_var(RelicId::SparklingRouge, Var::StrengthPower);
             PowerCmd::apply(cx, PowerId::StrengthPower, owner, strength, Some(owner), None)?;

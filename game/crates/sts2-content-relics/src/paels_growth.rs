@@ -35,7 +35,7 @@ use sts2_core::prelude::*;
 pub struct PaelsGrowth;
 
 hooks! { impl Hooks<RelicRef> for PaelsGrowth {
-    fn try_modify_rest_site_options(&self, _cx: &mut Cx, _me: RelicRef, options: &mut Vec<RestOption>, modified: &mut bool) -> R {
+    fn try_modify_rest_site_options(&self, _cx: &mut Cx, _me: RelicRef, _player: PlayerId, options: &mut Vec<RestOption>, modified: &mut bool) -> R {
         options.push(RestOption::Clone);
         *modified = true;
         Ok(())
@@ -48,7 +48,7 @@ impl RelicBehavior for PaelsGrowth {
         vec![("EnchantmentName", sts2_core::view::TextVar::Enchantment(EnchantmentId::Clone))]
     }
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        let list = CardSelectCmd::from_deck_for_enchantment(cx, EnchantmentId::Clone, None, Prefs::enchant(1))?;
+        let list = CardSelectCmd::from_deck_for_enchantment(cx, cx.owner(_me), EnchantmentId::Clone, None, Prefs::enchant(1))?;
         for item in list {
             CardCmd::enchant(cx.g, EnchantmentId::Clone, item, Dec::from_i32(4));
         }

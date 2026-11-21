@@ -54,22 +54,22 @@ impl EventBehavior for Wellspring {
 
     fn run(&self, cx: &mut Cx) -> R {
         let options = [EventOption::new("WELLSPRING.pages.INITIAL.options.BOTTLE"), EventOption::new("WELLSPRING.pages.INITIAL.options.BATHE")];
-        match event::choose_option(cx, "WELLSPRING.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, PlayerId::SOLO, "WELLSPRING.pages.INITIAL.description", &options)? {
             0 => {
                 // Bottle
-                let items = relic_bag::potion_options(cx.g, &[]);
-                let potion_model = cx.player_rng(PStream::Rewards).next_item(&items);
+                let items = relic_bag::potion_options(cx.g, PlayerId::SOLO, &[]);
+                let potion_model = cx.player_rng(PlayerId::SOLO, PStream::Rewards).next_item(&items);
                 if let Some(p) = potion_model {
-                    rewards::offer_custom(cx, vec![Reward::potion(p)])?;
+                    rewards::offer_custom(cx, PlayerId::SOLO, vec![Reward::potion(p)])?;
                 }
                 event::finish(cx, "WELLSPRING.pages.BOTTLE.description")
             }
             _ => {
                 // Bathe
-                let cards = CardSelectCmd::from_deck_for_removal(cx, Prefs::remove(1), None)?;
+                let cards = CardSelectCmd::from_deck_for_removal(cx, PlayerId::SOLO, Prefs::remove(1), None)?;
                 CardPileCmd::remove_from_deck(cx, &cards)?;
                 let amount = event::var_int(cx.g, "BatheCurses");
-                CardPileCmd::add_curses_to_deck(cx, &vec![CardId::Guilty; amount as usize])?;
+                CardPileCmd::add_curses_to_deck(cx, PlayerId::SOLO, &vec![CardId::Guilty; amount as usize])?;
                 event::finish(cx, "WELLSPRING.pages.BATHE.description")
             }
         }

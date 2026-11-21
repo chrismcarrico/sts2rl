@@ -49,10 +49,10 @@ impl Hooks<CardUid> for DecisionsDecisions {}
 
 impl CardBehavior for DecisionsDecisions {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        CardPileCmd::draw(cx, Dec::from_i32(cx.card(me).var_int(Var::Cards)), false)?;
+        CardPileCmd::draw(cx, cx.owner(me), Dec::from_i32(cx.card(me).var_int(Var::Cards)), false)?;
         // DROPPED: `PretendCardsCanBePlayed` only changes how the selectable cards are drawn.
         let filter = |g: &Game, c: CardUid| g.card(c).ty() == CardType::Skill && !card::has_keyword(g, c, Keywords::UNPLAYABLE);
-        let sel = CardSelectCmd::from_hand(cx, Prefs::source(1), Some(&filter), ModelRef::Card(me))?;
+        let sel = CardSelectCmd::from_hand(cx, cx.owner(me), Prefs::source(1), Some(&filter), ModelRef::Card(me))?;
         if let Some(&c) = sel.first() {
             let mut i = 0;
             while i < cx.card(me).var_int(Var::Repeat) {

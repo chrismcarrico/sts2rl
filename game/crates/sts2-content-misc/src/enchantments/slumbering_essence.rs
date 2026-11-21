@@ -28,7 +28,7 @@ use sts2_core::prelude::*;
 pub struct SlumberingEssence;
 
 hooks! { impl Hooks<CardUid> for SlumberingEssence {
-    fn before_flush(&self, cx: &mut Cx, me: CardUid) -> R {
+    fn before_flush(&self, cx: &mut Cx, me: CardUid, _player: PlayerId) -> R {
         if cx.card(me).pile != PileType::Hand {
             return Ok(());
         }

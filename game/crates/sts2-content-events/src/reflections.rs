@@ -72,7 +72,7 @@ pub struct Reflections;
 impl EventBehavior for Reflections {
     fn run(&self, cx: &mut Cx) -> R {
         let options = [EventOption::new("REFLECTIONS.pages.INITIAL.options.TOUCH_A_MIRROR"), EventOption::new("REFLECTIONS.pages.INITIAL.options.SHATTER")];
-        match event::choose_option(cx, "REFLECTIONS.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, PlayerId::SOLO, "REFLECTIONS.pages.INITIAL.description", &options)? {
             0 => {
                 // TouchAMirror
                 let mut upgraded_cards: Vec<CardUid> = cx.players[0].deck.iter().copied().filter(|c| cx.card(*c).is_upgraded()).collect();
@@ -103,7 +103,7 @@ impl EventBehavior for Reflections {
                     let card = run::clone_card(cx.g, original);
                     CardPileCmd::add_to(cx, card, PileType::Deck)?;
                 }
-                CardPileCmd::add_curse_to_deck(cx, CardId::BadLuck)?;
+                CardPileCmd::add_curse_to_deck(cx, PlayerId::SOLO, CardId::BadLuck)?;
                 event::finish(cx, "REFLECTIONS.pages.SHATTER.description")
             }
         }

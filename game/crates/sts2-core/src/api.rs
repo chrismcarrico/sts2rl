@@ -58,9 +58,11 @@ pub enum Context {
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub enum Root {
     StartCombat(SandboxCombat),
+    /// The card's owner plays it.
     PlayCard { card: CardUid, target: Option<CreatureId> },
-    UsePotion { slot: u8, target: Option<CreatureId> },
-    EndTurn,
+    UsePotion { player: PlayerId, slot: u8, target: Option<CreatureId> },
+    /// `player` is ready to end the turn (it ends once every living player is).
+    EndTurn { player: PlayerId },
     StartRun,
     Travel(crate::map::MapCoord),
     /// Enter an event room directly (tests and tools).
@@ -149,7 +151,7 @@ impl SandboxSpec {
 
 const SAVE_MAGIC: [u8; 4] = *b"STS2";
 /// Bump whenever `Game`, `Pending` or anything they contain changes shape.
-const SAVE_VERSION: u32 = 5;
+const SAVE_VERSION: u32 = 6;
 
 #[derive(Serialize)]
 struct SaveRef<'a> {
@@ -179,53 +181,73 @@ pub struct Sim {
     scratch: Option<Box<Game>>,
     legal: Vec<Action>,
     legal_valid: bool,
+    /// The player `legal` was computed for.
+    legal_for: PlayerId,
 }
 
 /// `new Player(...)` + `RunRngSet` + `PlayerRngSet` for a fresh game.
 pub fn new_game(seed: &str, character: CharacterId, ascension: u8) -> Game {
+    new_coop_game(seed, &[character], ascension)
+}
+
+fn new_player(k: usize, seed: u32, character: CharacterId) -> (Player, Creature) {
+    let ch = character.def();
+    let id = PlayerId(k as u8);
+    // PlayerRngSet seed = hash(seed) + slotIndex.
+    let rngs: [Rng; 3] = std::array::from_fn(|i| Rng::named(seed.wrapping_add(k as u32), PSTREAM_NAMES[i]));
+    let player = Player {
+        id,
+        rngs,
+        character,
+        gold: ch.gold,
+        max_energy: ch.max_energy,
+        base_orb_slots: ch.orb_slots,
+        relics: Vec::new(),
+        potions: vec![None; 3],
+        deck: Vec::new(),
+        active_for_hooks: true,
+        can_remove_potions: true,
+        card_rarity_offset: (-0.05f32).to_bits(),
+        potion_odds: 0.4f32.to_bits(),
+        relic_bag: Default::default(),
+        card_shop_removals_used: 0,
+    };
+    let creature = Creature {
+        block: 0,
+        hp: ch.hp,
+        max_hp: ch.hp,
+        side: CombatSide::Player,
+        in_combat: false,
+        combat_id: k as u32,
+        slot: -1,
+        monster: None,
+        is_player: true,
+        player: Some(id),
+        is_pet: false,
+        pet_owner: None,
+        powers: Default::default(),
+        monster_max_hp_before_modification: 0,
+        hp_display: HpDisplay::Normal,
+    };
+    (player, creature)
+}
+
+/// A game with one player per character, in slot order (player `k` is creature `k`).
+pub fn new_coop_game(seed: &str, characters: &[CharacterId], ascension: u8) -> Game {
+    assert!(!characters.is_empty() && characters.len() <= MAX_PLAYERS, "1 to {MAX_PLAYERS} players");
     let seed_string = canonicalize_seed(seed);
     let seed = seed_from_string(&seed_string);
-    let ch = character.def();
     let rngs: [Rng; 12] = std::array::from_fn(|i| Rng::named(seed, STREAM_NAMES[i]));
-    // PlayerRngSet seed = hash(seed) + slotIndex (slot 0).
-    let player_rngs: [Rng; 3] = std::array::from_fn(|i| Rng::named(seed, PSTREAM_NAMES[i]));
+    let (players, creatures): (Vec<Player>, Vec<Creature>) = characters.iter().enumerate().map(|(k, &c)| new_player(k, seed, c)).unzip();
     Game {
         seed_string,
         seed,
         ascension,
         rngs,
-        players: vec![Player {
-            id: PlayerId::P0,
-            rngs: player_rngs,
-            character,
-            gold: ch.gold,
-            max_energy: ch.max_energy,
-            base_orb_slots: ch.orb_slots,
-            relics: Vec::new(),
-            potions: vec![None; 3],
-            deck: Vec::new(),
-            active_for_hooks: true,
-            can_remove_potions: true,
-            next_relic_uid: 0,
-            next_potion_uid: 0,
-        }],
-        creatures: vec![Creature {
-            block: 0,
-            hp: ch.hp,
-            max_hp: ch.hp,
-            side: CombatSide::Player,
-            in_combat: false,
-            combat_id: 0,
-            slot: -1,
-            monster: None,
-            is_player: true,
-            player: Some(PlayerId::P0),
-            is_pet: false,
-            pet_owner: None,
-            powers: Default::default(),
-            monster_max_hp_before_modification: 0,
-            hp_display: HpDisplay::Normal,
-        }],
+        players,
+        next_relic_uid: 0,
+        next_potion_uid: 0,
+        creatures,
         cards: Vec::new(),
         card_hooks: Default::default(),
         other_hooks: Default::default(),
@@ -241,73 +263,91 @@ pub fn new_game(seed: &str, character: CharacterId, ascension: u8) -> Game {
 }
 
 /// `Player.AddRelicInternal` without pickup effects.
-pub fn add_relic_silently(g: &mut Game, id: RelicId) -> RelicRef {
-    let uid = RelicRef(g.players[0].next_relic_uid);
-    g.players[0].next_relic_uid += 1;
+pub fn add_relic_silently(g: &mut Game, p: PlayerId, id: RelicId) -> RelicRef {
+    let uid = RelicRef::new(p, g.next_relic_uid);
+    g.next_relic_uid += 1;
     crate::coverage::hit(crate::coverage::Kind::Relic, id as usize);
     g.note_listener(crate::registry::reg().relic_masks[id as usize]);
-    g.players[0].relics.push(RelicInst { id, uid, is_wax: false, is_melted: false, stack_count: 1, floor_added: g.total_floor, state: [0; 6] });
+    let floor_added = g.total_floor;
+    g.player_mut(p).relics.push(RelicInst { id, uid, is_wax: false, is_melted: false, stack_count: 1, floor_added, state: [0; 6] });
     uid
 }
 
 /// `Player.AddPotionInternal`: returns false when there is no free slot.
-pub fn add_potion_silently(g: &mut Game, id: PotionId) -> bool {
-    let Some(i) = g.players[0].potions.iter().position(|p| p.is_none()) else { return false };
-    let uid = PotionRef(g.players[0].next_potion_uid);
-    g.players[0].next_potion_uid += 1;
+pub fn add_potion_silently(g: &mut Game, p: PlayerId, id: PotionId) -> bool {
+    let Some(i) = g.player(p).potions.iter().position(|s| s.is_none()) else { return false };
+    let uid = PotionRef::new(p, g.next_potion_uid);
+    g.next_potion_uid += 1;
     g.note_listener(crate::registry::reg().potion_masks[id as usize]);
-    g.players[0].potions[i] = Some(PotionInst { id, uid, queued: false });
+    g.player_mut(p).potions[i] = Some(PotionInst { id, uid, queued: false });
     true
 }
 
 impl Sim {
     fn from_game(g: Game) -> Sim {
-        Sim { g, pending: None, log: Vec::new(), log_enabled: true, verify_replay: false, scratch: None, legal: Vec::new(), legal_valid: false }
+        Sim { g, pending: None, log: Vec::new(), log_enabled: true, verify_replay: false, scratch: None, legal: Vec::new(), legal_valid: false, legal_for: PlayerId::P0 }
     }
 
     /// A game outside of any run: a character with a deck, relics and potions, ready to fight.
     pub fn sandbox(spec: &SandboxSpec) -> Sim {
-        let mut g = new_game(&spec.seed, spec.character, spec.ascension);
-        g.act_index = spec.act_index;
-        g.total_floor = spec.total_floor;
-        let ch = spec.character.def();
-        match &spec.deck {
-            Some(d) => {
-                for &(id, upgrades) in d {
-                    let c = run::add_starting_card(&mut g, id);
-                    for _ in 0..upgrades {
-                        card::upgrade_internal(&mut g, c);
+        Sim::sandbox_coop(std::slice::from_ref(spec))
+    }
+
+    /// A sandbox game with one player per spec, in slot order. The seed, ascension, act and floor
+    /// are the first spec's.
+    pub fn sandbox_coop(specs: &[SandboxSpec]) -> Sim {
+        let first = &specs[0];
+        let characters: Vec<CharacterId> = specs.iter().map(|s| s.character).collect();
+        let mut g = new_coop_game(&first.seed, &characters, first.ascension);
+        g.act_index = first.act_index;
+        g.total_floor = first.total_floor;
+        for (k, spec) in specs.iter().enumerate() {
+            let p = PlayerId(k as u8);
+            let ch = spec.character.def();
+            match &spec.deck {
+                Some(d) => {
+                    for &(id, upgrades) in d {
+                        let c = run::add_starting_card(&mut g, p, id);
+                        for _ in 0..upgrades {
+                            card::upgrade_internal(&mut g, c);
+                        }
+                    }
+                }
+                None => {
+                    for &id in ch.deck {
+                        run::add_starting_card(&mut g, p, id);
                     }
                 }
             }
-            None => {
-                for &id in ch.deck {
-                    run::add_starting_card(&mut g, id);
-                }
+            for &id in spec.relics.as_deref().unwrap_or(ch.relics) {
+                add_relic_silently(&mut g, p, id);
             }
-        }
-        for &id in spec.relics.as_deref().unwrap_or(ch.relics) {
-            add_relic_silently(&mut g, id);
-        }
-        for &p in &spec.potions {
-            add_potion_silently(&mut g, p);
-        }
-        if let Some(m) = spec.max_hp {
-            g.creatures[0].max_hp = m;
-            g.creatures[0].hp = m;
-        }
-        if let Some(h) = spec.hp {
-            g.creatures[0].hp = h.min(g.creatures[0].max_hp);
-        }
-        if let Some(gold) = spec.gold {
-            g.players[0].gold = gold;
+            for &potion in &spec.potions {
+                add_potion_silently(&mut g, p, potion);
+            }
+            let cr = &mut g.creatures[k];
+            if let Some(m) = spec.max_hp {
+                cr.max_hp = m;
+                cr.hp = m;
+            }
+            if let Some(h) = spec.hp {
+                cr.hp = h.min(cr.max_hp);
+            }
+            if let Some(gold) = spec.gold {
+                g.players[k].gold = gold;
+            }
         }
         Sim::from_game(g)
     }
 
     /// A new run: the game stops at its first decision (Neow's options).
     pub fn new_run(seed: &str, character: CharacterId, ascension: u8) -> Sim {
-        let mut sim = Sim::from_game(run::new_run_game(seed, character, ascension));
+        Sim::new_coop_run(seed, &[character], ascension)
+    }
+
+    /// A new co-op run with one player per character, in slot order.
+    pub fn new_coop_run(seed: &str, characters: &[CharacterId], ascension: u8) -> Sim {
+        let mut sim = Sim::from_game(run::new_coop_run_game(seed, characters, ascension));
         sim.run_root(Root::StartRun);
         sim
     }
@@ -452,11 +492,50 @@ impl Sim {
         h.finish()
     }
 
+    /// The number of players.
+    pub fn players(&self) -> usize {
+        self.g.players.len()
+    }
+
+    /// The players the game is waiting on, in slot order: the chooser of a pending choice; on the
+    /// map and in a combat's play phase, every living player who can still act. Empty once
+    /// nothing can be done.
+    pub fn acting_players(&self) -> Vec<PlayerId> {
+        if let Some(p) = &self.pending {
+            return vec![p.request.player];
+        }
+        match self.context() {
+            // MP-APPROX: on the map any player may pick the next point for the party.
+            Context::Map => self.g.player_ids().filter(|&p| self.g.is_alive(p.creature())).collect(),
+            Context::CombatPlay => {
+                let c = self.g.combat();
+                self.g.player_ids().filter(|&p| self.g.is_alive(p.creature()) && !c.pcs[p.idx()].ready_to_end_turn).collect()
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// The player [`Sim::legal_actions`] and [`Sim::step`] act for: the first acting player (the
+    /// only one in single player).
+    pub fn default_actor(&self) -> PlayerId {
+        self.acting_players().first().copied().unwrap_or(PlayerId::P0)
+    }
+
+    /// The default actor's legal actions.
     pub fn legal_actions(&mut self) -> &[Action] {
-        if !self.legal_valid {
+        let p = self.default_actor();
+        self.legal_actions_for(p)
+    }
+
+    /// Player `p`'s legal actions (empty when the game is not waiting on `p`).
+    pub fn legal_actions_for(&mut self, p: PlayerId) -> &[Action] {
+        if !self.legal_valid || self.legal_for != p {
             self.legal.clear();
-            self.compute_legal();
+            let mut legal = std::mem::take(&mut self.legal);
+            self.legal_into(p, &mut legal);
+            self.legal = legal;
             self.legal_valid = true;
+            self.legal_for = p;
         }
         &self.legal
     }
@@ -464,19 +543,24 @@ impl Sim {
     /// [`Sim::legal_actions`] for a caller that only has `&Sim` (a renderer): computed afresh
     /// from the current state, without touching the cache.
     pub fn list_legal_actions(&self) -> Vec<Action> {
+        self.list_legal_actions_for(self.default_actor())
+    }
+
+    /// [`Sim::legal_actions_for`] without touching the cache.
+    pub fn list_legal_actions_for(&self, p: PlayerId) -> Vec<Action> {
         let mut out = Vec::new();
-        self.legal_into(&mut out);
+        self.legal_into(p, &mut out);
         out
     }
 
-    fn compute_legal(&mut self) {
-        let mut legal = std::mem::take(&mut self.legal);
-        self.legal_into(&mut legal);
-        self.legal = legal;
-    }
-
-    fn legal_into(&self, out: &mut Vec<Action>) {
+    fn legal_into(&self, who: PlayerId, out: &mut Vec<Action>) {
+        if who.idx() >= self.g.players.len() {
+            return;
+        }
         if let Some(p) = &self.pending {
+            if p.request.player != who {
+                return;
+            }
             let n = p.request.option_count as usize;
             let picked = p.partial.len();
             if picked < p.request.max as usize {
@@ -500,20 +584,20 @@ impl Sim {
             }
             // The potion belt stays usable on room screens.
             if p.request.kind.is_room_screen() && picked == 0 {
-                crate::potion::legal_potion_actions(&self.g, out);
+                crate::potion::legal_potion_actions(&self.g, who, out);
             } else if p.request.kind.is_selection_overlay() && picked == 0 && !hook::in_progress(&self.g) {
                 // ...and, outside combat, under a selection overlay opened from one. A potion that
                 // is thrown at something in the room (Foul Potion at the merchant) is left out:
                 // its target is behind the overlay.
                 let start = out.len();
-                crate::potion::legal_potion_actions(&self.g, out);
+                crate::potion::legal_potion_actions(&self.g, who, out);
                 let g = &self.g;
                 let mut i = 0;
                 out.retain(|a| {
                     i += 1;
                     let thrown = match a {
                         Action::UsePotion { slot, .. } => {
-                            g.players[0].potions[*slot as usize].as_ref().is_some_and(|p| crate::registry::potion_b(p.id).target_type(g, p.id) == TargetType::TargetedNoCreature)
+                            g.player(who).potions[*slot as usize].as_ref().is_some_and(|p| crate::registry::potion_b(p.id).target_type(g, p.id) == TargetType::TargetedNoCreature)
                         }
                         _ => false,
                     };
@@ -527,11 +611,14 @@ impl Sim {
             match run.phase {
                 run::types::Phase::Finished { .. } => return,
                 run::types::Phase::Map => {
+                    if g.is_dead(who.creature()) {
+                        return;
+                    }
                     for c in run::travelable_coords(g) {
                         out.push(Action::Travel { col: c.col as i8, row: c.row as i8 });
                     }
                     // The potion belt works on the map: drink anytime-potions, discard any.
-                    crate::potion::legal_potion_actions(g, out);
+                    crate::potion::legal_potion_actions(g, who, out);
                     return;
                 }
                 _ => {}
@@ -544,7 +631,10 @@ impl Sim {
         if !c.in_progress || c.phase != TurnPhase::Play {
             return;
         }
-        for (i, &cu) in c.pcs[0].hand.iter().enumerate() {
+        if g.is_dead(who.creature()) || c.pcs[who.idx()].ready_to_end_turn {
+            return;
+        }
+        for (i, &cu) in c.pcs[who.idx()].hand.iter().enumerate() {
             if !card::can_play(g, cu) {
                 continue;
             }
@@ -556,11 +646,17 @@ impl Sim {
                         }
                     }
                 }
-                TargetType::AnyAlly => {}
+                TargetType::AnyAlly => {
+                    for t in card::living_teammates(g, who) {
+                        if card::is_valid_target(g, cu, Some(t)) {
+                            out.push(Action::PlayCard { hand: i as u8, target: Some(t) });
+                        }
+                    }
+                }
                 _ => out.push(Action::PlayCard { hand: i as u8, target: None }),
             }
         }
-        crate::potion::legal_potion_actions(g, out);
+        crate::potion::legal_potion_actions(g, who, out);
         out.push(Action::EndTurn);
     }
 
@@ -572,9 +668,15 @@ impl Sim {
         self.run_root(Root::StartCombat(combat));
     }
 
-    /// Applies one action. Panics if the action is not legal.
+    /// Applies one action of the default actor. Panics if the action is not legal.
     pub fn step(&mut self, action: Action) {
-        debug_assert!(self.legal_actions().contains(&action), "illegal action {action:?}");
+        let p = self.default_actor();
+        self.step_as(p, action)
+    }
+
+    /// Applies one action of player `who`. Panics if the action is not legal.
+    pub fn step_as(&mut self, who: PlayerId, action: Action) {
+        debug_assert!(self.legal_actions_for(who).contains(&action), "illegal action {action:?} for {who:?}");
         self.legal_valid = false;
         match action {
             Action::Select { idx } => {
@@ -595,19 +697,19 @@ impl Sim {
                 self.answer_pending();
             }
             Action::PlayCard { hand, target } => {
-                let card = self.g.combat().pcs[0].hand[hand as usize];
+                let card = self.g.pc(who).hand[hand as usize];
                 self.run_root(Root::PlayCard { card, target });
             }
             Action::UsePotion { slot, target } if self.pending.is_some() => self.belt_pending(crate::exec::BeltAction::Use { slot, target }),
             Action::DiscardPotion { slot } if self.pending.is_some() => self.belt_pending(crate::exec::BeltAction::Discard { slot }),
-            Action::UsePotion { slot, target } => self.run_root(Root::UsePotion { slot, target }),
+            Action::UsePotion { slot, target } => self.run_root(Root::UsePotion { player: who, slot, target }),
             Action::DiscardPotion { slot } => {
                 let mut x = Exec { log_enabled: self.log_enabled, ..Default::default() };
                 let mut cx = Cx::new(&mut self.g, &mut x);
-                let _ = crate::potion::discard(&mut cx, slot);
+                let _ = crate::potion::discard(&mut cx, who, slot);
                 self.log.append(&mut x.log);
             }
-            Action::EndTurn => self.run_root(Root::EndTurn),
+            Action::EndTurn => self.run_root(Root::EndTurn { player: who }),
             Action::Travel { col, row } => self.run_root(Root::Travel(crate::map::MapCoord { col: col as i32, row: row as i32 })),
         }
     }
@@ -722,13 +824,16 @@ impl Sim {
                 combat::start_combat(cx, setup)
             }
             Root::PlayCard { card, target } => combat::play_card_action(cx, *card, *target).map(|_| ()),
-            Root::UsePotion { slot, target } => crate::potion::use_potion_action(cx, *slot, *target),
-            Root::EndTurn => combat::end_player_turn(cx),
+            Root::UsePotion { player, slot, target } => crate::potion::use_potion_action(cx, *player, *slot, *target),
+            Root::EndTurn { player } => {
+                crate::cmd::player::end_turn(cx, *player);
+                Ok(())
+            }
             Root::StartRun => run::start_run(cx),
             Root::Travel(c) => run::enter_map_coord(cx, *c),
             Root::DebugEvent(id) => run::debug_enter_event(cx, *id),
             Root::ActStartRoom => run::enter_act_start_room(cx),
-            Root::DebugRewards(r) => run::rewards::offer_custom(cx, r.clone()),
+            Root::DebugRewards(r) => run::rewards::offer_custom(cx, PlayerId::P0, r.clone()),
             Root::DebugFirstTurn => combat::first_turn(cx),
         }
     }

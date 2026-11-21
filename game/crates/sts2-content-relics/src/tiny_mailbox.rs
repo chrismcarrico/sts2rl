@@ -43,7 +43,7 @@ use sts2_core::prelude::*;
 pub struct TinyMailbox;
 
 hooks! { impl Hooks<RelicRef> for TinyMailbox {
-    fn try_modify_rest_site_heal_rewards(&self, _cx: &mut Cx, _me: RelicRef, rewards: &mut Vec<Reward>, _is_mimicked: bool, modified: &mut bool) -> R {
+    fn try_modify_rest_site_heal_rewards(&self, _cx: &mut Cx, _me: RelicRef, _player: PlayerId, rewards: &mut Vec<Reward>, _is_mimicked: bool, modified: &mut bool) -> R {
         rewards.push(Reward::random_potion());
         rewards.push(Reward::random_potion());
         *modified = true;

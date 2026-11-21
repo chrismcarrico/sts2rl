@@ -48,7 +48,7 @@ impl CardBehavior for Hang {
         if power_amount as i64 + num as i64 > 999_999_999 {
             num = 0.max(999_999_999 - power_amount);
         }
-        PowerCmd::apply(cx, PowerId::HangPower, target, Dec::from_i32(num), Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::HangPower, target, Dec::from_i32(num), Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

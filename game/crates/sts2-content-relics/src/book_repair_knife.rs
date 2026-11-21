@@ -31,13 +31,13 @@ hooks! { impl Hooks<RelicRef> for BookRepairKnife {
     fn after_died_to_doom(&self, cx: &mut Cx, _me: RelicRef, creatures: &[CreatureId]) -> R {
         let num = creatures
             .iter()
-            .filter(|&&c| c != cx.player_creature() && cx.powers_of(c).all(|p| power_b(cx.power(p).id).should_owner_death_trigger_fatal(cx.g, p)))
+            .filter(|&&c| c != cx.owner_creature(_me) && cx.powers_of(c).all(|p| power_b(cx.power(p).id).should_owner_death_trigger_fatal(cx.g, p)))
             .count();
         if num == 0 {
             return Ok(());
         }
         let heal = cx.relic_var(RelicId::BookRepairKnife, Var::Heal) * Dec::from_i32(num as i32);
-        CreatureCmd::heal(cx, cx.player_creature(), heal)
+        CreatureCmd::heal(cx, cx.owner_creature(_me), heal)
     }
 }}
 

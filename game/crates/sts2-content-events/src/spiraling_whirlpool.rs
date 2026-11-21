@@ -64,11 +64,11 @@ impl EventBehavior for SpiralingWhirlpool {
     fn run(&self, cx: &mut Cx) -> R {
         let options =
             [EventOption::new("SPIRALING_WHIRLPOOL.pages.INITIAL.options.OBSERVE"), EventOption::new("SPIRALING_WHIRLPOOL.pages.INITIAL.options.DRINK")];
-        match event::choose_option(cx, "SPIRALING_WHIRLPOOL.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, PlayerId::SOLO, "SPIRALING_WHIRLPOOL.pages.INITIAL.description", &options)? {
             0 => {
                 // ObserveTheSpiral
                 let filter = |g: &Game, c: CardUid| CardCmd::can_enchant(g, EnchantmentId::Spiral, c);
-                let card_model = CardSelectCmd::from_deck_for_enchantment(cx, EnchantmentId::Spiral, Some(&filter), Prefs::enchant(1))?.first().copied();
+                let card_model = CardSelectCmd::from_deck_for_enchantment(cx, PlayerId::SOLO, EnchantmentId::Spiral, Some(&filter), Prefs::enchant(1))?.first().copied();
                 if let Some(c) = card_model {
                     CardCmd::enchant(cx.g, EnchantmentId::Spiral, c, dec!(1));
                 }

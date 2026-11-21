@@ -61,7 +61,7 @@ use crate::helpers_relics_run as helpers;
 pub struct ToxicEgg;
 
 hooks! { impl Hooks<RelicRef> for ToxicEgg {
-    fn try_modify_card_reward_options_late(&self, cx: &mut Cx, _me: RelicRef, cards: &mut Vec<CardUid>, options: &CardCreationOptions, modified: &mut bool) -> R {
+    fn try_modify_card_reward_options_late(&self, cx: &mut Cx, _me: RelicRef, _player: PlayerId, cards: &mut Vec<CardUid>, options: &CardCreationOptions, modified: &mut bool) -> R {
         if options.flags.contains(CardCreationFlags::NO_HOOK_UPGRADES) {
             return Ok(());
         }
@@ -69,7 +69,7 @@ hooks! { impl Hooks<RelicRef> for ToxicEgg {
         *modified = true;
         Ok(())
     }
-    fn modify_merchant_card_creation_results(&self, cx: &mut Cx, _me: RelicRef, cards: &mut Vec<CardUid>) -> R {
+    fn modify_merchant_card_creation_results(&self, cx: &mut Cx, _me: RelicRef, _player: PlayerId, cards: &mut Vec<CardUid>) -> R {
         helpers::upgrade_valid_cards(cx.g, cards, CardType::Skill);
         Ok(())
     }

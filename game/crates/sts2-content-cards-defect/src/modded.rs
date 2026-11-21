@@ -38,8 +38,8 @@ impl Hooks<CardUid> for Modded {}
 impl CardBehavior for Modded {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         let slots = cx.card(me).var_int(Var::Repeat);
-        OrbCmd::add_slots(cx, slots)?;
-        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        OrbCmd::add_slots(cx, cx.owner(me), slots)?;
+        CardPileCmd::draw(cx, cx.owner(me), cx.card(me).var(Var::Cards), false)?;
         cx.card_mut(me).cost.add_this_combat(1);
         Ok(())
     }

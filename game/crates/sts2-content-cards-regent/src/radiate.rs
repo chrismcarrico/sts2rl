@@ -52,7 +52,7 @@ impl CardBehavior for Radiate {
         let mut sum = 0;
         for e in g.history() {
             if let HistoryKind::StarsModified { amount } = e.kind {
-                if e.happened_this_turn(g) && amount > 0 && e.actor == Some(g.player_creature()) {
+                if e.happened_this_turn(g) && amount > 0 && e.actor == Some(g.owner_creature(_me)) {
                     sum += amount;
                 }
             }

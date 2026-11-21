@@ -30,7 +30,7 @@ use sts2_core::prelude::*;
 pub struct Shovel;
 
 hooks! { impl Hooks<RelicRef> for Shovel {
-    fn try_modify_rest_site_options(&self, _cx: &mut Cx, _me: RelicRef, options: &mut Vec<RestOption>, modified: &mut bool) -> R {
+    fn try_modify_rest_site_options(&self, _cx: &mut Cx, _me: RelicRef, _player: PlayerId, options: &mut Vec<RestOption>, modified: &mut bool) -> R {
         options.push(RestOption::Dig);
         *modified = true;
         Ok(())

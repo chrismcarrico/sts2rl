@@ -25,6 +25,6 @@ impl Hooks<PotionRef> for StarPotion {}
 
 impl PotionBehavior for StarPotion {
     fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
-        PlayerCmd::gain_stars(cx, cx.potion_var(PotionId::StarPotion, Var::Stars))
+        PlayerCmd::gain_stars(cx, cx.owner(_me), cx.potion_var(PotionId::StarPotion, Var::Stars))
     }
 }

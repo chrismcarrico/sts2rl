@@ -32,7 +32,7 @@ impl Hooks<CardUid> for Vicious {}
 
 impl CardBehavior for Vicious {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        PowerCmd::apply(cx, PowerId::ViciousPower, cx.player_creature(), cx.card(me).var(Var::Cards), Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::ViciousPower, cx.owner_creature(me), cx.card(me).var(Var::Cards), Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

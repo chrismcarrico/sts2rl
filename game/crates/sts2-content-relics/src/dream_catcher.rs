@@ -44,8 +44,8 @@ pub struct DreamCatcher;
 // DROPPED(ModifyExtraRestSiteHealText): UI text.
 
 hooks! { impl Hooks<RelicRef> for DreamCatcher {
-    fn try_modify_rest_site_heal_rewards(&self, cx: &mut Cx, _me: RelicRef, rewards: &mut Vec<Reward>, _is_mimicked: bool, modified: &mut bool) -> R {
-        rewards.push(Reward::cards(CardCreationOptions::for_room(cx.g, RoomType::Monster), 3));
+    fn try_modify_rest_site_heal_rewards(&self, cx: &mut Cx, _me: RelicRef, _player: PlayerId, rewards: &mut Vec<Reward>, _is_mimicked: bool, modified: &mut bool) -> R {
+        rewards.push(Reward::cards(CardCreationOptions::for_room(cx.g, cx.owner(_me), RoomType::Monster), 3));
         *modified = true;
         Ok(())
     }

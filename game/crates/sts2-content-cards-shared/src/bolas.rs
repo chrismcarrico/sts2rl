@@ -44,7 +44,7 @@ use sts2_core::prelude::*;
 pub struct Bolas;
 
 hooks! { impl Hooks<CardUid> for Bolas {
-    fn before_hand_draw(&self, cx: &mut Cx, me: CardUid) -> R {
+    fn before_hand_draw(&self, cx: &mut Cx, me: CardUid, _player: PlayerId) -> R {
         let played_last_turn = {
             let g: &Game = cx.g;
             g.card_plays_finished().any(|(e, p)| e.happened_last_player_turn(g) && p.card == me)

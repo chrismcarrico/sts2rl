@@ -39,7 +39,7 @@ impl CardBehavior for BlightStrike {
         let target = play.target.expect("cardPlay.Target");
         let attack = DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
         let total: i32 = attack.all_results().map(|r| r.total_damage()).sum();
-        PowerCmd::apply(cx, PowerId::DoomPower, target, Dec::from_i32(total), Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::DoomPower, target, Dec::from_i32(total), Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

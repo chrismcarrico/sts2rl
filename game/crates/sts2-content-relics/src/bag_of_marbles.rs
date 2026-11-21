@@ -27,7 +27,7 @@ pub struct BagOfMarbles;
 
 hooks! { impl Hooks<RelicRef> for BagOfMarbles {
     fn before_side_turn_start(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(_me);
         if participants.contains(&owner) && cx.combat().turn_number <= 1 {
             let targets = cx.hittable_enemies();
             let amount = cx.relic_var(RelicId::BagOfMarbles, Var::VulnerablePower);

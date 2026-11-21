@@ -26,9 +26,9 @@ pub struct BlackBlood;
 
 hooks! { impl Hooks<RelicRef> for BlackBlood {
     fn after_combat_victory(&self, cx: &mut Cx, _me: RelicRef, _room: &RoomInfo) -> R {
-        if !cx.is_dead(cx.player_creature()) {
+        if !cx.is_dead(cx.owner_creature(_me)) {
             let heal = cx.relic_var(RelicId::BlackBlood, Var::Heal);
-            CreatureCmd::heal(cx, cx.player_creature(), heal)?;
+            CreatureCmd::heal(cx, cx.owner_creature(_me), heal)?;
         }
         Ok(())
     }

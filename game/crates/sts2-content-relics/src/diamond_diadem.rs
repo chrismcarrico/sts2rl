@@ -83,7 +83,7 @@ hooks! { impl Hooks<RelicRef> for DiamondDiadem {
         Ok(())
     }
     fn before_side_turn_end(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(me);
         if participants.contains(&owner) {
             let played = cx.relic(me).expect("relic").state[CARDS_PLAYED];
             if Dec::from_i32(played) <= cx.relic_var(RelicId::DiamondDiadem, Var::CardThreshold) {

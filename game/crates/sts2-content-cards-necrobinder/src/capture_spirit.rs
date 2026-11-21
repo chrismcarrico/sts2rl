@@ -43,8 +43,8 @@ impl CardBehavior for CaptureSpirit {
         let target = play.target.expect("cardPlay.Target");
         // `CreatureCmd.Damage(ctx, target, DynamicVars.Damage, this)`: the var's own props (Unblockable | Unpowered | Move).
         let (amount, props) = (cx.card(me).var(Var::Damage), cx.card(me).var_def(Var::Damage).props);
-        CreatureCmd::damage_one(cx, target, amount, props, Some(cx.player_creature()), Some(me))?;
-        let cards = shared::soul::create(cx.g, cx.card(me).var_int(Var::Cards));
+        CreatureCmd::damage_one(cx, target, amount, props, Some(cx.owner_creature(me)), Some(me))?;
+        let cards = shared::soul::create(cx.g, cx.owner(me), cx.card(me).var_int(Var::Cards));
         CardPileCmd::add_generated_cards_to_combat(cx, &cards, PileType::Draw, true, CardPilePosition::Random)?;
         Ok(())
     }

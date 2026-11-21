@@ -39,7 +39,7 @@ fn find(sim: &Sim, pile: PileType, id: CardId) -> CardUid {
 
 fn give(sim: &mut Sim, id: CardId) -> CardUid {
     sim.with_cx(|cx| {
-        let c = combat::create_card(cx.g, id);
+        let c = combat::create_card(cx.g, PlayerId::P0, id);
         CardPileCmd::add_generated_card_to_combat(cx, c, PileType::Hand, true, CardPilePosition::Bottom)?;
         Ok(c)
     })
@@ -59,7 +59,7 @@ fn kill(sim: &mut Sim, c: CreatureId) {
 }
 
 fn draw(sim: &mut Sim, n: i32) {
-    sim.with_cx(|cx| CardPileCmd::draw(cx, Dec::from_i32(n), false).map(|_| ()));
+    sim.with_cx(|cx| CardPileCmd::draw(cx, PlayerId::P0, Dec::from_i32(n), false).map(|_| ()));
 }
 
 fn affliction(sim: &Sim, c: CardUid) -> Option<AfflictionId> {
@@ -636,7 +636,7 @@ fn illusion_revives_its_owner_on_its_next_move() {
 fn die_for_you_redirects_attack_damage_to_osty() {
     let mut s = game("PS", CharacterId::Necrobinder, &of(CardId::StrikeNecrobinder, 5), &[]);
     fight(&mut s, &[HITTER]);
-    s.with_cx(|cx| OstyCmd::summon(cx, Dec::from_i32(5), None).map(|_| ()));
+    s.with_cx(|cx| OstyCmd::summon(cx, PlayerId::P0, Dec::from_i32(5), None).map(|_| ()));
     let osty = s.g.osty().expect("osty");
     assert_eq!(power(&s, osty, PowerId::DieForYouPower), 1);
     let (ph, oh) = (player_hp(&s), hp(&s, osty));

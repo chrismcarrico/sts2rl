@@ -33,7 +33,7 @@ impl Hooks<CardUid> for Undeath {}
 
 impl CardBehavior for Undeath {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        CreatureCmd::gain_block_var(cx, cx.owner_creature(me), me, Var::Block, Some(play))?;
         let clone = card::create_clone(cx.g, me);
         CardPileCmd::add_generated_card_to_combat(cx, clone, PileType::Discard, true, CardPilePosition::Bottom)?;
         Ok(())

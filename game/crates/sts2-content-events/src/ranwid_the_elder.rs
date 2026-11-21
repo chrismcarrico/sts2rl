@@ -170,21 +170,21 @@ impl EventBehavior for RanwidTheElder {
         } else {
             list.push(EventOption::locked("RANWID_THE_ELDER.pages.INITIAL.options.RELIC_LOCKED"));
         }
-        match event::choose_option(cx, "RANWID_THE_ELDER.pages.INITIAL.description", &list)? {
+        match event::choose_option(cx, PlayerId::SOLO, "RANWID_THE_ELDER.pages.INITIAL.description", &list)? {
             0 => {
                 // GivePotion
                 let (slot, _) = potion.expect("potion option was not locked");
-                PotionCmd::discard(cx, slot)?;
-                let relic = relic_bag::pull_next_relic_from_front(cx.g);
-                RelicCmd::obtain(cx, relic)?;
+                PotionCmd::discard(cx, PlayerId::SOLO, slot)?;
+                let relic = relic_bag::pull_next_relic_from_front(cx.g, PlayerId::SOLO);
+                RelicCmd::obtain(cx, PlayerId::SOLO, relic)?;
                 event::finish(cx, "RANWID_THE_ELDER.pages.POTION.description")
             }
             1 => {
                 // GiveGold
                 let gold = event::var_int(cx.g, "Gold");
-                PlayerCmd::lose_gold(cx, Dec::from_i32(gold))?;
-                let relic = relic_bag::pull_next_relic_from_front(cx.g);
-                RelicCmd::obtain(cx, relic)?;
+                PlayerCmd::lose_gold(cx, PlayerId::SOLO, Dec::from_i32(gold))?;
+                let relic = relic_bag::pull_next_relic_from_front(cx.g, PlayerId::SOLO);
+                RelicCmd::obtain(cx, PlayerId::SOLO, relic)?;
                 event::finish(cx, "RANWID_THE_ELDER.pages.GOLD.description")
             }
             _ => {
@@ -192,8 +192,8 @@ impl EventBehavior for RanwidTheElder {
                 let (relic, _) = relic.expect("relic option was not locked");
                 RelicCmd::remove(cx, relic)?;
                 for _ in 0..2 {
-                    let relic = relic_bag::pull_next_relic_from_front(cx.g);
-                    RelicCmd::obtain(cx, relic)?;
+                    let relic = relic_bag::pull_next_relic_from_front(cx.g, PlayerId::SOLO);
+                    RelicCmd::obtain(cx, PlayerId::SOLO, relic)?;
                 }
                 event::finish(cx, "RANWID_THE_ELDER.pages.RELIC.description")
             }

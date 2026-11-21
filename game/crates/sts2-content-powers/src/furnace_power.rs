@@ -28,7 +28,7 @@ hooks! { impl Hooks<PowerRef> for FurnacePower {
     fn after_side_turn_start(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
         if participants.contains(&me.owner) {
             let amount = Dec::from_i32(cx.power(me).amount);
-            ForgeCmd::forge(cx, amount, Some(ModelRef::Power(me)))?;
+            ForgeCmd::forge(cx, PlayerId::SOLO, amount, Some(ModelRef::Power(me)))?;
         }
         Ok(())
     }

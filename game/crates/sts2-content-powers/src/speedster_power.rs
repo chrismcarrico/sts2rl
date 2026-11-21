@@ -27,7 +27,7 @@ pub struct SpeedsterPower;
 
 hooks! { impl Hooks<PowerRef> for SpeedsterPower {
     fn after_card_drawn(&self, cx: &mut Cx, me: PowerRef, _card: CardUid, from_hand_draw: bool) -> R {
-        let p = cx.player_creature();
+        let p = cx.owner_creature(_card);
         if !from_hand_draw && p == me.owner && cx.combat().side == cx.creature(p).side {
             let enemies = cx.hittable_enemies();
             let amount = Dec::from_i32(cx.power(me).amount);

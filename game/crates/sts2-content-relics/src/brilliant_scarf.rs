@@ -159,7 +159,7 @@ hooks! { impl Hooks<RelicRef> for BrilliantScarf {
         Some(Dec::ZERO)
     }
     fn before_side_turn_start(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if !participants.contains(&cx.player_creature()) {
+        if !participants.contains(&cx.owner_creature(me)) {
             return Ok(());
         }
         cx.relic_mut(me).expect("relic").state[CARDS_PLAYED] = 0;

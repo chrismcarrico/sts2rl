@@ -132,9 +132,9 @@ impl EventBehavior for ColossalFlower {
                 EventOption::new(format!("{prefix}.EXTRACT_CURRENT_PRIZE_{}", n + 1)),
                 EventOption::new(format!("{prefix}.REACH_DEEPER_{}", n + 1)),
             ];
-            if event::choose_option(cx, &page, &options)? == 0 {
+            if event::choose_option(cx, PlayerId::SOLO, &page, &options)? == 0 {
                 // ExtractCurrentPrize
-                PlayerCmd::gain_gold(cx, Dec::from_i32(PRIZE_COSTS[n]))?;
+                PlayerCmd::gain_gold(cx, PlayerId::SOLO, Dec::from_i32(PRIZE_COSTS[n]))?;
                 return event::finish(cx, "COLOSSAL_FLOWER.pages.EXTRACT_CURRENT_PRIZE.description");
             }
             // ReachDeeper
@@ -152,16 +152,16 @@ impl EventBehavior for ColossalFlower {
             EventOption::new("COLOSSAL_FLOWER.pages.REACH_DEEPER_2.options.EXTRACT_INSTEAD"),
             EventOption::new("COLOSSAL_FLOWER.pages.REACH_DEEPER_2.options.POLLINOUS_CORE"),
         ];
-        match event::choose_option(cx, "COLOSSAL_FLOWER.pages.REACH_DEEPER_2.description", &options)? {
+        match event::choose_option(cx, PlayerId::SOLO, "COLOSSAL_FLOWER.pages.REACH_DEEPER_2.description", &options)? {
             0 => {
                 // ExtractInstead
-                PlayerCmd::gain_gold(cx, Dec::from_i32(PRIZE_COSTS[digs(cx)]))?;
+                PlayerCmd::gain_gold(cx, PlayerId::SOLO, Dec::from_i32(PRIZE_COSTS[digs(cx)]))?;
                 event::finish(cx, "COLOSSAL_FLOWER.pages.EXTRACT_INSTEAD.description")
             }
             _ => {
                 // ObtainPollinousCore
                 deal_reach_deeper_damage(cx)?;
-                RelicCmd::obtain(cx, RelicId::PollinousCore)?;
+                RelicCmd::obtain(cx, PlayerId::SOLO, RelicId::PollinousCore)?;
                 event::finish(cx, "COLOSSAL_FLOWER.pages.POLLINOUS_CORE.description")
             }
         }

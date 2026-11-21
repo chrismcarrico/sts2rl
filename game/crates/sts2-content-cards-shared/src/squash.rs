@@ -43,7 +43,7 @@ impl CardBehavior for Squash {
         let target = play.target.expect("cardPlay.Target");
         crate::helpers_cards_shared::attack_target(cx, me, play)?;
         let amount = cx.card(me).var(Var::VulnerablePower);
-        PowerCmd::apply(cx, PowerId::VulnerablePower, target, amount, Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::VulnerablePower, target, amount, Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

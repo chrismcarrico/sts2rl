@@ -34,7 +34,7 @@ pub struct TungstenRod;
 
 hooks! { impl Hooks<RelicRef> for TungstenRod {
     fn modify_hp_lost_after_osty(&self, g: &Game, _me: RelicRef, target: CreatureId, amount: Dec, _props: ValueProp, _dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> Dec {
-        if target != g.player_creature() {
+        if target != g.owner_creature(_me) {
             return amount;
         }
         Dec::ZERO.max(amount - g.relic_var(RelicId::TungstenRod, Var::HpLossReduction))

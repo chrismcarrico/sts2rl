@@ -36,7 +36,7 @@ use sts2_core::prelude::*;
 pub struct DrawCardsNextTurnPower;
 
 hooks! { impl Hooks<PowerRef> for DrawCardsNextTurnPower {
-    fn modify_hand_draw(&self, g: &Game, me: PowerRef, count: Dec) -> Dec {
+    fn modify_hand_draw(&self, g: &Game, me: PowerRef, _player: PlayerId, count: Dec) -> Dec {
         // player != Owner.Player
         if !g.creature(me.owner).is_player {
             return count;

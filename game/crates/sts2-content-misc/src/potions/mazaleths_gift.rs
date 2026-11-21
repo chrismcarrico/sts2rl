@@ -34,7 +34,7 @@ impl PotionBehavior for MazalethsGift {
         // PotionModel.AssertValidForTargetedPotion(target)
         let target = target.expect("target");
         let amount = cx.potion_var(PotionId::MazalethsGift, Var::RitualPower);
-        PowerCmd::apply(cx, PowerId::RitualPower, target, amount, Some(cx.player_creature()), None)?;
+        PowerCmd::apply(cx, PowerId::RitualPower, target, amount, Some(cx.owner_creature(_me)), None)?;
         Ok(())
     }
 }

@@ -32,7 +32,7 @@ impl Hooks<CardUid> for Lethality {}
 
 impl CardBehavior for Lethality {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        PowerCmd::apply(cx, PowerId::LethalityPower, cx.player_creature(), cx.card(me).var(Var::LethalityPower), Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::LethalityPower, cx.owner_creature(me), cx.card(me).var(Var::LethalityPower), Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

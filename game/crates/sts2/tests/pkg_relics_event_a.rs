@@ -52,7 +52,7 @@ fn set_energy(sim: &mut Sim, n: i32) {
 /// Puts a fresh copy of `id` into the hand.
 fn give(sim: &mut Sim, id: CardId) -> CardUid {
     sim.with_cx(|cx| {
-        let c = combat::create_card(cx.g, id);
+        let c = combat::create_card(cx.g, PlayerId::P0, id);
         CardPileCmd::add_generated_card_to_combat(cx, c, PileType::Hand, true, CardPilePosition::Bottom)?;
         Ok(c)
     })
@@ -97,12 +97,12 @@ fn at_map(ch: CharacterId) -> Sim {
 }
 
 fn obtain(sim: &mut Sim, id: RelicId) {
-    sim.with_cx(|cx| RelicCmd::obtain(cx, id).map(|_| ()));
+    sim.with_cx(|cx| RelicCmd::obtain(cx, PlayerId::P0, id).map(|_| ()));
 }
 
 fn add_to_deck(sim: &mut Sim, id: CardId) -> CardUid {
     sim.with_cx(|cx| {
-        let c = run::create_card(cx.g, id);
+        let c = run::create_card(cx.g, PlayerId::P0, id);
         Ok(CardPileCmd::add_to(cx, c, PileType::Deck)?.card)
     })
 }
@@ -322,7 +322,7 @@ fn bing_bong_duplicates_cards_added_to_the_deck_once() {
 
 fn generated_rewards(s: &mut Sim, room_type: RoomType) -> Vec<Reward> {
     let room = RoomInfo { room_type, encounter: None, is_combat: true };
-    s.with_cx(|cx| rewards::generate(cx, Vec::new(), Some(&room)))
+    s.with_cx(|cx| rewards::generate(cx, PlayerId::P0, Vec::new(), Some(&room)))
 }
 
 #[test]
@@ -334,7 +334,7 @@ fn black_star_adds_a_relic_to_elite_rewards_only() {
     assert!(matches!(elite[0], Reward::Relic { relic: Some(_), .. }));
     assert!(generated_rewards(&mut s, RoomType::Monster).is_empty());
     assert!(generated_rewards(&mut s, RoomType::Boss).is_empty());
-    let none = s.with_cx(|cx| rewards::generate(cx, Vec::new(), None));
+    let none = s.with_cx(|cx| rewards::generate(cx, PlayerId::P0, Vec::new(), None));
     assert!(none.is_empty());
 }
 
@@ -580,7 +580,7 @@ fn darkstone_periapt_gains_6_max_hp_per_curse_added() {
     let before = max_hp(&s);
     add_to_deck(&mut s, CardId::Anger);
     assert_eq!(max_hp(&s), before);
-    s.with_cx(|cx| CardPileCmd::add_curse_to_deck(cx, CardId::Greed).map(|_| ()));
+    s.with_cx(|cx| CardPileCmd::add_curse_to_deck(cx, PlayerId::P0, CardId::Greed).map(|_| ()));
     assert_eq!(max_hp(&s), before + 6);
 }
 
@@ -724,7 +724,7 @@ fn dream_catcher_adds_a_card_reward_to_rest_site_heals() {
     obtain(&mut s, RelicId::DreamCatcher);
     let list = s.with_cx(|cx| {
         let mut l = Vec::new();
-        let mods = hook::modify_rest_site_heal_rewards(cx, &mut l, false)?;
+        let mods = hook::modify_rest_site_heal_rewards(cx, PlayerId::P0, &mut l, false)?;
         assert_eq!(mods.len(), 1);
         Ok(l)
     });
@@ -732,7 +732,7 @@ fn dream_catcher_adds_a_card_reward_to_rest_site_heals() {
     match &list[0] {
         Reward::Card(c) => {
             assert_eq!(c.option_count, 3);
-            assert_eq!(c.options, CardCreationOptions::for_room(&s.g, RoomType::Monster).with_flags(sts2::core::run::types::CardCreationFlags::IS_CARD_REWARD));
+            assert_eq!(c.options, CardCreationOptions::for_room(&s.g, PlayerId::P0, RoomType::Monster).with_flags(sts2::core::run::types::CardCreationFlags::IS_CARD_REWARD));
             assert_eq!(c.options.rarity_odds, CardRarityOddsType::RegularEncounter);
         }
         other => panic!("expected a card reward, got {other:?}"),
@@ -782,7 +782,7 @@ fn ectoplasm_gives_energy_and_blocks_gold() {
     let mut s = at_map(IC);
     obtain(&mut s, RelicId::Ectoplasm);
     let gold = s.g.players[0].gold;
-    s.with_cx(|cx| PlayerCmd::gain_gold(cx, Dec::from_i32(50)));
+    s.with_cx(|cx| PlayerCmd::gain_gold(cx, PlayerId::P0, Dec::from_i32(50)));
     assert_eq!(s.g.players[0].gold, gold);
 }
 
@@ -1044,11 +1044,11 @@ fn fresnel_lens_enchants_cards_entering_the_deck_and_reward_options() {
     assert_eq!(nimble(&s, c), Some(2));
     assert_eq!(s.g.card(c).id, CardId::ShrugItOff);
     // Curses cannot be enchanted.
-    let curse = s.with_cx(|cx| CardPileCmd::add_curse_to_deck(cx, CardId::Greed)).unwrap();
+    let curse = s.with_cx(|cx| CardPileCmd::add_curse_to_deck(cx, PlayerId::P0, CardId::Greed)).unwrap();
     assert!(s.g.card(curse).enchant.is_none());
 
-    let options = CardCreationOptions::for_room(&s.g, RoomType::Monster);
-    let cards = s.with_cx(|cx| rewards::create_for_reward(cx, 3, &options));
+    let options = CardCreationOptions::for_room(&s.g, PlayerId::P0, RoomType::Monster);
+    let cards = s.with_cx(|cx| rewards::create_for_reward(cx, PlayerId::P0, 3, &options));
     assert_eq!(cards.len(), 3);
     // Nimble only goes on cards that gain block.
     for c in &cards {
@@ -1056,8 +1056,8 @@ fn fresnel_lens_enchants_cards_entering_the_deck_and_reward_options() {
         assert_eq!(nimble(&s, *c), expect, "{:?}", s.g.card(*c).id);
     }
 
-    let mut shop_cards = vec![s.with_cx(|cx| Ok(run::create_card(cx.g, CardId::ShrugItOff)))];
-    s.with_cx(|cx| hook::modify_merchant_card_creation_results(cx, &mut shop_cards));
+    let mut shop_cards = vec![s.with_cx(|cx| Ok(run::create_card(cx.g, PlayerId::P0, CardId::ShrugItOff)))];
+    s.with_cx(|cx| hook::modify_merchant_card_creation_results(cx, PlayerId::P0, &mut shop_cards));
     assert_eq!(nimble(&s, shop_cards[0]), Some(2));
     assert_eq!(s.g.card(shop_cards[0]).id, CardId::ShrugItOff);
 }
@@ -1164,8 +1164,8 @@ fn glam(s: &Sim, c: CardUid) -> Option<i32> {
 fn glitter_enchants_card_reward_options_with_glam() {
     let mut s = at_map(IC);
     obtain(&mut s, RelicId::Glitter);
-    let options = CardCreationOptions::for_room(&s.g, RoomType::Monster);
-    let cards = s.with_cx(|cx| rewards::create_for_reward(cx, 3, &options));
+    let options = CardCreationOptions::for_room(&s.g, PlayerId::P0, RoomType::Monster);
+    let cards = s.with_cx(|cx| rewards::create_for_reward(cx, PlayerId::P0, 3, &options));
     assert_eq!(cards.len(), 3);
     assert!(cards.iter().all(|c| glam(&s, *c) == Some(1) || s.g.card(*c).enchant.is_none()));
     assert!(cards.iter().any(|c| glam(&s, *c) == Some(1)));
@@ -1349,7 +1349,7 @@ fn kaleidoscope_offers_two_packs_of_other_characters_cards() {
 fn large_capsule_gives_two_relics_a_strike_and_a_defend() {
     let mut s = at_map(IC);
     // Make the next relics known ones without pickup choices.
-    for (_, d) in s.g.run_mut().player_bag.deques.iter_mut() {
+    for (_, d) in s.g.players[0].relic_bag.deques.iter_mut() {
         d.insert(0, RelicId::LoomingFruit);
         d.insert(0, RelicId::FakeMango);
     }
@@ -1365,7 +1365,7 @@ fn large_capsule_gives_two_relics_a_strike_and_a_defend() {
     assert_eq!(&deck[10..], &[STRIKE, DEFEND]);
 
     let mut s = at_map(CharacterId::Silent);
-    for (_, d) in s.g.run_mut().player_bag.deques.iter_mut() {
+    for (_, d) in s.g.players[0].relic_bag.deques.iter_mut() {
         d.insert(0, RelicId::LoomingFruit);
         d.insert(0, RelicId::FakeMango);
     }
@@ -1533,11 +1533,11 @@ fn maw_bank_gives_12_gold_per_room_until_something_is_bought() {
     s.with_cx(|cx| hook::after_room_entered(cx, &RoomInfo { room_type: other, encounter: None, is_combat: true }));
     assert_eq!(s.g.players[0].gold, gold + 12);
     // A free purchase does not count.
-    s.with_cx(|cx| hook::after_item_purchased(cx, &ShopEntryInfo::CardRemoval, 0));
+    s.with_cx(|cx| hook::after_item_purchased(cx, PlayerId::P0, &ShopEntryInfo::CardRemoval, 0));
     assert!(!relic_b(RelicId::MawBank).is_used_up(&s.g, r));
     s.with_cx(|cx| hook::after_room_entered(cx, &RoomInfo { room_type: base, encounter: None, is_combat: true }));
     assert_eq!(s.g.players[0].gold, gold + 24);
-    s.with_cx(|cx| hook::after_item_purchased(cx, &ShopEntryInfo::CardRemoval, 75));
+    s.with_cx(|cx| hook::after_item_purchased(cx, PlayerId::P0, &ShopEntryInfo::CardRemoval, 75));
     assert!(relic_b(RelicId::MawBank).is_used_up(&s.g, r));
     s.with_cx(|cx| hook::after_room_entered(cx, &RoomInfo { room_type: base, encounter: None, is_combat: true }));
     assert_eq!(s.g.players[0].gold, gold + 24);
@@ -1546,10 +1546,10 @@ fn maw_bank_gives_12_gold_per_room_until_something_is_bought() {
 #[test]
 fn meat_cleaver_adds_the_cook_rest_site_option() {
     let mut s = at_map(IC);
-    let before = s.with_cx(sts2::core::run::rest::generate_options);
+    let before = s.with_cx(|cx| sts2::core::run::rest::generate_options(cx, PlayerId::P0));
     assert_eq!(before, vec![RestOption::Heal, RestOption::Smith { count: 1 }]);
     obtain(&mut s, RelicId::MeatCleaver);
-    let after = s.with_cx(sts2::core::run::rest::generate_options);
+    let after = s.with_cx(|cx| sts2::core::run::rest::generate_options(cx, PlayerId::P0));
     assert_eq!(after, vec![RestOption::Heal, RestOption::Smith { count: 1 }, RestOption::Cook]);
 }
 

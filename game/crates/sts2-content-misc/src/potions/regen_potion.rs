@@ -31,7 +31,7 @@ impl PotionBehavior for RegenPotion {
         // PotionModel.AssertValidForTargetedPotion(target)
         let target = target.expect("target");
         let amount = cx.potion_var(PotionId::RegenPotion, Var::RegenPower);
-        PowerCmd::apply(cx, PowerId::RegenPower, target, amount, Some(cx.player_creature()), None)?;
+        PowerCmd::apply(cx, PowerId::RegenPower, target, amount, Some(cx.owner_creature(_me)), None)?;
         Ok(())
     }
 }

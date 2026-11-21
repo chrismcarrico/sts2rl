@@ -34,9 +34,9 @@ impl PotionBehavior for Clarity {
     fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
         // PotionModel.AssertValidForTargetedPotion(target)
         let target = target.expect("target");
-        CardPileCmd::draw(cx, cx.potion_var(PotionId::Clarity, Var::Cards), false)?;
+        CardPileCmd::draw(cx, cx.owner(_me), cx.potion_var(PotionId::Clarity, Var::Cards), false)?;
         let amount = cx.potion_var(PotionId::Clarity, Var::ClarityPower);
-        PowerCmd::apply(cx, PowerId::ClarityPower, target, amount, Some(cx.player_creature()), None)?;
+        PowerCmd::apply(cx, PowerId::ClarityPower, target, amount, Some(cx.owner_creature(_me)), None)?;
         Ok(())
     }
 }

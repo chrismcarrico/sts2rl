@@ -71,9 +71,10 @@ fn apply_filter(g: &Game, cards: &[CardUid], filter: Filter) -> Vec<CardUid> {
     }
 }
 
-fn ask(cx: &mut Cx, kind: SelectKind, options: &[CardUid], prefs: &Prefs, source: Option<ModelRef>, pile: PileType) -> R<Vec<CardUid>> {
+fn ask(cx: &mut Cx, p: PlayerId, kind: SelectKind, options: &[CardUid], prefs: &Prefs, source: Option<ModelRef>, pile: PileType) -> R<Vec<CardUid>> {
     let n = options.len() as i32;
     let req = ChoiceRequest {
+        player: p,
         kind,
         cards: options.to_vec(),
         option_count: options.len() as u16,
@@ -93,20 +94,20 @@ fn ask(cx: &mut Cx, kind: SelectKind, options: &[CardUid], prefs: &Prefs, source
 }
 
 /// `CardSelectCmd.FromHand(ctx, player, prefs, filter, source)`
-pub fn from_hand(cx: &mut Cx, prefs: Prefs, filter: Filter, source: ModelRef) -> R<Vec<CardUid>> {
-    from_hand_kind(cx, SelectKind::Hand, prefs, filter, source)
+pub fn from_hand(cx: &mut Cx, p: PlayerId, prefs: Prefs, filter: Filter, source: ModelRef) -> R<Vec<CardUid>> {
+    from_hand_kind(cx, p, SelectKind::Hand, prefs, filter, source)
 }
 
 /// `CardSelectCmd.FromHandForDiscard(ctx, player, prefs, filter, source)`
-pub fn from_hand_for_discard(cx: &mut Cx, prefs: Prefs, filter: Filter, source: ModelRef) -> R<Vec<CardUid>> {
-    from_hand_kind(cx, SelectKind::HandForDiscard, prefs, filter, source)
+pub fn from_hand_for_discard(cx: &mut Cx, p: PlayerId, prefs: Prefs, filter: Filter, source: ModelRef) -> R<Vec<CardUid>> {
+    from_hand_kind(cx, p, SelectKind::HandForDiscard, prefs, filter, source)
 }
 
-fn from_hand_kind(cx: &mut Cx, kind: SelectKind, prefs: Prefs, filter: Filter, source: ModelRef) -> R<Vec<CardUid>> {
+fn from_hand_kind(cx: &mut Cx, p: PlayerId, kind: SelectKind, prefs: Prefs, filter: Filter, source: ModelRef) -> R<Vec<CardUid>> {
     if hook::is_over_or_ending(cx.g) {
         return Ok(Vec::new());
     }
-    let list = apply_filter(cx.g, &cx.combat().pcs[0].hand, filter);
+    let list = apply_filter(cx.g, &cx.pc(p).hand, filter);
     if list.is_empty() {
         return Ok(list);
     }
@@ -115,32 +116,32 @@ fn from_hand_kind(cx: &mut Cx, kind: SelectKind, prefs: Prefs, filter: Filter, s
     }
     // The hand is read when the selection is shown.
     cx.begin_choice()?;
-    let list = apply_filter(cx.g, &cx.combat().pcs[0].hand, filter);
+    let list = apply_filter(cx.g, &cx.pc(p).hand, filter);
     if list.is_empty() {
         return Ok(list);
     }
-    ask(cx, kind, &list, &prefs, Some(source), PileType::Hand)
+    ask(cx, p, kind, &list, &prefs, Some(source), PileType::Hand)
 }
 
 /// `CardSelectCmd.FromHandForUpgrade(ctx, player, source)`
-pub fn from_hand_for_upgrade(cx: &mut Cx, source: ModelRef) -> R<Option<CardUid>> {
+pub fn from_hand_for_upgrade(cx: &mut Cx, p: PlayerId, source: ModelRef) -> R<Option<CardUid>> {
     if hook::is_over_or_ending(cx.g) {
         return Ok(None);
     }
-    let list: Vec<CardUid> = cx.combat().pcs[0].hand.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
+    let list: Vec<CardUid> = cx.pc(p).hand.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
     if list.len() <= 1 {
         return Ok(list.first().copied());
     }
-    Ok(ask(cx, SelectKind::HandForUpgrade, &list, &Prefs::upgrade(1), Some(source), PileType::Hand)?.first().copied())
+    Ok(ask(cx, p, SelectKind::HandForUpgrade, &list, &Prefs::upgrade(1), Some(source), PileType::Hand)?.first().copied())
 }
 
 /// `CardSelectCmd.FromCombatPile(ctx, pile, player, prefs, filter)`
-pub fn from_combat_pile(cx: &mut Cx, pile: PileType, prefs: Prefs, filter: Filter) -> R<Vec<CardUid>> {
+pub fn from_combat_pile(cx: &mut Cx, p: PlayerId, pile: PileType, prefs: Prefs, filter: Filter) -> R<Vec<CardUid>> {
     if hook::is_ending(cx.g) {
         return Ok(Vec::new());
     }
     assert!(pile.is_combat_pile(), "Cannot perform on a non combat pile");
-    let mut list = apply_filter(cx.g, cx.combat().pcs[0].pile(pile), filter);
+    let mut list = apply_filter(cx.g, cx.pc(p).pile(pile), filter);
     if list.is_empty() {
         return Ok(list);
     }
@@ -149,7 +150,7 @@ pub fn from_combat_pile(cx: &mut Cx, pile: PileType, prefs: Prefs, filter: Filte
     }
     // `NCombatPileCardSelectScreen.Create(pile, prefs, filter)`: the pile is read when the screen opens.
     cx.begin_choice()?;
-    list = apply_filter(cx.g, cx.combat().pcs[0].pile(pile), filter);
+    list = apply_filter(cx.g, cx.pc(p).pile(pile), filter);
     if list.is_empty() {
         return Ok(list);
     }
@@ -161,18 +162,18 @@ pub fn from_combat_pile(cx: &mut Cx, pile: PileType, prefs: Prefs, filter: Filte
             (ca.rarity() as u8).cmp(&(cb.rarity() as u8)).then(ca.id.sort_rank().cmp(&cb.id.sort_rank()))
         });
     }
-    ask(cx, SelectKind::CombatPile, &list, &prefs, None, pile)
+    ask(cx, p, SelectKind::CombatPile, &list, &prefs, None, pile)
 }
 
 /// `CardSelectCmd.FromChooseACardScreen(ctx, cards, player, canSkip)`
-pub fn from_choose_a_card_screen(cx: &mut Cx, cards: &[CardUid], can_skip: bool) -> R<Option<CardUid>> {
+pub fn from_choose_a_card_screen(cx: &mut Cx, p: PlayerId, cards: &[CardUid], can_skip: bool) -> R<Option<CardUid>> {
     assert!(cards.len() <= 3, "Only works with less than 3 cards");
     if cards.is_empty() {
         return Ok(None);
     }
     let mut prefs = Prefs::new(Prompt::None, 1);
     prefs.cancelable = can_skip;
-    let chosen = ask(cx, SelectKind::ChooseACard, cards, &prefs, None, PileType::None)?.first().copied();
+    let chosen = ask(cx, p, SelectKind::ChooseACard, cards, &prefs, None, PileType::None)?.first().copied();
     if let Some(c) = chosen {
         crate::coverage::passive_card(cx.card(c).id);
     }
@@ -180,31 +181,32 @@ pub fn from_choose_a_card_screen(cx: &mut Cx, cards: &[CardUid], can_skip: bool)
 }
 
 /// `CardSelectCmd.FromSimpleGrid(ctx, cards, player, prefs)`
-pub fn from_simple_grid(cx: &mut Cx, cards: &[CardUid], prefs: Prefs) -> R<Vec<CardUid>> {
-    simple_grid(cx, SelectKind::SimpleGrid, cards, prefs)
+pub fn from_simple_grid(cx: &mut Cx, p: PlayerId, cards: &[CardUid], prefs: Prefs) -> R<Vec<CardUid>> {
+    simple_grid(cx, p, SelectKind::SimpleGrid, cards, prefs)
 }
 
 /// `CardSelectCmd.FromSimpleGridForRewards(ctx, cards, player, prefs)`
-pub fn from_simple_grid_for_rewards(cx: &mut Cx, cards: &[CardUid], prefs: Prefs) -> R<Vec<CardUid>> {
-    simple_grid(cx, SelectKind::SimpleGridForRewards, cards, prefs)
+pub fn from_simple_grid_for_rewards(cx: &mut Cx, p: PlayerId, cards: &[CardUid], prefs: Prefs) -> R<Vec<CardUid>> {
+    simple_grid(cx, p, SelectKind::SimpleGridForRewards, cards, prefs)
 }
 
-fn simple_grid(cx: &mut Cx, kind: SelectKind, cards: &[CardUid], prefs: Prefs) -> R<Vec<CardUid>> {
+fn simple_grid(cx: &mut Cx, p: PlayerId, kind: SelectKind, cards: &[CardUid], prefs: Prefs) -> R<Vec<CardUid>> {
     if hook::is_ending(cx.g) || cards.is_empty() {
         return Ok(Vec::new());
     }
     if !prefs.require_manual_confirmation && cards.len() as i32 <= prefs.min {
         return Ok(cards.to_vec());
     }
-    ask(cx, kind, cards, &prefs, None, PileType::None)
+    ask(cx, p, kind, cards, &prefs, None, PileType::None)
 }
 
 /// `CardSelectCmd.FromChooseABundleScreen(player, bundles)`: returns the chosen bundle's index.
-pub fn from_choose_a_bundle_screen(cx: &mut Cx, bundles: &[Vec<CardUid>]) -> R<Option<usize>> {
+pub fn from_choose_a_bundle_screen(cx: &mut Cx, p: PlayerId, bundles: &[Vec<CardUid>]) -> R<Option<usize>> {
     if hook::is_ending(cx.g) || bundles.is_empty() {
         return Ok(None);
     }
     let req = ChoiceRequest {
+        player: p,
         kind: SelectKind::ChooseABundle,
         cards: bundles.iter().flatten().copied().collect(),
         option_count: bundles.len() as u16,
@@ -223,116 +225,117 @@ pub fn from_choose_a_bundle_screen(cx: &mut Cx, bundles: &[Vec<CardUid>]) -> R<O
 }
 
 /// `CardSelectCmd.FromDeckForUpgrade(player, prefs)`
-pub fn from_deck_for_upgrade(cx: &mut Cx, prefs: Prefs) -> R<Vec<CardUid>> {
-    let list: Vec<CardUid> = cx.players[0].deck.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
+pub fn from_deck_for_upgrade(cx: &mut Cx, p: PlayerId, prefs: Prefs) -> R<Vec<CardUid>> {
+    let list: Vec<CardUid> = cx.player(p).deck.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
     if list.is_empty() {
         return Ok(list);
     }
     if list.len() as i32 <= prefs.min && !prefs.require_manual_confirmation {
         return Ok(list);
     }
-    ask(cx, SelectKind::DeckForUpgrade, &list, &prefs, None, PileType::Deck)
+    ask(cx, p, SelectKind::DeckForUpgrade, &list, &prefs, None, PileType::Deck)
 }
 
 /// `CardSelectCmd.FromDeckForTransformation(player, prefs)`
-pub fn from_deck_for_transformation(cx: &mut Cx, prefs: Prefs) -> R<Vec<CardUid>> {
+pub fn from_deck_for_transformation(cx: &mut Cx, p: PlayerId, prefs: Prefs) -> R<Vec<CardUid>> {
     let list: Vec<CardUid> =
-        cx.players[0].deck.iter().copied().filter(|c| cx.card(*c).ty() != CardType::Quest && card::is_transformable(cx.g, *c)).collect();
+        cx.player(p).deck.iter().copied().filter(|c| cx.card(*c).ty() != CardType::Quest && card::is_transformable(cx.g, *c)).collect();
     if list.is_empty() {
         return Ok(list);
     }
     if list.len() as i32 <= prefs.min && !prefs.require_manual_confirmation {
         return Ok(list);
     }
-    ask(cx, SelectKind::DeckForTransformation, &list, &prefs, None, PileType::Deck)
+    ask(cx, p, SelectKind::DeckForTransformation, &list, &prefs, None, PileType::Deck)
 }
 
 /// `CardSelectCmd.FromDeckForEnchantment(player, enchantment, amount, additionalFilter, prefs)`
-pub fn from_deck_for_enchantment(cx: &mut Cx, enchantment: EnchantmentId, filter: Filter, prefs: Prefs) -> R<Vec<CardUid>> {
+pub fn from_deck_for_enchantment(cx: &mut Cx, p: PlayerId, enchantment: EnchantmentId, filter: Filter, prefs: Prefs) -> R<Vec<CardUid>> {
     let cards: Vec<CardUid> = cx
-        .players[0]
+        .player(p)
         .deck
         .iter()
         .copied()
         .filter(|c| card_cmd::can_enchant(cx.g, enchantment, *c) && filter.is_none_or(|f| f(cx.g, *c)))
         .collect();
-    from_deck_for_enchantment_cards(cx, &cards, enchantment, prefs)
+    from_deck_for_enchantment_cards(cx, p, &cards, enchantment, prefs)
 }
 
 /// `CardSelectCmd.FromDeckForEnchantment(cards, enchantment, amount, prefs)`
-pub fn from_deck_for_enchantment_cards(cx: &mut Cx, cards: &[CardUid], enchantment: EnchantmentId, prefs: Prefs) -> R<Vec<CardUid>> {
+pub fn from_deck_for_enchantment_cards(cx: &mut Cx, p: PlayerId, cards: &[CardUid], enchantment: EnchantmentId, prefs: Prefs) -> R<Vec<CardUid>> {
     assert!(
         cards.iter().all(|c| cx.card(*c).pile == PileType::Deck && card_cmd::can_enchant(cx.g, enchantment, *c)),
         "All cards must be in the player's deck and enchantable."
     );
     let mut sorted = cards.to_vec();
-    let deck = &cx.players[0].deck;
+    let deck = &cx.player(p).deck;
     sorted.sort_by_key(|c| deck.iter().position(|d| d == c));
     if cards.len() as i32 <= prefs.min {
         return Ok(cards.to_vec());
     }
-    if cx.is_dead(CreatureId::PLAYER) {
+    if cx.is_dead(p.creature()) {
         return Ok(Vec::new());
     }
-    ask(cx, SelectKind::DeckForEnchantment, &sorted, &prefs, None, PileType::Deck)
+    ask(cx, p, SelectKind::DeckForEnchantment, &sorted, &prefs, None, PileType::Deck)
 }
 
 /// `CardSelectCmd.FromDeckForRemoval(player, prefs, filter)`
-pub fn from_deck_for_removal(cx: &mut Cx, prefs: Prefs, filter: Filter) -> R<Vec<CardUid>> {
-    let deck: Vec<CardUid> = cx.players[0].deck.clone();
+pub fn from_deck_for_removal(cx: &mut Cx, p: PlayerId, prefs: Prefs, filter: Filter) -> R<Vec<CardUid>> {
+    let deck: Vec<CardUid> = cx.player(p).deck.clone();
     let mut list: Vec<CardUid> = deck.iter().copied().filter(|c| card::is_removable(cx.g, *c) && filter.is_none_or(|f| f(cx.g, *c))).collect();
-    if cx.is_dead(CreatureId::PLAYER) {
+    if cx.is_dead(p.creature()) {
         return Ok(Vec::new());
     }
     // OrderBy(curses first, then deck index); stable.
     list.sort_by_key(|c| if cx.card(*c).ty() != CardType::Curse { deck.iter().position(|d| d == c).map_or(0, |i| i as i64) } else { -999_999_999 });
-    deck_generic_tail(cx, SelectKind::DeckForRemoval, list, prefs)
+    deck_generic_tail(cx, p, SelectKind::DeckForRemoval, list, prefs)
 }
 
 /// `CardSelectCmd.FromDeckGeneric(player, prefs, filter, sortingOrder)`
-pub fn from_deck_generic(cx: &mut Cx, prefs: Prefs, filter: Filter, sort_key: Option<&dyn Fn(&Game, CardUid) -> i64>) -> R<Vec<CardUid>> {
-    let mut list = apply_filter(cx.g, &cx.players[0].deck, filter);
-    if cx.is_dead(CreatureId::PLAYER) {
+pub fn from_deck_generic(cx: &mut Cx, p: PlayerId, prefs: Prefs, filter: Filter, sort_key: Option<&dyn Fn(&Game, CardUid) -> i64>) -> R<Vec<CardUid>> {
+    let mut list = apply_filter(cx.g, &cx.player(p).deck, filter);
+    if cx.is_dead(p.creature()) {
         return Ok(Vec::new());
     }
     if let Some(k) = sort_key {
         list.sort_by_key(|c| k(cx.g, *c));
     }
-    deck_generic_tail(cx, SelectKind::DeckGeneric, list, prefs)
+    deck_generic_tail(cx, p, SelectKind::DeckGeneric, list, prefs)
 }
 
-fn deck_generic_tail(cx: &mut Cx, kind: SelectKind, list: Vec<CardUid>, prefs: Prefs) -> R<Vec<CardUid>> {
+fn deck_generic_tail(cx: &mut Cx, p: PlayerId, kind: SelectKind, list: Vec<CardUid>, prefs: Prefs) -> R<Vec<CardUid>> {
     if list.is_empty() {
         return Ok(list);
     }
     if !prefs.require_manual_confirmation && list.len() as i32 <= prefs.min {
         return Ok(list);
     }
-    ask(cx, kind, &list, &prefs, None, PileType::Deck)
+    ask(cx, p, kind, &list, &prefs, None, PileType::Deck)
 }
 
 /// A plain indexed choice among `n` options (`RelicSelectCmd.FromChooseARelicScreen` and similar).
 /// The request has nothing to show; use [`choose_index_of`] when the options are known things.
-pub fn choose_index(cx: &mut Cx, kind: SelectKind, n: usize, can_skip: bool, source: Option<ModelRef>) -> R<Option<usize>> {
-    choose_index_impl(cx, kind, n, Vec::new(), can_skip, source)
+pub fn choose_index(cx: &mut Cx, p: PlayerId, kind: SelectKind, n: usize, can_skip: bool, source: Option<ModelRef>) -> R<Option<usize>> {
+    choose_index_impl(cx, p, kind, n, Vec::new(), can_skip, source)
 }
 
 /// [`choose_index`] among `items`, which the request carries so a UI can show them
 /// (`ChoiceItem::Relic` for a relic selection, `ChoiceItem::Text` for a labelled option, ...).
-pub fn choose_index_of(cx: &mut Cx, kind: SelectKind, items: Vec<ChoiceItem>, can_skip: bool, source: Option<ModelRef>) -> R<Option<usize>> {
-    choose_index_impl(cx, kind, items.len(), items, can_skip, source)
+pub fn choose_index_of(cx: &mut Cx, p: PlayerId, kind: SelectKind, items: Vec<ChoiceItem>, can_skip: bool, source: Option<ModelRef>) -> R<Option<usize>> {
+    choose_index_impl(cx, p, kind, items.len(), items, can_skip, source)
 }
 
 /// `RelicSelectCmd.FromChooseARelicScreen(player, relics)`: the index of the chosen relic.
-pub fn choose_relic(cx: &mut Cx, relics: &[RelicId], can_skip: bool, source: Option<ModelRef>) -> R<Option<usize>> {
-    choose_index_of(cx, SelectKind::ChooseARelic, relics.iter().map(|r| ChoiceItem::Relic(*r)).collect(), can_skip, source)
+pub fn choose_relic(cx: &mut Cx, p: PlayerId, relics: &[RelicId], can_skip: bool, source: Option<ModelRef>) -> R<Option<usize>> {
+    choose_index_of(cx, p, SelectKind::ChooseARelic, relics.iter().map(|r| ChoiceItem::Relic(*r)).collect(), can_skip, source)
 }
 
-fn choose_index_impl(cx: &mut Cx, kind: SelectKind, n: usize, items: Vec<ChoiceItem>, can_skip: bool, source: Option<ModelRef>) -> R<Option<usize>> {
+fn choose_index_impl(cx: &mut Cx, p: PlayerId, kind: SelectKind, n: usize, items: Vec<ChoiceItem>, can_skip: bool, source: Option<ModelRef>) -> R<Option<usize>> {
     if n == 0 {
         return Ok(None);
     }
     let req = ChoiceRequest {
+        player: p,
         kind,
         cards: Vec::new(),
         option_count: n as u16,

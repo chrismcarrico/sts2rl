@@ -40,7 +40,7 @@ impl CardBehavior for Thunderclap {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting_all_opponents(cx.g).execute(cx)?;
         let targets = cx.hittable_enemies();
-        PowerCmd::apply_all(cx, PowerId::VulnerablePower, &targets, cx.card(me).var(Var::VulnerablePower), Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply_all(cx, PowerId::VulnerablePower, &targets, cx.card(me).var(Var::VulnerablePower), Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

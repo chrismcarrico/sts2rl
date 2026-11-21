@@ -110,7 +110,7 @@ hooks! { impl Hooks<RelicRef> for WongosMysteryTicket {
         cx.relic_mut(me).unwrap().state[COMBATS_FINISHED] += 1;
         Ok(())
     }
-    fn try_modify_rewards(&self, cx: &mut Cx, me: RelicRef, rewards: &mut Vec<Reward>, room: Option<&RoomInfo>, modified: &mut bool) -> R {
+    fn try_modify_rewards(&self, cx: &mut Cx, me: RelicRef, _player: PlayerId, rewards: &mut Vec<Reward>, room: Option<&RoomInfo>, modified: &mut bool) -> R {
         if !room.is_some_and(|r| r.is_combat) {
             return Ok(());
         }

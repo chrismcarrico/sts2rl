@@ -30,6 +30,6 @@ impl PotionBehavior for EnergyPotion {
     fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
         // PotionModel.AssertValidForTargetedPotion(target)
         let _target = target.expect("target");
-        PlayerCmd::gain_energy(cx, cx.potion_var(PotionId::EnergyPotion, Var::Energy))
+        PlayerCmd::gain_energy(cx, cx.owner(_me), cx.potion_var(PotionId::EnergyPotion, Var::Energy))
     }
 }

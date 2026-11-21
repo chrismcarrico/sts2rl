@@ -40,8 +40,8 @@ impl Hooks<CardUid> for Scavenge {}
 
 impl CardBehavior for Scavenge {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let owner = cx.player_creature();
-        let sel = CardSelectCmd::from_hand(cx, Prefs::exhaust(1), None, ModelRef::Card(me))?;
+        let owner = cx.owner_creature(me);
+        let sel = CardSelectCmd::from_hand(cx, cx.owner(me), Prefs::exhaust(1), None, ModelRef::Card(me))?;
         if let Some(&card_model) = sel.first() {
             CardCmd::exhaust(cx, card_model, false)?;
         }

@@ -32,7 +32,7 @@ impl Hooks<CardUid> for Accuracy {}
 
 impl CardBehavior for Accuracy {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let p = cx.player_creature();
+        let p = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::AccuracyPower, p, cx.card(me).var(Var::AccuracyPower), Some(p), Some(me))?;
         Ok(())
     }

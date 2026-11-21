@@ -25,7 +25,7 @@ use sts2_core::prelude::*;
 pub struct PaelsBlood;
 
 hooks! { impl Hooks<RelicRef> for PaelsBlood {
-    fn modify_hand_draw(&self, g: &Game, _me: RelicRef, count: Dec) -> Dec {
+    fn modify_hand_draw(&self, g: &Game, _me: RelicRef, _player: PlayerId, count: Dec) -> Dec {
         count + Dec::from_i32(g.relic_var(RelicId::PaelsBlood, Var::Cards).trunc_i32())
     }
 }}

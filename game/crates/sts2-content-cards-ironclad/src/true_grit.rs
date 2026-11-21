@@ -47,9 +47,9 @@ impl Hooks<CardUid> for TrueGrit {}
 
 impl CardBehavior for TrueGrit {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        CreatureCmd::gain_block_var(cx, cx.owner_creature(me), me, Var::Block, Some(play))?;
         if cx.card(me).is_upgraded() {
-            let sel = CardSelectCmd::from_hand(cx, Prefs::exhaust(1), None, ModelRef::Card(me))?;
+            let sel = CardSelectCmd::from_hand(cx, cx.owner(me), Prefs::exhaust(1), None, ModelRef::Card(me))?;
             if let Some(&c) = sel.first() {
                 CardCmd::exhaust(cx, c, false)?;
             }

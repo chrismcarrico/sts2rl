@@ -38,7 +38,7 @@ impl Hooks<CardUid> for ToricToughness {}
 
 impl CardBehavior for ToricToughness {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        let p = cx.player_creature();
+        let p = cx.owner_creature(me);
         let block_amount = CreatureCmd::gain_block_var(cx, p, me, Var::Block, Some(play))?;
         let turns = cx.card(me).var(Var::Turns);
         let power = PowerCmd::apply_self(cx, me, PowerId::ToricToughnessPower, turns)?;

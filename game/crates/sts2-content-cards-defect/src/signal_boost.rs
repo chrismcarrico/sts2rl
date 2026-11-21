@@ -32,7 +32,7 @@ impl Hooks<CardUid> for SignalBoost {}
 
 impl CardBehavior for SignalBoost {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::SignalBoostPower, owner, cx.card(me).var(Var::SignalBoostPower), Some(owner), Some(me))?;
         Ok(())
     }

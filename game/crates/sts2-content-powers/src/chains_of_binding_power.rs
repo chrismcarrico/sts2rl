@@ -121,7 +121,7 @@ hooks! { impl Hooks<PowerRef> for ChainsOfBindingPower {
     }
 
     fn should_play(&self, g: &Game, me: PowerRef, card: CardUid, _auto_play_type: AutoPlayType) -> bool {
-        if g.player_creature() != me.owner {
+        if g.owner_creature(card) != me.owner {
             return true;
         }
         if !has_affliction(g, card, AfflictionId::Bound) {

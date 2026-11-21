@@ -36,7 +36,7 @@ use sts2_core::prelude::*;
 pub struct ToolsOfTheTradePower;
 
 hooks! { impl Hooks<PowerRef> for ToolsOfTheTradePower {
-    fn modify_hand_draw(&self, g: &Game, me: PowerRef, count: Dec) -> Dec {
+    fn modify_hand_draw(&self, g: &Game, me: PowerRef, _player: PlayerId, count: Dec) -> Dec {
         // player != Owner.Player
         if !g.creature(me.owner).is_player {
             return count;
@@ -44,11 +44,11 @@ hooks! { impl Hooks<PowerRef> for ToolsOfTheTradePower {
         count + Dec::from_i32(g.power(me).amount)
     }
 
-    fn after_player_turn_start(&self, cx: &mut Cx, me: PowerRef) -> R {
+    fn after_player_turn_start(&self, cx: &mut Cx, me: PowerRef, _player: PlayerId) -> R {
         // player == Owner.Player
         if cx.creature(me.owner).is_player {
             let amount = cx.power(me).amount;
-            let list = CardSelectCmd::from_hand_for_discard(cx, Prefs::discard(amount), None, ModelRef::Power(me))?;
+            let list = CardSelectCmd::from_hand_for_discard(cx, PlayerId::SOLO, Prefs::discard(amount), None, ModelRef::Power(me))?;
             if !list.is_empty() {
                 CardCmd::discard_many(cx, &list)?;
             }

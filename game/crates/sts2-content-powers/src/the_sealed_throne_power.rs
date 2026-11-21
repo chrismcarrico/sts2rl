@@ -28,7 +28,7 @@ hooks! { impl Hooks<PowerRef> for TheSealedThronePower {
     fn before_card_played(&self, cx: &mut Cx, me: PowerRef, _play: &CardPlay) -> R {
         if cx.creature(me.owner).is_player {
             let amount = Dec::from_i32(cx.power(me).amount);
-            PlayerCmd::gain_stars(cx, amount)?;
+            PlayerCmd::gain_stars(cx, PlayerId::SOLO, amount)?;
         }
         Ok(())
     }

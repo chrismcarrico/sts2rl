@@ -42,7 +42,7 @@ hooks! { impl Hooks<PowerRef> for SicEmPower {
         let applier = cx.power(me).applier;
         if pet_owner.is_some() && applier.is_some() && pet_owner == applier && target == me.owner {
             let amount = Dec::from_i32(cx.power(me).amount);
-            OstyCmd::summon(cx, amount, Some(ModelRef::Power(me)))?;
+            OstyCmd::summon(cx, PlayerId::SOLO, amount, Some(ModelRef::Power(me)))?;
         }
         Ok(())
     }

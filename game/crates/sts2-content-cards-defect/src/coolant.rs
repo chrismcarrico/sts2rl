@@ -32,7 +32,7 @@ impl Hooks<CardUid> for Coolant {}
 
 impl CardBehavior for Coolant {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::CoolantPower, owner, cx.card(me).var(Var::CoolantPower), Some(owner), Some(me))?;
         Ok(())
     }

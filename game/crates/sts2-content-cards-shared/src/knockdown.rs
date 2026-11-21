@@ -44,7 +44,7 @@ impl CardBehavior for Knockdown {
         let target = play.target.expect("cardPlay.Target");
         crate::helpers_cards_shared::attack_target(cx, me, play)?;
         let amount = cx.card(me).var(Var::KnockdownPower);
-        PowerCmd::apply(cx, PowerId::KnockdownPower, target, amount, Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::KnockdownPower, target, amount, Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

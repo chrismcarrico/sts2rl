@@ -210,7 +210,7 @@ fn pet_monsters_do_nothing() {
     for id in [MonsterId::Byrdpip, MonsterId::PaelsLegion] {
         for asc in [0, 10] {
             let mut s = solo(MonsterId::SingleAttackMoveMonster, asc);
-            let pet = s.with_cx(|cx| OstyCmd::add_pet(cx, id));
+            let pet = s.with_cx(|cx| OstyCmd::add_pet(cx, PlayerId::P0, id));
             assert_eq!(hp(&s, pet), 9999);
             assert!(s.g.combat().allies.contains(&pet));
             assert!(monster_b(id).ported());

@@ -43,7 +43,7 @@ impl CardBehavior for SetupStrike {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
         DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
-        PowerCmd::apply(cx, PowerId::SetupStrikePower, cx.player_creature(), cx.card(me).var(Var::StrengthPower), Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::SetupStrikePower, cx.owner_creature(me), cx.card(me).var(Var::StrengthPower), Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

@@ -94,13 +94,13 @@ const TURNS_SEEN: usize = 0;
 // DROPPED(AfterCombatEnd): Status only.
 
 hooks! { impl Hooks<RelicRef> for Pendulum {
-    fn after_player_turn_start(&self, cx: &mut Cx, me: RelicRef) -> R {
+    fn after_player_turn_start(&self, cx: &mut Cx, me: RelicRef, _player: PlayerId) -> R {
         let turns = cx.relic_var(RelicId::Pendulum, Var::Turns).trunc_i32();
         let r = cx.relic_mut(me).unwrap();
         r.state[TURNS_SEEN] = (r.state[TURNS_SEEN] + 1) % turns;
         if r.state[TURNS_SEEN] == 0 {
             let cards = cx.relic_var(RelicId::Pendulum, Var::Cards);
-            CardPileCmd::draw(cx, cards, false)?;
+            CardPileCmd::draw(cx, cx.owner(me), cards, false)?;
         }
         Ok(())
     }

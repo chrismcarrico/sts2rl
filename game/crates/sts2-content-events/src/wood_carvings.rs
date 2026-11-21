@@ -76,7 +76,7 @@ fn transformable_basic(g: &Game, c: CardUid) -> bool {
 
 /// `Bird()` / `Torus()`
 fn carve(cx: &mut Cx, id: CardId, page: &str) -> R {
-    let card_model = CardSelectCmd::from_deck_generic(cx, Prefs::transform(1), Some(&transformable_basic), None)?.first().copied();
+    let card_model = CardSelectCmd::from_deck_generic(cx, PlayerId::SOLO, Prefs::transform(1), Some(&transformable_basic), None)?.first().copied();
     if let Some(c) = card_model {
         CardCmd::transform_to(cx, c, id)?;
     }
@@ -103,12 +103,12 @@ impl EventBehavior for WoodCarvings {
         };
         let options =
             [EventOption::new("WOOD_CARVINGS.pages.INITIAL.options.BIRD"), event_option, EventOption::new("WOOD_CARVINGS.pages.INITIAL.options.TORUS")];
-        match event::choose_option(cx, "WOOD_CARVINGS.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, PlayerId::SOLO, "WOOD_CARVINGS.pages.INITIAL.description", &options)? {
             // Bird
             0 => carve(cx, CardId::Peck, "WOOD_CARVINGS.pages.BIRD.description"),
             1 => {
                 // Snake
-                let card_model = CardSelectCmd::from_deck_for_enchantment(cx, EnchantmentId::Slither, None, Prefs::enchant(1))?.first().copied();
+                let card_model = CardSelectCmd::from_deck_for_enchantment(cx, PlayerId::SOLO, EnchantmentId::Slither, None, Prefs::enchant(1))?.first().copied();
                 if let Some(c) = card_model {
                     CardCmd::enchant(cx.g, EnchantmentId::Slither, c, dec!(1));
                 }

@@ -70,10 +70,10 @@ hooks! { impl Hooks<PowerRef> for CalamityPower {
     fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
         let Some(i) = cx.power(me).cards.iter().position(|(k, _)| *k == play.card) else { return Ok(()) };
         cx.power_mut(me).cards.remove(i);
-        let pool: Vec<CardId> = CardFactory::character_cards(cx.g).into_iter().filter(|c| c.def().ty == CardType::Attack).collect();
+        let pool: Vec<CardId> = CardFactory::character_cards(cx.g, PlayerId::SOLO).into_iter().filter(|c| c.def().ty == CardType::Attack).collect();
         // The current `Amount`, not the value remembered for the card.
         let count = cx.power(me).amount.max(0) as usize;
-        let list = CardFactory::get_for_combat(cx.g, &pool, count, Stream::CombatCardGeneration);
+        let list = CardFactory::get_for_combat(cx.g, PlayerId::SOLO, &pool, count, Stream::CombatCardGeneration);
         for item in list {
             CardPileCmd::add_generated_card_to_combat(cx, item, PileType::Hand, true, CardPilePosition::Bottom)?;
         }

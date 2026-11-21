@@ -28,7 +28,7 @@ use sts2_core::prelude::*;
 pub struct IceCream;
 
 hooks! { impl Hooks<RelicRef> for IceCream {
-    fn should_player_reset_energy(&self, g: &Game, _me: RelicRef) -> bool {
+    fn should_player_reset_energy(&self, g: &Game, _me: RelicRef, _player: PlayerId) -> bool {
         if g.combat().turn_number == 1 {
             return true;
         }

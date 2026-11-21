@@ -40,7 +40,7 @@ impl Hooks<CardUid> for Synchronize {}
 
 impl CardBehavior for Synchronize {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(me);
         let amount = vars::calculate(cx.g, me, Var::CalculatedFocus, play.target);
         PowerCmd::apply(cx, PowerId::SynchronizePower, owner, amount, Some(owner), Some(me))?;
         Ok(())

@@ -30,7 +30,7 @@ impl Hooks<CardUid> for Speedster {}
 
 impl CardBehavior for Speedster {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let p = cx.player_creature();
+        let p = cx.owner_creature(me);
         let amount = Dec::from_i32(cx.card(me).var_int(Var::SpeedsterPower));
         PowerCmd::apply(cx, PowerId::SpeedsterPower, p, amount, Some(p), Some(me))?;
         Ok(())

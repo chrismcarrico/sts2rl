@@ -52,12 +52,12 @@ impl OrbBehavior for PlasmaOrb {
         assert!(target.is_none(), "Plasma orbs cannot target creatures.");
         let Some(orb) = cx.orb(me).cloned() else { return Ok(()) };
         let value = self.passive_val(cx.g, &orb);
-        PlayerCmd::gain_energy(cx, value)?;
+        PlayerCmd::gain_energy(cx, cx.owner(me), value)?;
         Ok(())
     }
     fn evoke(&self, cx: &mut Cx, orb: &OrbInst) -> R<Vec<CreatureId>> {
         let value = self.evoke_val(cx.g, orb);
-        PlayerCmd::gain_energy(cx, value)?;
+        PlayerCmd::gain_energy(cx, PlayerId::SOLO, value)?;
         Ok(vec![cx.player_creature()])
     }
 }

@@ -40,9 +40,9 @@ impl Hooks<CardUid> for Rainbow {}
 
 impl CardBehavior for Rainbow {
     fn on_play(&self, cx: &mut Cx, _me: CardUid, _play: &CardPlay) -> R {
-        OrbCmd::channel(cx, OrbId::LightningOrb)?;
-        OrbCmd::channel(cx, OrbId::FrostOrb)?;
-        OrbCmd::channel(cx, OrbId::DarkOrb)?;
+        OrbCmd::channel(cx, cx.owner(_me), OrbId::LightningOrb)?;
+        OrbCmd::channel(cx, cx.owner(_me), OrbId::FrostOrb)?;
+        OrbCmd::channel(cx, cx.owner(_me), OrbId::DarkOrb)?;
         Ok(())
     }
 }

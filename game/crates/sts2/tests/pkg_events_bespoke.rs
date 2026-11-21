@@ -40,7 +40,7 @@ fn set_deck(sim: &mut Sim, cards: &[(CardId, u8)]) -> Vec<CardUid> {
     sim.with_cx(|cx| core::cmd::card_pile::remove_from_deck(cx, &old));
     let mut out = Vec::new();
     for &(id, up) in cards {
-        let uid = run::add_starting_card(&mut sim.g, id);
+        let uid = run::add_starting_card(&mut sim.g, PlayerId::P0, id);
         for _ in 0..up {
             core::cmd::card::upgrade(&mut sim.g, uid);
         }
@@ -285,7 +285,7 @@ fn trial_accept(case: i32, name: &str) -> Sim {
 fn trial_merchant_guilty_regret_and_two_relics() {
     let mut sim = trial_accept(0, "MERCHANT");
     let mut g = sim.g.clone();
-    let expected = [relic_bag::pull_next_relic_from_front(&mut g), relic_bag::pull_next_relic_from_front(&mut g)];
+    let expected = [relic_bag::pull_next_relic_from_front(&mut g, PlayerId::P0), relic_bag::pull_next_relic_from_front(&mut g, PlayerId::P0)];
     let deck = sim.g.players[0].deck.len();
     sel(&mut sim, 0);
     settle(&mut sim);
@@ -788,7 +788,7 @@ fn fake_merchant(seed: &str, gold: i32, foul_potion: bool) -> (Sim, Vec<(RelicId
     let mut sim = ironclad(seed);
     sim.g.players[0].gold = gold;
     if foul_potion {
-        assert!(add_potion_silently(&mut sim.g, PotionId::FoulPotion));
+        assert!(add_potion_silently(&mut sim.g, PlayerId::P0, PotionId::FoulPotion));
     }
     // `_inventoryRelics.UnstableShuffle(Rng).Take(6)`, each priced `Round(50f * Shops.NextFloat(0.85f, 1.15f))`.
     let mut list = INVENTORY_RELICS.to_vec();
@@ -820,7 +820,7 @@ fn fake_merchant_is_allowed() {
     sim.g.players[0].gold = 99;
     assert!(!allowed(&sim, EventId::FakeMerchant));
     // A Foul Potion is as good as gold.
-    assert!(add_potion_silently(&mut sim.g, PotionId::FoulPotion));
+    assert!(add_potion_silently(&mut sim.g, PlayerId::P0, PotionId::FoulPotion));
     assert!(allowed(&sim, EventId::FakeMerchant));
     sim.g.act_index = 0;
     assert!(!allowed(&sim, EventId::FakeMerchant));
@@ -889,9 +889,9 @@ fn fake_merchant_cannot_buy_without_gold_and_can_leave() {
 fn fake_merchant_is_an_event_room_for_hooks() {
     let mut sim = ironclad("FAKEH");
     sim.g.players[0].gold = 500;
-    let maw = add_relic_silently(&mut sim.g, RelicId::MawBank);
-    add_relic_silently(&mut sim.g, RelicId::TheCourier);
-    add_relic_silently(&mut sim.g, RelicId::MembershipCard);
+    let maw = add_relic_silently(&mut sim.g, PlayerId::P0, RelicId::MawBank);
+    add_relic_silently(&mut sim.g, PlayerId::P0, RelicId::TheCourier);
+    add_relic_silently(&mut sim.g, PlayerId::P0, RelicId::MembershipCard);
     let mut shops = sim.g.players[0].rngs[PStream::Shops as usize].clone();
     let first_cost = core::dotnet::round::round_half_even((50f32 * shops.next_float_range(0.85, 1.15)) as f64) as i32;
     sim.debug_enter_event(EventId::FakeMerchant);
@@ -1298,7 +1298,7 @@ fn finish_sphere(sim: &mut Sim, o: &mut Oracle) {
         match o.items[i].0 {
             K::Relic => want.push((3, Want::Relic)),
             K::Potion(r) => {
-                let options: Vec<PotionId> = relic_bag::potion_options(&sim.g, &[]).into_iter().filter(|p| p.def().rarity == r).collect();
+                let options: Vec<PotionId> = relic_bag::potion_options(&sim.g, PlayerId::P0, &[]).into_iter().filter(|p| p.def().rarity == r).collect();
                 want.push((2, Want::Potion(o.rng.next_item(&options).unwrap())));
             }
             K::Card(r) => want.push((5, Want::Cards(r))),

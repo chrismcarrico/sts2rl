@@ -292,7 +292,7 @@ pub fn relic_name(id: RelicId) -> String {
 fn relic_vars(g: &Game, id: RelicId) -> Vars {
     let mut vars = base_vars(g.players[0].character);
     def_vars(&mut vars, id.def().vars);
-    text_vars(&mut vars, g, view::relic_text_vars(g, id));
+    text_vars(&mut vars, g, view::relic_text_vars(g, PlayerId::P0, id));
     vars
 }
 
@@ -759,7 +759,7 @@ pub fn rest_option(g: &Game, o: RestOption) -> (String, Vec<Seg>) {
     };
     // The numbers are the engine's (`rest::option_text_vars`); the names are text.
     let mut vars = Vars::new();
-    for (k, v) in sts2::core::run::rest::option_text_vars(g, o) {
+    for (k, v) in sts2::core::run::rest::option_text_vars(g, PlayerId::P0, o) {
         vars.set(k, Val::int(v.max(0) as i64));
     }
     let vars = match o {

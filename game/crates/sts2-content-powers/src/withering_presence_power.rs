@@ -68,7 +68,7 @@ hooks! { impl Hooks<PowerRef> for WitheringPresencePower {
         if cx.creature(target).is_player {
             cx.power_mut(me).data[CARDS_LEFT_DELTA] -= 1;
             if cards_left(cx.g, me) <= 0 {
-                CardPileCmd::add_to_combat_and_preview(cx, CardId::Wither, PileType::Hand, 1, false, CardPilePosition::Bottom)?;
+                CardPileCmd::add_to_combat_and_preview(cx, PlayerId::SOLO, CardId::Wither, PileType::Hand, 1, false, CardPilePosition::Bottom)?;
                 // DynamicVars["CardsLeft"].BaseValue = 6m
                 let base = cx.power_var(PowerId::WitheringPresencePower, Var::CardsLeft).trunc_i32();
                 cx.power_mut(me).data[CARDS_LEFT_DELTA] = BASE_CARDS_LEFT - base;

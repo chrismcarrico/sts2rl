@@ -31,7 +31,7 @@ pub fn add_random_curses(cx: &mut Cx, count: i32) -> R {
         if let Some(i) = available.iter().position(|c| *c == card_model) {
             available.remove(i);
         }
-        let card = run::create_card(cx.g, card_model);
+        let card = run::create_card(cx.g, PlayerId::SOLO, card_model);
         CardPileCmd::add_to(cx, card, PileType::Deck)?;
     }
     Ok(())

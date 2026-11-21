@@ -30,7 +30,7 @@ hooks! { impl Hooks<RelicRef> for CharonsAshes {
         // card.Owner == Owner: always true in single player.
         let damage = RelicId::CharonsAshes.def().vars.iter().find(|v| v.key == Var::Damage).expect("Damage");
         let targets = cx.hittable_enemies();
-        CreatureCmd::damage(cx, &targets, damage.base, damage.props, Some(cx.player_creature()), None)?;
+        CreatureCmd::damage(cx, &targets, damage.base, damage.props, Some(cx.owner_creature(_me)), None)?;
         Ok(())
     }
 }}

@@ -69,7 +69,7 @@ impl EventBehavior for LuminousChoir {
 
     fn is_allowed(&self, g: &Game) -> bool {
         // Evaluated on the canonical event, whose `Gold` var is still the base value.
-        g.players[0].gold >= BASE_GOLD && relic_bag::has_available_relics(g)
+        g.players[0].gold >= BASE_GOLD && relic_bag::has_available_relics(g, PlayerId::SOLO)
     }
 
     fn run(&self, cx: &mut Cx) -> R {
@@ -79,20 +79,20 @@ impl EventBehavior for LuminousChoir {
         } else {
             options.push(EventOption::locked("LUMINOUS_CHOIR.pages.INITIAL.options.OFFER_TRIBUTE_LOCKED"));
         }
-        match event::choose_option(cx, "LUMINOUS_CHOIR.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, PlayerId::SOLO, "LUMINOUS_CHOIR.pages.INITIAL.description", &options)? {
             0 => {
                 // ReachIntoTheFlesh
-                let cards = CardSelectCmd::from_deck_for_removal(cx, Prefs::remove(2), None)?;
+                let cards = CardSelectCmd::from_deck_for_removal(cx, PlayerId::SOLO, Prefs::remove(2), None)?;
                 CardPileCmd::remove_from_deck(cx, &cards)?;
-                CardPileCmd::add_curse_to_deck(cx, CardId::SporeMind)?;
+                CardPileCmd::add_curse_to_deck(cx, PlayerId::SOLO, CardId::SporeMind)?;
                 event::finish(cx, "LUMINOUS_CHOIR.pages.REACH_INTO_THE_FLESH.description")
             }
             _ => {
                 // OfferTribute
                 let gold = event::var_int(cx.g, "Gold");
-                PlayerCmd::lose_gold(cx, Dec::from_i32(gold))?;
-                let relic = relic_bag::pull_next_relic_from_front(cx.g);
-                RelicCmd::obtain(cx, relic)?;
+                PlayerCmd::lose_gold(cx, PlayerId::SOLO, Dec::from_i32(gold))?;
+                let relic = relic_bag::pull_next_relic_from_front(cx.g, PlayerId::SOLO);
+                RelicCmd::obtain(cx, PlayerId::SOLO, relic)?;
                 event::finish(cx, "LUMINOUS_CHOIR.pages.OFFER_TRIBUTE.description")
             }
         }

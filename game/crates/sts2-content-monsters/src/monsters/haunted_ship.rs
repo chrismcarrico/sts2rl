@@ -118,6 +118,6 @@ fn stomp_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
 
 fn haunt_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
     PowerCmd::apply_all(cx, PowerId::WeakPower, targets, dec!(3), Some(me), None)?;
-    CardPileCmd::add_to_combat_and_preview(cx, CardId::Dazed, PileType::Discard, HAUNT_DAZED, false, CardPilePosition::Bottom)?;
+    CardPileCmd::add_to_combat_and_preview(cx, PlayerId::SOLO, CardId::Dazed, PileType::Discard, HAUNT_DAZED, false, CardPilePosition::Bottom)?;
     Ok(())
 }

@@ -29,12 +29,12 @@ use sts2_core::prelude::*;
 pub struct StratagemPower;
 
 hooks! { impl Hooks<PowerRef> for StratagemPower {
-    fn after_shuffle(&self, cx: &mut Cx, me: PowerRef) -> R {
+    fn after_shuffle(&self, cx: &mut Cx, me: PowerRef, _player: PlayerId) -> R {
         if !cx.creature(me.owner).is_player {
             return Ok(());
         }
         let prefs = Prefs::source(cx.power(me).amount);
-        for item in CardSelectCmd::from_combat_pile(cx, PileType::Draw, prefs, None)? {
+        for item in CardSelectCmd::from_combat_pile(cx, PlayerId::SOLO, PileType::Draw, prefs, None)? {
             CardPileCmd::add_to(cx, item, PileType::Hand)?;
         }
         Ok(())

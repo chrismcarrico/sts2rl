@@ -55,7 +55,7 @@ impl CardBehavior for Expose {
         if cx.has_power(target, PowerId::ArtifactPower) {
             PowerCmd::remove_by_id(cx, target, PowerId::ArtifactPower)?;
         }
-        PowerCmd::apply(cx, PowerId::VulnerablePower, target, Dec::from_i32(amount), Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::VulnerablePower, target, Dec::from_i32(amount), Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

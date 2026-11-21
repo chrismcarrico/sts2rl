@@ -34,7 +34,7 @@ impl CardBehavior for ShadowStep {
         // `Discard` snapshots the (live) hand with `ToList()`.
         let hand = cx.combat().pcs[0].hand.clone();
         CardCmd::discard_many(cx, &hand)?;
-        let p = cx.player_creature();
+        let p = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::ShadowStepPower, p, Dec::from_i32(1), Some(p), Some(me))?;
         Ok(())
     }

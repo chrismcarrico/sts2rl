@@ -167,7 +167,7 @@ fn check_obtain_wongo_badge(cx: &mut Cx, points_earned: i32) -> R<&'static str> 
     event::set_var(cx.g, "RemainingWongoPointAmount", Dec::from_i32(WONGO_POINTS_FOR_BADGE - num2));
     event::set_var(cx.g, "TotalWongoBadgeAmount", Dec::from_i32(num3 / WONGO_POINTS_FOR_BADGE));
     if num2 >= WONGO_POINTS_FOR_BADGE {
-        RelicCmd::obtain(cx, RelicId::WongoCustomerAppreciationBadge)?;
+        RelicCmd::obtain(cx, PlayerId::SOLO, RelicId::WongoCustomerAppreciationBadge)?;
         return Ok("WELCOME_TO_WONGOS.pages.AFTER_BUY_RECEIVE_BADGE.description");
     }
     if event::var(cx.g, "TotalWongoBadgeAmount") > Dec::ZERO {
@@ -198,7 +198,7 @@ impl EventBehavior for WelcomeToWongos {
 
     fn run(&self, cx: &mut Cx) -> R {
         // GenerateInitialOptions
-        let featured_item = relic_bag::pull_next_relic_from_front_filtered(cx.g, RelicRarity::Rare, &allowed_in_shops);
+        let featured_item = relic_bag::pull_next_relic_from_front_filtered(cx.g, PlayerId::SOLO, RelicRarity::Rare, &allowed_in_shops);
         event::set_str_var(cx.g, "RandomRelic", featured_item.title());
         let gold = Dec::from_i32(cx.players[0].gold);
         let mut list = Vec::new();
@@ -218,29 +218,29 @@ impl EventBehavior for WelcomeToWongos {
             list.push(EventOption::locked("WELCOME_TO_WONGOS.pages.INITIAL.options.MYSTERY_BOX_LOCKED"));
         }
         list.push(EventOption::new("WELCOME_TO_WONGOS.pages.INITIAL.options.LEAVE"));
-        match event::choose_option(cx, "WELCOME_TO_WONGOS.pages.INITIAL.description", &list)? {
+        match event::choose_option(cx, PlayerId::SOLO, "WELCOME_TO_WONGOS.pages.INITIAL.description", &list)? {
             0 => {
                 // BuyBargainBin
                 let cost = event::var(cx.g, "BargainBinCost");
-                PlayerCmd::lose_gold(cx, cost)?;
-                let relic = relic_bag::pull_next_relic_from_front_filtered(cx.g, RelicRarity::Common, &allowed_in_shops);
-                RelicCmd::obtain(cx, relic)?;
+                PlayerCmd::lose_gold(cx, PlayerId::SOLO, cost)?;
+                let relic = relic_bag::pull_next_relic_from_front_filtered(cx.g, PlayerId::SOLO, RelicRarity::Common, &allowed_in_shops);
+                RelicCmd::obtain(cx, PlayerId::SOLO, relic)?;
                 let page = check_obtain_wongo_badge(cx, 32)?;
                 event::finish(cx, page)
             }
             1 => {
                 // BuyFeaturedItem
                 let cost = event::var(cx.g, "FeaturedItemCost");
-                PlayerCmd::lose_gold(cx, cost)?;
-                RelicCmd::obtain(cx, featured_item)?;
+                PlayerCmd::lose_gold(cx, PlayerId::SOLO, cost)?;
+                RelicCmd::obtain(cx, PlayerId::SOLO, featured_item)?;
                 let page = check_obtain_wongo_badge(cx, 16)?;
                 event::finish(cx, page)
             }
             2 => {
                 // BuyMysteryBox
                 let cost = event::var(cx.g, "MysteryBoxCost");
-                PlayerCmd::lose_gold(cx, cost)?;
-                RelicCmd::obtain(cx, RelicId::WongosMysteryTicket)?;
+                PlayerCmd::lose_gold(cx, PlayerId::SOLO, cost)?;
+                RelicCmd::obtain(cx, PlayerId::SOLO, RelicId::WongosMysteryTicket)?;
                 let page = check_obtain_wongo_badge(cx, 8)?;
                 event::finish(cx, page)
             }

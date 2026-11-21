@@ -50,7 +50,7 @@ impl EventBehavior for ByrdonisNest {
     }
 
     fn is_allowed(&self, g: &Game) -> bool {
-        !run::has_event_pet(g)
+        !run::has_event_pet(g, PlayerId::SOLO)
     }
 
     fn run(&self, cx: &mut Cx) -> R {
@@ -58,7 +58,7 @@ impl EventBehavior for ByrdonisNest {
             EventOption::new("BYRDONIS_NEST.pages.INITIAL.options.EAT"),
             EventOption::new("BYRDONIS_NEST.pages.INITIAL.options.TAKE"),
         ];
-        match event::choose_option(cx, "BYRDONIS_NEST.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, PlayerId::SOLO, "BYRDONIS_NEST.pages.INITIAL.description", &options)? {
             0 => {
                 // Eat
                 let max_hp = event::var(cx.g, "MaxHp");
@@ -67,7 +67,7 @@ impl EventBehavior for ByrdonisNest {
             }
             _ => {
                 // Take
-                let card = run::create_card(cx.g, CardId::ByrdonisEgg);
+                let card = run::create_card(cx.g, PlayerId::SOLO, CardId::ByrdonisEgg);
                 CardPileCmd::add_to(cx, card, PileType::Deck)?;
                 event::finish(cx, "BYRDONIS_NEST.pages.TAKE.description")
             }

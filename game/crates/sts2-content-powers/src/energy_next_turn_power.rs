@@ -26,11 +26,11 @@ use sts2_core::prelude::*;
 pub struct EnergyNextTurnPower;
 
 hooks! { impl Hooks<PowerRef> for EnergyNextTurnPower {
-    fn after_energy_reset(&self, cx: &mut Cx, me: PowerRef) -> R {
+    fn after_energy_reset(&self, cx: &mut Cx, me: PowerRef, _player: PlayerId) -> R {
         // player == Owner.Player
         if cx.creature(me.owner).is_player {
             let amount = cx.power(me).amount;
-            PlayerCmd::gain_energy(cx, Dec::from_i32(amount))?;
+            PlayerCmd::gain_energy(cx, PlayerId::SOLO, Dec::from_i32(amount))?;
             PowerCmd::remove(cx, me)?;
         }
         Ok(())

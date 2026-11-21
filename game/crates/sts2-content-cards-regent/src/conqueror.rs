@@ -38,7 +38,7 @@ impl CardBehavior for Conqueror {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
         forge_var(cx, me)?;
-        PowerCmd::apply(cx, PowerId::ConquerorPower, target, Dec::ONE, Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::ConquerorPower, target, Dec::ONE, Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

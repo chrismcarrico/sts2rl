@@ -25,7 +25,7 @@ use sts2_core::prelude::*;
 pub struct RingingTriangle;
 
 hooks! { impl Hooks<RelicRef> for RingingTriangle {
-    fn should_flush(&self, g: &Game, _me: RelicRef) -> bool {
+    fn should_flush(&self, g: &Game, _me: RelicRef, _player: PlayerId) -> bool {
         g.combat().turn_number > 1
     }
 }}

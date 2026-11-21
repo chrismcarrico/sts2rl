@@ -86,7 +86,7 @@ pub struct PaelsFlesh;
 // DROPPED(AfterCombatEnd): only resets `Status` and refreshes the counter display.
 
 hooks! { impl Hooks<RelicRef> for PaelsFlesh {
-    fn modify_max_energy(&self, g: &Game, _me: RelicRef, amount: Dec) -> Dec {
+    fn modify_max_energy(&self, g: &Game, _me: RelicRef, _player: PlayerId, amount: Dec) -> Dec {
         if g.combat().turn_number < 3 {
             return amount;
         }

@@ -45,7 +45,7 @@ impl CardBehavior for CompileDriver {
         let target = play.target.expect("cardPlay.Target");
         DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
         let count = vars::calculate(cx.g, me, Var::CalculatedCards, Some(target));
-        CardPileCmd::draw(cx, count, false)?;
+        CardPileCmd::draw(cx, cx.owner(me), count, false)?;
         Ok(())
     }
 

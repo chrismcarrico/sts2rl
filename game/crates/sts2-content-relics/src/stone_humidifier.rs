@@ -43,9 +43,9 @@ pub struct StoneHumidifier;
 // DROPPED(ModifyExtraRestSiteHealText): rest-site button text only.
 
 hooks! { impl Hooks<RelicRef> for StoneHumidifier {
-    fn after_rest_site_heal(&self, cx: &mut Cx, _me: RelicRef, _is_mimicked: bool) -> R {
+    fn after_rest_site_heal(&self, cx: &mut Cx, _me: RelicRef, _player: PlayerId, _is_mimicked: bool) -> R {
         let amount = cx.relic_var(RelicId::StoneHumidifier, Var::MaxHp);
-        CreatureCmd::gain_max_hp(cx, cx.player_creature(), amount)
+        CreatureCmd::gain_max_hp(cx, cx.owner_creature(_me), amount)
     }
 }}
 

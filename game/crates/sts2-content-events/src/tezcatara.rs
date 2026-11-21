@@ -209,7 +209,7 @@ impl EventBehavior for Tezcatara {
         let option2 = event::with_rng(cx, |r| r.next_item(&OPTION_POOL_2)).expect("OptionPool2");
         let option3 = event::with_rng(cx, |r| r.next_item(&OPTION_POOL_3)).expect("OptionPool3");
         let options = relic_options(EventId::Tezcatara, &[option1, option2, option3]);
-        event::choose_ancient_relic(cx, &options)?;
+        event::choose_ancient_relic(cx, PlayerId::SOLO, &options)?;
         Ok(())
     }
 }

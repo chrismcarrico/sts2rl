@@ -38,8 +38,8 @@ impl Hooks<CardUid> for Glasswork {}
 
 impl CardBehavior for Glasswork {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
-        OrbCmd::channel(cx, OrbId::GlassOrb)?;
+        CreatureCmd::gain_block_var(cx, cx.owner_creature(me), me, Var::Block, Some(play))?;
+        OrbCmd::channel(cx, cx.owner(me), OrbId::GlassOrb)?;
         Ok(())
     }
 }

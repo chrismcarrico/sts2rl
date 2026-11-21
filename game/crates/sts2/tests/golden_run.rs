@@ -306,7 +306,7 @@ fn run_setup_matches_oracle() {
             assert_eq!(name(&events, e["ancient"].i()), a.ancient.map_or("-", |x| x.slug()), "ancient: {here}");
         }
         assert_eq!(bag_full_golden(&relics, &g["blobs"][c.j["shared_bag"].i() as usize]), bag_full(&run.shared_bag), "shared relic grab bag: {ctx}");
-        assert_eq!(bag_full_golden(&relics, &g["blobs"][c.j["player_bag"].i() as usize]), bag_full(&run.player_bag), "player relic grab bag: {ctx}");
+        assert_eq!(bag_full_golden(&relics, &g["blobs"][c.j["player_bag"].i() as usize]), bag_full(&game.players[0].relic_bag), "player relic grab bag: {ctx}");
         assert_eq!(c.j["started_with_neow"].b(), run.started_with_neow, "started with neow: {ctx}");
         assert_eq!(c.j["max_potions"].i() as usize, game.players[0].potions.len(), "max potion count: {ctx}");
         let banes = game.players[0].deck.iter().filter(|u| game.card(**u).id == CardId::AscendersBane).count();
@@ -369,7 +369,7 @@ fn room_rewards_match_oracle() {
             g.act_index = *act;
             let room = RoomInfo { room_type: *rt, encounter: None, is_combat: true };
             let mut x = Exec::default();
-            let r = rewards::offer_for_combat_room_end(&mut Cx::new(&mut g, &mut x), &room, true, 1.0, Vec::new());
+            let r = rewards::offer_for_combat_room_end(&mut Cx::new(&mut g, &mut x), PlayerId::P0, &room, true, 1.0, Vec::new());
             assert!(r.is_err(), "the rewards screen should be waiting for a choice: {ctx}");
             let offered = std::mem::take(&mut g.run_mut().offered_rewards);
             let (mut got_gold, mut got_potion, mut got_relic, mut got_cards) = (-1i64, "-", "-", Vec::new());
@@ -387,8 +387,8 @@ fn room_rewards_match_oracle() {
             assert_eq!(name(&potions_t, s[1].i()), got_potion, "potion reward: {ctx}");
             assert_eq!(cards_golden(&cards_t, &s[5..]), got_cards, "card reward: {ctx}");
             assert_eq!(name(&relics_t, s[2].i()), got_relic, "relic reward: {ctx}");
-            assert_eq!(s[3].i(), g.run().card_rarity_offset as i64, "card rarity offset after the room (f32 bits): {ctx}");
-            assert_eq!(s[4].i(), g.run().potion_odds as i64, "potion odds after the room (f32 bits): {ctx}");
+            assert_eq!(s[3].i(), g.players[0].card_rarity_offset as i64, "card rarity offset after the room (f32 bits): {ctx}");
+            assert_eq!(s[4].i(), g.players[0].potion_odds as i64, "potion odds after the room (f32 bits): {ctx}");
         }
         assert_eq!(e["counters"].ints(), counters(&g), "rng counters: {}", c.ctx());
     }
@@ -412,21 +412,21 @@ fn card_factory_rewards_match_oracle() {
             let options = match kind {
                 "default_pool" => CardCreationOptions::for_non_combat_with_default_odds(vec![pool], CardFilter::None),
                 "uniform_colorless" => CardCreationOptions::for_non_combat_with_uniform_odds(vec![CardPoolId::ColorlessCardPool], CardFilter::None),
-                "room_shop" => CardCreationOptions::for_room(&g, RoomType::Shop),
+                "room_shop" => CardCreationOptions::for_room(&g, PlayerId::P0, RoomType::Shop),
                 "pool_skills" => CardCreationOptions::pools(vec![pool], CardCreationSource::Other, CardRarityOddsType::RegularEncounter, CardFilter::Type(CardType::Skill)),
                 "custom_attacks_forced" => {
                     let attacks: Vec<CardId> = factory::unlocked_cards(pool).into_iter().filter(|c| c.def().ty == CardType::Attack).collect();
                     CardCreationOptions::custom(attacks, CardCreationSource::Other, CardRarityOddsType::EliteEncounter).with_flags(CardCreationFlags::FORCE_RARITY_ODDS_CHANGE)
                 }
-                "room_elite" => CardCreationOptions::for_room(&g, RoomType::Elite),
+                "room_elite" => CardCreationOptions::for_room(&g, PlayerId::P0, RoomType::Elite),
                 "default_pool_colorless_both" => CardCreationOptions::for_non_combat_with_default_odds(vec![pool, CardPoolId::ColorlessCardPool], CardFilter::None),
                 other => panic!("unknown step kind {other}"),
             };
             let mut x = Exec::default();
-            let cards = rewards::create_for_reward(&mut Cx::new(&mut g, &mut x), count, &options).expect("no choice");
+            let cards = rewards::create_for_reward(&mut Cx::new(&mut g, &mut x), PlayerId::P0, count, &options).expect("no choice");
             let s = step.arr();
             assert_eq!(cards_golden(&cards_t, &s[1..]), cards_of(&g, &cards), "cards: {ctx}");
-            assert_eq!(s[0].i(), g.run().card_rarity_offset as i64, "card rarity offset after the step (f32 bits): {ctx}");
+            assert_eq!(s[0].i(), g.players[0].card_rarity_offset as i64, "card rarity offset after the step (f32 bits): {ctx}");
         }
         assert_eq!(e["counters"].ints(), counters(&g), "rng counters: {}", c.ctx());
     }
@@ -455,12 +455,12 @@ fn relic_script(key: &str, ops_key: &str) {
         let mut got = Vec::new();
         for (kind, rarity) in &ops {
             let relic = match kind {
-                0 => relic_bag::pull_next_relic_from_front_rarity(&mut g, *rarity),
-                1 => relic_bag::pull_next_relic_from_front(&mut g),
-                2 => relic_bag::pull_next_relic_from_back(&mut g, *rarity, &|_, r| r.def().allowed_in_shops),
+                0 => relic_bag::pull_next_relic_from_front_rarity(&mut g, PlayerId::P0, *rarity),
+                1 => relic_bag::pull_next_relic_from_front(&mut g, PlayerId::P0),
+                2 => relic_bag::pull_next_relic_from_back(&mut g, PlayerId::P0, *rarity, &|_, r| r.def().allowed_in_shops),
                 _ => {
-                    let rarity = relic_bag::roll_relic_rarity_for_player(&mut g);
-                    relic_bag::pull_next_relic_from_back(&mut g, rarity, &|_, _| true)
+                    let rarity = relic_bag::roll_relic_rarity_for_player(&mut g, PlayerId::P0);
+                    relic_bag::pull_next_relic_from_back(&mut g, PlayerId::P0, rarity, &|_, _| true)
                 }
             };
             got.push(relic.slug());
@@ -469,7 +469,7 @@ fn relic_script(key: &str, ops_key: &str) {
         if let Some(i) = (0..exp.len()).find(|i| exp[*i] != got[*i]) {
             panic!("relic pull #{i} (op {:?}): expected {} got {}: {ctx}\n expected {exp:?}\n      got {got:?}", ops[i], exp[i], got[i]);
         }
-        assert_eq!(bag_fingerprint_golden(&relics_t, &e["player_bag"]), bag_fingerprint(&g.run().player_bag), "player grab bag after the pulls: {ctx}");
+        assert_eq!(bag_fingerprint_golden(&relics_t, &e["player_bag"]), bag_fingerprint(&g.players[0].relic_bag), "player grab bag after the pulls: {ctx}");
         assert_eq!(bag_fingerprint_golden(&relics_t, &e["shared_bag"]), bag_fingerprint(&g.run().shared_bag), "shared grab bag after the pulls: {ctx}");
         assert_eq!(e["counters"].ints(), counters(&g), "rng counters: {ctx}");
     }
@@ -510,22 +510,22 @@ fn potion_rolls_match_oracle() {
         ran += 1;
         let mut g = c.fresh();
         let got: Vec<Option<PotionId>> =
-            (0..30).map(|_| run::with_rng(&mut g, RngSel::Player(PStream::Rewards), |g, r| relic_bag::create_random_potion_out_of_combat(g, r, &[]))).collect();
+            (0..30).map(|_| run::with_rng(&mut g, RngSel::Player(PlayerId::P0, PStream::Rewards), |g, r| relic_bag::create_random_potion_out_of_combat(g, PlayerId::P0, r, &[]))).collect();
         assert_eq!(names(&potions_t, &e["rewards"]), slugs(&got), "CreateRandomPotionOutOfCombat (rewards rng): {ctx}");
         for (n, exp) in e["shops"].arr().iter().enumerate() {
-            let got = run::with_rng(&mut g, RngSel::Player(PStream::Shops), |g, r| relic_bag::create_random_potions(relic_bag::potion_options(g, &[]), 3, r));
+            let got = run::with_rng(&mut g, RngSel::Player(PlayerId::P0, PStream::Shops), |g, r| relic_bag::create_random_potions(relic_bag::potion_options(g, PlayerId::P0, &[]), 3, r));
             assert_eq!(names(&potions_t, exp), slugs(&got), "CreateRandomPotionsOutOfCombat(3) #{n} (shops rng): {ctx}");
         }
         let got: Vec<Option<PotionId>> = (0..20)
-            .map(|_| run::with_rng(&mut g, RngSel::Run(Stream::CombatPotionGeneration), |g, r| relic_bag::create_random_potion_in_combat(g, r, &[])))
+            .map(|_| run::with_rng(&mut g, RngSel::Run(Stream::CombatPotionGeneration), |g, r| relic_bag::create_random_potion_in_combat(g, PlayerId::P0, r, &[])))
             .collect();
         assert_eq!(names(&potions_t, &e["combat"]), slugs(&got), "CreateRandomPotionInCombat: {ctx}");
         let blacklist: Vec<PotionId> = names(&potions_t, &e["blacklist"]).iter().map(|s| PotionId::from_slug(s).unwrap()).collect();
-        let options = relic_bag::potion_options(&g, &[]);
+        let options = relic_bag::potion_options(&g, PlayerId::P0, &[]);
         let every_third: Vec<PotionId> = options.iter().copied().step_by(3).collect();
         assert_eq!(blacklist, every_third, "GetPotionOptions order (every third option): {ctx}");
         let got: Vec<Option<PotionId>> =
-            (0..10).map(|_| run::with_rng(&mut g, RngSel::Run(Stream::Niche), |g, r| relic_bag::create_random_potion_out_of_combat(g, r, &blacklist))).collect();
+            (0..10).map(|_| run::with_rng(&mut g, RngSel::Run(Stream::Niche), |g, r| relic_bag::create_random_potion_out_of_combat(g, PlayerId::P0, r, &blacklist))).collect();
         assert_eq!(names(&potions_t, &e["blacklisted"]), slugs(&got), "CreateRandomPotionOutOfCombat with a blacklist: {ctx}");
         assert_eq!(e["counters"].ints(), counters(&g), "rng counters: {ctx}");
     }
@@ -544,9 +544,9 @@ fn merchant_inventories_match_oracle() {
         for (n, exp) in e["shops"].arr().iter().enumerate() {
             let ctx = format!("{} shop #{n}", c.ctx());
             g.act_index = n as i32;
-            g.run_mut().card_shop_removals_used = n as i32;
+            g.players[0].card_shop_removals_used = n as i32;
             let mut x = Exec::default();
-            shop::create_inventory(&mut Cx::new(&mut g, &mut x)).expect("no choice");
+            shop::create_inventory(&mut Cx::new(&mut g, &mut x), PlayerId::P0).expect("no choice");
             let s = g.run().shop.clone().expect("shop");
             let card_rows = |row: &[shop::CardEntry]| -> Vec<String> {
                 row.iter()
@@ -567,9 +567,9 @@ fn merchant_inventories_match_oracle() {
             let potions: Vec<String> = s.potions.iter().map(|(p, cost)| format!("{} cost={cost}", p.expect("stocked").slug())).collect();
             let potions_exp: Vec<String> = exp["potions"].arr().iter().map(|p| format!("{} cost={}", name(&potions_t, p[0].i()), p[1].i())).collect();
             assert_eq!(potions_exp, potions, "potions: {ctx}");
-            assert_eq!(exp["removal"].i(), shop::removal_cost(&g) as i64, "card removal cost: {ctx}");
+            assert_eq!(exp["removal"].i(), shop::removal_cost(&g, PlayerId::P0) as i64, "card removal cost: {ctx}");
             // The prices agents see go through `MerchantEntry.Cost` (`Hook.ModifyMerchantPrice`): unchanged on a fresh run.
-            let listed: Vec<i64> = shop::entries(&g).iter().map(|(_, cost)| *cost as i64).collect();
+            let listed: Vec<i64> = shop::entries(&g, PlayerId::P0).iter().map(|(_, cost)| *cost as i64).collect();
             let listed_exp: Vec<i64> = ["character_cards", "colorless_cards"]
                 .iter()
                 .flat_map(|k| exp[*k].arr().iter().map(|en| en[2].i()))
@@ -604,8 +604,8 @@ fn card_transforms_match_oracle() {
                 let original = CardId::from_slug(name(&cards_t, step[0].i())).unwrap();
                 let in_combat = step[1].i() == 1;
                 let ctx = format!("{} {key} #{n} original={original:?} in_combat={in_combat}", c.ctx());
-                let uid = run::create_card(&mut g, original);
-                let result = run::with_rng(&mut g, RngSel::Player(PStream::Transformations), |g, r| {
+                let uid = run::create_card(&mut g, PlayerId::P0, original);
+                let result = run::with_rng(&mut g, RngSel::Player(PlayerId::P0, PStream::Transformations), |g, r| {
                     if with_options {
                         factory::create_random_card_for_transform_from(g, uid, &colorless, in_combat, r)
                     } else {
@@ -624,7 +624,7 @@ fn card_transforms_match_oracle() {
 /// [relic, listed cost], 3 potions x [potion, listed cost], removal cost. Returned as labelled strings for readable diffs.
 fn inventory_dump(g: &Game) -> Vec<String> {
     let s = g.run().shop.as_ref().expect("shop");
-    let listed = shop::entries(g);
+    let listed = shop::entries(g, PlayerId::P0);
     assert_eq!(listed.len(), 14, "every entry should be stocked");
     let mut out = Vec::new();
     for (i, en) in s.character_cards.iter().chain(s.colorless_cards.iter()).enumerate() {
@@ -679,10 +679,10 @@ fn restock_script(key: &str, script_key: &str) {
         }
         ran += 1;
         let mut g = c.fresh();
-        sts2::core::api::add_relic_silently(&mut g, RelicId::TheCourier);
+        sts2::core::api::add_relic_silently(&mut g, PlayerId::P0, RelicId::TheCourier);
         g.act_index = 1;
         let mut x = Exec::default();
-        shop::create_inventory(&mut Cx::new(&mut g, &mut x)).expect("no choice");
+        shop::create_inventory(&mut Cx::new(&mut g, &mut x), PlayerId::P0).expect("no choice");
         let dumps = e["dumps"].arr();
         let mut exp: Vec<i64> = dumps[0].ints();
         assert_eq!(inventory_dump_golden(&cards_t, &relics_t, &potions_t, &exp), inventory_dump(&g), "initial inventory: {}", c.ctx());
@@ -691,7 +691,7 @@ fn restock_script(key: &str, script_key: &str) {
             for d in diff.arr().chunks(2) {
                 exp[d[0].i() as usize] = d[1].i();
             }
-            let listed = shop::entries(&g);
+            let listed = shop::entries(&g, PlayerId::P0);
             let index = match row {
                 0 => *slot,
                 1 => 5 + slot,
@@ -703,7 +703,7 @@ fn restock_script(key: &str, script_key: &str) {
                 *p = None;
             }
             let mut x = Exec::default();
-            let ok = shop::purchase_listed(&mut Cx::new(&mut g, &mut x), info, cost, Some(index), true, true).expect("no choice");
+            let ok = shop::purchase_listed(&mut Cx::new(&mut g, &mut x), PlayerId::P0, info, cost, Some(index), true, true).expect("no choice");
             assert!(ok, "purchase failed: {ctx}");
             assert_eq!(inventory_dump_golden(&cards_t, &relics_t, &potions_t, &exp), inventory_dump(&g), "inventory after the purchase: {ctx}");
         }
@@ -771,7 +771,7 @@ fn treasure_relic_pulls_match_oracle() {
             panic!("treasure relic pull #{i}: expected {} got {}: {ctx}\n expected {exp:?}\n      got {got:?}", exp[i], got[i]);
         }
         assert_eq!(bag_fingerprint_golden(&relics_t, &e["shared_bag"]), bag_fingerprint(&g.run().shared_bag), "shared grab bag after the pulls: {ctx}");
-        assert_eq!(bag_fingerprint_golden(&relics_t, &e["player_bag"]), bag_fingerprint(&g.run().player_bag), "player grab bag after the pulls: {ctx}");
+        assert_eq!(bag_fingerprint_golden(&relics_t, &e["player_bag"]), bag_fingerprint(&g.players[0].relic_bag), "player grab bag after the pulls: {ctx}");
         assert_eq!(e["counters"].ints(), counters(&g), "rng counters: {ctx}");
     }
     assert!(ran > 0);
@@ -827,9 +827,9 @@ fn combat_card_generation_matches_oracle() {
             };
             let got: Vec<&str> = sim.with_cx(|cx| {
                 let uids = if kind < 5 {
-                    factory::get_distinct_for_combat(cx.g, &pool, count, Stream::CombatCardGeneration)
+                    factory::get_distinct_for_combat(cx.g, PlayerId::P0, &pool, count, Stream::CombatCardGeneration)
                 } else {
-                    factory::get_for_combat(cx.g, &pool, count, Stream::CombatCardGeneration)
+                    factory::get_for_combat(cx.g, PlayerId::P0, &pool, count, Stream::CombatCardGeneration)
                 };
                 Ok(uids.iter().map(|u| cx.card(*u).id.slug()).collect())
             });
@@ -864,7 +864,7 @@ fn last_act_boss_room_offers_no_rewards_at_all() {
     let before = counters(&g);
     let room = RoomInfo { room_type: RoomType::Boss, encounter: None, is_combat: true };
     let mut x = Exec::default();
-    let r = rewards::offer_for_combat_room_end(&mut Cx::new(&mut g, &mut x), &room, true, 1.0, vec![Reward::gold_range(10, 20), Reward::random_potion()]);
+    let r = rewards::offer_for_combat_room_end(&mut Cx::new(&mut g, &mut x), PlayerId::P0, &room, true, 1.0, vec![Reward::gold_range(10, 20), Reward::random_potion()]);
     assert!(r.is_ok(), "nothing should be offered, but a rewards choice was raised: {:?}", g.run().offered_rewards);
     assert_eq!(before, counters(&g), "no reward may be populated");
 }

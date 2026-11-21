@@ -26,7 +26,7 @@ impl Hooks<RelicRef> for LeesWaffle {}
 
 impl RelicBehavior for LeesWaffle {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        let creature = cx.player_creature();
+        let creature = cx.owner_creature(_me);
         let amount = cx.relic_var(RelicId::LeesWaffle, Var::MaxHp);
         CreatureCmd::gain_max_hp(cx, creature, amount)?;
         let missing = Dec::from_i32(cx.creature(creature).max_hp - cx.creature(creature).hp);

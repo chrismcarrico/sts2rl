@@ -46,7 +46,7 @@ impl CardBehavior for SecondWind {
         let list: Vec<CardUid> = cx.combat().pcs[0].hand.iter().copied().filter(|c| cx.card(*c).ty() != CardType::Attack).collect();
         for item in list {
             CardCmd::exhaust(cx, item, false)?;
-            CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+            CreatureCmd::gain_block_var(cx, cx.owner_creature(me), me, Var::Block, Some(play))?;
         }
         Ok(())
     }

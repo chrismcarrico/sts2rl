@@ -102,7 +102,7 @@ hooks! { impl Hooks<RelicRef> for IronClub {
         let played = cx.relic(me).expect("relic").state[CARDS_PLAYED];
         let cards = cx.relic_var(RelicId::IronClub, Var::Cards).trunc_i32();
         if hook::in_progress(cx.g) && played % cards == 0 {
-            CardPileCmd::draw(cx, Dec::ONE, false)?;
+            CardPileCmd::draw(cx, cx.owner(me), Dec::ONE, false)?;
         }
         Ok(())
     }

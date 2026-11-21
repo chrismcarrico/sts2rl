@@ -96,21 +96,21 @@ impl EventBehavior for TrashHeap {
 
     fn run(&self, cx: &mut Cx) -> R {
         let options = [EventOption::new("TRASH_HEAP.pages.INITIAL.options.DIVE_IN"), EventOption::new("TRASH_HEAP.pages.INITIAL.options.GRAB")];
-        match event::choose_option(cx, "TRASH_HEAP.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, PlayerId::SOLO, "TRASH_HEAP.pages.INITIAL.description", &options)? {
             0 => {
                 // DiveIn
                 let loss = event::var_int(cx.g, "HpLoss");
                 hp_loss(cx, Dec::from_i32(loss))?;
                 let relic_model = event::with_rng(cx, |r| r.next_item(&RELICS)).expect("relics");
-                RelicCmd::obtain(cx, relic_model)?;
+                RelicCmd::obtain(cx, PlayerId::SOLO, relic_model)?;
                 event::finish(cx, "TRASH_HEAP.pages.DIVE_IN.description")
             }
             _ => {
                 // Grab
                 let gold = event::var(cx.g, "Gold");
-                PlayerCmd::gain_gold(cx, gold)?;
+                PlayerCmd::gain_gold(cx, PlayerId::SOLO, gold)?;
                 let id = event::with_rng(cx, |r| r.next_item(&CARDS)).expect("cards");
-                let card = run::create_card(cx.g, id);
+                let card = run::create_card(cx.g, PlayerId::SOLO, id);
                 CardPileCmd::add_to(cx, card, PileType::Deck)?;
                 event::finish(cx, "TRASH_HEAP.pages.GRAB.description")
             }

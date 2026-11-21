@@ -42,7 +42,7 @@ impl CardBehavior for Graveblast {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
         DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
-        let sel = CardSelectCmd::from_combat_pile(cx, PileType::Discard, Prefs::source(1), None)?;
+        let sel = CardSelectCmd::from_combat_pile(cx, cx.owner(me), PileType::Discard, Prefs::source(1), None)?;
         if let Some(&c) = sel.first() {
             CardPileCmd::add_to(cx, c, PileType::Hand)?;
         }

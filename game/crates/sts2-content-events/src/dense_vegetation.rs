@@ -91,7 +91,7 @@ impl EventBehavior for DenseVegetation {
         event::set_var(cx.g, "HpLoss", dec!(8));
         let gold = event::with_rng(cx, |r| r.next_int_range(61, 100));
         event::set_var(cx.g, "Gold", Dec::from_i32(gold));
-        let heal = rest::heal_amount(cx.g);
+        let heal = rest::heal_amount(cx.g, PlayerId::SOLO);
         event::set_var(cx.g, "Heal", heal);
         Ok(())
     }
@@ -103,19 +103,19 @@ impl EventBehavior for DenseVegetation {
             EventOption::new("DENSE_VEGETATION.pages.INITIAL.options.TRUDGE_ON"),
             EventOption::new("DENSE_VEGETATION.pages.INITIAL.options.REST"),
         ];
-        match event::choose_option(cx, "DENSE_VEGETATION.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, PlayerId::SOLO, "DENSE_VEGETATION.pages.INITIAL.description", &options)? {
             0 => {
                 // TrudgeOn
                 let hp_loss = event::var(cx.g, "HpLoss");
                 CreatureCmd::damage_one(cx, cx.player_creature(), hp_loss, ValueProp::UNBLOCKABLE | ValueProp::UNPOWERED, None, None)?;
                 let gold = event::var(cx.g, "Gold");
-                PlayerCmd::gain_gold(cx, gold)?;
+                PlayerCmd::gain_gold(cx, PlayerId::SOLO, gold)?;
                 event::finish(cx, "DENSE_VEGETATION.pages.TRUDGE_ON.description")
             }
             _ => {
                 // Rest
-                rest::execute_rest_site_heal(cx, true)?;
-                event::choose_option(cx, "DENSE_VEGETATION.pages.REST.description", &[EventOption::new("DENSE_VEGETATION.pages.REST.options.FIGHT")])?;
+                rest::execute_rest_site_heal(cx, PlayerId::SOLO, true)?;
+                event::choose_option(cx, PlayerId::SOLO, "DENSE_VEGETATION.pages.REST.description", &[EventOption::new("DENSE_VEGETATION.pages.REST.options.FIGHT")])?;
                 // Fight
                 event::enter_combat(cx, EncounterId::DenseVegetationEventEncounter, Vec::new(), false)
             }

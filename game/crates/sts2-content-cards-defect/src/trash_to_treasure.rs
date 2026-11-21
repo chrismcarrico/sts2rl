@@ -31,7 +31,7 @@ impl Hooks<CardUid> for TrashToTreasure {}
 
 impl CardBehavior for TrashToTreasure {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::TrashToTreasurePower, owner, Dec::ONE, Some(owner), Some(me))?;
         Ok(())
     }

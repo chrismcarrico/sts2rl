@@ -110,7 +110,7 @@ pub struct VoidFormPower;
 /// `ShouldSkip(card)`
 fn should_skip(g: &Game, me: PowerRef, card: CardUid) -> bool {
     // `card.Owner.Creature != Owner`
-    if g.player_creature() != me.owner {
+    if g.owner_creature(card) != me.owner {
         return true;
     }
     if !matches!(g.card(card).pile, PileType::Hand | PileType::Play) {

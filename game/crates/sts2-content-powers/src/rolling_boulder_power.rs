@@ -49,7 +49,7 @@ use sts2_core::prelude::*;
 pub struct RollingBoulderPower;
 
 hooks! { impl Hooks<PowerRef> for RollingBoulderPower {
-    fn after_player_turn_start(&self, cx: &mut Cx, me: PowerRef) -> R {
+    fn after_player_turn_start(&self, cx: &mut Cx, me: PowerRef, _player: PlayerId) -> R {
         if !cx.creature(me.owner).is_player {
             return Ok(());
         }

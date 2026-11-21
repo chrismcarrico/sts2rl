@@ -36,7 +36,7 @@ impl CardBehavior for Expertise {
         let base_value = cx.card(me).var(Var::Cards);
         let count = cx.combat().pcs[0].hand.len() as i32;
         let count2 = Dec::ZERO.max(base_value - Dec::from_i32(count));
-        CardPileCmd::draw(cx, count2, false)?;
+        CardPileCmd::draw(cx, cx.owner(me), count2, false)?;
 
         Ok(())
     }

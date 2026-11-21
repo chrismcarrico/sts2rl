@@ -407,7 +407,7 @@ pub mod minigame {
             }
             if self.items[item].kind == ItemKind::Curse {
                 // CrystalSphereCurse.RevealItem
-                CardPileCmd::add_curse_to_deck(cx, CardId::Doubt)?;
+                CardPileCmd::add_curse_to_deck(cx, PlayerId::SOLO, CardId::Doubt)?;
             }
             Ok(())
         }
@@ -420,7 +420,7 @@ pub mod minigame {
                 match self.items[i].kind {
                     ItemKind::Relic => list.push(Reward::random_relic().with_rng(RngSel::Event)),
                     ItemKind::Potion(rarity) => {
-                        let items: Vec<PotionId> = relic_bag::potion_options(cx.g, &[]).into_iter().filter(|p| p.def().rarity == rarity).collect();
+                        let items: Vec<PotionId> = relic_bag::potion_options(cx.g, PlayerId::SOLO, &[]).into_iter().filter(|p| p.def().rarity == rarity).collect();
                         let potion = event::with_rng(cx, |r| r.next_item(&items)).expect("rng.NextItem(items).ToMutable()");
                         list.push(Reward::potion(potion).with_rng(RngSel::Event));
                     }
@@ -438,7 +438,7 @@ pub mod minigame {
                     }
                 }
             }
-            rewards::offer_custom(cx, list)
+            rewards::offer_custom(cx, PlayerId::SOLO, list)
         }
 
         /// The hidden cells, the only ones that can be clicked (`NCrystalSphereCell` ignores the
@@ -525,6 +525,7 @@ pub mod minigame {
             // (`CRYSTAL_SPHERE.minigame.divinationsRemain`). Display only.
             event::set_str_var(cx.g, "Count", game.divination_count.to_string());
             let req = ChoiceRequest {
+                player: PlayerId::SOLO,
                 kind: SelectKind::Options,
                 cards: Vec::new(),
                 option_count: items.len() as u16,
@@ -575,17 +576,17 @@ impl EventBehavior for CrystalSphere {
     fn run(&self, cx: &mut Cx) -> R {
         let options =
             [EventOption::new("CRYSTAL_SPHERE.pages.INITIAL.options.UNCOVER_FUTURE"), EventOption::new("CRYSTAL_SPHERE.pages.INITIAL.options.PAYMENT_PLAN")];
-        match event::choose_option(cx, "CRYSTAL_SPHERE.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, PlayerId::SOLO, "CRYSTAL_SPHERE.pages.INITIAL.description", &options)? {
             0 => {
                 // UncoverFuture
                 let cost = event::var(cx.g, "UncoverFutureCost");
-                PlayerCmd::lose_gold(cx, cost)?;
+                PlayerCmd::lose_gold(cx, PlayerId::SOLO, cost)?;
                 let mut game = minigame::Minigame::new(cx, 3)?;
                 minigame::play_minigame(cx, &mut game)?;
             }
             _ => {
                 // PaymentPlan
-                CardPileCmd::add_curse_to_deck(cx, CardId::Debt)?;
+                CardPileCmd::add_curse_to_deck(cx, PlayerId::SOLO, CardId::Debt)?;
                 let mut game = minigame::Minigame::new(cx, 6)?;
                 minigame::play_minigame(cx, &mut game)?;
             }

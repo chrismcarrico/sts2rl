@@ -77,7 +77,7 @@ fn go(sim: &mut Sim, id: CardId) {
 /// Generates a card into the hand through the normal command (hooks included).
 fn give(sim: &mut Sim, id: CardId, up: u8) -> CardUid {
     sim.with_cx(|cx| {
-        let c = combat::create_card(cx.g, id);
+        let c = combat::create_card(cx.g, PlayerId::P0, id);
         for _ in 0..up {
             card::upgrade_internal(cx.g, c);
         }
@@ -89,7 +89,7 @@ fn give(sim: &mut Sim, id: CardId, up: u8) -> CardUid {
 /// Puts a fresh card into a pile without the "generated" hooks.
 fn put(sim: &mut Sim, id: CardId, pile: PileType) -> CardUid {
     sim.with_cx(|cx| {
-        let c = combat::create_card(cx.g, id);
+        let c = combat::create_card(cx.g, PlayerId::P0, id);
         CardPileCmd::add(cx, c, pile, CardPilePosition::Top, None)?;
         Ok(c)
     })
@@ -104,11 +104,11 @@ fn apply_by_player(sim: &mut Sim, target: CreatureId, id: PowerId, amount: i32) 
 }
 
 fn gain_stars(sim: &mut Sim, n: i32) {
-    sim.with_cx(|cx| PlayerCmd::gain_stars(cx, Dec::from_i32(n)));
+    sim.with_cx(|cx| PlayerCmd::gain_stars(cx, PlayerId::P0, Dec::from_i32(n)));
 }
 
 fn forge(sim: &mut Sim, n: i32) {
-    sim.with_cx(|cx| ForgeCmd::forge(cx, Dec::from_i32(n), None).map(|_| ()));
+    sim.with_cx(|cx| ForgeCmd::forge(cx, PlayerId::P0, Dec::from_i32(n), None).map(|_| ()));
 }
 
 /// Damage dealt to the first Big Dummy by playing `c` from a `solo` hand.
@@ -863,13 +863,13 @@ fn kingly_kick_gets_cheaper_when_drawn() {
     top_of_draw(&mut s, STRIKE);
     assert_eq!(cost(&s, k), 4);
     // Drawing another card does nothing.
-    s.with_cx(|cx| CardPileCmd::draw_one(cx).map(|_| ()));
+    s.with_cx(|cx| CardPileCmd::draw_one(cx, PlayerId::P0).map(|_| ()));
     assert_eq!(cost(&s, k), 4);
-    s.with_cx(|cx| CardPileCmd::draw_one(cx).map(|_| ()));
+    s.with_cx(|cx| CardPileCmd::draw_one(cx, PlayerId::P0).map(|_| ()));
     assert_eq!(cost(&s, k), 3);
     // It lasts for the combat: draw it again.
     s.with_cx(|cx| CardPileCmd::add(cx, k, PileType::Draw, CardPilePosition::Top, None).map(|_| ()));
-    s.with_cx(|cx| CardPileCmd::draw_one(cx).map(|_| ()));
+    s.with_cx(|cx| CardPileCmd::draw_one(cx, PlayerId::P0).map(|_| ()));
     assert_eq!(cost(&s, k), 2);
     end_turns(&mut s, 1);
     assert!(cost(&s, k) <= 2);
@@ -889,10 +889,10 @@ fn kingly_punch_grows_when_drawn() {
                 Ok(())
             });
         }
-        s.with_cx(|cx| CardPileCmd::draw_one(cx).map(|_| ()));
+        s.with_cx(|cx| CardPileCmd::draw_one(cx, PlayerId::P0).map(|_| ()));
         assert_eq!(s.g.card(k).var_int(Var::Damage), base + inc);
         s.with_cx(|cx| CardPileCmd::add(cx, k, PileType::Draw, CardPilePosition::Top, None).map(|_| ()));
-        s.with_cx(|cx| CardPileCmd::draw_one(cx).map(|_| ()));
+        s.with_cx(|cx| CardPileCmd::draw_one(cx, PlayerId::P0).map(|_| ()));
         assert_eq!(s.g.card(k).var_int(Var::Damage), base + 2 * inc);
         let e = e0(&s);
         let h = hp(&s, e);
@@ -909,7 +909,7 @@ fn kingly_punch_keeps_its_bonus_when_downgraded() {
         CardCmd::upgrade(cx.g, k);
         Ok(())
     });
-    s.with_cx(|cx| CardPileCmd::draw_one(cx).map(|_| ()));
+    s.with_cx(|cx| CardPileCmd::draw_one(cx, PlayerId::P0).map(|_| ()));
     assert_eq!(s.g.card(k).var_int(Var::Damage), 16);
     s.with_cx(|cx| {
         CardCmd::downgrade(cx.g, k);
@@ -1750,7 +1750,7 @@ fn galactic_dust_counts_stars_spent() {
     assert_eq!((block(&s, P), shown(&s)), (10, Some(2)));
     // A big spend pays out once per full 10.
     apply_power(&mut s, P, PowerId::FrailPower, 1);
-    s.with_cx(|cx| hook::after_stars_spent(cx, 25));
+    s.with_cx(|cx| hook::after_stars_spent(cx, PlayerId::P0, 25));
     assert_eq!((block(&s, P), shown(&s)), (30, Some(7)));
     // The counter persists between combats.
     assert_eq!(s.g.relic(r).unwrap().state[0], 7);
@@ -1813,7 +1813,7 @@ fn regalite_blocks_when_a_card_is_generated() {
     assert_eq!(block(&s, P), 4);
     // Not for cards the player did not create.
     s.with_cx(|cx| {
-        let c = combat::create_card(cx.g, CardId::Debris);
+        let c = combat::create_card(cx.g, PlayerId::P0, CardId::Debris);
         CardPileCmd::add_generated_card_to_combat(cx, c, PileType::Discard, false, CardPilePosition::Bottom).map(|_| ())
     });
     assert_eq!(block(&s, P), 4);

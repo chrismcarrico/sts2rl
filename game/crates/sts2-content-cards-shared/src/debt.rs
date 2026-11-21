@@ -31,6 +31,6 @@ impl Hooks<CardUid> for Debt {}
 impl CardBehavior for Debt {
     fn on_turn_end_in_hand(&self, cx: &mut Cx, me: CardUid) -> R {
         let num = cx.card(me).var_int(Var::Gold).min(cx.players[0].gold);
-        PlayerCmd::lose_gold(cx, Dec::from_i32(num))
+        PlayerCmd::lose_gold(cx, cx.owner(me), Dec::from_i32(num))
     }
 }

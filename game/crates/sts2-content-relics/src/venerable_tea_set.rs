@@ -64,10 +64,10 @@ hooks! { impl Hooks<RelicRef> for VenerableTeaSet {
         cx.relic_mut(me).unwrap().state[GAIN_ENERGY_IN_NEXT_COMBAT] = 1;
         Ok(())
     }
-    fn after_energy_reset(&self, cx: &mut Cx, me: RelicRef) -> R {
+    fn after_energy_reset(&self, cx: &mut Cx, me: RelicRef, _player: PlayerId) -> R {
         if cx.relic(me).unwrap().state[GAIN_ENERGY_IN_NEXT_COMBAT] != 0 {
             let energy = cx.relic_var(RelicId::VenerableTeaSet, Var::Energy);
-            PlayerCmd::gain_energy(cx, energy)?;
+            PlayerCmd::gain_energy(cx, cx.owner(me), energy)?;
             cx.relic_mut(me).unwrap().state[GAIN_ENERGY_IN_NEXT_COMBAT] = 0;
         }
         Ok(())

@@ -83,11 +83,11 @@ impl EventBehavior for GraveOfTheForgotten {
             EventOption::new("GRAVE_OF_THE_FORGOTTEN.pages.INITIAL.options.CONFRONT")
         };
         let options = [event_option, EventOption::new("GRAVE_OF_THE_FORGOTTEN.pages.INITIAL.options.ACCEPT")];
-        match event::choose_option(cx, "GRAVE_OF_THE_FORGOTTEN.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, PlayerId::SOLO, "GRAVE_OF_THE_FORGOTTEN.pages.INITIAL.description", &options)? {
             0 => {
                 // Confront
-                CardPileCmd::add_curse_to_deck(cx, CardId::Decay)?;
-                let card_model = CardSelectCmd::from_deck_for_enchantment(cx, EnchantmentId::SoulsPower, None, Prefs::enchant(1))?.first().copied();
+                CardPileCmd::add_curse_to_deck(cx, PlayerId::SOLO, CardId::Decay)?;
+                let card_model = CardSelectCmd::from_deck_for_enchantment(cx, PlayerId::SOLO, EnchantmentId::SoulsPower, None, Prefs::enchant(1))?.first().copied();
                 if let Some(c) = card_model {
                     CardCmd::enchant(cx.g, EnchantmentId::SoulsPower, c, dec!(1));
                 }
@@ -95,7 +95,7 @@ impl EventBehavior for GraveOfTheForgotten {
             }
             _ => {
                 // Accept
-                RelicCmd::obtain(cx, RelicId::ForgottenSoul)?;
+                RelicCmd::obtain(cx, PlayerId::SOLO, RelicId::ForgottenSoul)?;
                 event::finish(cx, "GRAVE_OF_THE_FORGOTTEN.pages.ACCEPT.description")
             }
         }

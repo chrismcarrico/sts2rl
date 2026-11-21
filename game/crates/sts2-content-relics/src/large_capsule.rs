@@ -57,13 +57,13 @@ impl Hooks<RelicRef> for LargeCapsule {}
 impl RelicBehavior for LargeCapsule {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         for _ in 0..cx.relic_var(RelicId::LargeCapsule, Var::Relics).trunc_i32() {
-            let relic = relic_bag::pull_next_relic_from_front(cx.g);
-            RelicCmd::obtain(cx, relic)?;
+            let relic = relic_bag::pull_next_relic_from_front(cx.g, cx.owner(_me));
+            RelicCmd::obtain(cx, cx.owner(_me), relic)?;
         }
         let character = cx.players[0].character;
-        let strike = run::create_card(cx.g, basic_with_tag(character, Tags::STRIKE));
+        let strike = run::create_card(cx.g, cx.owner(_me), basic_with_tag(character, Tags::STRIKE));
         CardPileCmd::add_to(cx, strike, PileType::Deck)?;
-        let defend = run::create_card(cx.g, basic_with_tag(character, Tags::DEFEND));
+        let defend = run::create_card(cx.g, cx.owner(_me), basic_with_tag(character, Tags::DEFEND));
         CardPileCmd::add_to(cx, defend, PileType::Deck)?;
         Ok(())
     }

@@ -184,7 +184,7 @@ hooks! { impl Hooks<RelicRef> for PenNib {
         }
         let Some(card_source) = card_source else { return Dec::ONE };
         // Literal: with no dealer and no Osty, `null != Owner.Osty` is false and the check passes.
-        if dealer != Some(g.player_creature()) && dealer != g.osty() {
+        if dealer != Some(g.owner_creature(me)) && dealer != g.osty_of(g.owner(me)) {
             return Dec::ONE;
         }
         match attack_to_double(g, me) {

@@ -37,7 +37,7 @@ impl Hooks<CardUid> for DeadlyPoison {}
 impl CardBehavior for DeadlyPoison {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
-        PowerCmd::apply(cx, PowerId::PoisonPower, target, cx.card(me).var(Var::PoisonPower), Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::PoisonPower, target, cx.card(me).var(Var::PoisonPower), Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

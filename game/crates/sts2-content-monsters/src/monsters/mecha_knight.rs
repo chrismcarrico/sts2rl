@@ -186,6 +186,6 @@ fn windup_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
 }
 
 fn flamethrower_move(cx: &mut Cx, _me: CreatureId, _targets: &[CreatureId]) -> R {
-    CardPileCmd::add_to_combat_and_preview(cx, CardId::Burn, PileType::Hand, FLAMETHROWER_CARD_COUNT, false, CardPilePosition::Bottom)?;
+    CardPileCmd::add_to_combat_and_preview(cx, PlayerId::SOLO, CardId::Burn, PileType::Hand, FLAMETHROWER_CARD_COUNT, false, CardPilePosition::Bottom)?;
     Ok(())
 }

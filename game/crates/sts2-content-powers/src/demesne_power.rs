@@ -34,7 +34,7 @@ use sts2_core::prelude::*;
 pub struct DemesnePower;
 
 hooks! { impl Hooks<PowerRef> for DemesnePower {
-    fn modify_hand_draw(&self, g: &Game, me: PowerRef, count: Dec) -> Dec {
+    fn modify_hand_draw(&self, g: &Game, me: PowerRef, _player: PlayerId, count: Dec) -> Dec {
         // player != Owner.Player
         if !g.creature(me.owner).is_player {
             return count;
@@ -42,7 +42,7 @@ hooks! { impl Hooks<PowerRef> for DemesnePower {
         count + Dec::from_i32(g.power(me).amount)
     }
 
-    fn modify_max_energy(&self, g: &Game, me: PowerRef, amount: Dec) -> Dec {
+    fn modify_max_energy(&self, g: &Game, me: PowerRef, _player: PlayerId, amount: Dec) -> Dec {
         if !g.creature(me.owner).is_player {
             return amount;
         }

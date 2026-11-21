@@ -68,7 +68,7 @@ pub struct FreeSkillPower;
 
 hooks! { impl Hooks<PowerRef> for FreeSkillPower {
     fn try_modify_energy_cost_in_combat_late(&self, g: &Game, me: PowerRef, card: CardUid, _original_cost: Dec) -> Option<Dec> {
-        if g.player_creature() != me.owner {
+        if g.owner_creature(card) != me.owner {
             return None;
         }
         if g.card(card).ty() != CardType::Skill {

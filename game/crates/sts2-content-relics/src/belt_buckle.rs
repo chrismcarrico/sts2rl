@@ -122,7 +122,7 @@ fn apply_dexterity(cx: &mut Cx, me: RelicRef) -> R {
     if cx.relic(me).is_some_and(|r| r.state[DEXTERITY_APPLIED] == 0) {
         cx.relic_mut(me).unwrap().state[DEXTERITY_APPLIED] = 1;
         let amount = cx.relic_var(RelicId::BeltBuckle, Var::DexterityPower);
-        PowerCmd::apply(cx, PowerId::DexterityPower, cx.player_creature(), amount, None, None)?;
+        PowerCmd::apply(cx, PowerId::DexterityPower, cx.owner_creature(me), amount, None, None)?;
     }
     Ok(())
 }
@@ -132,7 +132,7 @@ fn remove_dexterity(cx: &mut Cx, me: RelicRef) -> R {
     if cx.relic(me).is_some_and(|r| r.state[DEXTERITY_APPLIED] != 0) {
         cx.relic_mut(me).unwrap().state[DEXTERITY_APPLIED] = 0;
         let amount = cx.relic_var(RelicId::BeltBuckle, Var::DexterityPower);
-        PowerCmd::apply(cx, PowerId::DexterityPower, cx.player_creature(), -amount, None, None)?;
+        PowerCmd::apply(cx, PowerId::DexterityPower, cx.owner_creature(me), -amount, None, None)?;
     }
     Ok(())
 }

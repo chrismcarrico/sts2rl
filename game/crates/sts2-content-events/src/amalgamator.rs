@@ -81,9 +81,9 @@ fn is_valid(g: &Game, tag: Tags, c: CardUid) -> bool {
 
 /// `CombineStrikes` / `CombineDefends`
 fn combine(cx: &mut Cx, tag: Tags, result: CardId, page: &str) -> R {
-    let cards = CardSelectCmd::from_deck_for_removal(cx, Prefs::remove(2), Some(&|g: &Game, c: CardUid| is_valid(g, tag, c)))?;
+    let cards = CardSelectCmd::from_deck_for_removal(cx, PlayerId::SOLO, Prefs::remove(2), Some(&|g: &Game, c: CardUid| is_valid(g, tag, c)))?;
     CardPileCmd::remove_from_deck(cx, &cards)?;
-    let card = run::create_card(cx.g, result);
+    let card = run::create_card(cx.g, PlayerId::SOLO, result);
     CardPileCmd::add_to(cx, card, PileType::Deck)?;
     event::finish(cx, page)
 }
@@ -105,7 +105,7 @@ impl EventBehavior for Amalgamator {
             EventOption::new(event::option_key(EventId::Amalgamator, "INITIAL", "COMBINE_STRIKES")),
             EventOption::new(event::option_key(EventId::Amalgamator, "INITIAL", "COMBINE_DEFENDS")),
         ];
-        match event::choose_option(cx, "AMALGAMATOR.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, PlayerId::SOLO, "AMALGAMATOR.pages.INITIAL.description", &options)? {
             0 => combine(cx, Tags::STRIKE, CardId::UltimateStrike, "AMALGAMATOR.pages.COMBINE_STRIKES.description"),
             _ => combine(cx, Tags::DEFEND, CardId::UltimateDefend, "AMALGAMATOR.pages.COMBINE_DEFENDS.description"),
         }

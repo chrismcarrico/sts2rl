@@ -29,7 +29,7 @@ impl PotionBehavior for SwiftPotion {
     fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
         // PotionModel.AssertValidForTargetedPotion(target)
         let _target = target.expect("target");
-        CardPileCmd::draw(cx, cx.potion_var(PotionId::SwiftPotion, Var::Cards), false)?;
+        CardPileCmd::draw(cx, cx.owner(_me), cx.potion_var(PotionId::SwiftPotion, Var::Cards), false)?;
         Ok(())
     }
 }

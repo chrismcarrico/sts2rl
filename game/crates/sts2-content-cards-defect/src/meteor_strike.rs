@@ -53,7 +53,7 @@ impl CardBehavior for MeteorStrike {
         let target = play.target.expect("cardPlay.Target");
         DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
         for _ in 0..3 {
-            OrbCmd::channel(cx, OrbId::PlasmaOrb)?;
+            OrbCmd::channel(cx, cx.owner(me), OrbId::PlasmaOrb)?;
         }
         Ok(())
     }

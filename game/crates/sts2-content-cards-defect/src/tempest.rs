@@ -45,7 +45,7 @@ impl CardBehavior for Tempest {
             num_of_orbs += 1;
         }
         for _ in 0..num_of_orbs {
-            OrbCmd::channel(cx, OrbId::LightningOrb)?;
+            OrbCmd::channel(cx, cx.owner(me), OrbId::LightningOrb)?;
         }
         Ok(())
     }

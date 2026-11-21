@@ -64,7 +64,7 @@ pub struct Byrdpip;
 
 /// `SummonPet()`
 fn summon_pet(cx: &mut Cx) -> R {
-    OstyCmd::add_pet(cx, MonsterId::Byrdpip)?;
+    OstyCmd::add_pet(cx, PlayerId::SOLO, MonsterId::Byrdpip)?;
     Ok(())
 }
 

@@ -53,14 +53,14 @@ use sts2_core::prelude::*;
 pub struct BlessedAntler;
 
 hooks! { impl Hooks<RelicRef> for BlessedAntler {
-    fn modify_max_energy(&self, g: &Game, _me: RelicRef, amount: Dec) -> Dec {
+    fn modify_max_energy(&self, g: &Game, _me: RelicRef, _player: PlayerId, amount: Dec) -> Dec {
         amount + Dec::from_i32(g.relic_var(RelicId::BlessedAntler, Var::Energy).trunc_i32())
     }
-    fn before_hand_draw(&self, cx: &mut Cx, _me: RelicRef) -> R {
+    fn before_hand_draw(&self, cx: &mut Cx, _me: RelicRef, _player: PlayerId) -> R {
         if cx.combat().turn_number == 1 {
             let mut list = Vec::new();
             for _ in 0..cx.relic_var(RelicId::BlessedAntler, Var::Cards).trunc_i32() {
-                list.push(combat::create_card(cx.g, CardId::Dazed));
+                list.push(combat::create_card(cx.g, cx.owner(_me), CardId::Dazed));
             }
             CardPileCmd::add_generated_cards_to_combat(cx, &list, PileType::Draw, true, CardPilePosition::Random)?;
         }

@@ -37,8 +37,8 @@ impl Hooks<CardUid> for Fuel {}
 
 impl CardBehavior for Fuel {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        PlayerCmd::gain_energy(cx, cx.card(me).var(Var::Energy))?;
-        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        PlayerCmd::gain_energy(cx, cx.owner(me), cx.card(me).var(Var::Energy))?;
+        CardPileCmd::draw(cx, cx.owner(me), cx.card(me).var(Var::Cards), false)?;
         Ok(())
     }
 }

@@ -36,7 +36,7 @@ pub struct BoundPhylactery;
 /// `SummonPet`
 fn summon_pet(cx: &mut Cx, me: RelicRef) -> R {
     let amount = cx.relic_var(RelicId::BoundPhylactery, Var::Summon);
-    OstyCmd::summon(cx, amount, Some(ModelRef::Relic(me)))?;
+    OstyCmd::summon(cx, cx.owner(me), amount, Some(ModelRef::Relic(me)))?;
     Ok(())
 }
 
@@ -45,7 +45,7 @@ hooks! { impl Hooks<RelicRef> for BoundPhylactery {
         summon_pet(cx, me)
     }
 
-    fn after_energy_reset_late(&self, cx: &mut Cx, me: RelicRef) -> R {
+    fn after_energy_reset_late(&self, cx: &mut Cx, me: RelicRef, _player: PlayerId) -> R {
         if cx.combat().turn_number != 1 {
             summon_pet(cx, me)?;
         }

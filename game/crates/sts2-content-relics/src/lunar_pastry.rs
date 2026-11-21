@@ -25,8 +25,8 @@ pub struct LunarPastry;
 
 hooks! { impl Hooks<RelicRef> for LunarPastry {
     fn after_side_turn_end(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if participants.contains(&cx.player_creature()) {
-            PlayerCmd::gain_stars(cx, cx.relic_var(RelicId::LunarPastry, Var::Stars))?;
+        if participants.contains(&cx.owner_creature(_me)) {
+            PlayerCmd::gain_stars(cx, cx.owner(_me), cx.relic_var(RelicId::LunarPastry, Var::Stars))?;
         }
         Ok(())
     }

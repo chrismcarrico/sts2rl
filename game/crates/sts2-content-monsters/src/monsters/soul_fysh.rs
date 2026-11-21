@@ -236,9 +236,9 @@ impl MonsterBehavior for SoulFysh {
 fn beckon_move(cx: &mut Cx, _me: CreatureId, targets: &[CreatureId]) -> R {
     for _target in targets {
         // One Beckon at a random spot of the draw pile, one into the discard pile (creator: null).
-        let card = combat::create_card(cx.g, CardId::Beckon);
+        let card = combat::create_card(cx.g, PlayerId::SOLO, CardId::Beckon);
         CardPileCmd::add_generated_card_to_combat(cx, card, PileType::Draw, false, CardPilePosition::Random)?;
-        let card2 = combat::create_card(cx.g, CardId::Beckon);
+        let card2 = combat::create_card(cx.g, PlayerId::SOLO, CardId::Beckon);
         CardPileCmd::add_generated_card_to_combat(cx, card2, PileType::Discard, false, CardPilePosition::Bottom)?;
     }
     Ok(())
@@ -247,7 +247,7 @@ fn beckon_move(cx: &mut Cx, _me: CreatureId, targets: &[CreatureId]) -> R {
 fn gaze_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
     DamageCmd::attack(Dec::from_i32(cx.asc(GAZE_DAMAGE))).from_monster(me).execute(cx)?;
     for _target in targets {
-        let card = combat::create_card(cx.g, CardId::Beckon);
+        let card = combat::create_card(cx.g, PlayerId::SOLO, CardId::Beckon);
         CardPileCmd::add_generated_card_to_combat(cx, card, PileType::Discard, false, CardPilePosition::Bottom)?;
     }
     Ok(())

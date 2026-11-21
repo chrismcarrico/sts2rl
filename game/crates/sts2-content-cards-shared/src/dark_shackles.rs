@@ -37,7 +37,7 @@ impl CardBehavior for DarkShackles {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
         let amount = cx.card(me).var(Var::StrengthLoss);
-        PowerCmd::apply(cx, PowerId::DarkShacklesPower, target, amount, Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::DarkShacklesPower, target, amount, Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

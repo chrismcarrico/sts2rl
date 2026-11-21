@@ -35,7 +35,7 @@ fn set_deck(sim: &mut Sim, cards: &[(CardId, u8)]) -> Vec<CardUid> {
     sim.with_cx(|cx| core::cmd::card_pile::remove_from_deck(cx, &old));
     let mut out = Vec::new();
     for &(id, up) in cards {
-        let uid = run::add_starting_card(&mut sim.g, id);
+        let uid = run::add_starting_card(&mut sim.g, PlayerId::P0, id);
         for _ in 0..up {
             core::cmd::card::upgrade(&mut sim.g, uid);
         }
@@ -79,13 +79,13 @@ fn potion_ids(sim: &Sim) -> Vec<PotionId> {
 
 fn give_relics(sim: &mut Sim, relics: &[RelicId]) {
     for r in relics {
-        add_relic_silently(&mut sim.g, *r);
+        add_relic_silently(&mut sim.g, PlayerId::P0, *r);
     }
 }
 
 fn give_potions(sim: &mut Sim, potions: &[PotionId]) {
     for p in potions {
-        assert!(add_potion_silently(&mut sim.g, *p));
+        assert!(add_potion_silently(&mut sim.g, PlayerId::P0, *p));
     }
 }
 
@@ -150,7 +150,7 @@ fn event_rng(sim: &Sim, id: EventId) -> Rng {
 /// The relic the next `PullNextRelicFromFront` will return.
 fn next_relics(sim: &Sim, n: usize) -> Vec<RelicId> {
     let mut g = sim.g.clone();
-    (0..n).map(|_| relic_bag::pull_next_relic_from_front(&mut g)).collect()
+    (0..n).map(|_| relic_bag::pull_next_relic_from_front(&mut g, PlayerId::P0)).collect()
 }
 
 fn transform_pool(sim: &Sim, c: CardUid) -> Vec<CardId> {
@@ -258,7 +258,7 @@ fn potion_courier_grab_offers_three_foul_potions() {
 #[test]
 fn potion_courier_ransack_offers_a_random_uncommon_potion() {
     let mut sim = ironclad("COURIER2");
-    let items: Vec<PotionId> = relic_bag::potion_options(&sim.g, &[]).into_iter().filter(|p| p.def().rarity == PotionRarity::Uncommon).collect();
+    let items: Vec<PotionId> = relic_bag::potion_options(&sim.g, PlayerId::P0, &[]).into_iter().filter(|p| p.def().rarity == PotionRarity::Uncommon).collect();
     assert!(items.len() > 3);
     let expected = sim.g.players[0].rngs[PStream::Rewards as usize].clone().next_item(&items).unwrap();
     sim.debug_enter_event(EventId::PotionCourier);
@@ -572,7 +572,7 @@ fn relic_trader_trades_the_chosen_relic_for_its_counterpart() {
         assert_eq!(relic_ids(&sim), want);
         // All three new relics left the grab bag.
         for r in &new {
-            assert!(!sim.g.run().player_bag.contains(*r) || r.def().stackable);
+            assert!(!sim.g.players[0].relic_bag.contains(*r) || r.def().stackable);
         }
     }
 }
@@ -589,14 +589,14 @@ fn relic_trader_with_two_tradable_relics_offers_two_trades() {
 fn relic_trader_without_tradable_relics_only_proceeds() {
     let mut sim = ironclad("TRADER3");
     give_relics(&mut sim, &[RelicId::BurningBlood]);
-    let bag = sim.g.run().player_bag.clone();
+    let bag = sim.g.players[0].relic_bag.clone();
     sim.debug_enter_event(EventId::RelicTrader);
     assert_eq!(option_keys(&sim), ["PROCEED"]);
     sel(&mut sim, 0);
     assert_eq!(sim.context(), Context::Map);
     assert_eq!(relic_ids(&sim), [RelicId::BurningBlood]);
     // `NewRelics` was never generated.
-    assert_eq!(sim.g.run().player_bag, bag);
+    assert_eq!(sim.g.players[0].relic_bag, bag);
 }
 
 // ------------------------------------------------------------------ RoomFullOfCheese
@@ -1327,7 +1327,7 @@ fn tea_master_locks_teas_the_player_cannot_afford() {
 // ------------------------------------------------------------------ TheFutureOfPotions
 
 fn potion_of(sim: &Sim, rarity: PotionRarity) -> PotionId {
-    relic_bag::potion_options(&sim.g, &[]).into_iter().find(|p| p.def().rarity == rarity).expect("a potion of that rarity")
+    relic_bag::potion_options(&sim.g, PlayerId::P0, &[]).into_iter().find(|p| p.def().rarity == rarity).expect("a potion of that rarity")
 }
 
 #[test]
@@ -1488,7 +1488,7 @@ fn the_legends_were_true_nab_the_map_adds_spoils_map() {
 fn the_legends_were_true_slowly_find_an_exit_costs_8_hp_for_a_potion() {
     let mut sim = ironclad("LEGENDS2");
     set_hp(&mut sim, 50, 80);
-    let expected = sim.g.players[0].rngs[PStream::Rewards as usize].clone().next_item(&relic_bag::potion_options(&sim.g, &[])).unwrap();
+    let expected = sim.g.players[0].rngs[PStream::Rewards as usize].clone().next_item(&relic_bag::potion_options(&sim.g, PlayerId::P0, &[])).unwrap();
     sim.debug_enter_event(EventId::TheLegendsWereTrue);
     assert_eq!(event::var_int(&sim.g, "Damage"), 8);
     sel(&mut sim, 1);
@@ -1810,8 +1810,8 @@ fn shop_ok(_: &Game, r: RelicId) -> bool {
 /// The featured (rare) relic and the bargain-bin (common) relic that would follow it.
 fn wongo_relics(sim: &Sim) -> (RelicId, RelicId) {
     let mut g = sim.g.clone();
-    let featured = relic_bag::pull_next_relic_from_front_filtered(&mut g, RelicRarity::Rare, &shop_ok);
-    let bargain = relic_bag::pull_next_relic_from_front_filtered(&mut g, RelicRarity::Common, &shop_ok);
+    let featured = relic_bag::pull_next_relic_from_front_filtered(&mut g, PlayerId::P0, RelicRarity::Rare, &shop_ok);
+    let bargain = relic_bag::pull_next_relic_from_front_filtered(&mut g, PlayerId::P0, RelicRarity::Common, &shop_ok);
     assert_eq!(featured.def().rarity, RelicRarity::Rare);
     assert_eq!(bargain.def().rarity, RelicRarity::Common);
     assert!(featured.def().allowed_in_shops && bargain.def().allowed_in_shops);
@@ -1860,7 +1860,7 @@ fn welcome_to_wongos_sells_three_things() {
             assert_eq!(sim.g.players[0].gold, 350 - cost);
         }
         // The featured relic left the grab bag even when it was not bought.
-        assert!(!sim.g.run().player_bag.contains(featured));
+        assert!(!sim.g.players[0].relic_bag.contains(featured));
     }
 }
 

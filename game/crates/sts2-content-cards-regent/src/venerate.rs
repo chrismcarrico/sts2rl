@@ -31,6 +31,6 @@ impl Hooks<CardUid> for Venerate {}
 
 impl CardBehavior for Venerate {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        PlayerCmd::gain_stars(cx, cx.card(me).var(Var::Stars))
+        PlayerCmd::gain_stars(cx, cx.owner(me), cx.card(me).var(Var::Stars))
     }
 }

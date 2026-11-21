@@ -51,7 +51,7 @@ impl CardBehavior for HeirloomHammer {
         attack_target(cx, me, play)?;
         // `c.VisualCardPool.IsColorless`
         let filter = |g: &Game, c: CardUid| g.card(c).def().visual_pool.is_some_and(|p| p.is_colorless());
-        let sel = CardSelectCmd::from_hand(cx, Prefs::source(1), Some(&filter), ModelRef::Card(me))?;
+        let sel = CardSelectCmd::from_hand(cx, cx.owner(me), Prefs::source(1), Some(&filter), ModelRef::Card(me))?;
         if let Some(&selection) = sel.first() {
             let mut i = 0;
             while i < cx.card(me).var_int(Var::Repeat) {

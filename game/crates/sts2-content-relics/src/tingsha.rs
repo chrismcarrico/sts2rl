@@ -36,7 +36,7 @@ pub struct Tingsha;
 
 hooks! { impl Hooks<RelicRef> for Tingsha {
     fn after_card_discarded(&self, cx: &mut Cx, _me: RelicRef, _card: CardUid) -> R {
-        let p = cx.player_creature();
+        let p = cx.owner_creature(_me);
         if cx.creature(p).side == cx.combat().side {
             let enemies = cx.hittable_enemies();
             if let Some(creature) = cx.rng(Stream::CombatTargets).next_item(&enemies) {

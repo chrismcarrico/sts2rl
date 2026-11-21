@@ -234,17 +234,17 @@ impl EventBehavior for TheFutureOfPotions {
                     .with_description_var("Type", format!("@gameplay_ui:CARD_TYPE.{}", card_type_key(card_types[i])))
             })
             .collect();
-        let pick = event::choose_option(cx, "THE_FUTURE_OF_POTIONS.pages.INITIAL.description", &list)?;
+        let pick = event::choose_option(cx, PlayerId::SOLO, "THE_FUTURE_OF_POTIONS.pages.INITIAL.description", &list)?;
         // Trade(potion)
         let (slot, potion) = list2[pick];
         let target_rarity = get_card_rarity(potion);
-        PotionCmd::discard(cx, slot)?;
+        PotionCmd::discard(cx, PlayerId::SOLO, slot)?;
         let pool = cx.players[0].character.def().card_pool.expect("character has a card pool");
         let options = CardCreationOptions::for_non_combat_with_uniform_odds(vec![pool], CardFilter::TypeAndRarity(card_types[pick], target_rarity))
             .with_flags(CardCreationFlags::NO_RARITY_MODIFICATION | CardCreationFlags::NO_CARD_POOL_MODIFICATIONS);
         // `reward.AfterGenerated += UpgradeCardsInReward`
         let reward = Reward::cards(options, 3).upgrading_after_generated();
-        rewards::offer_custom(cx, vec![reward])?;
+        rewards::offer_custom(cx, PlayerId::SOLO, vec![reward])?;
         // Done
         event::finish(cx, "THE_FUTURE_OF_POTIONS.pages.DONE.description")
     }

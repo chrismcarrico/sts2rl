@@ -482,7 +482,7 @@ fn big_pounce_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
 }
 
 fn burning_growl_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    CardPileCmd::add_to_combat_and_preview(cx, CardId::Burn, PileType::Discard, cx.asc(BURNING_GROWL_BURN_COUNT), false, CardPilePosition::Bottom)?;
+    CardPileCmd::add_to_combat_and_preview(cx, PlayerId::SOLO, CardId::Burn, PileType::Discard, cx.asc(BURNING_GROWL_BURN_COUNT), false, CardPilePosition::Bottom)?;
     PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(cx.asc(BURNING_GROWL_STRENGTH_GAIN)), Some(me), None)?;
     Ok(())
 }

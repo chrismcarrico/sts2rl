@@ -44,9 +44,9 @@ impl Hooks<CardUid> for Nightmare {}
 
 impl CardBehavior for Nightmare {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let cards = CardSelectCmd::from_hand(cx, Prefs::source(1), None, ModelRef::Card(me))?;
+        let cards = CardSelectCmd::from_hand(cx, cx.owner(me), Prefs::source(1), None, ModelRef::Card(me))?;
         if let Some(&selected_card) = cards.first() {
-            let p = cx.player_creature();
+            let p = cx.owner_creature(me);
             // C# dereferences the result unconditionally; `Apply` only returns null when the combat is
             // ending or the owner cannot receive powers, where the C# would throw.
             if let Some(power) = PowerCmd::apply(cx, PowerId::NightmarePower, p, Dec::from_i32(3), Some(p), Some(me))? {

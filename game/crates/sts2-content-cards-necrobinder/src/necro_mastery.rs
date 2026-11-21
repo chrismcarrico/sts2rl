@@ -33,8 +33,8 @@ impl Hooks<CardUid> for NecroMastery {}
 
 impl CardBehavior for NecroMastery {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        OstyCmd::summon(cx, cx.card(me).var(Var::Summon), Some(ModelRef::Card(me)))?;
-        PowerCmd::apply(cx, PowerId::NecroMasteryPower, cx.player_creature(), Dec::ONE, Some(cx.player_creature()), Some(me))?;
+        OstyCmd::summon(cx, cx.owner(me), cx.card(me).var(Var::Summon), Some(ModelRef::Card(me)))?;
+        PowerCmd::apply(cx, PowerId::NecroMasteryPower, cx.owner_creature(me), Dec::ONE, Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

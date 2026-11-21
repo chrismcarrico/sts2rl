@@ -28,7 +28,7 @@ pub struct HelicalDart;
 hooks! { impl Hooks<RelicRef> for HelicalDart {
     fn after_card_played(&self, cx: &mut Cx, _me: RelicRef, play: &CardPlay) -> R {
         if cx.card(play.card).tags().contains(Tags::SHIV) {
-            let p = cx.player_creature();
+            let p = cx.owner_creature(_me);
             let amount = Dec::from_i32(cx.relic_var(RelicId::HelicalDart, Var::DexterityPower).trunc_i32());
             PowerCmd::apply(cx, PowerId::HelicalDartPower, p, amount, Some(p), None)?;
         }

@@ -31,7 +31,7 @@ impl Hooks<CardUid> for Feral {}
 
 impl CardBehavior for Feral {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::FeralPower, owner, cx.card(me).var(Var::FeralPower), Some(owner), Some(me))?;
         Ok(())
     }

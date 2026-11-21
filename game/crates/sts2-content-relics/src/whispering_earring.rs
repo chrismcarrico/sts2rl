@@ -98,16 +98,16 @@ fn get_target(cx: &mut Cx, card: CardUid) -> Option<CreatureId> {
             let allies: Vec<CreatureId> = Vec::new();
             cx.rng(Stream::CombatTargets).next_item(&allies)
         }
-        TargetType::AnyPlayer => Some(cx.player_creature()),
+        TargetType::AnyPlayer => Some(cx.owner_creature(card)),
         _ => None,
     }
 }
 
 hooks! { impl Hooks<RelicRef> for WhisperingEarring {
-    fn modify_max_energy(&self, g: &Game, _me: RelicRef, amount: Dec) -> Dec {
+    fn modify_max_energy(&self, g: &Game, _me: RelicRef, _player: PlayerId, amount: Dec) -> Dec {
         amount + g.relic_var(RelicId::WhisperingEarring, Var::Energy)
     }
-    fn after_auto_pre_play_phase_entered_late(&self, cx: &mut Cx, _me: RelicRef) -> R {
+    fn after_auto_pre_play_phase_entered_late(&self, cx: &mut Cx, _me: RelicRef, _player: PlayerId) -> R {
         if cx.combat().turn_number > 1 {
             return Ok(());
         }

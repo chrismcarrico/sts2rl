@@ -62,7 +62,7 @@ fn go(sim: &mut Sim, id: CardId) {
 /// Generates a card into the hand through the normal command (hooks included).
 fn give(sim: &mut Sim, id: CardId, up: u8) -> CardUid {
     sim.with_cx(|cx| {
-        let c = combat::create_card(cx.g, id);
+        let c = combat::create_card(cx.g, PlayerId::P0, id);
         for _ in 0..up {
             card::upgrade_internal(cx.g, c);
         }
@@ -134,7 +134,7 @@ fn end_turn(sim: &mut Sim) -> Vec<LogEvent> {
 /// Adds a fresh card to the deck through `CardPileCmd.Add`.
 fn add_to_deck(sim: &mut Sim, id: CardId) {
     sim.with_cx(|cx| {
-        let c = sts2::core::run::create_card(cx.g, id);
+        let c = sts2::core::run::create_card(cx.g, PlayerId::P0, id);
         CardPileCmd::add_to(cx, c, PileType::Deck)?;
         Ok(())
     });

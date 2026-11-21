@@ -34,7 +34,7 @@ impl PotionBehavior for CosmicConcoction {
         // happens once, before the first card, as it does here.
         let n = cx.potion_var(PotionId::CosmicConcoction, Var::Cards).trunc_i32().max(0) as usize;
         let pool = CardFactory::unlocked_cards(CardPoolId::ColorlessCardPool);
-        let distinct_for_combat = CardFactory::get_distinct_for_combat(cx.g, &pool, n, Stream::CombatCardGeneration);
+        let distinct_for_combat = CardFactory::get_distinct_for_combat(cx.g, cx.owner(_me), &pool, n, Stream::CombatCardGeneration);
         for item in distinct_for_combat {
             CardCmd::upgrade(cx.g, item);
             CardPileCmd::add_generated_card_to_combat(cx, item, PileType::Hand, true, CardPilePosition::Bottom)?;

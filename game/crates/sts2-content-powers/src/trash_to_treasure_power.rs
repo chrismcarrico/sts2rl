@@ -31,11 +31,11 @@ pub struct TrashToTreasurePower;
 hooks! { impl Hooks<PowerRef> for TrashToTreasurePower {
     fn after_card_generated_for_combat(&self, cx: &mut Cx, me: PowerRef, card: CardUid, by_player: bool) -> R {
         // creator != null && creator.Creature == Owner
-        if cx.card(card).ty() == CardType::Status && by_player && cx.player_creature() == me.owner {
+        if cx.card(card).ty() == CardType::Status && by_player && cx.owner_creature(card) == me.owner {
             let mut i = 0;
             while i < cx.power(me).amount {
                 let orb = OrbCmd::get_random_orb(cx.rng(Stream::CombatOrbs));
-                OrbCmd::channel(cx, orb)?;
+                OrbCmd::channel(cx, cx.owner(card), orb)?;
                 i += 1;
             }
         }

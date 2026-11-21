@@ -43,6 +43,6 @@ impl RelicBehavior for GlassEye {
             let options = CardCreationOptions::for_non_combat_with_uniform_odds(vec![pool], CardFilter::Rarity(rarity)).with_flags(CardCreationFlags::NO_RARITY_MODIFICATION);
             list.push(Reward::cards(options, 3));
         }
-        rewards::offer_custom(cx, list)
+        rewards::offer_custom(cx, cx.owner(_me), list)
     }
 }

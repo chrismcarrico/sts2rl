@@ -40,7 +40,7 @@ impl Hooks<CardUid> for Rally {}
 // (the only player among the owner's teammates is the owner).
 impl CardBehavior for Rally {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        let p = cx.player_creature();
+        let p = cx.owner_creature(me);
         let enumerable: Vec<CreatureId> = cx.teammates_of(p).into_iter().filter(|&c| cx.is_alive(c) && cx.creature(c).is_player).collect();
         for item in enumerable {
             CreatureCmd::gain_block_var(cx, item, me, Var::Block, Some(play))?;

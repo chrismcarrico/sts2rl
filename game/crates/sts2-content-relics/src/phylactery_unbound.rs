@@ -40,14 +40,14 @@ pub struct PhylacteryUnbound;
 hooks! { impl Hooks<RelicRef> for PhylacteryUnbound {
     fn before_combat_start(&self, cx: &mut Cx, me: RelicRef) -> R {
         let amount = cx.relic_var(RelicId::PhylacteryUnbound, Var::StartOfCombat);
-        OstyCmd::summon(cx, amount, Some(ModelRef::Relic(me)))?;
+        OstyCmd::summon(cx, cx.owner(me), amount, Some(ModelRef::Relic(me)))?;
         Ok(())
     }
 
     fn after_side_turn_start(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if participants.contains(&cx.player_creature()) {
+        if participants.contains(&cx.owner_creature(me)) {
             let amount = cx.relic_var(RelicId::PhylacteryUnbound, Var::StartOfTurn);
-            OstyCmd::summon(cx, amount, Some(ModelRef::Relic(me)))?;
+            OstyCmd::summon(cx, cx.owner(me), amount, Some(ModelRef::Relic(me)))?;
         }
         Ok(())
     }

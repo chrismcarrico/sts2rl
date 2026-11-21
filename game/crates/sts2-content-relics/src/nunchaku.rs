@@ -106,7 +106,7 @@ hooks! { impl Hooks<RelicRef> for Nunchaku {
             let int_value = cx.relic_var(RelicId::Nunchaku, Var::Cards).trunc_i32();
             if hook::in_progress(cx.g) && cx.relic(me).unwrap().state[ATTACKS_PLAYED] % int_value == 0 {
                 let energy = cx.relic_var(RelicId::Nunchaku, Var::Energy);
-                PlayerCmd::gain_energy(cx, energy)?;
+                PlayerCmd::gain_energy(cx, cx.owner(me), energy)?;
             }
         }
         Ok(())

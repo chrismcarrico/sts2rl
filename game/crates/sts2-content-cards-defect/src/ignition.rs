@@ -41,7 +41,7 @@ impl CardBehavior for Ignition {
     fn on_play(&self, cx: &mut Cx, _me: CardUid, play: &CardPlay) -> R {
         let _target = play.target.expect("cardPlay.Target");
         // `OrbCmd.Channel<PlasmaOrb>(ctx, cardPlay.Target.Player)`: the only player.
-        OrbCmd::channel(cx, OrbId::PlasmaOrb)?;
+        OrbCmd::channel(cx, cx.owner(_me), OrbId::PlasmaOrb)?;
         Ok(())
     }
 }

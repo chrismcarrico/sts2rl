@@ -42,10 +42,10 @@ impl Hooks<CardUid> for HiddenDaggers {}
 impl CardBehavior for HiddenDaggers {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         let count = cx.card(me).var_int(Var::Cards);
-        let sel = CardSelectCmd::from_hand_for_discard(cx, Prefs::discard(count), None, ModelRef::Card(me))?;
+        let sel = CardSelectCmd::from_hand_for_discard(cx, cx.owner(me), Prefs::discard(count), None, ModelRef::Card(me))?;
         CardCmd::discard_many(cx, &sel)?;
         let shiv_count = cx.card(me).var_int(Var::Shivs);
-        let shivs = shared::shiv::create_in_hand(cx, shiv_count)?;
+        let shivs = shared::shiv::create_in_hand(cx, cx.owner(me), shiv_count)?;
         if !cx.card(me).is_upgraded() {
             return Ok(());
         }

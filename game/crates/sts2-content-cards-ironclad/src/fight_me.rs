@@ -48,8 +48,8 @@ impl CardBehavior for FightMe {
         let target = play.target.expect("cardPlay.Target");
         let hits = cx.card(me).var_int(Var::Repeat);
         DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(hits).from_card(me).targeting(cx.g, target).execute(cx)?;
-        PowerCmd::apply(cx, PowerId::StrengthPower, cx.player_creature(), cx.card(me).var(Var::StrengthPower), Some(cx.player_creature()), Some(me))?;
-        PowerCmd::apply(cx, PowerId::StrengthPower, target, cx.card(me).var(Var::EnemyStrength), Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::StrengthPower, cx.owner_creature(me), cx.card(me).var(Var::StrengthPower), Some(cx.owner_creature(me)), Some(me))?;
+        PowerCmd::apply(cx, PowerId::StrengthPower, target, cx.card(me).var(Var::EnemyStrength), Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

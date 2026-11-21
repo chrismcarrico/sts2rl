@@ -161,7 +161,7 @@ fn steal(cx: &mut Cx, power: PowerRef) -> R {
     if !cx.is_dead(target) && cx.g.players[0].gold > 0 {
         let amount = cx.power(power).amount.min(cx.g.players[0].gold);
         // GoldLossType.Stolen only changes which run-history counter is bumped.
-        PlayerCmd::lose_gold(cx, Dec::from_i32(amount))?;
+        PlayerCmd::lose_gold(cx, PlayerId::SOLO, Dec::from_i32(amount))?;
         cx.power_mut(power).data[THIEVERY_GOLD] += amount;
     }
     Ok(())

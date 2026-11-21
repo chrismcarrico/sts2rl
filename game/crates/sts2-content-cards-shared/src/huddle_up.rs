@@ -40,10 +40,10 @@ impl Hooks<CardUid> for HuddleUp {}
 // (the only player among the owner's teammates is the owner).
 impl CardBehavior for HuddleUp {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let p = cx.player_creature();
+        let p = cx.owner_creature(me);
         let enumerable: Vec<CreatureId> = cx.teammates_of(p).into_iter().filter(|&c| cx.is_alive(c) && cx.creature(c).is_player).collect();
         for _item in enumerable {
-            CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+            CardPileCmd::draw(cx, cx.owner(me), cx.card(me).var(Var::Cards), false)?;
         }
         Ok(())
     }

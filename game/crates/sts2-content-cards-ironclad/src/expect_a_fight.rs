@@ -41,8 +41,8 @@ impl Hooks<CardUid> for ExpectAFight {}
 impl CardBehavior for ExpectAFight {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let energy = vars::calculate(cx.g, me, Var::CalculatedEnergy, play.target);
-        PlayerCmd::gain_energy(cx, energy)?;
-        PowerCmd::apply(cx, PowerId::NoEnergyGainPower, cx.player_creature(), Dec::ONE, Some(cx.player_creature()), Some(me))?;
+        PlayerCmd::gain_energy(cx, cx.owner(me), energy)?;
+        PowerCmd::apply(cx, PowerId::NoEnergyGainPower, cx.owner_creature(me), Dec::ONE, Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 

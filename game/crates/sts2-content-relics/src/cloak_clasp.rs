@@ -32,11 +32,11 @@ pub struct CloakClasp;
 
 hooks! { impl Hooks<RelicRef> for CloakClasp {
     fn before_side_turn_end(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if participants.contains(&cx.player_creature()) {
+        if participants.contains(&cx.owner_creature(_me)) {
             let count = cx.combat().pcs[0].hand.len() as i32;
             if count != 0 {
                 let num = (Dec::from_i32(count) * cx.relic_var(RelicId::CloakClasp, Var::Block)).trunc_i32();
-                CreatureCmd::gain_block(cx, cx.player_creature(), Dec::from_i32(num), ValueProp::UNPOWERED, None)?;
+                CreatureCmd::gain_block(cx, cx.owner_creature(_me), Dec::from_i32(num), ValueProp::UNPOWERED, None)?;
             }
         }
         Ok(())

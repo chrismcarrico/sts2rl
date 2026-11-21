@@ -28,7 +28,7 @@ impl Hooks<PotionRef> for DropletOfPrecognition {}
 
 impl PotionBehavior for DropletOfPrecognition {
     fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
-        let card_model = CardSelectCmd::from_combat_pile(cx, PileType::Draw, Prefs::source(1), None)?.first().copied();
+        let card_model = CardSelectCmd::from_combat_pile(cx, cx.owner(_me), PileType::Draw, Prefs::source(1), None)?.first().copied();
         if let Some(card_model) = card_model {
             CardPileCmd::add_to(cx, card_model, PileType::Hand)?;
         }

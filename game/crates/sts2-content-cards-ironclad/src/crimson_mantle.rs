@@ -33,7 +33,7 @@ impl Hooks<CardUid> for CrimsonMantle {}
 
 impl CardBehavior for CrimsonMantle {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let power = PowerCmd::apply(cx, PowerId::CrimsonMantlePower, cx.player_creature(), cx.card(me).var(Var::CrimsonMantlePower), Some(cx.player_creature()), Some(me))?;
+        let power = PowerCmd::apply(cx, PowerId::CrimsonMantlePower, cx.owner_creature(me), cx.card(me).var(Var::CrimsonMantlePower), Some(cx.owner_creature(me)), Some(me))?;
         if let Some(p) = power {
             // `CrimsonMantlePower.IncrementSelfDamage()`: `DynamicVars["SelfDamage"].BaseValue++`, kept in the power's data[0].
             cx.power_mut(p).data[0] += 1;

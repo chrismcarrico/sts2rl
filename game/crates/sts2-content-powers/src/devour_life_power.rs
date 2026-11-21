@@ -32,7 +32,7 @@ hooks! { impl Hooks<PowerRef> for DevourLifePower {
     fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
         if cx.card(play.card).id == CardId::Soul && cx.player_creature() == me.owner {
             let amount = Dec::from_i32(cx.power(me).amount);
-            OstyCmd::summon(cx, amount, Some(ModelRef::Power(me)))?;
+            OstyCmd::summon(cx, PlayerId::SOLO, amount, Some(ModelRef::Power(me)))?;
         }
         Ok(())
     }

@@ -30,7 +30,7 @@ impl PotionBehavior for GigantificationPotion {
         // PotionModel.AssertValidForTargetedPotion(target)
         let target = target.expect("target");
         let amount = cx.potion_var(PotionId::GigantificationPotion, Var::GigantificationPower);
-        PowerCmd::apply(cx, PowerId::GigantificationPower, target, amount, Some(cx.player_creature()), None)?;
+        PowerCmd::apply(cx, PowerId::GigantificationPower, target, amount, Some(cx.owner_creature(_me)), None)?;
         Ok(())
     }
 }

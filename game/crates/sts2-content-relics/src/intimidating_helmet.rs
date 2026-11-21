@@ -33,7 +33,7 @@ hooks! { impl Hooks<RelicRef> for IntimidatingHelmet {
     fn before_card_played(&self, cx: &mut Cx, _me: RelicRef, play: &CardPlay) -> R {
         if play.resources.energy_value >= cx.relic_var(RelicId::IntimidatingHelmet, Var::Energy).trunc_i32() {
             let block = cx.relic_var(RelicId::IntimidatingHelmet, Var::Block);
-            CreatureCmd::gain_block(cx, cx.player_creature(), block, ValueProp::UNPOWERED, None)?;
+            CreatureCmd::gain_block(cx, cx.owner_creature(_me), block, ValueProp::UNPOWERED, None)?;
         }
         Ok(())
     }

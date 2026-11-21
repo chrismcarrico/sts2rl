@@ -219,7 +219,7 @@ fn increasing_intensity_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]
         }
     }
     cx.monster_mut(me).state[WITHER_UPGRADE_COUNT] += 1;
-    CardPileCmd::add_to_combat_and_preview(cx, CardId::Wither, PileType::Discard, cx.asc(WITHER_AMOUNT), false, CardPilePosition::Bottom)?;
+    CardPileCmd::add_to_combat_and_preview(cx, PlayerId::SOLO, CardId::Wither, PileType::Discard, cx.asc(WITHER_AMOUNT), false, CardPilePosition::Bottom)?;
     // IncreasingIntensityTotalStrength
     let total = cx.asc(INCREASING_INTENSITY_BASE_STRENGTH) + cx.monster(me).state[ADDITIONAL_STRENGTH];
     PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(total), Some(me), None)?;

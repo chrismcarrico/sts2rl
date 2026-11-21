@@ -1,6 +1,7 @@
 //! Engine additions made for the terminal UI: structured cell options, event string vars and
 //! display-only log data. None of them may change what the game does.
 
+use sts2::core::state::PlayerId;
 use sts2::core::api::{Action, Context, SandboxCombat, SandboxSpec, Sim};
 use sts2::core::cmd::{card_select, creature};
 use sts2::core::dotnet::Dec;
@@ -146,7 +147,7 @@ fn future_of_potions_options_carry_their_own_vars() {
     let mut sim = at_map("TUIPOT", CharacterId::Ironclad);
     // A rare, a common and an uncommon potion (`PotionModel.Rarity`).
     for p in [PotionId::FairyInABottle, PotionId::FirePotion, PotionId::CureAll] {
-        assert!(sts2::core::api::add_potion_silently(&mut sim.g, p));
+        assert!(sts2::core::api::add_potion_silently(&mut sim.g, PlayerId::P0, p));
     }
     let plain = {
         // The same event entered by a twin: the option vars must not change anything else.
@@ -231,7 +232,7 @@ fn index_choices_carry_items() {
     let before = sim.g.clone();
     // Asked: the request lists the relics.
     let mut x = Exec::default();
-    let r = card_select::choose_relic(&mut Cx::new(&mut sim.g, &mut x), &relics, true, None);
+    let r = card_select::choose_relic(&mut Cx::new(&mut sim.g, &mut x), PlayerId::P0, &relics, true, None);
     assert_eq!(r, Err(Interrupt::Suspend));
     let req = x.request.take().expect("a request");
     assert_eq!(req.kind, SelectKind::ChooseARelic);
@@ -241,18 +242,18 @@ fn index_choices_carry_items() {
     assert!(sim.g == before, "asking must not change the game");
     // Answered: the index comes back.
     let mut x = Exec { answers: vec![Answer { picks: vec![1], fingerprint: fingerprint(&req), belt: None }], ..Default::default() };
-    assert_eq!(card_select::choose_relic(&mut Cx::new(&mut sim.g, &mut x), &relics, true, None), Ok(Some(1)));
+    assert_eq!(card_select::choose_relic(&mut Cx::new(&mut sim.g, &mut x), PlayerId::P0, &relics, true, None), Ok(Some(1)));
     // Labelled options.
     let labels = vec![ChoiceItem::Text("LEFT".to_string()), ChoiceItem::Text("RIGHT".to_string())];
     let mut x = Exec::default();
-    assert_eq!(card_select::choose_index_of(&mut Cx::new(&mut sim.g, &mut x), SelectKind::Options, labels.clone(), false, None), Err(Interrupt::Suspend));
+    assert_eq!(card_select::choose_index_of(&mut Cx::new(&mut sim.g, &mut x), PlayerId::P0, SelectKind::Options, labels.clone(), false, None), Err(Interrupt::Suspend));
     let req = x.request.take().unwrap();
     assert_eq!((req.option_count, req.items.clone()), (2, labels));
     // Nothing to choose from: no request. The item-less form still works.
     let mut x = Exec::default();
-    assert_eq!(card_select::choose_index_of(&mut Cx::new(&mut sim.g, &mut x), SelectKind::Options, Vec::new(), false, None), Ok(None));
+    assert_eq!(card_select::choose_index_of(&mut Cx::new(&mut sim.g, &mut x), PlayerId::P0, SelectKind::Options, Vec::new(), false, None), Ok(None));
     assert!(x.request.is_none());
-    assert_eq!(card_select::choose_index(&mut Cx::new(&mut sim.g, &mut x), SelectKind::Options, 4, false, None), Err(Interrupt::Suspend));
+    assert_eq!(card_select::choose_index(&mut Cx::new(&mut sim.g, &mut x), PlayerId::P0, SelectKind::Options, 4, false, None), Err(Interrupt::Suspend));
     let req = x.request.take().unwrap();
     assert_eq!(req.option_count, 4);
     assert!(req.items.is_empty());
@@ -318,21 +319,21 @@ fn sandbox_with(seed: &str, ch: CharacterId, deck: Option<Vec<(CardId, u8)>>, re
 fn relic_text_vars_come_from_the_relic_classes() {
     // Static string vars need no instance.
     let sim = sandbox_with("TUIREL", CharacterId::Ironclad, None, &[]);
-    assert_eq!(view::relic_text_vars(&sim.g, RelicId::PaelsClaw), [("EnchantmentName", TextVar::Enchantment(EnchantmentId::Goopy))]);
-    assert_eq!(view::relic_text_vars(&sim.g, RelicId::PaelsGrowth), [("EnchantmentName", TextVar::Enchantment(EnchantmentId::Clone))]);
-    assert_eq!(view::relic_text_vars(&sim.g, RelicId::RoyalStamp), [("Enchantment", TextVar::Enchantment(EnchantmentId::RoyallyApproved))]);
-    assert!(view::relic_text_vars(&sim.g, RelicId::Anchor).is_empty());
+    assert_eq!(view::relic_text_vars(&sim.g, PlayerId::P0, RelicId::PaelsClaw), [("EnchantmentName", TextVar::Enchantment(EnchantmentId::Goopy))]);
+    assert_eq!(view::relic_text_vars(&sim.g, PlayerId::P0, RelicId::PaelsGrowth), [("EnchantmentName", TextVar::Enchantment(EnchantmentId::Clone))]);
+    assert_eq!(view::relic_text_vars(&sim.g, PlayerId::P0, RelicId::RoyalStamp), [("Enchantment", TextVar::Enchantment(EnchantmentId::RoyallyApproved))]);
+    assert!(view::relic_text_vars(&sim.g, PlayerId::P0, RelicId::Anchor).is_empty());
     // Not held: per-instance values are empty or canonical.
-    assert_eq!(view::relic_text_vars(&sim.g, RelicId::SeaGlass), [("Character", TextVar::Empty)]);
-    assert_eq!(view::relic_text_vars(&sim.g, RelicId::DustyTome), [("AncientCard", TextVar::Empty)]);
-    assert_eq!(view::relic_text_vars(&sim.g, RelicId::TouchOfOrobas), [("StarterRelic", TextVar::Empty), ("UpgradedRelic", TextVar::Empty)]);
-    assert_eq!(view::relic_text_vars(&sim.g, RelicId::PaelsTooth), [("CardTitles", TextVar::Empty)]);
-    assert_eq!(view::relic_text_vars(&sim.g, RelicId::WongosMysteryTicket), [("RemainingCombats", TextVar::Int(5))]);
-    assert_eq!(view::relic_text_vars(&sim.g, RelicId::BoneTea), [("Combats", TextVar::Int(1))]);
-    assert_eq!(view::relic_text_vars(&sim.g, RelicId::EmberTea), [("Combats", TextVar::Int(5))]);
-    assert_eq!(view::relic_text_vars(&sim.g, RelicId::WingedBoots), [("Rooms", TextVar::Int(3))]);
+    assert_eq!(view::relic_text_vars(&sim.g, PlayerId::P0, RelicId::SeaGlass), [("Character", TextVar::Empty)]);
+    assert_eq!(view::relic_text_vars(&sim.g, PlayerId::P0, RelicId::DustyTome), [("AncientCard", TextVar::Empty)]);
+    assert_eq!(view::relic_text_vars(&sim.g, PlayerId::P0, RelicId::TouchOfOrobas), [("StarterRelic", TextVar::Empty), ("UpgradedRelic", TextVar::Empty)]);
+    assert_eq!(view::relic_text_vars(&sim.g, PlayerId::P0, RelicId::PaelsTooth), [("CardTitles", TextVar::Empty)]);
+    assert_eq!(view::relic_text_vars(&sim.g, PlayerId::P0, RelicId::WongosMysteryTicket), [("RemainingCombats", TextVar::Int(5))]);
+    assert_eq!(view::relic_text_vars(&sim.g, PlayerId::P0, RelicId::BoneTea), [("Combats", TextVar::Int(1))]);
+    assert_eq!(view::relic_text_vars(&sim.g, PlayerId::P0, RelicId::EmberTea), [("Combats", TextVar::Int(5))]);
+    assert_eq!(view::relic_text_vars(&sim.g, PlayerId::P0, RelicId::WingedBoots), [("Rooms", TextVar::Int(3))]);
     // Archaic Tooth on offer: the Ironclad's Bash becomes Break.
-    assert_eq!(view::relic_text_vars(&sim.g, RelicId::ArchaicTooth), [("StarterCard", TextVar::Card(CardId::Bash)), ("AncientCard", TextVar::Card(CardId::Break))]);
+    assert_eq!(view::relic_text_vars(&sim.g, PlayerId::P0, RelicId::ArchaicTooth), [("StarterCard", TextVar::Card(CardId::Bash)), ("AncientCard", TextVar::Card(CardId::Break))]);
     // On offer with configured slots (an ancient's `SetupForPlayer`).
     let silent = CharacterId::ALL.iter().position(|c| *c == CharacterId::Silent).unwrap() as i32 + 1;
     assert_eq!(view::offered_relic_text_vars(&sim.g, RelicId::SeaGlass, [silent, 0, 0, 0, 0, 0]), [("Character", TextVar::Character(CharacterId::Silent))]);
@@ -357,23 +358,23 @@ fn relic_text_vars_come_from_the_relic_classes() {
     slot(&mut sim, RelicId::EmberTea, 0, 3);
     slot(&mut sim, RelicId::WingedBoots, 0, 1);
     let hash = sim.state_hash();
-    assert_eq!(view::relic_text_vars(&sim.g, RelicId::SeaGlass), [("Character", TextVar::Character(CharacterId::Defect))]);
+    assert_eq!(view::relic_text_vars(&sim.g, PlayerId::P0, RelicId::SeaGlass), [("Character", TextVar::Character(CharacterId::Defect))]);
     assert_eq!(
-        view::relic_text_vars(&sim.g, RelicId::TouchOfOrobas),
+        view::relic_text_vars(&sim.g, PlayerId::P0, RelicId::TouchOfOrobas),
         [("StarterRelic", TextVar::Relic(RelicId::RingOfTheSnake)), ("UpgradedRelic", TextVar::Relic(RelicId::RingOfTheDrake))]
     );
-    assert_eq!(view::relic_text_vars(&sim.g, RelicId::PaelsTooth), [("CardTitles", TextVar::Cards(vec![backflip]))]);
-    assert_eq!(view::relic_text_vars(&sim.g, RelicId::WongosMysteryTicket), [("RemainingCombats", TextVar::Int(3))]);
-    assert_eq!(view::relic_text_vars(&sim.g, RelicId::BoneTea), [("Combats", TextVar::Int(0))]);
-    assert_eq!(view::relic_text_vars(&sim.g, RelicId::EmberTea), [("Combats", TextVar::Int(2))]);
-    assert_eq!(view::relic_text_vars(&sim.g, RelicId::WingedBoots), [("Rooms", TextVar::Int(2))]);
+    assert_eq!(view::relic_text_vars(&sim.g, PlayerId::P0, RelicId::PaelsTooth), [("CardTitles", TextVar::Cards(vec![backflip]))]);
+    assert_eq!(view::relic_text_vars(&sim.g, PlayerId::P0, RelicId::WongosMysteryTicket), [("RemainingCombats", TextVar::Int(3))]);
+    assert_eq!(view::relic_text_vars(&sim.g, PlayerId::P0, RelicId::BoneTea), [("Combats", TextVar::Int(0))]);
+    assert_eq!(view::relic_text_vars(&sim.g, PlayerId::P0, RelicId::EmberTea), [("Combats", TextVar::Int(2))]);
+    assert_eq!(view::relic_text_vars(&sim.g, PlayerId::P0, RelicId::WingedBoots), [("Rooms", TextVar::Int(2))]);
     // The held Archaic Tooth names the ancient card in the deck and the starter it came from.
-    assert_eq!(view::relic_text_vars(&sim.g, RelicId::ArchaicTooth), [("StarterCard", TextVar::Card(CardId::Neutralize)), ("AncientCard", TextVar::Card(CardId::Suppress))]);
+    assert_eq!(view::relic_text_vars(&sim.g, PlayerId::P0, RelicId::ArchaicTooth), [("StarterCard", TextVar::Card(CardId::Neutralize)), ("AncientCard", TextVar::Card(CardId::Suppress))]);
     let r = sim.g.get_relic(RelicId::WongosMysteryTicket).unwrap();
     assert_eq!(view::relic_inst_text_vars(&sim.g, r), [("RemainingCombats", TextVar::Int(3))]);
     // More combats than the ticket needs: never negative.
     slot(&mut sim, RelicId::WongosMysteryTicket, 0, 9);
-    assert_eq!(view::relic_text_vars(&sim.g, RelicId::WongosMysteryTicket), [("RemainingCombats", TextVar::Int(0))]);
+    assert_eq!(view::relic_text_vars(&sim.g, PlayerId::P0, RelicId::WongosMysteryTicket), [("RemainingCombats", TextVar::Int(0))]);
     slot(&mut sim, RelicId::WongosMysteryTicket, 0, 2);
     assert_eq!(sim.state_hash(), hash, "queries must not change the game");
 }
@@ -429,17 +430,17 @@ fn finished_event_keeps_its_closing_page() {
 fn rest_site_option_numbers() {
     let mut sim = sandbox_with("TUIREST", CharacterId::Ironclad, None, &[RelicId::Girya, RelicId::PumpkinCandle]);
     assert_eq!((rest::COOK_CARDS_TO_REMOVE, rest::COOK_MAX_HP_GAIN, rest::KINDLE_AMOUNT, rest::MAX_LIFTS), (2, 9, 5, 3));
-    assert_eq!(rest::option_text_vars(&sim.g, RestOption::Cook), [("Cards", 2), ("MaxHp", 9)]);
-    assert_eq!(rest::option_text_vars(&sim.g, RestOption::Kindle), [("RekindleAmount", 5)]);
-    assert_eq!(rest::option_text_vars(&sim.g, RestOption::Smith { count: 2 }), [("Count", 2)]);
+    assert_eq!(rest::option_text_vars(&sim.g, PlayerId::P0, RestOption::Cook), [("Cards", 2), ("MaxHp", 9)]);
+    assert_eq!(rest::option_text_vars(&sim.g, PlayerId::P0, RestOption::Kindle), [("RekindleAmount", 5)]);
+    assert_eq!(rest::option_text_vars(&sim.g, PlayerId::P0, RestOption::Smith { count: 2 }), [("Count", 2)]);
     // 30% of the Ironclad's 80 Max HP.
-    assert_eq!(rest::option_text_vars(&sim.g, RestOption::Heal), [("Heal", 24)]);
-    assert_eq!(rest::option_text_vars(&sim.g, RestOption::Lift), [("LiftsLeft", 3)]);
+    assert_eq!(rest::option_text_vars(&sim.g, PlayerId::P0, RestOption::Heal), [("Heal", 24)]);
+    assert_eq!(rest::option_text_vars(&sim.g, PlayerId::P0, RestOption::Lift), [("LiftsLeft", 3)]);
     let girya = sim.g.get_relic(RelicId::Girya).unwrap();
     sim.g.relic_mut(girya).unwrap().state[0] = 2; // `TimesLifted`
-    assert_eq!(rest::option_text_vars(&sim.g, RestOption::Lift), [("LiftsLeft", 1)]);
+    assert_eq!(rest::option_text_vars(&sim.g, PlayerId::P0, RestOption::Lift), [("LiftsLeft", 1)]);
     for o in [RestOption::Dig, RestOption::Clone, RestOption::Hatch] {
-        assert!(rest::option_text_vars(&sim.g, o).is_empty());
+        assert!(rest::option_text_vars(&sim.g, PlayerId::P0, o).is_empty());
     }
 }
 

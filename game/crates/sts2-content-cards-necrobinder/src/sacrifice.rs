@@ -46,17 +46,17 @@ impl CardBehavior for Sacrifice {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         if !cx.g.is_osty_missing() {
             let block_gain = vars::calculate(cx.g, me, Var::CalculatedBlock, play.target);
-            let osty = cx.osty().expect("Owner.Osty");
+            let osty = cx.osty_of(cx.owner(me)).expect("Owner.Osty");
             CreatureCmd::kill(cx, osty, false)?;
             let props = cx.card(me).var_def(Var::CalculatedBlock).props;
-            CreatureCmd::gain_block(cx, cx.player_creature(), block_gain, props, Some(play))?;
+            CreatureCmd::gain_block(cx, cx.owner_creature(me), block_gain, props, Some(play))?;
         }
         Ok(())
     }
 
     fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
-        if g.is_osty_alive() {
-            Dec::from_i32(g.creature(g.osty().expect("Owner.Osty")).max_hp * 2)
+        if g.is_osty_alive_of(g.owner(_me)) {
+            Dec::from_i32(g.creature(g.osty_of(g.owner(_me)).expect("Owner.Osty")).max_hp * 2)
         } else {
             Dec::ZERO
         }

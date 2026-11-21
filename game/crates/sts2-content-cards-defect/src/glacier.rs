@@ -41,9 +41,9 @@ impl Hooks<CardUid> for Glacier {}
 
 impl CardBehavior for Glacier {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        CreatureCmd::gain_block_var(cx, cx.owner_creature(me), me, Var::Block, Some(play))?;
         for _ in 0..2 {
-            OrbCmd::channel(cx, OrbId::FrostOrb)?;
+            OrbCmd::channel(cx, cx.owner(me), OrbId::FrostOrb)?;
         }
         Ok(())
     }

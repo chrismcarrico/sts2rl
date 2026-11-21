@@ -37,7 +37,7 @@ impl Hooks<CardUid> for SpiritOfAsh {}
 
 impl CardBehavior for SpiritOfAsh {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        PowerCmd::apply(cx, PowerId::SpiritOfAshPower, cx.player_creature(), cx.card(me).var(Var::BlockOnExhaust), Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::SpiritOfAshPower, cx.owner_creature(me), cx.card(me).var(Var::BlockOnExhaust), Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

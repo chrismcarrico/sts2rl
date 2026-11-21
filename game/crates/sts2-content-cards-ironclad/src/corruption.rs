@@ -34,7 +34,7 @@ impl Hooks<CardUid> for Corruption {}
 
 impl CardBehavior for Corruption {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        PowerCmd::apply(cx, PowerId::CorruptionPower, cx.player_creature(), cx.card(me).var(Var::Power), Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::CorruptionPower, cx.owner_creature(me), cx.card(me).var(Var::Power), Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

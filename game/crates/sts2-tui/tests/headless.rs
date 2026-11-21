@@ -952,7 +952,7 @@ fn every_event_renders_with_its_text_and_locked_options_are_inert() {
             app.sim.g.players[0].gold = 150 * round;
             if round % 2 == 1 {
                 for p in [PotionId::FirePotion, PotionId::BlockPotion] {
-                    sts2::core::api::add_potion_silently(&mut app.sim.g, p);
+                    sts2::core::api::add_potion_silently(&mut app.sim.g, PlayerId::P0, p);
                 }
             }
             let entered = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -1194,7 +1194,7 @@ fn model_specific_description_variables_are_filled() {
 fn event_app(seed: &str, ch: CharacterId, potions: &[PotionId], id: EventId) -> App {
     let mut app = run_at_map(seed, ch);
     for p in potions {
-        assert!(sts2::core::api::add_potion_silently(&mut app.sim.g, *p));
+        assert!(sts2::core::api::add_potion_silently(&mut app.sim.g, PlayerId::P0, *p));
     }
     app.sim.debug_enter_event(id);
     app.ui.sync(&mut app.sim);
@@ -1357,7 +1357,7 @@ fn every_event_closing_page_renders() {
             let mut app = App::new(base.sim.clone(), "unused.save".into());
             app.sim.g.players[0].gold = 200 * round;
             for p in [PotionId::FirePotion, PotionId::BlockPotion] {
-                sts2::core::api::add_potion_silently(&mut app.sim.g, p);
+                sts2::core::api::add_potion_silently(&mut app.sim.g, PlayerId::P0, p);
             }
             let entered = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 let mut sim = app.sim.clone();
@@ -1427,7 +1427,7 @@ fn the_log_names_a_monsters_move_after_it_is_gone() {
     app.sim.with_cx(|cx| sts2::core::cmd::creature::gain_max_hp(cx, CreatureId::PLAYER, sts2::core::dotnet::Dec::from_i32(7)));
     app.sim.with_cx(|cx| sts2::core::cmd::creature::lose_max_hp(cx, CreatureId::PLAYER, sts2::core::dotnet::Dec::from_i32(3), false));
     app.sim.with_cx(|cx| {
-        sts2::core::cmd::card_pile::add_to_combat_and_preview(cx, CardId::Dazed, PileType::Draw, 1, true, sts2::core::types::CardPilePosition::Bottom)?;
+        sts2::core::cmd::card_pile::add_to_combat_and_preview(cx, PlayerId::P0, CardId::Dazed, PileType::Draw, 1, true, sts2::core::types::CardPilePosition::Bottom)?;
         Ok(())
     });
     app.ui.sync(&mut app.sim);
@@ -1443,7 +1443,7 @@ fn rest_site_options_use_the_engine_numbers() {
     use sts2_tui::fmt::plain_text;
     let mut app = run_at_map("RESTNUM", CharacterId::Ironclad);
     for r in [RelicId::Girya, RelicId::PumpkinCandle] {
-        sts2::core::api::add_relic_silently(&mut app.sim.g, r);
+        sts2::core::api::add_relic_silently(&mut app.sim.g, PlayerId::P0, r);
     }
     let g = &app.sim.g;
     let desc = |o| plain_text(&sts2_tui::text::rest_option(g, o).1);
@@ -1460,7 +1460,7 @@ fn rest_site_options_use_the_engine_numbers() {
     assert!(advance_until(&mut app, |a| a.ui.screen.kind == ScreenKind::Choice(SK::RestSite)), "no rest site reached");
     let (req, _) = app.sim.pending_choice().unwrap();
     assert!(req.items.contains(&ChoiceItem::RestOption(RestOption::Lift)) && req.items.contains(&ChoiceItem::RestOption(RestOption::Kindle)));
-    let lifts = rest::option_text_vars(&app.sim.g, RestOption::Lift)[0].1;
+    let lifts = rest::option_text_vars(&app.sim.g, PlayerId::P0, RestOption::Lift)[0].1;
     for (w, h) in SIZES {
         let (frame, missing) = sts2_tui::fmt::unresolved_in(|| app.frame_text(w, h));
         assert!(missing.is_empty(), "{w}x{h}: {missing:?}");
@@ -1617,6 +1617,7 @@ fn every_source_prompt_fills_its_variables() {
         let sim = Sim::sandbox(&spec);
         let card = sim.g.players[0].deck[0];
         let req = sts2::core::exec::ChoiceRequest {
+            player: sts2::core::state::PlayerId::P0,
             kind: SK::Hand,
             cards: vec![card],
             option_count: 1,

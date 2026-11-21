@@ -87,8 +87,8 @@ fn base_odds(g: &Game, ty: CardRarityOddsType, rarity: CardRarity) -> f32 {
 }
 
 /// `CardRarityOdds.RollWithoutChangingFutureOdds(type, offset)`
-fn roll_with_offset(g: &mut Game, ty: CardRarityOddsType, offset: f32) -> CardRarity {
-    let num = g.player_rng(PStream::Rewards).next_float(1.0);
+fn roll_with_offset(g: &mut Game, p: PlayerId, ty: CardRarityOddsType, offset: f32) -> CardRarity {
+    let num = g.player_rng(p, PStream::Rewards).next_float(1.0);
     let rare = base_odds(g, ty, CardRarity::Rare) + offset;
     if num < rare {
         return CardRarity::Rare;
@@ -100,28 +100,28 @@ fn roll_with_offset(g: &mut Game, ty: CardRarityOddsType, offset: f32) -> CardRa
 }
 
 /// `CardRarityOdds.RollWithoutChangingFutureOdds(type)`
-pub fn roll_card_rarity_without_changing_future_odds(g: &mut Game, ty: CardRarityOddsType) -> CardRarity {
-    let offset = f(g.run().card_rarity_offset);
-    roll_with_offset(g, ty, offset)
+pub fn roll_card_rarity_without_changing_future_odds(g: &mut Game, p: PlayerId, ty: CardRarityOddsType) -> CardRarity {
+    let offset = f(g.player(p).card_rarity_offset);
+    roll_with_offset(g, p, ty, offset)
 }
 
 /// `CardRarityOdds.Roll(type)`
-pub fn roll_card_rarity(g: &mut Game, ty: CardRarityOddsType) -> CardRarity {
-    let offset = if ty == CardRarityOddsType::BossEncounter { 0.0 } else { f(g.run().card_rarity_offset) };
-    let rarity = roll_with_offset(g, ty, offset);
+pub fn roll_card_rarity(g: &mut Game, p: PlayerId, ty: CardRarityOddsType) -> CardRarity {
+    let offset = if ty == CardRarityOddsType::BossEncounter { 0.0 } else { f(g.player(p).card_rarity_offset) };
+    let rarity = roll_with_offset(g, p, ty, offset);
     if rarity == CardRarity::Rare {
-        g.run_mut().card_rarity_offset = (-0.05f32).to_bits();
+        g.player_mut(p).card_rarity_offset = (-0.05f32).to_bits();
     } else {
         let growth = scarcity(g, 0.005, 0.01);
-        let cur = f(g.run().card_rarity_offset);
-        g.run_mut().card_rarity_offset = (cur + growth).min(0.4).to_bits();
+        let cur = f(g.player(p).card_rarity_offset);
+        g.player_mut(p).card_rarity_offset = (cur + growth).min(0.4).to_bits();
     }
     rarity
 }
 
 /// `CardRarityOdds.RollWithBaseOdds(type)`
-pub fn roll_card_rarity_with_base_odds(g: &mut Game, ty: CardRarityOddsType) -> CardRarity {
-    let num = g.player_rng(PStream::Rewards).next_float(1.0);
+pub fn roll_card_rarity_with_base_odds(g: &mut Game, p: PlayerId, ty: CardRarityOddsType) -> CardRarity {
+    let num = g.player_rng(p, PStream::Rewards).next_float(1.0);
     if num < base_odds(g, ty, CardRarity::Rare) {
         return CardRarity::Rare;
     }
@@ -132,16 +132,16 @@ pub fn roll_card_rarity_with_base_odds(g: &mut Game, ty: CardRarityOddsType) -> 
 }
 
 /// `PotionRewardOdds.Roll(player, ascensionManager, roomType)`
-pub fn roll_potion_reward(g: &mut Game, room_type: RoomType) -> bool {
-    let current = f(g.run().potion_odds);
-    let forced = hook::should_force_potion_reward(g, room_type);
+pub fn roll_potion_reward(g: &mut Game, p: PlayerId, room_type: RoomType) -> bool {
+    let current = f(g.player(p).potion_odds);
+    let forced = hook::should_force_potion_reward(g, p, room_type);
     let bonus: f32 = if room_type != RoomType::Elite { 0.0 } else { 0.25 };
     let threshold = current + bonus * 0.5;
-    let roll = g.player_rng(PStream::Rewards).next_float(1.0);
+    let roll = g.player_rng(p, PStream::Rewards).next_float(1.0);
     if forced || roll < threshold {
-        g.run_mut().potion_odds = (current - 0.1).to_bits();
+        g.player_mut(p).potion_odds = (current - 0.1).to_bits();
         return true;
     }
-    g.run_mut().potion_odds = (current + 0.1).to_bits();
+    g.player_mut(p).potion_odds = (current + 0.1).to_bits();
     false
 }

@@ -38,7 +38,7 @@ impl Hooks<CardUid> for PiercingWail {}
 impl CardBehavior for PiercingWail {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         for enemy in cx.hittable_enemies() {
-            PowerCmd::apply(cx, PowerId::PiercingWailPower, enemy, cx.card(me).var(Var::StrengthLoss), Some(cx.player_creature()), Some(me))?;
+            PowerCmd::apply(cx, PowerId::PiercingWailPower, enemy, cx.card(me).var(Var::StrengthLoss), Some(cx.owner_creature(me)), Some(me))?;
         }
         Ok(())
     }

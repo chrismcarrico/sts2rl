@@ -125,11 +125,11 @@ impl RelicBehavior for ToyBox {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         let mut list: Vec<Reward> = Vec::new();
         for _ in 0..cx.relic_var(RelicId::ToyBox, Var::Relics).trunc_i32() {
-            let relic_model = relic_bag::pull_next_relic_from_front(cx.g);
+            let relic_model = relic_bag::pull_next_relic_from_front(cx.g, cx.owner(_me));
             // `relicModel.IsWax = true; list.Add(new RelicReward(relicModel, Owner))`
             list.push(rewards::wax_relic_reward(cx.g, relic_model));
         }
-        rewards::offer_custom(cx, list)
+        rewards::offer_custom(cx, cx.owner(_me), list)
     }
     fn is_used_up(&self, g: &Game, me: RelicRef) -> bool {
         g.relic(me).unwrap().state[COMBATS_SEEN] >= g.relic_var(RelicId::ToyBox, Var::Combats).trunc_i32() * g.relic_var(RelicId::ToyBox, Var::Relics).trunc_i32()

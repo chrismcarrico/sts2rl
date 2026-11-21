@@ -48,7 +48,7 @@ impl RelicBehavior for RoyalStamp {
         let mut list: Vec<CardUid> = cx.players[0].deck.iter().copied().filter(|c| CardCmd::can_enchant(cx.g, royal_stamp, *c)).collect();
         // `list.UnstableShuffle(Owner.RunState.Rng.Niche)`
         cx.rng(Stream::Niche).shuffle(&mut list);
-        let sel = CardSelectCmd::from_deck_for_enchantment_cards(cx, &list, royal_stamp, Prefs::enchant(1))?;
+        let sel = CardSelectCmd::from_deck_for_enchantment_cards(cx, cx.owner(_me), &list, royal_stamp, Prefs::enchant(1))?;
         if let Some(&card_model) = sel.first() {
             CardCmd::enchant(cx.g, royal_stamp, card_model, dec!(1));
         }

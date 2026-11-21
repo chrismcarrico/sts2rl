@@ -51,9 +51,9 @@ impl Hooks<CardUid> for Discovery {}
 // DROPPED: `_mockSelectedCard` / `MockSelectedCard` (test injection only).
 impl CardBehavior for Discovery {
     fn on_play(&self, cx: &mut Cx, _me: CardUid, _play: &CardPlay) -> R {
-        let pool = CardFactory::character_cards(cx.g);
-        let cards = CardFactory::get_distinct_for_combat(cx.g, &pool, 3, Stream::CombatCardGeneration);
-        let card_model = CardSelectCmd::from_choose_a_card_screen(cx, &cards, true)?;
+        let pool = CardFactory::character_cards(cx.g, cx.owner(_me));
+        let cards = CardFactory::get_distinct_for_combat(cx.g, cx.owner(_me), &pool, 3, Stream::CombatCardGeneration);
+        let card_model = CardSelectCmd::from_choose_a_card_screen(cx, cx.owner(_me), &cards, true)?;
         if let Some(c) = card_model {
             cx.card_mut(c).set_to_free_this_turn();
             CardPileCmd::add_generated_card_to_combat(cx, c, PileType::Hand, true, CardPilePosition::Bottom)?;

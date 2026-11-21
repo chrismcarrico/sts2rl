@@ -45,7 +45,7 @@ impl Hooks<CardUid> for Transfigure {}
 
 impl CardBehavior for Transfigure {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let card_to_transfigure = CardSelectCmd::from_hand(cx, Prefs::source(1), None, ModelRef::Card(me))?;
+        let card_to_transfigure = CardSelectCmd::from_hand(cx, cx.owner(me), Prefs::source(1), None, ModelRef::Card(me))?;
         for item in card_to_transfigure {
             // `GetWithModifiers(CostModifiers.None)`
             if !cx.card(item).cost.costs_x && card::cost_with_modifiers(cx.g, item, false, false) >= 0 {

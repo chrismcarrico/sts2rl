@@ -42,7 +42,7 @@ impl Hooks<CardUid> for ParticleWall {}
 
 impl CardBehavior for ParticleWall {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        CreatureCmd::gain_block_var(cx, cx.owner_creature(me), me, Var::Block, Some(play))?;
         Ok(())
     }
     fn result_pile_type_for_card_play(&self, _g: &Game, _me: CardUid, base: PileType) -> PileType {

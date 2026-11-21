@@ -43,9 +43,9 @@ impl CardBehavior for BrightestFlame {
             let c = cx.card(me);
             (c.var_int(Var::Energy), c.var(Var::Cards), c.var(Var::MaxHp))
         };
-        PlayerCmd::gain_energy(cx, Dec::from_i32(energy))?;
-        CardPileCmd::draw(cx, cards, false)?;
-        let p = cx.player_creature();
+        PlayerCmd::gain_energy(cx, cx.owner(me), Dec::from_i32(energy))?;
+        CardPileCmd::draw(cx, cx.owner(me), cards, false)?;
+        let p = cx.owner_creature(me);
         CreatureCmd::lose_max_hp(cx, p, max_hp, true)
     }
 }

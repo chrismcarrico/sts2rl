@@ -48,7 +48,7 @@ impl CardBehavior for Rattle {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
         if !cx.g.is_osty_missing() {
-            let osty = cx.osty().expect("Owner.Osty");
+            let osty = cx.osty_of(cx.owner(me)).expect("Owner.Osty");
             let hits = vars::calculate_int(cx.g, me, Var::CalculatedHits, Some(target));
             DamageCmd::attack(cx.card(me).var(Var::OstyDamage)).from_osty(osty, me).targeting(cx.g, target).with_hit_count(hits).execute(cx)?;
         }
@@ -56,7 +56,7 @@ impl CardBehavior for Rattle {
     }
 
     fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
-        let osty = g.osty();
+        let osty = g.osty_of(g.owner(_me));
         let n = g.history().iter().filter(|e| matches!(e.kind, HistoryKind::CreatureAttacked { .. }) && e.actor == osty && e.happened_this_turn(g)).count();
         Dec::from_i32(1 + n as i32)
     }

@@ -37,7 +37,7 @@ use sts2_core::prelude::*;
 pub struct NoDrawPower;
 
 hooks! { impl Hooks<PowerRef> for NoDrawPower {
-    fn should_draw(&self, g: &Game, me: PowerRef, from_hand_draw: bool) -> bool {
+    fn should_draw(&self, g: &Game, me: PowerRef, _player: PlayerId, from_hand_draw: bool) -> bool {
         if from_hand_draw {
             return true;
         }

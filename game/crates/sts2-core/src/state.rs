@@ -32,6 +32,10 @@ impl CreatureId {
 pub struct PlayerId(pub u8);
 impl PlayerId {
     pub const P0: PlayerId = PlayerId(0);
+    /// A placeholder left by the single-player port where the right player is still to be
+    /// worked out (the multiplayer port replaces every use).
+    #[deprecated(note = "MP: pass the right player (usually owner(me))")]
+    pub const SOLO: PlayerId = PlayerId(0);
     #[inline]
     pub fn idx(self) -> usize {
         self.0 as usize
@@ -68,12 +72,46 @@ pub struct PowerRef {
     pub uid: PowerUid,
 }
 
+/// Handles of player-owned models carry their owner in the high bits (player 0's handles are the
+/// plain counter values), so the owner is known even after the model has left its container.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct RelicRef(pub u16);
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct PotionRef(pub u16);
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct OrbRef(pub u32);
+
+pub const MAX_PLAYERS: usize = 4;
+impl RelicRef {
+    pub fn new(owner: PlayerId, n: u16) -> RelicRef {
+        assert!(n < 1 << 14, "relic handles exhausted");
+        RelicRef((owner.0 as u16) << 14 | n)
+    }
+    #[inline]
+    pub fn owner(self) -> PlayerId {
+        PlayerId((self.0 >> 14) as u8)
+    }
+}
+impl PotionRef {
+    pub fn new(owner: PlayerId, n: u16) -> PotionRef {
+        assert!(n < 1 << 14, "potion handles exhausted");
+        PotionRef((owner.0 as u16) << 14 | n)
+    }
+    #[inline]
+    pub fn owner(self) -> PlayerId {
+        PlayerId((self.0 >> 14) as u8)
+    }
+}
+impl OrbRef {
+    pub fn new(owner: PlayerId, n: u32) -> OrbRef {
+        assert!(n < 1 << 24, "orb handles exhausted");
+        OrbRef((owner.0 as u32) << 24 | n)
+    }
+    #[inline]
+    pub fn owner(self) -> PlayerId {
+        PlayerId((self.0 >> 24) as u8)
+    }
+}
 
 /// Any hook listener (`AbstractModel` instance).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
@@ -727,8 +765,14 @@ pub struct Player {
     pub deck: Vec<CardUid>,
     pub active_for_hooks: bool,
     pub can_remove_potions: bool,
-    pub next_relic_uid: u16,
-    pub next_potion_uid: u16,
+    /// `PlayerOdds.CardRarity.CurrentValue` (f32 bits).
+    pub card_rarity_offset: u32,
+    /// `PlayerOdds.PotionReward.CurrentValue` (f32 bits).
+    pub potion_odds: u32,
+    /// `Player.RelicGrabBag`
+    pub relic_bag: crate::run::types::RelicGrabBag,
+    /// `ExtraPlayerFields.CardShopRemovalsUsed`
+    pub card_shop_removals_used: i32,
 }
 
 #[derive(PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
@@ -740,6 +784,9 @@ pub struct Game {
     pub rngs: [Rng; 12],
     /// In slot order; player `k` is creature `k`.
     pub players: Vec<Player>,
+    /// Relic and potion handles are numbered across all players, so a handle names one instance.
+    pub next_relic_uid: u16,
+    pub next_potion_uid: u16,
     /// Slots `0..players.len()` are the players; monsters and pets are appended per combat.
     pub creatures: Vec<Creature>,
     pub cards: Vec<CardInst>,
@@ -759,8 +806,8 @@ pub struct Game {
     pub total_floor: i32,
     /// Set when the player has died (the run is over).
     pub lost: bool,
-    /// A relic that has just been removed, kept addressable while its `AfterRemoved` runs.
-    pub removed_relic: Option<RelicInst>,
+    /// A relic that has just been removed (and whose it was), kept addressable while its `AfterRemoved` runs.
+    pub removed_relic: Option<(PlayerId, RelicInst)>,
     /// Run-layer state (`None` in a sandbox game).
     pub run: Option<Box<crate::run::types::Run>>,
 }
@@ -819,17 +866,40 @@ impl Game {
         &mut self.rngs[s as usize]
     }
     #[inline]
-    pub fn player_rng(&mut self, s: PStream) -> &mut Rng {
-        &mut self.players[0].rngs[s as usize]
+    pub fn player_rng(&mut self, p: PlayerId, s: PStream) -> &mut Rng {
+        &mut self.players[p.idx()].rngs[s as usize]
     }
     pub fn relic(&self, r: RelicRef) -> Option<&RelicInst> {
-        self.players[0].relics.iter().find(|x| x.uid == r).or_else(|| self.removed_relic.as_ref().filter(|x| x.uid == r))
+        self.players.iter().flat_map(|p| p.relics.iter()).find(|x| x.uid == r).or_else(|| self.removed_relic.as_ref().map(|(_, x)| x).filter(|x| x.uid == r))
     }
     pub fn relic_mut(&mut self, r: RelicRef) -> Option<&mut RelicInst> {
-        match self.players[0].relics.iter_mut().find(|x| x.uid == r) {
+        match self.players.iter_mut().flat_map(|p| p.relics.iter_mut()).find(|x| x.uid == r) {
             Some(x) => Some(x),
-            None => self.removed_relic.as_mut().filter(|x| x.uid == r),
+            None => self.removed_relic.as_mut().map(|(_, x)| x).filter(|x| x.uid == r),
         }
+    }
+    /// The player relic `r` belongs to.
+    #[inline]
+    pub fn relic_owner(&self, r: RelicRef) -> Option<PlayerId> {
+        Some(r.owner())
+    }
+    /// The potion instance behind `p`, in whichever player's belt it is.
+    pub fn potion_inst(&self, p: PotionRef) -> Option<&PotionInst> {
+        self.players.iter().flat_map(|pl| pl.potions.iter().flatten()).find(|x| x.uid == p)
+    }
+    /// The player potion `p` belongs to.
+    #[inline]
+    pub fn potion_owner(&self, p: PotionRef) -> Option<PlayerId> {
+        Some(p.owner())
+    }
+    /// The orb instance behind `o`, in whichever player's queue it is.
+    pub fn orb_inst(&self, o: OrbRef) -> Option<&OrbInst> {
+        self.combat.as_deref()?.pcs.iter().flat_map(|pc| pc.orbs.iter()).find(|x| x.uid == o)
+    }
+    /// The player orb `o` belongs to.
+    #[inline]
+    pub fn orb_owner(&self, o: OrbRef) -> Option<PlayerId> {
+        Some(o.owner())
     }
     /// `AscensionHelper.GetValueIfAscension`
     #[inline]
@@ -898,13 +968,15 @@ macro_rules! clone_reusing {
 pub(crate) use clone_reusing;
 impl Clone for Game {
     fn clone(&self) -> Self {
-        let Game { seed_string, seed, ascension, rngs, players, creatures, cards, card_hooks, other_hooks, free_cards, reused_cards, combat, act_index, total_floor, lost, removed_relic, run } = self;
+        let Game { seed_string, seed, ascension, rngs, players, next_relic_uid, next_potion_uid, creatures, cards, card_hooks, other_hooks, free_cards, reused_cards, combat, act_index, total_floor, lost, removed_relic, run } = self;
         Game {
             seed_string: seed_string.clone(),
             seed: *seed,
             ascension: *ascension,
             rngs: rngs.clone(),
             players: players.clone(),
+            next_relic_uid: *next_relic_uid,
+            next_potion_uid: *next_potion_uid,
             creatures: creatures.clone(),
             cards: cards.clone(),
             card_hooks: *card_hooks,
@@ -922,12 +994,14 @@ impl Clone for Game {
     /// Field-wise, reusing allocations (see `clone_reusing!`); the card arena is the bulk of a
     /// snapshot and is copied bitwise where that is possible.
     fn clone_from(&mut self, source: &Self) {
-        let Game { seed_string, seed, ascension, rngs, players, creatures, cards, card_hooks, other_hooks, free_cards, reused_cards, combat, act_index, total_floor, lost, removed_relic, run } = source;
+        let Game { seed_string, seed, ascension, rngs, players, next_relic_uid, next_potion_uid, creatures, cards, card_hooks, other_hooks, free_cards, reused_cards, combat, act_index, total_floor, lost, removed_relic, run } = source;
         self.seed_string.clone_from(seed_string);
         self.seed.clone_from(seed);
         self.ascension.clone_from(ascension);
         self.rngs.clone_from(rngs);
         self.players.clone_from(players);
+        self.next_relic_uid = *next_relic_uid;
+        self.next_potion_uid = *next_potion_uid;
         self.creatures.clone_from(creatures);
         clone_cards_from(&mut self.cards, cards);
         self.card_hooks.clone_from(card_hooks);
@@ -1032,7 +1106,7 @@ fn clone_cards_from(dst: &mut Vec<CardInst>, src: &[CardInst]) {
     dst.extend_from_slice(&src[n..]);
 }
 clone_reusing!(PlayerCombat { hand, draw, discard, exhaust, play, shuffle_scratch, energy, stars, pets, orbs, orb_capacity, ready_to_end_turn });
-clone_reusing!(Player { id, rngs, character, gold, max_energy, base_orb_slots, relics, potions, deck, active_for_hooks, can_remove_potions, next_relic_uid, next_potion_uid });
+clone_reusing!(Player { id, rngs, character, gold, max_energy, base_orb_slots, relics, potions, deck, active_for_hooks, can_remove_potions, card_rarity_offset, potion_odds, relic_bag, card_shop_removals_used });
 clone_reusing!(Combat { encounter, slot_layout, room_type, allies, enemies, escaped, next_combat_id, next_play_serial, last_attack_serial, round, side, powers, pcs, all_cards, turn_number, phase, next_orb_uid, in_progress, is_starting, pending_loss, is_enemy_turn_started, taking_extra_turn, effect_depth, history, encounter_state, spawned_enemy_count, spawned_enemy_types, gold_proportion, ended, victory });
 
 impl Clone for History {

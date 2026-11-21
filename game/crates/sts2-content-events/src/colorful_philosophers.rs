@@ -90,7 +90,7 @@ impl EventBehavior for ColorfulPhilosophers {
             list.remove(i as usize);
         }
         let options: Vec<EventOption> = list.iter().map(|(_, o)| o.clone()).collect();
-        let pick = event::choose_option(cx, "COLORFUL_PHILOSOPHERS.pages.INITIAL.description", &options)?;
+        let pick = event::choose_option(cx, PlayerId::SOLO, "COLORFUL_PHILOSOPHERS.pages.INITIAL.description", &options)?;
         // OfferRewards(pool)
         let pool = list[pick].0;
         let cards = event::var_int(cx.g, "Cards") as usize;
@@ -102,7 +102,7 @@ impl EventBehavior for ColorfulPhilosophers {
                 Reward::cards(options, cards)
             })
             .collect();
-        rewards::offer_custom(cx, rewards)?;
+        rewards::offer_custom(cx, PlayerId::SOLO, rewards)?;
         event::finish(cx, "COLORFUL_PHILOSOPHERS.pages.DONE.description")
     }
 }

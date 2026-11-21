@@ -76,7 +76,7 @@ fn set_deck(sim: &mut Sim, cards: &[(CardId, u8)]) {
     let old = sim.g.players[0].deck.clone();
     sim.with_cx(|cx| CardPileCmd::remove_from_deck(cx, &old));
     for &(id, up) in cards {
-        let c = run::create_card(&mut sim.g, id);
+        let c = run::create_card(&mut sim.g, PlayerId::P0, id);
         for _ in 0..up {
             CardCmd::upgrade(&mut sim.g, c);
         }
@@ -93,7 +93,7 @@ fn run_with_deck(seed: &str, cards: &[(CardId, u8)]) -> Sim {
 
 /// Obtains a relic whose pickup raises no player choice (on the map or in a sandbox).
 fn obtain(sim: &mut Sim, id: RelicId) {
-    sim.with_cx(|cx| RelicCmd::obtain(cx, id).map(|_| ()));
+    sim.with_cx(|cx| RelicCmd::obtain(cx, PlayerId::P0, id).map(|_| ()));
 }
 
 /// Starts a map-point style combat (rewards afterwards, then back to the map) without travelling.
@@ -359,7 +359,7 @@ fn phial_holster_adds_a_slot_and_two_potions() {
     let slots = sim.g.players[0].potions.len();
     let had = sim.g.players[0].potions.iter().flatten().count();
     let mut rng = sim.g.rngs[Stream::CombatPotionGeneration as usize].clone();
-    let expected = run::relic_bag::create_random_potions(run::relic_bag::potion_options(&sim.g, &[]), 2, &mut rng);
+    let expected = run::relic_bag::create_random_potions(run::relic_bag::potion_options(&sim.g, PlayerId::P0, &[]), 2, &mut rng);
     obtain(&mut sim, RelicId::PhialHolster);
     assert_eq!(sim.g.players[0].potions.len(), slots + 1);
     let got: Vec<PotionId> = sim.g.players[0].potions.iter().flatten().map(|p| p.id).collect();
@@ -422,7 +422,7 @@ fn paels_growth_enchants_a_chosen_card_with_clone_4_and_adds_the_clone_rest_opti
     pick_card(&mut sim, BASH);
     assert_eq!(enchanted_in_deck(&sim, EnchantmentId::Clone), vec![(BASH, 4)]);
     skip_to_map(&mut sim);
-    let options = sim.with_cx(|cx| run::rest::generate_options(cx));
+    let options = sim.with_cx(|cx| run::rest::generate_options(cx, PlayerId::P0));
     assert_eq!(options, vec![RestOption::Heal, RestOption::Smith { count: 1 }, RestOption::Clone]);
 }
 
@@ -483,7 +483,7 @@ fn paels_eye_never_triggers_on_turn_1_with_whispering_earring() {
     let mut sim = sandbox(&of(DEF, 12), &[RelicId::PaelsEye]);
     // The Earring is only looked up by presence here; add it after the opening so its autoplay stays out.
     fight(&mut sim, &[MonsterId::SingleAttackMoveMonster]);
-    sts2::core::api::add_relic_silently(&mut sim.g, RelicId::WhisperingEarring);
+    sts2::core::api::add_relic_silently(&mut sim.g, PlayerId::P0, RelicId::WhisperingEarring);
     let hp = player_hp(&sim);
     end_turns(&mut sim, 1);
     assert_eq!(pile_ids(&sim, PileType::Exhaust).len(), 0);
@@ -627,7 +627,7 @@ fn prismatic_gem_gives_energy_and_opens_card_rewards_to_every_character_pool() {
     obtain(&mut sim, RelicId::PrismaticGem);
     let all = vec![CardPoolId::IroncladCardPool, CardPoolId::SilentCardPool, CardPoolId::RegentCardPool, CardPoolId::NecrobinderCardPool, CardPoolId::DefectCardPool];
     let modify = |sim: &mut Sim, mut o: CardCreationOptions| {
-        sim.with_cx(|cx| hook::modify_card_reward_creation_options(cx, &mut o));
+        sim.with_cx(|cx| hook::modify_card_reward_creation_options(cx, PlayerId::P0, &mut o));
         o
     };
     let base = CardCreationOptions::for_non_combat_with_default_odds(vec![CardPoolId::IroncladCardPool], CardFilter::Rarity(CardRarity::Rare));
@@ -673,7 +673,7 @@ fn pumpkin_candle_burns_for_5_combats_and_can_be_rekindled() {
     skip_to_map(&mut sim);
     assert_eq!(state(&sim, RelicId::PumpkinCandle)[0], 0);
     // The rest site offers KINDLE, which adds 5.
-    let options = sim.with_cx(|cx| run::rest::generate_options(cx));
+    let options = sim.with_cx(|cx| run::rest::generate_options(cx, PlayerId::P0));
     assert_eq!(options, vec![RestOption::Heal, RestOption::Smith { count: 1 }, RestOption::Kindle]);
     sim.with_cx(|cx| relic_b(RelicId::PumpkinCandle).on_rest_site_option(cx, r, RestOption::Kindle));
     assert_eq!(state(&sim, RelicId::PumpkinCandle)[0], 5);
@@ -912,15 +912,15 @@ fn silver_crucible_upgrades_the_first_3_card_rewards_and_skips_the_first_chest()
     // First chest: no relic, no gold.
     let gold = sim.g.players[0].gold;
     let relics = sim.g.players[0].relics.len();
-    sim.with_cx(|cx| run::treasure::visit(cx));
+    sim.with_cx(|cx| run::treasure::visit(cx, PlayerId::P0));
     assert_eq!((sim.g.players[0].gold, sim.g.players[0].relics.len()), (gold, relics));
     assert_eq!(state(&sim, RelicId::SilverCrucible)[1], 1);
-    assert!(!hook::should_generate_treasure(&sim.g));
+    assert!(!hook::should_generate_treasure(&sim.g, PlayerId::P0));
     assert!(relic_b(RelicId::SilverCrucible).is_used_up(&sim.g, r));
     // From the second chest on, treasure is generated again.
     sim.with_cx(|cx| hook::after_room_entered(cx, &run::room_info_for(RoomType::Treasure)));
     assert_eq!(state(&sim, RelicId::SilverCrucible)[1], 2);
-    assert!(hook::should_generate_treasure(&sim.g));
+    assert!(hook::should_generate_treasure(&sim.g, PlayerId::P0));
 }
 
 #[test]
@@ -962,7 +962,7 @@ fn sozu_gives_energy_and_blocks_potions() {
     let mut sim = sandbox(&of(DEF, 12), &[RelicId::Sozu]);
     fight(&mut sim, &[DUMMY]);
     assert_eq!(en(&sim), 4);
-    let got = sim.with_cx(|cx| sts2::core::potion::try_to_procure(cx, PotionId::BlockPotion));
+    let got = sim.with_cx(|cx| sts2::core::potion::try_to_procure(cx, PlayerId::P0, PotionId::BlockPotion));
     assert!(!got);
     assert_eq!(sim.g.players[0].potions.iter().flatten().count(), 0);
 }
@@ -991,7 +991,7 @@ fn stone_humidifier_gives_5_max_hp_on_rest_site_heal() {
     obtain(&mut sim, RelicId::StoneHumidifier);
     sim.g.creature_mut(P).hp = 10;
     let max = sim.g.creature(P).max_hp;
-    sim.with_cx(|cx| run::rest::execute_rest_site_heal(cx, false));
+    sim.with_cx(|cx| run::rest::execute_rest_site_heal(cx, PlayerId::P0, false));
     assert_eq!(sim.g.creature(P).max_hp, max + 5);
     // 30% of the old max HP healed, then +5 from the max HP gain.
     assert_eq!(sim.g.creature(P).hp, 10 + max * 3 / 10 + 5);

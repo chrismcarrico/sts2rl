@@ -41,7 +41,7 @@ use sts2_core::prelude::*;
 pub struct WingCharm;
 
 hooks! { impl Hooks<RelicRef> for WingCharm {
-    fn try_modify_card_reward_options_late(&self, cx: &mut Cx, _me: RelicRef, cards: &mut Vec<CardUid>, _options: &CardCreationOptions, modified: &mut bool) -> R {
+    fn try_modify_card_reward_options_late(&self, cx: &mut Cx, _me: RelicRef, _player: PlayerId, cards: &mut Vec<CardUid>, _options: &CardCreationOptions, modified: &mut bool) -> R {
         let canonical_swift = EnchantmentId::Swift;
         let list: Vec<usize> = (0..cards.len()).filter(|i| CardCmd::can_enchant(cx.g, canonical_swift, cards[*i])).collect();
         if list.is_empty() {

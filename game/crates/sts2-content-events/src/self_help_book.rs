@@ -140,7 +140,7 @@ fn player_has_cards_available(g: &Game, enchantment: EnchantmentId, type_restric
 /// `SelectAndEnchant<T>(amount, typeRestriction, finalDescription)`
 fn select_and_enchant(cx: &mut Cx, enchantment: EnchantmentId, amount: i32, type_restriction: CardType, final_description: &str) -> R {
     let filter = |g: &Game, c: CardUid| g.card(c).ty() == type_restriction;
-    let card_model = CardSelectCmd::from_deck_for_enchantment(cx, enchantment, Some(&filter), Prefs::enchant(1))?.first().copied();
+    let card_model = CardSelectCmd::from_deck_for_enchantment(cx, PlayerId::SOLO, enchantment, Some(&filter), Prefs::enchant(1))?.first().copied();
     if let Some(c) = card_model {
         // ApplyEnchantment
         CardCmd::enchant(cx.g, enchantment, c, Dec::from_i32(amount));
@@ -183,7 +183,7 @@ impl EventBehavior for SelfHelpBook {
         } else {
             list.push(EventOption::new("SELF_HELP_BOOK.pages.INITIAL.options.NO_OPTIONS"));
         }
-        let pick = event::choose_option(cx, "SELF_HELP_BOOK.pages.INITIAL.description", &list)?;
+        let pick = event::choose_option(cx, PlayerId::SOLO, "SELF_HELP_BOOK.pages.INITIAL.description", &list)?;
         if list.len() == 1 {
             // SkipBook
             return event::finish(cx, "SELF_HELP_BOOK.pages.NO_OPTIONS.description");

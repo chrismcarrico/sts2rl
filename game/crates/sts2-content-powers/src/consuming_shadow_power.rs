@@ -32,7 +32,7 @@ hooks! { impl Hooks<PowerRef> for ConsumingShadowPower {
         if participants.contains(&me.owner) && !cx.combat().pcs[0].orbs.is_empty() {
             let mut i = 0;
             while i < cx.power(me).amount {
-                OrbCmd::evoke_last(cx, true)?;
+                OrbCmd::evoke_last(cx, PlayerId::SOLO, true)?;
                 i += 1;
             }
         }

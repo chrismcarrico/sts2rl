@@ -25,7 +25,7 @@ impl Hooks<RelicRef> for CursedPearl {}
 
 impl RelicBehavior for CursedPearl {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        CardPileCmd::add_curse_to_deck(cx, CardId::Greed)?;
-        PlayerCmd::gain_gold(cx, cx.relic_var(RelicId::CursedPearl, Var::Gold))
+        CardPileCmd::add_curse_to_deck(cx, cx.owner(_me), CardId::Greed)?;
+        PlayerCmd::gain_gold(cx, cx.owner(_me), cx.relic_var(RelicId::CursedPearl, Var::Gold))
     }
 }

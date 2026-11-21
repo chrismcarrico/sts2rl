@@ -35,7 +35,7 @@ fn set_deck(sim: &mut Sim, cards: &[(CardId, u8)]) -> Vec<CardUid> {
     sim.with_cx(|cx| core::cmd::card_pile::remove_from_deck(cx, &old));
     let mut out = Vec::new();
     for &(id, up) in cards {
-        let uid = run::add_starting_card(&mut sim.g, id);
+        let uid = run::add_starting_card(&mut sim.g, PlayerId::P0, id);
         for _ in 0..up {
             core::cmd::card::upgrade(&mut sim.g, uid);
         }
@@ -314,7 +314,7 @@ fn battleworn_dummy_setting_1_rewards_a_potion() {
     let e = enemy(&sim, 0);
     assert_eq!(sim.g.monster(e).id, MonsterId::BattleFriendV1);
     assert_eq!(hp(&sim, e), 75);
-    let expected = sim.g.players[0].rngs[PStream::Rewards as usize].clone().next_item(&relic_bag::potion_options(&sim.g, &[])).unwrap();
+    let expected = sim.g.players[0].rngs[PStream::Rewards as usize].clone().next_item(&relic_bag::potion_options(&sim.g, PlayerId::P0, &[])).unwrap();
     kill_dummy(&mut sim);
     assert_eq!(kind(&sim), SelectKind::Rewards);
     let (req, _) = sim.pending_choice().unwrap();
@@ -347,7 +347,7 @@ fn battleworn_dummy_setting_3_grants_the_next_relic() {
     let e = enemy(&sim, 0);
     assert_eq!(sim.g.monster(e).id, MonsterId::BattleFriendV3);
     assert_eq!(hp(&sim, e), 300);
-    let expected = relic_bag::pull_next_relic_from_front(&mut sim.g.clone());
+    let expected = relic_bag::pull_next_relic_from_front(&mut sim.g.clone(), PlayerId::P0);
     kill_dummy(&mut sim);
     assert_eq!(sim.context(), Context::Map);
     assert_eq!(sim.g.players[0].relics.iter().map(|r| r.id).collect::<Vec<_>>(), [expected]);
@@ -452,13 +452,13 @@ fn bugslayer_adds_exterminate_or_squash() {
 fn byrdonis_nest_is_not_allowed_with_an_event_pet() {
     let mut sim = ironclad("NEST0");
     assert!(allowed(&sim, EventId::ByrdonisNest));
-    run::add_starting_card(&mut sim.g, CardId::ByrdonisEgg);
+    run::add_starting_card(&mut sim.g, PlayerId::P0, CardId::ByrdonisEgg);
     assert!(!allowed(&sim, EventId::ByrdonisNest));
     for relic in [RelicId::Byrdpip, RelicId::PaelsLegion] {
         let mut sim = ironclad("NEST0");
-        add_relic_silently(&mut sim.g, RelicId::Anchor);
+        add_relic_silently(&mut sim.g, PlayerId::P0, RelicId::Anchor);
         assert!(allowed(&sim, EventId::ByrdonisNest));
-        add_relic_silently(&mut sim.g, relic);
+        add_relic_silently(&mut sim.g, PlayerId::P0, relic);
         assert!(!allowed(&sim, EventId::ByrdonisNest));
     }
 }
@@ -1108,15 +1108,15 @@ fn luminous_choir_is_allowed_with_149_gold_and_relics_left() {
     sim.g.players[0].gold = 500;
     assert!(allowed(&sim, EventId::LuminousChoir));
     // A grab bag with only one rarity left still has relics (the pull falls through rarities).
-    let rare: Vec<RelicId> = sim.g.run().player_bag.deques.iter().find(|(r, _)| *r == RelicRarity::Rare).unwrap().1.clone();
+    let rare: Vec<RelicId> = sim.g.players[0].relic_bag.deques.iter().find(|(r, _)| *r == RelicRarity::Rare).unwrap().1.clone();
     assert!(!rare.is_empty());
-    for (r, d) in sim.g.run_mut().player_bag.deques.iter_mut() {
+    for (r, d) in sim.g.players[0].relic_bag.deques.iter_mut() {
         if *r != RelicRarity::Rare {
             d.clear();
         }
     }
     assert!(allowed(&sim, EventId::LuminousChoir));
-    for (_, d) in sim.g.run_mut().player_bag.deques.iter_mut() {
+    for (_, d) in sim.g.players[0].relic_bag.deques.iter_mut() {
         d.clear();
     }
     assert!(!allowed(&sim, EventId::LuminousChoir));
@@ -1156,7 +1156,7 @@ fn luminous_choir_offer_tribute_buys_the_next_relic() {
         sim.g.players[0].gold = 300;
         let cost = choir_cost(&sim);
         assert!((100..=149).contains(&cost));
-        let expected = relic_bag::pull_next_relic_from_front(&mut sim.g.clone());
+        let expected = relic_bag::pull_next_relic_from_front(&mut sim.g.clone(), PlayerId::P0);
         let n = sim.g.players[0].deck.len();
         sim.debug_enter_event(EventId::LuminousChoir);
         assert_eq!(event::var_int(&sim.g, "Gold"), cost);
@@ -1164,7 +1164,7 @@ fn luminous_choir_offer_tribute_buys_the_next_relic() {
         assert_eq!(sim.g.players[0].gold, 300 - cost);
         assert_eq!(sim.g.players[0].relics.iter().map(|r| r.id).collect::<Vec<_>>(), [expected]);
         assert_eq!(sim.g.players[0].deck.len(), n);
-        assert!(!sim.g.run().player_bag.contains(expected));
+        assert!(!sim.g.players[0].relic_bag.contains(expected));
     }
 }
 

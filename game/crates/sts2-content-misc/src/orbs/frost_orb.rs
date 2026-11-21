@@ -53,7 +53,7 @@ impl OrbBehavior for FrostOrb {
         assert!(target.is_none(), "Frost orbs cannot target creatures.");
         let Some(orb) = cx.orb(me).cloned() else { return Ok(()) };
         let value = self.passive_val(cx.g, &orb);
-        CreatureCmd::gain_block(cx, cx.player_creature(), value, ValueProp::UNPOWERED, None)?;
+        CreatureCmd::gain_block(cx, cx.owner_creature(me), value, ValueProp::UNPOWERED, None)?;
         Ok(())
     }
     fn evoke(&self, cx: &mut Cx, orb: &OrbInst) -> R<Vec<CreatureId>> {

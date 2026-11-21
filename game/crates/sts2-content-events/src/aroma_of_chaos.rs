@@ -47,10 +47,10 @@ impl EventBehavior for AromaOfChaos {
             EventOption::new("AROMA_OF_CHAOS.pages.INITIAL.options.LET_GO"),
             EventOption::new("AROMA_OF_CHAOS.pages.INITIAL.options.MAINTAIN_CONTROL"),
         ];
-        match event::choose_option(cx, "AROMA_OF_CHAOS.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, PlayerId::SOLO, "AROMA_OF_CHAOS.pages.INITIAL.description", &options)? {
             0 => {
                 // LetGo
-                let card_model = CardSelectCmd::from_deck_for_transformation(cx, Prefs::transform(1))?.first().copied();
+                let card_model = CardSelectCmd::from_deck_for_transformation(cx, PlayerId::SOLO, Prefs::transform(1))?.first().copied();
                 if let Some(c) = card_model {
                     CardCmd::transform_to_random(cx, c, RngSel::Event)?;
                 }
@@ -58,7 +58,7 @@ impl EventBehavior for AromaOfChaos {
             }
             _ => {
                 // MaintainControl
-                let card_model = CardSelectCmd::from_deck_for_upgrade(cx, Prefs::upgrade(1))?.first().copied();
+                let card_model = CardSelectCmd::from_deck_for_upgrade(cx, PlayerId::SOLO, Prefs::upgrade(1))?.first().copied();
                 if let Some(c) = card_model {
                     CardCmd::upgrade(cx.g, c);
                 }

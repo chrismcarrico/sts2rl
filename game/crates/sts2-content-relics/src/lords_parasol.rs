@@ -109,7 +109,7 @@ hooks! { impl Hooks<RelicRef> for LordsParasol {
             return Ok(());
         }
         // `PurchaseEverything(merchantRoom.GetLocalInventory())`
-        shop::purchase_everything(cx)
+        shop::purchase_everything(cx, cx.owner(_me))
     }
 }}
 

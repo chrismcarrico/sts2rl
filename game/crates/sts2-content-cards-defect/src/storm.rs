@@ -36,7 +36,7 @@ impl Hooks<CardUid> for Storm {}
 
 impl CardBehavior for Storm {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::StormPower, owner, cx.card(me).var(Var::StormPower), Some(owner), Some(me))?;
         Ok(())
     }

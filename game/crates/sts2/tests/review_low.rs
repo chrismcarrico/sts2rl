@@ -3,6 +3,7 @@
 //! engine directly.
 #![allow(unused_imports)]
 
+use sts2::core::state::PlayerId;
 use sts2::core::api::{add_potion_silently, Action, Context, SandboxCombat, SandboxSpec, Sim};
 use sts2::core::dotnet::Dec;
 use sts2::core::exec::{ChoiceItem, SelectKind};
@@ -25,8 +26,8 @@ fn orb_removed_during_the_orb_loop_still_fires_its_passive() {
     let mut sim = sandbox("ORBLOOP", CharacterId::Defect, &[(CardId::StrikeDefect, 0); 5], &[]);
     sim.start_combat(SandboxCombat::Monsters(vec![MonsterId::BigDummy]));
     sim.with_cx(|cx| {
-        orbs::channel(cx, OrbId::FrostOrb)?;
-        orbs::channel(cx, OrbId::GlassOrb)
+        orbs::channel(cx, PlayerId::P0, OrbId::FrostOrb)?;
+        orbs::channel(cx, PlayerId::P0, OrbId::GlassOrb)
     });
     let enemy = sim.g.combat().enemies[0];
     let hp = sim.g.creature(enemy).hp;
@@ -134,7 +135,7 @@ fn listener_snapshot_does_not_revive_a_reused_card_slot() {
     // ...one of them removes a deck card and creates another, which takes over the arena slot.
     let created = sim.with_cx(|cx| {
         card_pile::remove_from_deck(cx, &[removed])?;
-        Ok(run::create_card(cx.g, CardId::DefendIronclad))
+        Ok(run::create_card(cx.g, PlayerId::P0, CardId::DefendIronclad))
     });
     assert_eq!(created, removed, "the freed slot is reused");
     // Looking only at the slot, the snapshot entry seems alive again; with the snapshot's serial it is not.
@@ -204,8 +205,8 @@ fn potion_belt_is_usable_under_a_selection_overlay_outside_combat() {
     use sts2::core::run::shop::ShopEntryInfo;
     use sts2::core::run::types::Reward;
     let mut sim = at_map("BELTNESTED");
-    assert!(add_potion_silently(&mut sim.g, PotionId::BloodPotion));
-    assert!(add_potion_silently(&mut sim.g, PotionId::BlockPotion));
+    assert!(add_potion_silently(&mut sim.g, PlayerId::P0, PotionId::BloodPotion));
+    assert!(add_potion_silently(&mut sim.g, PlayerId::P0, PotionId::BlockPotion));
     sim.g.creatures[0].hp = 10;
     let deck = sim.g.players[0].deck.len();
     // Empty Cage: its pickup opens a deck selection (remove two cards) over the rewards screen.
@@ -240,7 +241,7 @@ fn potion_belt_is_usable_under_a_selection_overlay_outside_combat() {
 
     // A Foul Potion is thrown at the merchant, who is behind the card-removal overlay: it can be
     // discarded there but not thrown.
-    assert!(add_potion_silently(&mut sim.g, PotionId::FoulPotion));
+    assert!(add_potion_silently(&mut sim.g, PlayerId::P0, PotionId::FoulPotion));
     sim.g.players[0].gold = 999;
     let next = run::travelable_coords(&sim.g);
     {
@@ -262,8 +263,8 @@ fn potion_belt_is_usable_under_a_selection_overlay_outside_combat() {
 
     // In combat a card selection offers no belt actions.
     let mut sim = sandbox("BELTCOMBAT", CharacterId::Ironclad, &[(CardId::StrikeIronclad, 0); 5], &[]);
-    assert!(add_potion_silently(&mut sim.g, PotionId::Ashwater));
-    assert!(add_potion_silently(&mut sim.g, PotionId::BloodPotion));
+    assert!(add_potion_silently(&mut sim.g, PlayerId::P0, PotionId::Ashwater));
+    assert!(add_potion_silently(&mut sim.g, PlayerId::P0, PotionId::BloodPotion));
     sim.start_combat(SandboxCombat::Monsters(vec![MonsterId::BigDummy]));
     let ashwater = sim.legal_actions().iter().copied().find(|a| matches!(a, Action::UsePotion { slot: 0, .. })).unwrap();
     sim.step(ashwater);

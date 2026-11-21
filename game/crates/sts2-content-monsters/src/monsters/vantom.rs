@@ -251,7 +251,7 @@ fn inky_lance_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
 
 fn dismember_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
     attack(cx, me, cx.asc(DISMEMBER_DAMAGE))?;
-    CardPileCmd::add_to_combat_and_preview(cx, CardId::Wound, PileType::Discard, DISMEMBER_WOUNDS, false, CardPilePosition::Bottom)?;
+    CardPileCmd::add_to_combat_and_preview(cx, PlayerId::SOLO, CardId::Wound, PileType::Discard, DISMEMBER_WOUNDS, false, CardPilePosition::Bottom)?;
     Ok(())
 }
 

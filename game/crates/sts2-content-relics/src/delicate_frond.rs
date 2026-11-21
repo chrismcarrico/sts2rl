@@ -29,10 +29,10 @@ pub struct DelicateFrond;
 
 hooks! { impl Hooks<RelicRef> for DelicateFrond {
     fn before_combat_start(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        while PotionCmd::has_open_potion_slots(cx.g) {
-            let potion = run::with_rng(cx.g, RngSel::Run(Stream::CombatPotionGeneration), |g, r| relic_bag::create_random_potion_out_of_combat(g, r, &[]));
+        while PotionCmd::has_open_potion_slots(cx.g, cx.owner(_me)) {
+            let potion = run::with_rng(cx.g, RngSel::Run(Stream::CombatPotionGeneration), |g, r| relic_bag::create_random_potion_out_of_combat(g, g.owner(_me), r, &[]));
             let potion = potion.expect("CreateRandomPotionOutOfCombat");
-            if !PotionCmd::try_to_procure(cx, potion)? {
+            if !PotionCmd::try_to_procure(cx, cx.owner(_me), potion)? {
                 break;
             }
         }

@@ -39,7 +39,7 @@ impl Hooks<CardUid> for Purity {}
 impl CardBehavior for Purity {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         let max = cx.card(me).var_int(Var::Cards);
-        let sel = CardSelectCmd::from_hand(cx, Prefs::range(Prompt::Source, 0, max), None, ModelRef::Card(me))?;
+        let sel = CardSelectCmd::from_hand(cx, cx.owner(me), Prefs::range(Prompt::Source, 0, max), None, ModelRef::Card(me))?;
         for item in sel {
             CardCmd::exhaust(cx, item, false)?;
         }

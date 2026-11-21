@@ -33,7 +33,7 @@ impl Hooks<CardUid> for Tactician {}
 impl CardBehavior for Tactician {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         let energy = Dec::from_i32(cx.card(me).var_int(Var::Energy));
-        PlayerCmd::gain_energy(cx, energy)?;
+        PlayerCmd::gain_energy(cx, cx.owner(me), energy)?;
         Ok(())
     }
 }

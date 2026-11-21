@@ -40,8 +40,8 @@ impl CardBehavior for Reboot {
         for item in cx.combat().pcs[0].hand.clone() {
             CardPileCmd::add_to(cx, item, PileType::Draw)?;
         }
-        CardPileCmd::shuffle(cx)?;
-        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        CardPileCmd::shuffle(cx, cx.owner(me))?;
+        CardPileCmd::draw(cx, cx.owner(me), cx.card(me).var(Var::Cards), false)?;
         Ok(())
     }
 }

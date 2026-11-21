@@ -37,7 +37,7 @@ pub struct EchoFormPower;
 // DROPPED(AfterModifyingCardPlayCount): only `Flash()`.
 hooks! { impl Hooks<PowerRef> for EchoFormPower {
     fn modify_card_play_count(&self, g: &Game, me: PowerRef, _card: CardUid, _target: Option<CreatureId>, play_count: i32) -> i32 {
-        if g.player_creature() != me.owner {
+        if g.owner_creature(_card) != me.owner {
             return play_count;
         }
         let num = g.card_plays_started().filter(|(e, play)| e.actor == Some(me.owner) && play.is_first_in_series() && e.happened_this_turn(g)).count() as i32;

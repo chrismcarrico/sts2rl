@@ -48,9 +48,9 @@ impl CardBehavior for MeteorShower {
         DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting_all_opponents(cx.g).execute(cx)?;
         // `HittableEnemies` is evaluated afresh for each of the two applications.
         let enemies = cx.hittable_enemies();
-        PowerCmd::apply_all(cx, PowerId::WeakPower, &enemies, cx.card(me).var(Var::WeakPower), Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply_all(cx, PowerId::WeakPower, &enemies, cx.card(me).var(Var::WeakPower), Some(cx.owner_creature(me)), Some(me))?;
         let enemies = cx.hittable_enemies();
-        PowerCmd::apply_all(cx, PowerId::VulnerablePower, &enemies, cx.card(me).var(Var::VulnerablePower), Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply_all(cx, PowerId::VulnerablePower, &enemies, cx.card(me).var(Var::VulnerablePower), Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

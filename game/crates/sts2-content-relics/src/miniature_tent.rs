@@ -25,7 +25,7 @@ use sts2_core::prelude::*;
 pub struct MiniatureTent;
 
 hooks! { impl Hooks<RelicRef> for MiniatureTent {
-    fn should_disable_remaining_rest_site_options(&self, _g: &Game, _me: RelicRef) -> bool {
+    fn should_disable_remaining_rest_site_options(&self, _g: &Game, _me: RelicRef, _player: PlayerId) -> bool {
         false
     }
 }}

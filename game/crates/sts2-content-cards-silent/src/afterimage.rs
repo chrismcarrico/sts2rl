@@ -32,7 +32,7 @@ impl Hooks<CardUid> for Afterimage {}
 
 impl CardBehavior for Afterimage {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let p = cx.player_creature();
+        let p = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::AfterimagePower, p, cx.card(me).var(Var::AfterimagePower), Some(p), Some(me))?;
         Ok(())
     }

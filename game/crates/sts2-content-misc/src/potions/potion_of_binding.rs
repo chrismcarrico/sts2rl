@@ -40,7 +40,7 @@ impl Hooks<PotionRef> for PotionOfBinding {}
 
 impl PotionBehavior for PotionOfBinding {
     fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(_me);
         let targets = cx.hittable_enemies();
         // The C# reads the two vars crossed (Weak uses "VulnerablePower", Vulnerable uses "WeakPower"); kept.
         let weak = Dec::from_i32(cx.potion_var(PotionId::PotionOfBinding, Var::VulnerablePower).trunc_i32());

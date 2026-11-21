@@ -47,7 +47,7 @@ impl CardBehavior for EvilEye {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let block_gains = if !was_card_exhausted_this_turn(cx.g) { 1 } else { 2 };
         for _ in 0..block_gains {
-            CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+            CreatureCmd::gain_block_var(cx, cx.owner_creature(me), me, Var::Block, Some(play))?;
         }
         Ok(())
     }

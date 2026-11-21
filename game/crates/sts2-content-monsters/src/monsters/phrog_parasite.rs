@@ -98,6 +98,6 @@ fn lash_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
 }
 
 fn infect_move(cx: &mut Cx, _me: CreatureId, _targets: &[CreatureId]) -> R {
-    CardPileCmd::add_to_combat_and_preview(cx, CardId::Infection, PileType::Discard, INFEST_AMT, false, CardPilePosition::Bottom)?;
+    CardPileCmd::add_to_combat_and_preview(cx, PlayerId::SOLO, CardId::Infection, PileType::Discard, INFEST_AMT, false, CardPilePosition::Bottom)?;
     Ok(())
 }

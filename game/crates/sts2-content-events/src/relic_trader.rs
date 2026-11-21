@@ -171,7 +171,7 @@ fn ensure_new_relics(cx: &mut Cx) {
         return;
     }
     for i in 0..3 {
-        let relic = relic_bag::pull_next_relic_from_front(cx.g);
+        let relic = relic_bag::pull_next_relic_from_front(cx.g, PlayerId::SOLO);
         event::state_mut(cx.g).state[NEW + i] = relic as i32;
     }
     event::state_mut(cx.g).state[NEW_GENERATED] = 1;
@@ -226,14 +226,14 @@ impl EventBehavior for RelicTrader {
         if list.is_empty() {
             list.push(EventOption::new("PROCEED"));
         }
-        let index = event::choose_option(cx, "RELIC_TRADER.pages.INITIAL.description", &list)?;
+        let index = event::choose_option(cx, PlayerId::SOLO, "RELIC_TRADER.pages.INITIAL.description", &list)?;
         if owned_count > 0 {
             // Trade(index)
             let owned = RelicRef(event::state(cx.g).state[OWNED + index] as _);
             RelicCmd::remove(cx, owned)?;
             ensure_new_relics(cx);
             let new = RelicId::from_idx(event::state(cx.g).state[NEW + index] as usize);
-            RelicCmd::obtain(cx, new)?;
+            RelicCmd::obtain(cx, PlayerId::SOLO, new)?;
         }
         // Done
         event::finish(cx, "RELIC_TRADER.pages.DONE.description")

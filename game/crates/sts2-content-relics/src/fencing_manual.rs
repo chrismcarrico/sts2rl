@@ -26,9 +26,9 @@ pub struct FencingManual;
 
 hooks! { impl Hooks<RelicRef> for FencingManual {
     fn after_side_turn_start(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if participants.contains(&cx.player_creature()) && cx.combat().turn_number <= 1 {
+        if participants.contains(&cx.owner_creature(me)) && cx.combat().turn_number <= 1 {
             let amount = cx.relic_var(RelicId::FencingManual, Var::Forge);
-            ForgeCmd::forge(cx, amount, Some(ModelRef::Relic(me)))?;
+            ForgeCmd::forge(cx, cx.owner(me), amount, Some(ModelRef::Relic(me)))?;
         }
         Ok(())
     }

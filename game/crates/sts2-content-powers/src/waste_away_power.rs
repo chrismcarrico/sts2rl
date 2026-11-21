@@ -26,7 +26,7 @@ use sts2_core::prelude::*;
 pub struct WasteAwayPower;
 
 hooks! { impl Hooks<PowerRef> for WasteAwayPower {
-    fn modify_max_energy(&self, g: &Game, me: PowerRef, amount: Dec) -> Dec {
+    fn modify_max_energy(&self, g: &Game, me: PowerRef, _player: PlayerId, amount: Dec) -> Dec {
         if !g.creature(me.owner).is_player {
             return amount;
         }

@@ -27,7 +27,7 @@ impl CardCreationOptions {
         CardCreationOptions { card_pools: Vec::new(), filter: CardFilter::None, custom_pool: Some(pool), source, rarity_odds, flags: CardCreationFlags::empty(), rng_override: None }
     }
     /// `CardCreationOptions.ForRoom(player, roomType)`
-    pub fn for_room(g: &Game, room_type: RoomType) -> Self {
+    pub fn for_room(g: &Game, who: PlayerId, room_type: RoomType) -> Self {
         let source = match room_type {
             RoomType::Monster | RoomType::Elite | RoomType::Boss => CardCreationSource::Encounter,
             RoomType::Shop => CardCreationSource::Shop,
@@ -40,7 +40,7 @@ impl CardCreationOptions {
             RoomType::Shop => CardRarityOddsType::Shop,
             _ => CardRarityOddsType::RegularEncounter,
         };
-        Self::pools(vec![g.players[0].character.def().card_pool.expect("card pool")], source, odds, CardFilter::None)
+        Self::pools(vec![g.players[who.idx()].character.def().card_pool.expect("card pool")], source, odds, CardFilter::None)
     }
     /// `ForNonCombatWithDefaultOdds(cardPools, filter)`
     pub fn for_non_combat_with_default_odds(card_pools: Vec<CardPoolId>, filter: CardFilter) -> Self {
@@ -119,19 +119,19 @@ pub fn roll_for_upgrade(cx: &mut Cx, c: CardUid, base_chance: Dec, rng: RngSel) 
 }
 
 /// `CardFactory.RollForRarity`
-fn roll_for_rarity(g: &mut Game, method: CardRarityOddsType, source: CardCreationSource, allowed: &[CardRarity], force_change: bool) -> CardRarity {
+fn roll_for_rarity(g: &mut Game, who: PlayerId, method: CardRarityOddsType, source: CardCreationSource, allowed: &[CardRarity], force_change: bool) -> CardRarity {
     let change = force_change
         || (source == CardCreationSource::Encounter
             && matches!(method, CardRarityOddsType::RegularEncounter | CardRarityOddsType::EliteEncounter | CardRarityOddsType::BossEncounter));
-    let rarity = if change { odds::roll_card_rarity(g, method) } else { odds::roll_card_rarity_with_base_odds(g, method) };
+    let rarity = if change { odds::roll_card_rarity(g, who, method) } else { odds::roll_card_rarity_with_base_odds(g, who, method) };
     factory::next_allowed_rarity(rarity, &|r| allowed.contains(&r))
 }
 
 /// `CardFactory.CreateForReward(player, blacklist, options)` (one card).
-fn create_one_for_reward(cx: &mut Cx, blacklist: &[CardId], options: &mut CardCreationOptions) -> R<CardUid> {
+fn create_one_for_reward(cx: &mut Cx, who: PlayerId, blacklist: &[CardId], options: &mut CardCreationOptions) -> R<CardUid> {
     // The C# hook listeners mutate the caller's options object in place (`WithCardPools`, `WithFlags`),
     // so the changes are seen by later cards and by `TryModifyCardRewardOptions`.
-    hook::modify_card_reward_creation_options(cx, options)?;
+    hook::modify_card_reward_creation_options(cx, who, options)?;
     // `GetPossibleCards(player).Except(blacklist)`: distinct, first-occurrence order.
     let pool = crate::dotnet::linq::except(&options.possible_cards(), blacklist);
     let pool: Vec<CardId> = pool.into_iter().filter(|c| c.def().mp != MpConstraint::MultiplayerOnly).collect();
@@ -144,36 +144,36 @@ fn create_one_for_reward(cx: &mut Cx, blacklist: &[CardId], options: &mut CardCr
                 allowed.push(c.def().rarity);
             }
         }
-        let selected = roll_for_rarity(cx.g, options.rarity_odds, options.source, &allowed, options.flags.contains(CardCreationFlags::FORCE_RARITY_ODDS_CHANGE));
+        let selected = roll_for_rarity(cx.g, who, options.rarity_odds, options.source, &allowed, options.flags.contains(CardCreationFlags::FORCE_RARITY_ODDS_CHANGE));
         assert!(selected != CardRarity::None, "Tried to create a card for a reward, but we couldn't generate a valid rarity!");
         pool.iter().copied().filter(|c| c.def().rarity == selected).collect()
     };
-    let rng = options.rng_override.unwrap_or(RngSel::Player(PStream::Rewards));
+    let rng = options.rng_override.unwrap_or(RngSel::Player(who, PStream::Rewards));
     let id = with_rng(cx.g, rng, |_, r| r.next_item(&items)).expect("Tried to create a card for a reward, but we couldn't generate a valid card!");
-    Ok(super::create_card(cx.g, id))
+    Ok(super::create_card(cx.g, who, id))
 }
 
 /// `CardFactory.CreateForReward(player, cardCount, options)`
-pub fn create_for_reward(cx: &mut Cx, count: usize, options: &CardCreationOptions) -> R<Vec<CardUid>> {
+pub fn create_for_reward(cx: &mut Cx, who: PlayerId, count: usize, options: &CardCreationOptions) -> R<Vec<CardUid>> {
     let mut options = options.clone();
-    create_for_reward_mut(cx, count, &mut options)
+    create_for_reward_mut(cx, who, count, &mut options)
 }
 
 /// [`create_for_reward`] on the caller's options object, which hook listeners may modify.
-pub fn create_for_reward_mut(cx: &mut Cx, count: usize, options: &mut CardCreationOptions) -> R<Vec<CardUid>> {
+pub fn create_for_reward_mut(cx: &mut Cx, who: PlayerId, count: usize, options: &mut CardCreationOptions) -> R<Vec<CardUid>> {
     let mut blacklist: Vec<CardId> = Vec::new();
     let mut cards: Vec<CardUid> = Vec::new();
     for _ in 0..count {
-        let c = create_one_for_reward(cx, &blacklist, options)?;
+        let c = create_one_for_reward(cx, who, &blacklist, options)?;
         blacklist.push(cx.card(c).id);
         cards.push(c);
         if !options.flags.contains(CardCreationFlags::NO_UPGRADE_ROLL) {
-            let rng = options.rng_override.unwrap_or(RngSel::Player(PStream::Rewards));
+            let rng = options.rng_override.unwrap_or(RngSel::Player(who, PStream::Rewards));
             roll_for_upgrade(cx, c, Dec::ZERO, rng);
         }
     }
     if !options.flags.contains(CardCreationFlags::NO_MODIFY_HOOKS) {
-        let mods = hook::try_modify_card_reward_options(cx, &mut cards, options)?;
+        let mods = hook::try_modify_card_reward_options(cx, who, &mut cards, options)?;
         hook::after_modifying_card_reward_options(cx, &mods)?;
     }
     Ok(cards)
@@ -267,17 +267,17 @@ impl Reward {
 }
 
 /// `Reward.Populate()`
-pub fn populate(cx: &mut Cx, reward: &mut Reward) -> R {
+pub fn populate(cx: &mut Cx, who: PlayerId, reward: &mut Reward) -> R {
     match reward {
         Reward::Gold { min, max, amount, rng, .. } => {
-            let sel = rng.unwrap_or(RngSel::Player(PStream::Rewards));
+            let sel = rng.unwrap_or(RngSel::Player(who, PStream::Rewards));
             let (lo, hi) = (*min, *max);
             *amount = Some(with_rng(cx.g, sel, |_, r| r.next_int_range(lo, hi + 1)));
         }
         Reward::Potion { potion, rng } => {
             if potion.is_none() {
-                let sel = rng.unwrap_or(RngSel::Player(PStream::Rewards));
-                *potion = with_rng(cx.g, sel, |g, r| relic_bag::create_random_potion_out_of_combat(g, r, &[]));
+                let sel = rng.unwrap_or(RngSel::Player(who, PStream::Rewards));
+                *potion = with_rng(cx.g, sel, |g, r| relic_bag::create_random_potion_out_of_combat(g, who, r, &[]));
             }
         }
         Reward::Relic { rarity, relic, rng } => {
@@ -285,19 +285,19 @@ pub fn populate(cx: &mut Cx, reward: &mut Reward) -> R {
                 *relic = Some(if *rarity == RelicRarity::None {
                     let rar = match rng {
                         Some(sel) => with_rng(cx.g, *sel, |_, r| relic_bag::roll_relic_rarity(r)),
-                        None => relic_bag::roll_relic_rarity_for_player(cx.g),
+                        None => relic_bag::roll_relic_rarity_for_player(cx.g, who),
                     };
-                    relic_bag::pull_next_relic_from_front_rarity(cx.g, rar)
+                    relic_bag::pull_next_relic_from_front_rarity(cx.g, who, rar)
                 } else {
-                    relic_bag::pull_next_relic_from_front_rarity(cx.g, *rarity)
+                    relic_bag::pull_next_relic_from_front_rarity(cx.g, who, *rarity)
                 });
             }
         }
-        Reward::Card(c) => populate_card_reward(cx, c)?,
+        Reward::Card(c) => populate_card_reward(cx, who, c)?,
         Reward::SpecialCard { .. } | Reward::CardRemoval => {}
         Reward::Linked(v) => {
             for r in v.iter_mut() {
-                populate(cx, r)?;
+                populate(cx, who, r)?;
             }
         }
     }
@@ -305,14 +305,14 @@ pub fn populate(cx: &mut Cx, reward: &mut Reward) -> R {
 }
 
 /// `CardReward.Populate()`
-fn populate_card_reward(cx: &mut Cx, c: &mut CardReward) -> R {
+fn populate_card_reward(cx: &mut Cx, who: PlayerId, c: &mut CardReward) -> R {
     let options = if c.rerolled { c.reroll_options.clone() } else { c.options.clone() };
     if c.manually_set && !c.rerolled {
-        let mods = hook::try_modify_card_reward_options(cx, &mut c.cards, &options)?;
+        let mods = hook::try_modify_card_reward_options(cx, who, &mut c.cards, &options)?;
         hook::after_modifying_card_reward_options(cx, &mods)?;
     } else if c.cards.is_empty() {
         let mut options = options;
-        c.cards = create_for_reward_mut(cx, c.option_count, &mut options)?;
+        c.cards = create_for_reward_mut(cx, who, c.option_count, &mut options)?;
         if c.rerolled {
             c.reroll_options = options;
         } else {
@@ -347,7 +347,7 @@ pub fn encounter_gold_range(g: &Game, room_type: RoomType, encounter: Option<Enc
 }
 
 /// `RewardsSet.GenerateRewardsFor(player, room)` for a combat room.
-fn generate_rewards_for_combat(g: &mut Game, room_type: RoomType, encounter: Option<EncounterId>, gold_proportion: f32) -> Vec<Reward> {
+fn generate_rewards_for_combat(g: &mut Game, who: PlayerId, room_type: RoomType, encounter: Option<EncounterId>, gold_proportion: f32) -> Vec<Reward> {
     let mut list = Vec::new();
     let (lo, hi) = encounter_gold_range(g, room_type, encounter);
     match room_type {
@@ -356,25 +356,25 @@ fn generate_rewards_for_combat(g: &mut Game, room_type: RoomType, encounter: Opt
                 let r = |v: i32| crate::dotnet::round::round_half_even((v as f32 * gold_proportion) as f64) as i32;
                 list.push(Reward::gold_range(r(lo), r(hi)));
             }
-            if odds::roll_potion_reward(g, room_type) {
+            if odds::roll_potion_reward(g, who, room_type) {
                 list.push(Reward::random_potion());
             }
-            list.push(Reward::cards(CardCreationOptions::for_room(g, room_type), 3));
+            list.push(Reward::cards(CardCreationOptions::for_room(g, who, room_type), 3));
         }
         RoomType::Elite => {
             list.push(Reward::gold_range(lo, hi));
-            if odds::roll_potion_reward(g, room_type) {
+            if odds::roll_potion_reward(g, who, room_type) {
                 list.push(Reward::random_potion());
             }
-            list.push(Reward::cards(CardCreationOptions::for_room(g, room_type), 3));
+            list.push(Reward::cards(CardCreationOptions::for_room(g, who, room_type), 3));
             list.push(Reward::random_relic());
         }
         RoomType::Boss => {
             list.push(Reward::gold_range(lo, hi));
-            if odds::roll_potion_reward(g, room_type) {
+            if odds::roll_potion_reward(g, who, room_type) {
                 list.push(Reward::random_potion());
             }
-            list.push(Reward::cards(CardCreationOptions::for_room(g, room_type), 3));
+            list.push(Reward::cards(CardCreationOptions::for_room(g, who, room_type), 3));
         }
         _ => {}
     }
@@ -382,17 +382,17 @@ fn generate_rewards_for_combat(g: &mut Game, room_type: RoomType, encounter: Opt
 }
 
 /// `RewardsSet.GenerateWithoutOffering()`
-pub fn generate(cx: &mut Cx, mut rewards: Vec<Reward>, room: Option<&RoomInfo>) -> R<Vec<Reward>> {
+pub fn generate(cx: &mut Cx, who: PlayerId, mut rewards: Vec<Reward>, room: Option<&RoomInfo>) -> R<Vec<Reward>> {
     let before = rewards.len();
     for r in rewards.iter_mut() {
-        populate(cx, r)?;
+        populate(cx, who, r)?;
     }
     let originals: Vec<Reward> = rewards.clone();
-    let mods = hook::modify_rewards(cx, &mut rewards, room)?;
+    let mods = hook::modify_rewards(cx, who, &mut rewards, room)?;
     let _ = before;
     for r in rewards.iter_mut() {
         if !originals.contains(r) && !r.is_populated() {
-            populate(cx, r)?;
+            populate(cx, who, r)?;
         }
     }
     hook::after_modifying_rewards(cx, &mods)?;
@@ -402,8 +402,8 @@ pub fn generate(cx: &mut Cx, mut rewards: Vec<Reward>, room: Option<&RoomInfo>) 
 }
 
 /// `RewardsCmd.OfferForRoomEnd(player, room)` for a finished combat.
-pub fn offer_for_combat_room_end(cx: &mut Cx, room: &RoomInfo, gives_rewards: bool, gold_proportion: f32, extra: Vec<Reward>) -> R {
-    if cx.is_dead(CreatureId::PLAYER) {
+pub fn offer_for_combat_room_end(cx: &mut Cx, who: PlayerId, room: &RoomInfo, gives_rewards: bool, gold_proportion: f32, extra: Vec<Reward>) -> R {
+    if cx.is_dead(who.creature()) {
         return Ok(());
     }
     // An encounter that gives no rewards proceeds without creating a rewards set at all
@@ -415,31 +415,31 @@ pub fn offer_for_combat_room_end(cx: &mut Cx, room: &RoomInfo, gives_rewards: bo
     let last_act = cx.act_index >= cx.run().acts.len() as i32 - 1;
     // `GenerateRewardsFor` returns early for the last act's boss, before the extra rewards are appended.
     if !(room.room_type == RoomType::Boss && last_act) {
-        rewards = generate_rewards_for_combat(cx.g, room.room_type, room.encounter, gold_proportion);
+        rewards = generate_rewards_for_combat(cx.g, who, room.room_type, room.encounter, gold_proportion);
         rewards.extend(extra);
     }
-    let rewards = generate(cx, rewards, Some(room))?;
-    offer_generated(cx, rewards, false)
+    let rewards = generate(cx, who, rewards, Some(room))?;
+    offer_generated(cx, who, rewards, false)
 }
 
 /// `new RewardsSet(player).WithCustomRewards(rewards).WithSkippingDisallowed().Offer()`
-pub fn offer_custom_unskippable(cx: &mut Cx, rewards: Vec<Reward>) -> R {
-    if cx.is_dead(CreatureId::PLAYER) {
+pub fn offer_custom_unskippable(cx: &mut Cx, who: PlayerId, rewards: Vec<Reward>) -> R {
+    if cx.is_dead(who.creature()) {
         return Ok(());
     }
-    let rewards = generate(cx, rewards, None)?;
+    let rewards = generate(cx, who, rewards, None)?;
     if rewards.is_empty() {
         return Ok(());
     }
-    offer_generated(cx, rewards, true)
+    offer_generated(cx, who, rewards, true)
 }
 
 /// Offers rewards that have already been generated (`RewardsSet.Offer()` after `GenerateWithoutOffering()`).
-pub fn offer_already_generated(cx: &mut Cx, rewards: Vec<Reward>) -> R {
-    if cx.is_dead(CreatureId::PLAYER) || rewards.is_empty() {
+pub fn offer_already_generated(cx: &mut Cx, who: PlayerId, rewards: Vec<Reward>) -> R {
+    if cx.is_dead(who.creature()) || rewards.is_empty() {
         return Ok(());
     }
-    offer_generated(cx, rewards, false)
+    offer_generated(cx, who, rewards, false)
 }
 
 /// A wax relic reward: `relic.IsWax = true; new RelicReward(relic, player)`.
@@ -449,15 +449,15 @@ pub fn wax_relic_reward(g: &mut Game, relic: RelicId) -> Reward {
 }
 
 /// `RewardsCmd.OfferCustom(player, rewards)`
-pub fn offer_custom(cx: &mut Cx, rewards: Vec<Reward>) -> R {
-    if cx.is_dead(CreatureId::PLAYER) {
+pub fn offer_custom(cx: &mut Cx, who: PlayerId, rewards: Vec<Reward>) -> R {
+    if cx.is_dead(who.creature()) {
         return Ok(());
     }
-    let rewards = generate(cx, rewards, None)?;
+    let rewards = generate(cx, who, rewards, None)?;
     if rewards.is_empty() {
         return Ok(());
     }
-    offer_generated(cx, rewards, false)
+    offer_generated(cx, who, rewards, false)
 }
 
 fn reward_item(r: &Reward) -> ChoiceItem {
@@ -473,7 +473,7 @@ fn reward_item(r: &Reward) -> ChoiceItem {
 }
 
 /// The rewards screen: the player takes rewards in any order, then proceeds.
-fn offer_generated(cx: &mut Cx, mut rewards: Vec<Reward>, disallow_skipping: bool) -> R {
+fn offer_generated(cx: &mut Cx, who: PlayerId, mut rewards: Vec<Reward>, disallow_skipping: bool) -> R {
     loop {
         // Flatten linked sets: each sub-reward is individually selectable.
         let mut flat: Vec<(usize, Option<usize>)> = Vec::new();
@@ -498,6 +498,7 @@ fn offer_generated(cx: &mut Cx, mut rewards: Vec<Reward>, disallow_skipping: boo
         cx.run_mut().offered_rewards = rewards.clone();
         let can_proceed = !disallow_skipping;
         let req = ChoiceRequest {
+            player: who,
             kind: SelectKind::Rewards,
             cards: Vec::new(),
             option_count: items.len() as u16,
@@ -515,11 +516,11 @@ fn offer_generated(cx: &mut Cx, mut rewards: Vec<Reward>, disallow_skipping: boo
         let picks = cx.choose(req)?;
         let Some(&pick) = picks.first() else { break };
         let (i, sub) = flat[pick as usize];
-        let relics_before: Vec<RelicRef> = cx.players[0].relics.iter().map(|r| r.uid).collect();
+        let relics_before: Vec<RelicRef> = cx.players[who.idx()].relics.iter().map(|r| r.uid).collect();
         let taken = match sub {
             None => {
                 let mut r = rewards[i].clone();
-                let ok = select_reward(cx, &mut r)?;
+                let ok = select_reward(cx, who, &mut r)?;
                 rewards[i] = r;
                 if ok {
                     let r = rewards.remove(i);
@@ -530,7 +531,7 @@ fn offer_generated(cx: &mut Cx, mut rewards: Vec<Reward>, disallow_skipping: boo
             Some(j) => {
                 let Reward::Linked(v) = &rewards[i] else { unreachable!() };
                 let mut r = v[j].clone();
-                let ok = select_reward(cx, &mut r)?;
+                let ok = select_reward(cx, who, &mut r)?;
                 if ok {
                     hook::after_reward_taken(cx, &r)?;
                 }
@@ -542,19 +543,19 @@ fn offer_generated(cx: &mut Cx, mut rewards: Vec<Reward>, disallow_skipping: boo
         let _ = taken;
         // `CardReward.OnRelicObtained`: card rewards still on offer let each newly obtained relic
         // modify their cards (rewards built from a fixed card list do not subscribe).
-        let new_relics: Vec<RelicRef> = cx.players[0].relics.iter().map(|r| r.uid).filter(|u| !relics_before.contains(u)).collect();
+        let new_relics: Vec<RelicRef> = cx.players[who.idx()].relics.iter().map(|r| r.uid).filter(|u| !relics_before.contains(u)).collect();
         for relic in new_relics {
             for r in rewards.iter_mut() {
                 if let Reward::Card(c) = r {
                     // The reward unsubscribes at the end of its first `OnSelect`, completed or not.
                     if !c.manually_set && !c.was_opened {
                         let options = c.options.clone();
-                        hook::relic_modify_offered_card_reward(cx, relic, &mut c.cards, &options)?;
+                        hook::relic_modify_offered_card_reward(cx, who, relic, &mut c.cards, &options)?;
                     }
                 }
             }
         }
-        if cx.is_dead(CreatureId::PLAYER) {
+        if cx.is_dead(who.creature()) {
             break;
         }
     }
@@ -563,22 +564,22 @@ fn offer_generated(cx: &mut Cx, mut rewards: Vec<Reward>, disallow_skipping: boo
 }
 
 /// `Reward.OnSelect()`: returns whether the reward was claimed.
-fn select_reward(cx: &mut Cx, reward: &mut Reward) -> R<bool> {
+fn select_reward(cx: &mut Cx, who: PlayerId, reward: &mut Reward) -> R<bool> {
     match reward {
         Reward::Gold { amount, .. } => {
-            player_cmd::gain_gold(cx, Dec::from_i32(amount.unwrap_or(0)))?;
+            player_cmd::gain_gold(cx, who, Dec::from_i32(amount.unwrap_or(0)))?;
             Ok(true)
         }
         Reward::Potion { potion, .. } => {
             let Some(p) = *potion else { return Ok(true) };
-            if !hook::should_procure_potion(cx.g, p) {
+            if !hook::should_procure_potion(cx.g, who, p) {
                 // Not allowed: the reward is consumed.
                 return Ok(true);
             }
-            if !potion::has_open_potion_slots(cx.g) && !make_room_for_potion(cx)? {
+            if !potion::has_open_potion_slots(cx.g, who) && !make_room_for_potion(cx, who)? {
                 return Ok(false);
             }
-            potion::try_to_procure(cx, p)?;
+            potion::try_to_procure(cx, who, p)?;
             Ok(true)
         }
         Reward::Relic { relic, .. } => {
@@ -587,23 +588,23 @@ fn select_reward(cx: &mut Cx, reward: &mut Reward) -> R<bool> {
                 match wax {
                     Some(i) => {
                         cx.run_mut().wax_reward_relics.remove(i);
-                        relic_cmd::obtain_wax(cx, r)?;
+                        relic_cmd::obtain_wax(cx, who, r)?;
                     }
                     None => {
-                        relic_cmd::obtain(cx, r)?;
+                        relic_cmd::obtain(cx, who, r)?;
                     }
                 }
             }
             Ok(true)
         }
-        Reward::Card(c) => select_card_reward(cx, c),
+        Reward::Card(c) => select_card_reward(cx, who, c),
         Reward::SpecialCard { card } => {
             card_pile::add_to(cx, *card, PileType::Deck)?;
             Ok(true)
         }
         Reward::CardRemoval => {
             let prefs = card_select::Prefs::remove(1).cancelable().with_manual_confirmation();
-            let sel = card_select::from_deck_for_removal(cx, prefs, None)?;
+            let sel = card_select::from_deck_for_removal(cx, who, prefs, None)?;
             match sel.first() {
                 Some(&c) => {
                     card_pile::remove_from_deck(cx, &[c])?;
@@ -617,7 +618,7 @@ fn select_reward(cx: &mut Cx, reward: &mut Reward) -> R<bool> {
 }
 
 /// `CardRewardAlternative.Generate(cardReward)`
-fn card_reward_alternatives(cx: &mut Cx, c: &CardReward) -> R<Vec<CardRewardAlt>> {
+fn card_reward_alternatives(cx: &mut Cx, who: PlayerId, c: &CardReward) -> R<Vec<CardRewardAlt>> {
     let mut list = Vec::new();
     if c.can_skip {
         list.push(CardRewardAlt::Skip);
@@ -625,27 +626,28 @@ fn card_reward_alternatives(cx: &mut Cx, c: &CardReward) -> R<Vec<CardRewardAlt>
     if c.can_reroll {
         list.push(CardRewardAlt::Reroll);
     }
-    hook::modify_card_reward_alternatives(cx, c, &mut list)?;
+    hook::modify_card_reward_alternatives(cx, who, c, &mut list)?;
     assert!(list.len() <= 2, "More than 2 card reward alternatives are not supported.");
     Ok(list)
 }
 
 /// `CardReward.OnSelect()`: the card selection screen. Returns whether the reward is complete.
-fn select_card_reward(cx: &mut Cx, c: &mut CardReward) -> R<bool> {
-    let r = select_card_reward_inner(cx, c);
+fn select_card_reward(cx: &mut Cx, who: PlayerId, c: &mut CardReward) -> R<bool> {
+    let r = select_card_reward_inner(cx, who, c);
     c.was_opened = true;
     r
 }
 
-fn select_card_reward_inner(cx: &mut Cx, c: &mut CardReward) -> R<bool> {
+fn select_card_reward_inner(cx: &mut Cx, who: PlayerId, c: &mut CardReward) -> R<bool> {
     let mut reward_complete = false;
-    let mut alts = card_reward_alternatives(cx, c)?;
+    let mut alts = card_reward_alternatives(cx, who, c)?;
     loop {
         let mut items: Vec<ChoiceItem> = c.cards.iter().map(|u| ChoiceItem::Card(*u)).collect();
         for a in &alts {
             items.push(ChoiceItem::CardRewardAlt(*a));
         }
         let req = ChoiceRequest {
+            player: who,
             kind: SelectKind::CardReward,
             cards: c.cards.clone(),
             option_count: items.len() as u16,
@@ -686,9 +688,9 @@ fn select_card_reward_inner(cx: &mut Cx, c: &mut CardReward) -> R<bool> {
                     c.can_reroll = false;
                     c.rerolled = true;
                     c.cards.clear();
-                    populate_card_reward(cx, c)?;
+                    populate_card_reward(cx, who, c)?;
                     // The screen is rebuilt with freshly generated alternatives (no second reroll).
-                    alts = card_reward_alternatives(cx, c)?;
+                    alts = card_reward_alternatives(cx, who, c)?;
                     end_selection = false;
                 }
                 CardRewardAlt::Custom { owner, completes_reward, ends_selection } => {
@@ -707,8 +709,8 @@ fn select_card_reward_inner(cx: &mut Cx, c: &mut CardReward) -> R<bool> {
 
 /// A random colorless/any card "choose one of three" style helper used by several models:
 /// `CardFactory.CreateForReward` then a card-reward screen for exactly these cards.
-pub fn offer_card_choice(cx: &mut Cx, options: CardCreationOptions, count: usize) -> R {
-    offer_custom(cx, vec![Reward::cards(options, count)])
+pub fn offer_card_choice(cx: &mut Cx, who: PlayerId, options: CardCreationOptions, count: usize) -> R {
+    offer_custom(cx, who, vec![Reward::cards(options, count)])
 }
 
 /// Upgrade status of reward cards is part of the card instance; this exposes the cards on offer.
@@ -728,19 +730,20 @@ pub fn removable(g: &Game, c: CardUid) -> bool {
 pub fn rng_snapshot(g: &Game, sel: RngSel) -> Rng {
     match sel {
         RngSel::Run(s) => g.rngs[s as usize].clone(),
-        RngSel::Player(s) => g.players[0].rngs[s as usize].clone(),
+        RngSel::Player(p, s) => g.player(p).rngs[s as usize].clone(),
         RngSel::Event => g.run().event.as_ref().expect("event").rng.clone(),
     }
 }
 
 /// With every potion slot full, lets the player discard one (the belt is usable on these
 /// screens in the game). Returns whether a slot was freed.
-pub fn make_room_for_potion(cx: &mut Cx) -> R<bool> {
-    let slots: Vec<u8> = (0..cx.players[0].potions.len() as u8).filter(|i| cx.players[0].potions[*i as usize].is_some()).collect();
-    if slots.is_empty() || !cx.players[0].can_remove_potions {
+pub fn make_room_for_potion(cx: &mut Cx, who: PlayerId) -> R<bool> {
+    let slots: Vec<u8> = (0..cx.players[who.idx()].potions.len() as u8).filter(|i| cx.players[who.idx()].potions[*i as usize].is_some()).collect();
+    if slots.is_empty() || !cx.players[who.idx()].can_remove_potions {
         return Ok(false);
     }
     let req = ChoiceRequest {
+        player: who,
         kind: SelectKind::DiscardPotion,
         cards: Vec::new(),
         option_count: slots.len() as u16,
@@ -751,11 +754,11 @@ pub fn make_room_for_potion(cx: &mut Cx) -> R<bool> {
         prompt: Prompt::None,
         pile: PileType::None,
         groups: Vec::new(),
-        items: slots.iter().map(|i| ChoiceItem::Potion(cx.players[0].potions[*i as usize].as_ref().expect("potion").id)).collect(),
+        items: slots.iter().map(|i| ChoiceItem::Potion(cx.players[who.idx()].potions[*i as usize].as_ref().expect("potion").id)).collect(),
         page: None,
         board: None,
     };
     let Some(&pick) = cx.choose(req)?.first() else { return Ok(false) };
-    potion::discard(cx, slots[pick as usize])?;
+    potion::discard(cx, who, slots[pick as usize])?;
     Ok(true)
 }

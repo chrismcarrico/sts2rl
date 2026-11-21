@@ -528,7 +528,7 @@ fn suck_power_prunes_the_pet_owners_result_for_later_after_attack_listeners() {
         apply_power(&mut sim, e, PowerId::PainfulStabsPower, 1);
         // Osty (5 HP) takes the Latch (12): it dies and the other 7 reach the player, so the hit has
         // a result for Osty and one for the player.
-        sim.with_cx(|cx| OstyCmd::summon(cx, Dec::from_i32(5), None).map(|_| ()));
+        sim.with_cx(|cx| OstyCmd::summon(cx, PlayerId::P0, Dec::from_i32(5), None).map(|_| ()));
         let hp0 = hp(&sim, P);
         assert_eq!(turn(&mut sim, e).0, "LATCH_MOVE");
         assert_eq!(hp(&sim, P), hp0 - 7);

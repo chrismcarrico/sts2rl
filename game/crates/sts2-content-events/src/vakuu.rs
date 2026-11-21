@@ -182,7 +182,7 @@ impl EventBehavior for Vakuu {
         event::with_rng(cx, |r| r.shuffle(&mut list2));
         event::with_rng(cx, |r| r.shuffle(&mut list3));
         let options = relic_options(EventId::Vakuu, &[list[0], list2[0], list3[0]]);
-        event::choose_ancient_relic(cx, &options)?;
+        event::choose_ancient_relic(cx, PlayerId::SOLO, &options)?;
         Ok(())
     }
 }

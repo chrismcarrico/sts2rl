@@ -168,13 +168,13 @@ impl PotionBehavior for FoulPotion {
 
     fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
         if hook::in_progress(cx.g) {
-            let creature = cx.player_creature();
+            let creature = cx.owner_creature(_me);
             let (damage, props) = potion_var_with_props(PotionId::FoulPotion, Var::Damage);
             // `CombatState.Creatures.Where(c => !c.IsPet)`: allies then enemies, the player included.
             let targets: Vec<CreatureId> = cx.all_creatures().into_iter().filter(|c| !cx.creature(*c).is_pet).collect();
             CreatureCmd::damage(cx, &targets, damage, props, Some(creature), None)?;
         } else if in_merchant_room(cx.g) {
-            PlayerCmd::gain_gold(cx, cx.potion_var(PotionId::FoulPotion, Var::Gold))?;
+            PlayerCmd::gain_gold(cx, cx.owner(_me), cx.potion_var(PotionId::FoulPotion, Var::Gold))?;
         } else {
             if !in_fake_merchant_event(cx.g) {
                 return Ok(());

@@ -42,20 +42,20 @@ use sts2_core::prelude::*;
 pub struct ChoicesParadox;
 
 hooks! { impl Hooks<RelicRef> for ChoicesParadox {
-    fn after_player_turn_start(&self, cx: &mut Cx, _me: RelicRef) -> R {
+    fn after_player_turn_start(&self, cx: &mut Cx, _me: RelicRef, _player: PlayerId) -> R {
         if cx.combat().turn_number != 1 {
             return Ok(());
         }
-        let pool = CardFactory::character_cards(cx.g);
+        let pool = CardFactory::character_cards(cx.g, cx.owner(_me));
         let count = cx.relic_var(RelicId::ChoicesParadox, Var::Cards).trunc_i32();
-        let list = CardFactory::get_distinct_for_combat(cx.g, &pool, count as usize, Stream::CombatCardGeneration);
+        let list = CardFactory::get_distinct_for_combat(cx.g, cx.owner(_me), &pool, count as usize, Stream::CombatCardGeneration);
         if list.is_empty() {
             return Ok(());
         }
         for &item in &list {
             CardCmd::apply_keyword(cx.g, item, Keywords::RETAIN);
         }
-        let chosen = CardSelectCmd::from_simple_grid(cx, &list, Prefs::source(1))?;
+        let chosen = CardSelectCmd::from_simple_grid(cx, cx.owner(_me), &list, Prefs::source(1))?;
         for item in chosen {
             CardPileCmd::add_generated_card_to_combat(cx, item, PileType::Hand, true, CardPilePosition::Bottom)?;
         }

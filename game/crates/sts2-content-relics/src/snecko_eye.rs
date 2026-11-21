@@ -73,7 +73,7 @@ hooks! { impl Hooks<RelicRef> for SneckoEye {
     fn before_combat_start(&self, cx: &mut Cx, _me: RelicRef) -> R {
         apply_power(cx)
     }
-    fn modify_hand_draw(&self, g: &Game, _me: RelicRef, count: Dec) -> Dec {
+    fn modify_hand_draw(&self, g: &Game, _me: RelicRef, _player: PlayerId, count: Dec) -> Dec {
         count + g.relic_var(RelicId::SneckoEye, Var::Cards)
     }
 }}

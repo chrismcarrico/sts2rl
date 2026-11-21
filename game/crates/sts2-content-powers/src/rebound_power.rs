@@ -46,7 +46,7 @@ pub struct ReboundPower;
 hooks! { impl Hooks<PowerRef> for ReboundPower {
     fn modify_card_play_result_pile_type_and_position(&self, g: &Game, me: PowerRef, _card: CardUid, _is_auto_play: bool,
                                                       _resources: &ResourceInfo, pile: PileType, position: CardPilePosition) -> (PileType, CardPilePosition) {
-        if g.player_creature() != me.owner {
+        if g.owner_creature(_card) != me.owner {
             return (pile, position);
         }
         if pile != PileType::Discard {
@@ -55,7 +55,7 @@ hooks! { impl Hooks<PowerRef> for ReboundPower {
         (PileType::Draw, CardPilePosition::Top)
     }
     fn after_modifying_card_play_result_pile_or_position(&self, cx: &mut Cx, me: PowerRef, _card: CardUid, _pile: PileType, _position: CardPilePosition) -> R {
-        if cx.player_creature() == me.owner {
+        if cx.owner_creature(_card) == me.owner {
             PowerCmd::decrement(cx, me)?;
         }
         Ok(())

@@ -79,7 +79,7 @@ pub struct SilkenTress;
 const IS_USED: usize = 0;
 
 hooks! { impl Hooks<RelicRef> for SilkenTress {
-    fn try_modify_card_reward_options_late(&self, cx: &mut Cx, me: RelicRef, cards: &mut Vec<CardUid>, options: &CardCreationOptions, modified: &mut bool) -> R {
+    fn try_modify_card_reward_options_late(&self, cx: &mut Cx, me: RelicRef, _player: PlayerId, cards: &mut Vec<CardUid>, options: &CardCreationOptions, modified: &mut bool) -> R {
         if !options.flags.contains(CardCreationFlags::IS_CARD_REWARD) {
             return Ok(());
         }
@@ -110,7 +110,7 @@ hooks! { impl Hooks<RelicRef> for SilkenTress {
 impl RelicBehavior for SilkenTress {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         let gold = cx.players[0].gold;
-        PlayerCmd::lose_gold(cx, Dec::from_i32(gold))
+        PlayerCmd::lose_gold(cx, cx.owner(_me), Dec::from_i32(gold))
     }
     fn is_used_up(&self, g: &Game, me: RelicRef) -> bool {
         g.relic(me).unwrap().state[IS_USED] != 0

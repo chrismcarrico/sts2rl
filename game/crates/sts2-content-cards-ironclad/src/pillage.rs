@@ -42,7 +42,7 @@ impl CardBehavior for Pillage {
         let target = play.target.expect("cardPlay.Target");
         DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
         loop {
-            let card_model = CardPileCmd::draw_one(cx)?;
+            let card_model = CardPileCmd::draw_one(cx, cx.owner(me))?;
             let again = match card_model {
                 Some(c) => cx.card(c).ty() == CardType::Attack && cx.combat().pcs[0].hand.len() < MAX_CARDS_IN_HAND,
                 None => false,

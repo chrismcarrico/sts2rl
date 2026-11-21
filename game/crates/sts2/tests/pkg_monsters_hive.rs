@@ -847,9 +847,9 @@ fn vital_spark_taints_skills() {
         assert_eq!(power(&s, P, PowerId::TaintedPower), spark);
         // A Skill entering combat later is Tainted too; an Attack is not.
         let (new_skill, new_attack) = s.with_cx(|cx| {
-            let a = sts2::core::combat::create_card(cx.g, DEFEND);
+            let a = sts2::core::combat::create_card(cx.g, PlayerId::P0, DEFEND);
             sts2::core::cmd::card_pile::add_generated_card_to_combat(cx, a, PileType::Hand, true, CardPilePosition::Bottom)?;
-            let b = sts2::core::combat::create_card(cx.g, STRIKE);
+            let b = sts2::core::combat::create_card(cx.g, PlayerId::P0, STRIKE);
             sts2::core::cmd::card_pile::add_generated_card_to_combat(cx, b, PileType::Hand, true, CardPilePosition::Bottom)?;
             Ok((a, b))
         });
@@ -1402,7 +1402,7 @@ fn thieving_hopper_steals_nothing_from_an_empty_deck() {
     fight(&mut s, &[MonsterId::ThievingHopper]);
     let e = enemy(&s, 0);
     s.with_cx(|cx| {
-        let c = sts2::core::combat::create_card(cx.g, STRIKE);
+        let c = sts2::core::combat::create_card(cx.g, PlayerId::P0, STRIKE);
         sts2::core::cmd::card_pile::add_generated_card_to_combat(cx, c, PileType::Draw, true, CardPilePosition::Bottom).map(|_| ())
     });
     assert_eq!(turn(&mut s), (vec!["THIEVERY_MOVE"], 17));

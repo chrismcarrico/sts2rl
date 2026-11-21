@@ -63,7 +63,7 @@ fn go(sim: &mut Sim, id: CardId) {
 /// Generates a card into the hand through the normal command (hooks included).
 fn give(sim: &mut Sim, id: CardId, up: u8) -> CardUid {
     sim.with_cx(|cx| {
-        let c = combat::create_card(cx.g, id);
+        let c = combat::create_card(cx.g, PlayerId::P0, id);
         for _ in 0..up {
             card::upgrade_internal(cx.g, c);
         }
@@ -74,7 +74,7 @@ fn give(sim: &mut Sim, id: CardId, up: u8) -> CardUid {
 
 fn top_of_draw(sim: &mut Sim, id: CardId) -> CardUid {
     sim.with_cx(|cx| {
-        let c = combat::create_card(cx.g, id);
+        let c = combat::create_card(cx.g, PlayerId::P0, id);
         CardPileCmd::add(cx, c, PileType::Draw, CardPilePosition::Top, None)?;
         Ok(c)
     })
@@ -1267,7 +1267,7 @@ fn hellraiser_power_auto_plays_drawn_strikes() {
     top_of_draw(&mut s, DEF);
     top_of_draw(&mut s, STRIKE);
     let h = hp(&s, e);
-    s.with_cx(|cx| CardPileCmd::draw(cx, Dec::from_i32(2), false).map(|_| ()));
+    s.with_cx(|cx| CardPileCmd::draw(cx, PlayerId::P0, Dec::from_i32(2), false).map(|_| ()));
     assert_eq!(h - hp(&s, e), 6);
     assert_eq!(pile_ids(&s, PileType::Discard), vec![STRIKE]);
     assert_eq!(s.g.combat().pcs[0].hand.len(), 6, "the Defend is drawn normally");
@@ -1347,12 +1347,12 @@ fn juggling_power_counts_attacks_played_before_it_was_applied() {
 fn no_energy_gain_power_blocks_gains_this_turn() {
     let mut s = start("NE", &of(DEF, 5), &[], &[DUMMY]);
     apply_power(&mut s, P, PowerId::NoEnergyGainPower, 1);
-    s.with_cx(|cx| PlayerCmd::gain_energy(cx, Dec::from_i32(2)));
+    s.with_cx(|cx| PlayerCmd::gain_energy(cx, PlayerId::P0, Dec::from_i32(2)));
     assert_eq!(en(&s), 20);
     end_turns(&mut s, 1);
     assert!(!s.g.has_power(P, PowerId::NoEnergyGainPower));
     assert_eq!(en(&s), 3);
-    s.with_cx(|cx| PlayerCmd::gain_energy(cx, Dec::from_i32(2)));
+    s.with_cx(|cx| PlayerCmd::gain_energy(cx, PlayerId::P0, Dec::from_i32(2)));
     assert_eq!(en(&s), 5);
 }
 
@@ -1383,9 +1383,9 @@ fn one_two_punch_power_expires_at_end_of_turn() {
 #[test]
 fn pyre_power_raises_max_energy() {
     let mut s = start("PY", &of(DEF, 5), &[], &[DUMMY]);
-    assert_eq!(combat::max_energy(&s.g), 3);
+    assert_eq!(combat::max_energy(&s.g, PlayerId::P0), 3);
     apply_power(&mut s, P, PowerId::PyrePower, 1);
-    assert_eq!(combat::max_energy(&s.g), 4);
+    assert_eq!(combat::max_energy(&s.g, PlayerId::P0), 4);
     end_turns(&mut s, 1);
     assert_eq!(en(&s), 4);
 }

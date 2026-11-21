@@ -34,6 +34,6 @@ impl RelicBehavior for OldCoin {
     }
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         let gold = cx.relic_var(RelicId::OldCoin, Var::Gold);
-        PlayerCmd::gain_gold(cx, gold)
+        PlayerCmd::gain_gold(cx, cx.owner(_me), gold)
     }
 }

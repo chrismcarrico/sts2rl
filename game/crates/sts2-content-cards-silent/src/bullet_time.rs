@@ -42,7 +42,7 @@ impl CardBehavior for BulletTime {
                 cx.card_mut(c).set_to_free_this_turn();
             }
         }
-        let p = cx.player_creature();
+        let p = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::NoDrawPower, p, Dec::from_i32(1), Some(p), Some(me))?;
         Ok(())
     }

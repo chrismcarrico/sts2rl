@@ -35,7 +35,7 @@ impl Hooks<CardUid> for Doubt {}
 
 impl CardBehavior for Doubt {
     fn on_turn_end_in_hand(&self, cx: &mut Cx, me: CardUid) -> R {
-        let p = cx.player_creature();
+        let p = cx.owner_creature(me);
         let already_has_weak = cx.has_power(p, PowerId::WeakPower);
         let amount = cx.card(me).var(Var::WeakPower);
         let power_model = PowerCmd::apply(cx, PowerId::WeakPower, p, amount, None, Some(me))?;

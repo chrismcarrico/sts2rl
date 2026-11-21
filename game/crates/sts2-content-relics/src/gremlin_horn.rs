@@ -32,11 +32,11 @@ pub struct GremlinHorn;
 
 hooks! { impl Hooks<RelicRef> for GremlinHorn {
     fn after_death(&self, cx: &mut Cx, _me: RelicRef, target: CreatureId, _was_removal_prevented: bool) -> R {
-        if cx.creature(target).side != cx.creature(cx.player_creature()).side {
+        if cx.creature(target).side != cx.creature(cx.owner_creature(_me)).side {
             let energy = cx.relic_var(RelicId::GremlinHorn, Var::Energy);
-            PlayerCmd::gain_energy(cx, energy)?;
+            PlayerCmd::gain_energy(cx, cx.owner(_me), energy)?;
             let cards = cx.relic_var(RelicId::GremlinHorn, Var::Cards);
-            CardPileCmd::draw(cx, cards, false)?;
+            CardPileCmd::draw(cx, cx.owner(_me), cards, false)?;
         }
         Ok(())
     }

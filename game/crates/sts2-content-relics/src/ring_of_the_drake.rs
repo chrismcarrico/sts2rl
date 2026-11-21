@@ -34,7 +34,7 @@ use sts2_core::prelude::*;
 pub struct RingOfTheDrake;
 
 hooks! { impl Hooks<RelicRef> for RingOfTheDrake {
-    fn modify_hand_draw(&self, g: &Game, _me: RelicRef, count: Dec) -> Dec {
+    fn modify_hand_draw(&self, g: &Game, _me: RelicRef, _player: PlayerId, count: Dec) -> Dec {
         if Dec::from_i32(g.combat().turn_number) > g.relic_var(RelicId::RingOfTheDrake, Var::Turns) {
             return count;
         }

@@ -58,12 +58,12 @@ impl EventBehavior for MorphicGrove {
 
     fn run(&self, cx: &mut Cx) -> R {
         let options = [EventOption::new("MORPHIC_GROVE.pages.INITIAL.options.GROUP"), EventOption::new("MORPHIC_GROVE.pages.INITIAL.options.LONER")];
-        match event::choose_option(cx, "MORPHIC_GROVE.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, PlayerId::SOLO, "MORPHIC_GROVE.pages.INITIAL.description", &options)? {
             0 => {
                 // Group
                 let gold = cx.players[0].gold;
-                PlayerCmd::lose_gold(cx, Dec::from_i32(gold))?;
-                let list = CardSelectCmd::from_deck_for_transformation(cx, Prefs::transform(TRANSFORM_COUNT))?;
+                PlayerCmd::lose_gold(cx, PlayerId::SOLO, Dec::from_i32(gold))?;
+                let list = CardSelectCmd::from_deck_for_transformation(cx, PlayerId::SOLO, Prefs::transform(TRANSFORM_COUNT))?;
                 for item in list {
                     CardCmd::transform_to_random(cx, item, RngSel::Event)?;
                 }

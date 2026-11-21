@@ -42,8 +42,8 @@ impl Hooks<CardUid> for SharedFate {}
 impl CardBehavior for SharedFate {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
-        PowerCmd::apply(cx, PowerId::StrengthPower, cx.player_creature(), -cx.card(me).var(Var::PlayerStrengthLoss), Some(cx.player_creature()), Some(me))?;
-        PowerCmd::apply(cx, PowerId::StrengthPower, target, -cx.card(me).var(Var::EnemyStrengthLoss), Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::StrengthPower, cx.owner_creature(me), -cx.card(me).var(Var::PlayerStrengthLoss), Some(cx.owner_creature(me)), Some(me))?;
+        PowerCmd::apply(cx, PowerId::StrengthPower, target, -cx.card(me).var(Var::EnemyStrengthLoss), Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

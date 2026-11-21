@@ -65,20 +65,20 @@ impl EventBehavior for UnrestSite {
 
     fn run(&self, cx: &mut Cx) -> R {
         let options = [EventOption::new("UNREST_SITE.pages.INITIAL.options.REST"), EventOption::new("UNREST_SITE.pages.INITIAL.options.KILL")];
-        match event::choose_option(cx, "UNREST_SITE.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, PlayerId::SOLO, "UNREST_SITE.pages.INITIAL.description", &options)? {
             0 => {
                 // Rest
                 let heal = event::var(cx.g, "Heal");
                 CreatureCmd::heal(cx, cx.player_creature(), heal)?;
-                CardPileCmd::add_curses_to_deck(cx, &[CardId::PoorSleep])?;
+                CardPileCmd::add_curses_to_deck(cx, PlayerId::SOLO, &[CardId::PoorSleep])?;
                 event::finish(cx, "UNREST_SITE.pages.REST.description")
             }
             _ => {
                 // Kill
                 let loss = event::var(cx.g, "MaxHpLoss");
                 CreatureCmd::lose_max_hp(cx, cx.player_creature(), loss, false)?;
-                let relic = relic_bag::pull_next_relic_from_front(cx.g);
-                RelicCmd::obtain(cx, relic)?;
+                let relic = relic_bag::pull_next_relic_from_front(cx.g, PlayerId::SOLO);
+                RelicCmd::obtain(cx, PlayerId::SOLO, relic)?;
                 event::finish(cx, "UNREST_SITE.pages.KILL.description")
             }
         }

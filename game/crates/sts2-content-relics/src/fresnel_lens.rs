@@ -84,12 +84,12 @@ fn enchant_valid_cards(g: &mut Game, options: &mut [CardUid]) {
 }
 
 hooks! { impl Hooks<RelicRef> for FresnelLens {
-    fn try_modify_card_reward_options_late(&self, cx: &mut Cx, _me: RelicRef, cards: &mut Vec<CardUid>, _options: &CardCreationOptions, modified: &mut bool) -> R {
+    fn try_modify_card_reward_options_late(&self, cx: &mut Cx, _me: RelicRef, _player: PlayerId, cards: &mut Vec<CardUid>, _options: &CardCreationOptions, modified: &mut bool) -> R {
         enchant_valid_cards(cx.g, cards);
         *modified = true;
         Ok(())
     }
-    fn modify_merchant_card_creation_results(&self, cx: &mut Cx, _me: RelicRef, cards: &mut Vec<CardUid>) -> R {
+    fn modify_merchant_card_creation_results(&self, cx: &mut Cx, _me: RelicRef, _player: PlayerId, cards: &mut Vec<CardUid>) -> R {
         enchant_valid_cards(cx.g, cards);
         Ok(())
     }

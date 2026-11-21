@@ -40,8 +40,8 @@ impl Hooks<CardUid> for FlameBarrier {}
 
 impl CardBehavior for FlameBarrier {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
-        PowerCmd::apply(cx, PowerId::FlameBarrierPower, cx.player_creature(), cx.card(me).var(Var::DamageBack), Some(cx.player_creature()), Some(me))?;
+        CreatureCmd::gain_block_var(cx, cx.owner_creature(me), me, Var::Block, Some(play))?;
+        PowerCmd::apply(cx, PowerId::FlameBarrierPower, cx.owner_creature(me), cx.card(me).var(Var::DamageBack), Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

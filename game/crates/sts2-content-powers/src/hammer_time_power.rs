@@ -31,7 +31,7 @@ use sts2_core::prelude::*;
 pub struct HammerTimePower;
 
 hooks! { impl Hooks<PowerRef> for HammerTimePower {
-    fn after_forge(&self, cx: &mut Cx, me: PowerRef, _amount: Dec, source: Option<ModelRef>) -> R {
+    fn after_forge(&self, cx: &mut Cx, me: PowerRef, _player: PlayerId, _amount: Dec, source: Option<ModelRef>) -> R {
         // `source is HammerTimePower || forger != Owner.Player`
         let from_hammer_time = matches!(source, Some(ModelRef::Power(p)) if cx.power(p).id == PowerId::HammerTimePower);
         if from_hammer_time || !cx.creature(me.owner).is_player {

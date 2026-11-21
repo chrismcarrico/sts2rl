@@ -65,9 +65,9 @@ pub struct ZenWeaver;
 
 /// `RemoveCardsAndProceed(cost, count)`
 fn remove_cards_and_proceed(cx: &mut Cx, cost: i32, count: i32) -> R {
-    let cards = CardSelectCmd::from_deck_for_removal(cx, Prefs::remove(count), None)?;
+    let cards = CardSelectCmd::from_deck_for_removal(cx, PlayerId::SOLO, Prefs::remove(count), None)?;
     CardPileCmd::remove_from_deck(cx, &cards)?;
-    PlayerCmd::lose_gold(cx, Dec::from_i32(cost))
+    PlayerCmd::lose_gold(cx, PlayerId::SOLO, Dec::from_i32(cost))
 }
 
 /// `CreateLockedOption()`
@@ -102,14 +102,14 @@ impl EventBehavior for ZenWeaver {
             EventOption::new("ZEN_WEAVER.pages.INITIAL.options.ARACHNID_ACUPUNCTURE")
         };
         let options = [event_option, event_option2, event_option3];
-        match event::choose_option(cx, "ZEN_WEAVER.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, PlayerId::SOLO, "ZEN_WEAVER.pages.INITIAL.description", &options)? {
             0 => {
                 // BreathingTechniques
                 let cost = event::var_int(cx.g, "BreathingTechniquesCost");
-                PlayerCmd::lose_gold(cx, Dec::from_i32(cost))?;
+                PlayerCmd::lose_gold(cx, PlayerId::SOLO, Dec::from_i32(cost))?;
                 let mut array = Vec::new();
                 for _ in 0..2 {
-                    array.push(run::create_card(cx.g, CardId::Enlightenment));
+                    array.push(run::create_card(cx.g, PlayerId::SOLO, CardId::Enlightenment));
                 }
                 CardPileCmd::add_many(cx, &array, PileType::Deck, CardPilePosition::Bottom, None)?;
                 event::finish(cx, "ZEN_WEAVER.pages.BREATHING_TECHNIQUES.description")

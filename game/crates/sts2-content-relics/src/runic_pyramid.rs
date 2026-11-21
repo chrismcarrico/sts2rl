@@ -24,7 +24,7 @@ use sts2_core::prelude::*;
 pub struct RunicPyramid;
 
 hooks! { impl Hooks<RelicRef> for RunicPyramid {
-    fn should_flush(&self, _g: &Game, _me: RelicRef) -> bool {
+    fn should_flush(&self, _g: &Game, _me: RelicRef, _player: PlayerId) -> bool {
         false
     }
 }}

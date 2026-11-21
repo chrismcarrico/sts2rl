@@ -36,7 +36,7 @@ impl Hooks<CardUid> for VoidForm {}
 impl CardBehavior for VoidForm {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         apply_self(cx, me, PowerId::VoidFormPower, cx.card(me).var(Var::VoidFormPower))?;
-        PlayerCmd::end_turn(cx);
+        PlayerCmd::end_turn(cx, cx.owner(me));
         Ok(())
     }
 }

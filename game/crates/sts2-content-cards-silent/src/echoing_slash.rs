@@ -47,7 +47,7 @@ impl CardBehavior for EchoingSlash {
                 let c = cx.card(me);
                 (c.var(Var::Damage), c.var_def(Var::Damage).props)
             };
-            let results = CreatureCmd::damage(cx, &enemies, amount, props, Some(cx.player_creature()), Some(me))?;
+            let results = CreatureCmd::damage(cx, &enemies, amount, props, Some(cx.owner_creature(me)), Some(me))?;
             attack_count += results.iter().filter(|r| r.was_target_killed).count() as i32;
             attack_context.add_hit(results);
         }

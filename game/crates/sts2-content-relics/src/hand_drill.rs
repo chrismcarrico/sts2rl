@@ -27,7 +27,7 @@ pub struct HandDrill;
 
 hooks! { impl Hooks<RelicRef> for HandDrill {
     fn after_damage_given(&self, cx: &mut Cx, _me: RelicRef, dealer: Option<CreatureId>, result: &DamageResult, _props: ValueProp, target: CreatureId, _card_source: Option<CardUid>) -> R {
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(_me);
         // `dealer == Owner.Creature || dealer?.PetOwner == Owner`
         let by_owner = dealer.is_some_and(|d| d == owner || cx.combat().pcs[0].pets.contains(&d));
         if by_owner && !cx.creature(target).is_player && result.was_block_broken {

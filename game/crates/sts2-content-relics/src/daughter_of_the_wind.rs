@@ -28,7 +28,7 @@ hooks! { impl Hooks<RelicRef> for DaughterOfTheWind {
     fn after_card_played(&self, cx: &mut Cx, _me: RelicRef, play: &CardPlay) -> R {
         if cx.card(play.card).ty() == CardType::Attack {
             let block = cx.relic_var(RelicId::DaughterOfTheWind, Var::Block);
-            CreatureCmd::gain_block(cx, cx.player_creature(), block, ValueProp::UNPOWERED, None)?;
+            CreatureCmd::gain_block(cx, cx.owner_creature(_me), block, ValueProp::UNPOWERED, None)?;
         }
         Ok(())
     }

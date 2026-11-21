@@ -63,8 +63,8 @@ impl RelicBehavior for MassiveScroll {
             .filter(|c| c.def().mp == MpConstraint::MultiplayerOnly)
             .collect();
         let options = CardCreationOptions::custom(custom, CardCreationSource::Other, CardRarityOddsType::RegularEncounter);
-        let options2 = rewards::create_for_reward(cx, 3, &options)?;
-        let chosen = CardSelectCmd::from_choose_a_card_screen(cx, &options2, true)?;
+        let options2 = rewards::create_for_reward(cx, cx.owner(_me), 3, &options)?;
+        let chosen = CardSelectCmd::from_choose_a_card_screen(cx, cx.owner(_me), &options2, true)?;
         if let Some(chosen) = chosen {
             CardPileCmd::add_to(cx, chosen, PileType::Deck)?;
         }

@@ -36,7 +36,7 @@ impl Hooks<CardUid> for DanseMacabre {}
 
 impl CardBehavior for DanseMacabre {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        PowerCmd::apply(cx, PowerId::DanseMacabrePower, cx.player_creature(), cx.card(me).var(Var::DanseMacabrePower), Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::DanseMacabrePower, cx.owner_creature(me), cx.card(me).var(Var::DanseMacabrePower), Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

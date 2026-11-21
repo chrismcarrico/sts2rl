@@ -220,13 +220,13 @@ const OPTION_POOL_2: [RelicId; 3] = [RelicId::AlchemicalCoffer, RelicId::Driftwo
 /// `OptionPool3`
 fn option_pool_3(g: &Game) -> Vec<EventOption> {
     let mut list = Vec::new();
-    if let Some(state) = touch_of_orobas::setup_for_player(g) {
+    if let Some(state) = touch_of_orobas::setup_for_player(g, PlayerId::SOLO) {
         list.push(event::relic_option(EventId::Orobas, RelicId::TouchOfOrobas, "INITIAL").with_relic_state(state));
     }
     // `ArchaicTooth.SetupForPlayer(player)`: true when the deck has a transcendence starter card.
     // The C# also builds the transformed card to fill `StarterCard` / `AncientCard`, which only feed
     // the relic's description (the relic's port keeps no slots and recomputes both when obtained).
-    if archaic_tooth::transcendence_starter_card(g).is_some() {
+    if archaic_tooth::transcendence_starter_card(g, PlayerId::SOLO).is_some() {
         list.push(event::relic_option(EventId::Orobas, RelicId::ArchaicTooth, "INITIAL"));
     }
     if list.is_empty() {
@@ -254,7 +254,7 @@ impl EventBehavior for Orobas {
         let pool3 = option_pool_3(cx.g);
         let i3 = event::with_rng(cx, |r| r.next_index(pool3.len())).expect("OptionPool3");
         let options = vec![list[i1].clone(), event::relic_option(EventId::Orobas, option2, "INITIAL"), pool3[i3].clone()];
-        event::choose_ancient_relic(cx, &options)?;
+        event::choose_ancient_relic(cx, PlayerId::SOLO, &options)?;
         Ok(())
     }
 }

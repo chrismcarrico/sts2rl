@@ -30,7 +30,7 @@ use sts2_core::prelude::*;
 pub struct MembershipCard;
 
 hooks! { impl Hooks<RelicRef> for MembershipCard {
-    fn modify_merchant_price(&self, g: &Game, _me: RelicRef, _entry: &ShopEntryInfo, cost: Dec) -> Dec {
+    fn modify_merchant_price(&self, g: &Game, _me: RelicRef, _player: PlayerId, _entry: &ShopEntryInfo, cost: Dec) -> Dec {
         cost * (g.relic_var(RelicId::MembershipCard, Var::Discount) / dec!(100))
     }
 }}

@@ -37,8 +37,8 @@ impl Hooks<CardUid> for Blur {}
 
 impl CardBehavior for Blur {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
-        let p = cx.player_creature();
+        CreatureCmd::gain_block_var(cx, cx.owner_creature(me), me, Var::Block, Some(play))?;
+        let p = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::BlurPower, p, cx.card(me).var(Var::Blur), Some(p), Some(me))?;
         Ok(())
     }

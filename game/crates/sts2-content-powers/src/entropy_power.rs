@@ -31,12 +31,12 @@ use sts2_core::prelude::*;
 pub struct EntropyPower;
 
 hooks! { impl Hooks<PowerRef> for EntropyPower {
-    fn after_player_turn_start(&self, cx: &mut Cx, me: PowerRef) -> R {
+    fn after_player_turn_start(&self, cx: &mut Cx, me: PowerRef, _player: PlayerId) -> R {
         if !cx.creature(me.owner).is_player {
             return Ok(());
         }
         let prefs = Prefs::transform(cx.power(me).amount);
-        let list = CardSelectCmd::from_hand(cx, prefs, None, ModelRef::Power(me))?;
+        let list = CardSelectCmd::from_hand(cx, PlayerId::SOLO, prefs, None, ModelRef::Power(me))?;
         for item in list {
             // `CardCmd.TransformToRandom(item, rng)`: `Transform` returns before resolving the
             // replacement when the combat is ending; otherwise `CardTransformation(original)

@@ -41,7 +41,7 @@ impl CardBehavior for LegionOfBone {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         let creatures: Vec<CreatureId> = cx.player_creatures().into_iter().filter(|&c| cx.is_alive(c)).collect();
         for _item in creatures {
-            OstyCmd::summon(cx, cx.card(me).var(Var::Summon), Some(ModelRef::Card(me)))?;
+            OstyCmd::summon(cx, cx.owner(me), cx.card(me).var(Var::Summon), Some(ModelRef::Card(me)))?;
         }
         Ok(())
     }

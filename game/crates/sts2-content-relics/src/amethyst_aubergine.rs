@@ -50,7 +50,7 @@ use crate::helpers_relics_run as helpers;
 pub struct AmethystAubergine;
 
 hooks! { impl Hooks<RelicRef> for AmethystAubergine {
-    fn try_modify_rewards(&self, cx: &mut Cx, _me: RelicRef, rewards: &mut Vec<Reward>, room: Option<&RoomInfo>, modified: &mut bool) -> R {
+    fn try_modify_rewards(&self, cx: &mut Cx, _me: RelicRef, _player: PlayerId, rewards: &mut Vec<Reward>, room: Option<&RoomInfo>, modified: &mut bool) -> R {
         let Some(room) = room else { return Ok(()) };
         if !helpers::is_combat_room(room.room_type) {
             return Ok(());

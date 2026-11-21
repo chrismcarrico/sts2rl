@@ -94,7 +94,7 @@ hooks! { impl Hooks<CardUid> for Flatten {
         if command.attacker.is_none() {
             return Ok(());
         }
-        if command.attacker != cx.osty() {
+        if command.attacker != cx.osty_of(cx.owner(me)) {
             return Ok(());
         }
         reduce_cost(cx.g, me);
@@ -106,7 +106,7 @@ impl CardBehavior for Flatten {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
         if !cx.g.is_osty_missing() {
-            let osty = cx.osty().expect("Owner.Osty");
+            let osty = cx.osty_of(cx.owner(me)).expect("Owner.Osty");
             DamageCmd::attack(cx.card(me).var(Var::OstyDamage)).from_osty(osty, me).targeting(cx.g, target).execute(cx)?;
         }
         Ok(())

@@ -63,12 +63,17 @@ pub struct IntentView {
     pub cards: Option<i32>,
 }
 
-/// `AttackIntent.GetSingleDamage`: a move's damage as it would land on the player right now.
+/// `AttackIntent.GetSingleDamage`: a move's damage as it would land on the first player right now.
 pub fn intent_damage(g: &Game, me: CreatureId, base: i32) -> i32 {
+    intent_damage_on(g, me, PlayerId::P0.creature(), base)
+}
+
+/// `AttackIntent.GetSingleDamage(target)`: a move's damage as it would land on `target` right now.
+pub fn intent_damage_on(g: &Game, me: CreatureId, target: CreatureId, base: i32) -> i32 {
     if !hook::in_progress(g) {
         return base;
     }
-    hook::modify_damage(g, Some(CreatureId::PLAYER), Some(me), Dec::from_i32(base), ValueProp::MOVE, None, DamageHooks::ALL, CardPreviewMode::None)
+    hook::modify_damage(g, Some(target), Some(me), Dec::from_i32(base), ValueProp::MOVE, None, DamageHooks::ALL, CardPreviewMode::None)
         .0
         .max(Dec::ZERO)
         .trunc_i32()
@@ -124,9 +129,9 @@ pub fn monster_move_ids(g: &Game, me: CreatureId) -> Vec<&'static str> {
 }
 
 /// The draw pile as the game shows it: sorted by rarity then id, so the order is not revealed.
-pub fn sorted_draw_pile(g: &Game) -> Vec<CardUid> {
+pub fn sorted_draw_pile(g: &Game, p: PlayerId) -> Vec<CardUid> {
     let Some(c) = g.combat.as_deref() else { return Vec::new() };
-    let mut list = c.pcs[0].draw.clone();
+    let mut list = c.pcs[p.idx()].draw.clone();
     list.sort_by(|a, b| {
         let (ca, cb) = (g.card(*a), g.card(*b));
         (ca.rarity() as u8).cmp(&(cb.rarity() as u8)).then(ca.id.sort_rank().cmp(&cb.id.sort_rank()))
@@ -179,9 +184,9 @@ pub fn card_text_vars(g: &Game, card: CardUid) -> Vec<(&'static str, TextVar)> {
 
 /// The description variables of relic `id` beyond its canonical numbers (the relic class's
 /// `text_vars`): per-instance values (the character Sea Glass shows, the cards Pael's Tooth holds,
-/// a remaining-combats counter, ...) are those of the player's own relic when held.
-pub fn relic_text_vars(g: &Game, id: RelicId) -> Vec<(&'static str, TextVar)> {
-    relic_b(id).text_vars(g, g.get_relic(id).and_then(|r| g.relic(r)))
+/// a remaining-combats counter, ...) are those of player `p`'s own relic when held.
+pub fn relic_text_vars(g: &Game, p: PlayerId, id: RelicId) -> Vec<(&'static str, TextVar)> {
+    relic_b(id).text_vars(g, g.get_relic_of(p, id).and_then(|r| g.relic(r)))
 }
 
 /// [`relic_text_vars`] of one particular held relic.

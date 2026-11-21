@@ -25,6 +25,6 @@ impl Hooks<RelicRef> for NutritiousOyster {}
 impl RelicBehavior for NutritiousOyster {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         let amount = cx.relic_var(RelicId::NutritiousOyster, Var::MaxHp);
-        CreatureCmd::gain_max_hp(cx, cx.player_creature(), amount)
+        CreatureCmd::gain_max_hp(cx, cx.owner_creature(_me), amount)
     }
 }

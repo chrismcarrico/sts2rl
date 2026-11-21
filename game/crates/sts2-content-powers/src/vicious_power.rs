@@ -29,7 +29,7 @@ hooks! { impl Hooks<PowerRef> for ViciousPower {
     fn after_power_amount_changed(&self, cx: &mut Cx, me: PowerRef, power: PowerRef, amount: Dec, applier: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
         if !(amount <= Dec::ZERO) && applier == Some(me.owner) && cx.power(power).id == PowerId::VulnerablePower {
             let amount = Dec::from_i32(cx.power(me).amount);
-            CardPileCmd::draw(cx, amount, false)?;
+            CardPileCmd::draw(cx, PlayerId::SOLO, amount, false)?;
         }
         Ok(())
     }

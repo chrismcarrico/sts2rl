@@ -24,6 +24,6 @@ impl Hooks<RelicRef> for GoldenPearl {}
 
 impl RelicBehavior for GoldenPearl {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        PlayerCmd::gain_gold(cx, cx.relic_var(RelicId::GoldenPearl, Var::Gold))
+        PlayerCmd::gain_gold(cx, cx.owner(_me), cx.relic_var(RelicId::GoldenPearl, Var::Gold))
     }
 }

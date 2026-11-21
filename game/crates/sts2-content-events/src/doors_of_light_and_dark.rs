@@ -51,7 +51,7 @@ impl EventBehavior for DoorsOfLightAndDark {
             EventOption::new("DOORS_OF_LIGHT_AND_DARK.pages.INITIAL.options.LIGHT"),
             EventOption::new("DOORS_OF_LIGHT_AND_DARK.pages.INITIAL.options.DARK"),
         ];
-        match event::choose_option(cx, "DOORS_OF_LIGHT_AND_DARK.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, PlayerId::SOLO, "DOORS_OF_LIGHT_AND_DARK.pages.INITIAL.description", &options)? {
             0 => {
                 // Light
                 let cards = event::var_int(cx.g, "Cards");
@@ -60,7 +60,7 @@ impl EventBehavior for DoorsOfLightAndDark {
             }
             _ => {
                 // Dark
-                let cards = CardSelectCmd::from_deck_for_removal(cx, Prefs::remove(1), None)?;
+                let cards = CardSelectCmd::from_deck_for_removal(cx, PlayerId::SOLO, Prefs::remove(1), None)?;
                 CardPileCmd::remove_from_deck(cx, &cards)?;
                 event::finish(cx, "DOORS_OF_LIGHT_AND_DARK.pages.DARK.description")
             }

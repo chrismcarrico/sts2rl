@@ -36,15 +36,15 @@ impl EventBehavior for HungryForMushrooms {
             event::relic_option(EventId::HungryForMushrooms, RelicId::BigMushroom, "INITIAL"),
             event::relic_option(EventId::HungryForMushrooms, RelicId::FragrantMushroom, "INITIAL"),
         ];
-        match event::choose_option(cx, "HUNGRY_FOR_MUSHROOMS.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, PlayerId::SOLO, "HUNGRY_FOR_MUSHROOMS.pages.INITIAL.description", &options)? {
             0 => {
                 // BigMushroom
-                RelicCmd::obtain(cx, RelicId::BigMushroom)?;
+                RelicCmd::obtain(cx, PlayerId::SOLO, RelicId::BigMushroom)?;
                 event::finish(cx, "HUNGRY_FOR_MUSHROOMS.pages.BIG_MUSHROOM.description")
             }
             _ => {
                 // FragrantMushroom (the 15 damage shown on the option is the relic's own pickup effect)
-                RelicCmd::obtain(cx, RelicId::FragrantMushroom)?;
+                RelicCmd::obtain(cx, PlayerId::SOLO, RelicId::FragrantMushroom)?;
                 event::finish(cx, "HUNGRY_FOR_MUSHROOMS.pages.FRAGRANT_MUSHROOM.description")
             }
         }

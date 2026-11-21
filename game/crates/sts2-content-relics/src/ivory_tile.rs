@@ -34,7 +34,7 @@ hooks! { impl Hooks<RelicRef> for IvoryTile {
     fn after_card_played(&self, cx: &mut Cx, _me: RelicRef, play: &CardPlay) -> R {
         if play.resources.energy_value >= cx.relic_var(RelicId::IvoryTile, Var::EnergyThreshold).trunc_i32() {
             let energy = cx.relic_var(RelicId::IvoryTile, Var::Energy);
-            PlayerCmd::gain_energy(cx, energy)?;
+            PlayerCmd::gain_energy(cx, cx.owner(_me), energy)?;
         }
         Ok(())
     }

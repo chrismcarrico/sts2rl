@@ -31,7 +31,7 @@ impl Hooks<CardUid> for Iteration {}
 
 impl CardBehavior for Iteration {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::IterationPower, owner, cx.card(me).var(Var::IterationPower), Some(owner), Some(me))?;
         Ok(())
     }

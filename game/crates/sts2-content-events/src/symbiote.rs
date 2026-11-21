@@ -89,10 +89,10 @@ impl EventBehavior for Symbiote {
         };
         let event_option2 = EventOption::new("SYMBIOTE.pages.INITIAL.options.KILL_WITH_FIRE");
         let list = [event_option, event_option2];
-        match event::choose_option(cx, "SYMBIOTE.pages.INITIAL.description", &list)? {
+        match event::choose_option(cx, PlayerId::SOLO, "SYMBIOTE.pages.INITIAL.description", &list)? {
             0 => {
                 // Approach
-                let card_model = CardSelectCmd::from_deck_for_enchantment(cx, EnchantmentId::Corrupted, None, Prefs::enchant(1))?.first().copied();
+                let card_model = CardSelectCmd::from_deck_for_enchantment(cx, PlayerId::SOLO, EnchantmentId::Corrupted, None, Prefs::enchant(1))?.first().copied();
                 if let Some(c) = card_model {
                     CardCmd::enchant(cx.g, EnchantmentId::Corrupted, c, dec!(1));
                 }
@@ -101,7 +101,7 @@ impl EventBehavior for Symbiote {
             _ => {
                 // KillWithFire
                 let count = event::var_int(cx.g, "Cards");
-                let list = CardSelectCmd::from_deck_for_transformation(cx, Prefs::transform(count))?;
+                let list = CardSelectCmd::from_deck_for_transformation(cx, PlayerId::SOLO, Prefs::transform(count))?;
                 for item in list {
                     CardCmd::transform_to_random(cx, item, RngSel::Event)?;
                 }

@@ -105,7 +105,7 @@ fn clamp_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
 
 fn screech_move(cx: &mut Cx, _me: CreatureId, targets: &[CreatureId]) -> R {
     for _ in targets {
-        CardPileCmd::add_to_combat_and_preview(cx, CardId::Dazed, PileType::Discard, SCREECH_STATUS_COUNT, false, CardPilePosition::Bottom)?;
+        CardPileCmd::add_to_combat_and_preview(cx, PlayerId::SOLO, CardId::Dazed, PileType::Discard, SCREECH_STATUS_COUNT, false, CardPilePosition::Bottom)?;
     }
     Ok(())
 }

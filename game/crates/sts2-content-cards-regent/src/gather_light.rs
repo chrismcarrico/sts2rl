@@ -36,7 +36,7 @@ impl Hooks<CardUid> for GatherLight {}
 
 impl CardBehavior for GatherLight {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
-        PlayerCmd::gain_stars(cx, cx.card(me).var(Var::Stars))
+        CreatureCmd::gain_block_var(cx, cx.owner_creature(me), me, Var::Block, Some(play))?;
+        PlayerCmd::gain_stars(cx, cx.owner(me), cx.card(me).var(Var::Stars))
     }
 }

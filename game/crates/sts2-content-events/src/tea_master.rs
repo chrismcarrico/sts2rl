@@ -107,24 +107,24 @@ impl EventBehavior for TeaMaster {
             list.push(EventOption::locked("TEA_MASTER.pages.INITIAL.options.EMBER_TEA_LOCKED"));
         }
         list.push(EventOption::new("TEA_MASTER.pages.INITIAL.options.TEA_OF_DISCOURTESY"));
-        match event::choose_option(cx, "TEA_MASTER.pages.INITIAL.description", &list)? {
+        match event::choose_option(cx, PlayerId::SOLO, "TEA_MASTER.pages.INITIAL.description", &list)? {
             0 => {
                 // BoneTea
                 let cost = event::var(cx.g, "BoneTeaCost");
-                PlayerCmd::lose_gold(cx, cost)?;
-                RelicCmd::obtain(cx, RelicId::BoneTea)?;
+                PlayerCmd::lose_gold(cx, PlayerId::SOLO, cost)?;
+                RelicCmd::obtain(cx, PlayerId::SOLO, RelicId::BoneTea)?;
                 event::finish(cx, "TEA_MASTER.pages.DONE.description")
             }
             1 => {
                 // EmberTea
                 let cost = event::var(cx.g, "EmberTeaCost");
-                PlayerCmd::lose_gold(cx, cost)?;
-                RelicCmd::obtain(cx, RelicId::EmberTea)?;
+                PlayerCmd::lose_gold(cx, PlayerId::SOLO, cost)?;
+                RelicCmd::obtain(cx, PlayerId::SOLO, RelicId::EmberTea)?;
                 event::finish(cx, "TEA_MASTER.pages.DONE.description")
             }
             _ => {
                 // TeaOfDiscourtesy
-                RelicCmd::obtain(cx, RelicId::TeaOfDiscourtesy)?;
+                RelicCmd::obtain(cx, PlayerId::SOLO, RelicId::TeaOfDiscourtesy)?;
                 event::finish(cx, "TEA_MASTER.pages.TEA_OF_DISCOURTESY.description")
             }
         }

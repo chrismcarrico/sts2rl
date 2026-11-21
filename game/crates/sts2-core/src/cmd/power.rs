@@ -233,7 +233,7 @@ pub fn remove_by_id(cx: &mut Cx, creature: CreatureId, id: PowerId) -> R {
 /// `PowerCmd.Apply<T>(ctx, Owner.Creature, amount, Owner.Creature, this)` in a card: the card's owner
 /// applies the power to themselves, with the card as its source.
 pub fn apply_self(cx: &mut Cx, card: CardUid, id: PowerId, amount: Dec) -> R<Option<PowerRef>> {
-    let p = cx.player_creature();
+    let p = cx.card(card).owner.creature();
     apply(cx, id, p, amount, Some(p), Some(card))
 }
 

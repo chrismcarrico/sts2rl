@@ -208,7 +208,7 @@ fn play_key(play: &CardPlay) -> i32 {
 
 /// `SummonPet()`
 fn summon_pet(cx: &mut Cx) -> R {
-    OstyCmd::add_pet(cx, MonsterId::PaelsLegion)?;
+    OstyCmd::add_pet(cx, PlayerId::SOLO, MonsterId::PaelsLegion)?;
     Ok(())
 }
 
@@ -251,7 +251,7 @@ hooks! { impl Hooks<RelicRef> for PaelsLegion {
         Ok(())
     }
     fn after_side_turn_start(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if participants.contains(&cx.player_creature()) {
+        if participants.contains(&cx.owner_creature(me)) {
             // As in C#, the cooldown keeps counting down below zero.
             cx.relic_mut(me).unwrap().state[COOLDOWN] -= 1;
         }

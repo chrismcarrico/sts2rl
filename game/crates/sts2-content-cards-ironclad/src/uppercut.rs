@@ -51,8 +51,8 @@ impl CardBehavior for Uppercut {
         let target = play.target.expect("cardPlay.Target");
         DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
         let amount = Dec::from_i32(cx.card(me).var_int(Var::Power));
-        PowerCmd::apply(cx, PowerId::WeakPower, target, amount, Some(cx.player_creature()), Some(me))?;
-        PowerCmd::apply(cx, PowerId::VulnerablePower, target, amount, Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::WeakPower, target, amount, Some(cx.owner_creature(me)), Some(me))?;
+        PowerCmd::apply(cx, PowerId::VulnerablePower, target, amount, Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

@@ -35,7 +35,7 @@ hooks! { impl Hooks<RelicRef> for ForgottenSoul {
         let creature = cx.rng(Stream::CombatTargets).next_item(&enemies);
         if let Some(creature) = creature {
             let damage = cx.relic_var(RelicId::ForgottenSoul, Var::Damage);
-            CreatureCmd::damage_one(cx, creature, damage, ValueProp::UNPOWERED, Some(cx.player_creature()), None)?;
+            CreatureCmd::damage_one(cx, creature, damage, ValueProp::UNPOWERED, Some(cx.owner_creature(_me)), None)?;
         }
         Ok(())
     }

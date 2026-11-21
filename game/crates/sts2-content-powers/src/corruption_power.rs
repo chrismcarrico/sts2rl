@@ -41,14 +41,14 @@ pub struct CorruptionPower;
 
 hooks! { impl Hooks<PowerRef> for CorruptionPower {
     fn try_modify_energy_cost_in_combat_late(&self, g: &Game, me: PowerRef, card: CardUid, _original_cost: Dec) -> Option<Dec> {
-        if g.player_creature() != me.owner || g.card(card).ty() != CardType::Skill {
+        if g.owner_creature(card) != me.owner || g.card(card).ty() != CardType::Skill {
             return None;
         }
         Some(Dec::ZERO)
     }
 
     fn modify_card_play_result_pile_type_and_position(&self, g: &Game, me: PowerRef, card: CardUid, _is_auto_play: bool, _resources: &ResourceInfo, pile: PileType, position: CardPilePosition) -> (PileType, CardPilePosition) {
-        if g.player_creature() != me.owner {
+        if g.owner_creature(card) != me.owner {
             return (pile, position);
         }
         if g.card(card).ty() != CardType::Skill {

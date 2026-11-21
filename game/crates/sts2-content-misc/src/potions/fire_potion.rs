@@ -33,7 +33,7 @@ impl PotionBehavior for FirePotion {
         // PotionModel.AssertValidForTargetedPotion(target)
         let target = target.expect("target");
         let (damage, props) = potion_var_with_props(PotionId::FirePotion, Var::Damage);
-        CreatureCmd::damage_one(cx, target, damage, props, Some(cx.player_creature()), None)?;
+        CreatureCmd::damage_one(cx, target, damage, props, Some(cx.owner_creature(_me)), None)?;
         Ok(())
     }
 }

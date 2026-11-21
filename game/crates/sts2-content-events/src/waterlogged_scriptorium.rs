@@ -115,7 +115,7 @@ impl EventBehavior for WaterloggedScriptorium {
         } else {
             list2.push(EventOption::locked("WATERLOGGED_SCRIPTORIUM.pages.INITIAL.options.PRICKLY_SPONGE_LOCKED"));
         }
-        match event::choose_option(cx, "WATERLOGGED_SCRIPTORIUM.pages.INITIAL.description", &list2)? {
+        match event::choose_option(cx, PlayerId::SOLO, "WATERLOGGED_SCRIPTORIUM.pages.INITIAL.description", &list2)? {
             0 => {
                 // BloodyInk
                 let max_hp = event::var(cx.g, "MaxHp");
@@ -125,8 +125,8 @@ impl EventBehavior for WaterloggedScriptorium {
             1 => {
                 // TentacleQuill
                 let gold = event::var(cx.g, "Gold");
-                PlayerCmd::lose_gold(cx, gold)?;
-                let card_model = CardSelectCmd::from_deck_for_enchantment(cx, EnchantmentId::Steady, None, Prefs::enchant(1))?.first().copied();
+                PlayerCmd::lose_gold(cx, PlayerId::SOLO, gold)?;
+                let card_model = CardSelectCmd::from_deck_for_enchantment(cx, PlayerId::SOLO, EnchantmentId::Steady, None, Prefs::enchant(1))?.first().copied();
                 if let Some(c) = card_model {
                     CardCmd::enchant(cx.g, EnchantmentId::Steady, c, dec!(1));
                 }
@@ -135,9 +135,9 @@ impl EventBehavior for WaterloggedScriptorium {
             _ => {
                 // PricklySponge
                 let gold = event::var(cx.g, "PricklySpongeGold");
-                PlayerCmd::lose_gold(cx, gold)?;
+                PlayerCmd::lose_gold(cx, PlayerId::SOLO, gold)?;
                 let count = event::var_int(cx.g, "Cards");
-                let selected = CardSelectCmd::from_deck_for_enchantment(cx, EnchantmentId::Steady, None, Prefs::enchant(count))?;
+                let selected = CardSelectCmd::from_deck_for_enchantment(cx, PlayerId::SOLO, EnchantmentId::Steady, None, Prefs::enchant(count))?;
                 for item in selected {
                     CardCmd::enchant(cx.g, EnchantmentId::Steady, item, dec!(1));
                 }

@@ -32,12 +32,12 @@ use sts2_core::prelude::*;
 pub struct SpinnerPower;
 
 hooks! { impl Hooks<PowerRef> for SpinnerPower {
-    fn after_energy_reset(&self, cx: &mut Cx, me: PowerRef) -> R {
+    fn after_energy_reset(&self, cx: &mut Cx, me: PowerRef, _player: PlayerId) -> R {
         // player == Owner.Player
         if cx.creature(me.owner).is_player {
             let mut i = 0;
             while i < cx.power(me).amount {
-                OrbCmd::channel(cx, OrbId::GlassOrb)?;
+                OrbCmd::channel(cx, PlayerId::SOLO, OrbId::GlassOrb)?;
                 i += 1;
             }
         }

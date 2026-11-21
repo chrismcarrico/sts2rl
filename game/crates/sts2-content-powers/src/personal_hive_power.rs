@@ -44,7 +44,7 @@ hooks! { impl Hooks<PowerRef> for PersonalHivePower {
             // in single player the card is always created for the player.
             let mut i = 0;
             while i < cx.power(me).amount {
-                let card = combat::create_card(cx.g, CardId::Dazed);
+                let card = combat::create_card(cx.g, PlayerId::SOLO, CardId::Dazed);
                 CardPileCmd::add_generated_card_to_combat(cx, card, PileType::Draw, false, CardPilePosition::Random)?;
                 i += 1;
             }

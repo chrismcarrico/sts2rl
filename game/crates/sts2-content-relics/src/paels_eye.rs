@@ -153,23 +153,23 @@ fn any_cards_played_this_turn(g: &Game) -> bool {
 
 hooks! { impl Hooks<RelicRef> for PaelsEye {
     fn after_side_turn_start(&self, cx: &mut Cx, me: RelicRef, side: CombatSide, participants: &[CreatureId]) -> R {
-        if side != cx.creature(cx.player_creature()).side {
+        if side != cx.creature(cx.owner_creature(me)).side {
             return Ok(());
         }
         if cx.relic(me).unwrap().state[USED_THIS_COMBAT] != 0 {
             return Ok(());
         }
-        let part = participants.contains(&cx.player_creature());
+        let part = participants.contains(&cx.owner_creature(me));
         cx.relic_mut(me).unwrap().state[WAS_NOT_PART_OF_LAST_PLAYER_TURN] = (!part) as i32;
         Ok(())
     }
-    fn should_take_extra_turn(&self, g: &Game, me: RelicRef) -> bool {
+    fn should_take_extra_turn(&self, g: &Game, me: RelicRef, _player: PlayerId) -> bool {
         let st = g.relic(me).unwrap().state;
         st[USED_THIS_COMBAT] == 0 && !any_cards_played_this_turn(g) && st[WAS_NOT_PART_OF_LAST_PLAYER_TURN] == 0
     }
     fn before_side_turn_end_early(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
         let st = cx.relic(me).unwrap().state;
-        if !participants.contains(&cx.player_creature()) || st[USED_THIS_COMBAT] != 0 || any_cards_played_this_turn(cx.g) || st[WAS_NOT_PART_OF_LAST_PLAYER_TURN] != 0 {
+        if !participants.contains(&cx.owner_creature(me)) || st[USED_THIS_COMBAT] != 0 || any_cards_played_this_turn(cx.g) || st[WAS_NOT_PART_OF_LAST_PLAYER_TURN] != 0 {
             return Ok(());
         }
         let hand: Vec<CardUid> = cx.combat().pcs[0].hand.clone();
@@ -178,7 +178,7 @@ hooks! { impl Hooks<RelicRef> for PaelsEye {
         }
         Ok(())
     }
-    fn after_taking_extra_turn(&self, cx: &mut Cx, me: RelicRef) -> R {
+    fn after_taking_extra_turn(&self, cx: &mut Cx, me: RelicRef, _player: PlayerId) -> R {
         cx.relic_mut(me).unwrap().state[USED_THIS_COMBAT] = 1;
         Ok(())
     }

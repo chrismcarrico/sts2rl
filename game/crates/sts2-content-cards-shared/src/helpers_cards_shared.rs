@@ -15,7 +15,7 @@ pub fn attack_target(cx: &mut Cx, me: CardUid, play: &CardPlay) -> R<DamageCmd::
 
 /// `CreatureCmd.Damage(ctx, Owner.Creature, amount, props, this)`: the dealer is the card's owner.
 pub fn damage_self(cx: &mut Cx, me: CardUid, amount: Dec, props: ValueProp) -> R {
-    let p = cx.player_creature();
+    let p = cx.owner_creature(me);
     CreatureCmd::damage_one(cx, p, amount, props, Some(p), Some(me))?;
     Ok(())
 }

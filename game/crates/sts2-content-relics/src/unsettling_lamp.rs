@@ -194,10 +194,10 @@ hooks! { impl Hooks<RelicRef> for UnsettlingLamp {
             return Ok(());
         }
         let Some(card_source) = card_source else { return Ok(()) };
-        if applier != Some(cx.player_creature()) {
+        if applier != Some(cx.owner_creature(me)) {
             return Ok(());
         }
-        if cx.creature(target).side == cx.creature(cx.player_creature()).side {
+        if cx.creature(target).side == cx.creature(cx.owner_creature(me)).side {
             return Ok(());
         }
         // `power.IsVisible`: `IsVisibleInternal` is never overridden and the target is an enemy, so it is always true.

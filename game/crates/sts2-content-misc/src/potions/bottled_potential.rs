@@ -33,8 +33,8 @@ impl PotionBehavior for BottledPotential {
         let _target = target.expect("target");
         let hand: Vec<CardUid> = cx.combat().pcs[0].hand.clone();
         CardPileCmd::add_many(cx, &hand, PileType::Draw, CardPilePosition::Bottom, None)?;
-        CardPileCmd::shuffle(cx)?;
-        CardPileCmd::draw(cx, cx.potion_var(PotionId::BottledPotential, Var::Cards), false)?;
+        CardPileCmd::shuffle(cx, cx.owner(_me))?;
+        CardPileCmd::draw(cx, cx.owner(_me), cx.potion_var(PotionId::BottledPotential, Var::Cards), false)?;
         Ok(())
     }
 }

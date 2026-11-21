@@ -50,7 +50,7 @@ impl CardBehavior for SeekerStrike {
         // LAZY: `.Take(n)` is enumerated inside the selection filter; the shuffled list does not change in between.
         card_options.truncate(cx.card(me).var_int(Var::Cards).max(0) as usize);
         let filter = |_g: &Game, c: CardUid| card_options.contains(&c);
-        let card_model = CardSelectCmd::from_combat_pile(cx, PileType::Draw, Prefs::source(1), Some(&filter))?.first().copied();
+        let card_model = CardSelectCmd::from_combat_pile(cx, cx.owner(me), PileType::Draw, Prefs::source(1), Some(&filter))?.first().copied();
         if let Some(c) = card_model {
             CardPileCmd::add_to(cx, c, PileType::Hand)?;
         }

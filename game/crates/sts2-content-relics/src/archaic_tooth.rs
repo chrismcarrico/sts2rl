@@ -158,7 +158,7 @@ pub struct ArchaicTooth;
 fn transcendence_transformed_card(g: &mut Game, starter: CardUid) -> CardUid {
     let sid = g.card(starter).id;
     if let Some((_, value)) = TRANSCENDENCE_UPGRADES.iter().find(|(s, _)| *s == sid) {
-        let card = run::create_card(g, *value);
+        let card = run::create_card(g, PlayerId::SOLO, *value);
         if g.card(starter).is_upgraded() {
             CardCmd::upgrade(g, card);
         }
@@ -167,7 +167,7 @@ fn transcendence_transformed_card(g: &mut Game, starter: CardUid) -> CardUid {
         }
         return card;
     }
-    run::create_card(g, CardId::Doubt)
+    run::create_card(g, PlayerId::SOLO, CardId::Doubt)
 }
 
 impl Hooks<RelicRef> for ArchaicTooth {}
@@ -187,7 +187,7 @@ impl RelicBehavior for ArchaicTooth {
         }
     }
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        let starter = shared::relics::archaic_tooth::transcendence_starter_card(cx.g).expect("GetTranscendenceStarterCard(Owner)");
+        let starter = shared::relics::archaic_tooth::transcendence_starter_card(cx.g, cx.owner(_me)).expect("GetTranscendenceStarterCard(Owner)");
         let replacement = transcendence_transformed_card(cx.g, starter);
         CardCmd::transform(cx, starter, replacement)?;
         Ok(())

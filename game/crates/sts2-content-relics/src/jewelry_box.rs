@@ -25,7 +25,7 @@ impl Hooks<RelicRef> for JewelryBox {}
 
 impl RelicBehavior for JewelryBox {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        let card = run::create_card(cx.g, CardId::Apotheosis);
+        let card = run::create_card(cx.g, cx.owner(_me), CardId::Apotheosis);
         CardPileCmd::add_to(cx, card, PileType::Deck)?;
         Ok(())
     }

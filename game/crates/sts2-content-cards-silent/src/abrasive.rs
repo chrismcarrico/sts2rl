@@ -42,7 +42,7 @@ impl Hooks<CardUid> for Abrasive {}
 
 impl CardBehavior for Abrasive {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let p = cx.player_creature();
+        let p = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::DexterityPower, p, cx.card(me).var(Var::DexterityPower), Some(p), Some(me))?;
         PowerCmd::apply(cx, PowerId::ThornsPower, p, cx.card(me).var(Var::ThornsPower), Some(p), Some(me))?;
         Ok(())

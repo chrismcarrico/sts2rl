@@ -74,7 +74,7 @@ hooks! { impl Hooks<PowerRef> for SubroutinePower {
         let (_, energy) = cx.power_mut(me).cards.remove(pos);
         if energy > 0 {
             for _ in 0..energy {
-                PlayerCmd::gain_energy(cx, Dec::ONE)?;
+                PlayerCmd::gain_energy(cx, PlayerId::SOLO, Dec::ONE)?;
             }
         }
         Ok(())

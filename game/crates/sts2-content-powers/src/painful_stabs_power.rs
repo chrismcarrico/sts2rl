@@ -87,7 +87,7 @@ hooks! { impl Hooks<PowerRef> for PainfulStabsPower {
         for (_key, results) in &damage_results_by_creature {
             let num = results.iter().filter(|r| r.unblocked_damage > 0).count() as i32;
             let amount = cx.power(me).amount;
-            CardPileCmd::add_to_combat_and_preview(cx, CardId::Wound, PileType::Discard, amount * num, false, CardPilePosition::Bottom)?;
+            CardPileCmd::add_to_combat_and_preview(cx, PlayerId::SOLO, CardId::Wound, PileType::Discard, amount * num, false, CardPilePosition::Bottom)?;
         }
         Ok(())
     }

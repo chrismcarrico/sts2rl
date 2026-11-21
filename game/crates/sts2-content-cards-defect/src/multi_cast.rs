@@ -42,7 +42,7 @@ impl CardBehavior for MultiCast {
             evoke_count += 1;
         }
         for i in 0..evoke_count {
-            OrbCmd::evoke_next(cx, i == evoke_count - 1)?;
+            OrbCmd::evoke_next(cx, cx.owner(me), i == evoke_count - 1)?;
         }
         Ok(())
     }

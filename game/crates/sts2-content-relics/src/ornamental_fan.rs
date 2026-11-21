@@ -116,7 +116,7 @@ const ATTACKS_PLAYED_THIS_TURN: usize = 0;
 
 hooks! { impl Hooks<RelicRef> for OrnamentalFan {
     fn before_side_turn_start(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if !participants.contains(&cx.player_creature()) {
+        if !participants.contains(&cx.owner_creature(me)) {
             return Ok(());
         }
         cx.relic_mut(me).unwrap().state[ATTACKS_PLAYED_THIS_TURN] = 0;
@@ -129,7 +129,7 @@ hooks! { impl Hooks<RelicRef> for OrnamentalFan {
             let int_value = cx.relic_var(RelicId::OrnamentalFan, Var::Cards).trunc_i32();
             if cx.relic(me).unwrap().state[ATTACKS_PLAYED_THIS_TURN] % int_value == 0 {
                 let block = cx.relic_var(RelicId::OrnamentalFan, Var::Block);
-                CreatureCmd::gain_block(cx, cx.player_creature(), block, ValueProp::UNPOWERED, None)?;
+                CreatureCmd::gain_block(cx, cx.owner_creature(me), block, ValueProp::UNPOWERED, None)?;
             }
         }
         Ok(())

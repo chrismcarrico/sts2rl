@@ -32,7 +32,7 @@ impl EnchantmentBehavior for Swift {
         // `Status == EnchantmentStatus.Normal`
         if !enchantment(cx.g, card).disabled {
             let amount = enchantment(cx.g, card).amount;
-            CardPileCmd::draw(cx, Dec::from_i32(amount), false)?;
+            CardPileCmd::draw(cx, cx.owner(card), Dec::from_i32(amount), false)?;
             enchantment_mut(cx.g, card).disabled = true;
         }
         Ok(())

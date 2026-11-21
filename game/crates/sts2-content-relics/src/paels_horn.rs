@@ -30,7 +30,7 @@ impl Hooks<RelicRef> for PaelsHorn {}
 impl RelicBehavior for PaelsHorn {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         for _ in 0..2 {
-            let card = run::create_card(cx.g, CardId::Relax);
+            let card = run::create_card(cx.g, cx.owner(_me), CardId::Relax);
             CardPileCmd::add_to(cx, card, PileType::Deck)?;
         }
         Ok(())

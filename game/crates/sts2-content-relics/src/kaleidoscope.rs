@@ -65,11 +65,11 @@ impl RelicBehavior for Kaleidoscope {
             for item in pools.into_iter().take(3) {
                 let options = CardCreationOptions::pools(vec![item], CardCreationSource::Other, CardRarityOddsType::RegularEncounter, CardFilter::None)
                     .with_flags(CardCreationFlags::NO_CARD_POOL_MODIFICATIONS);
-                let created = rewards::create_for_reward(cx, 1, &options)?;
+                let created = rewards::create_for_reward(cx, cx.owner(_me), 1, &options)?;
                 list2.push(created[0]);
             }
             list.push(Reward::specific_cards(list2, CardCreationSource::Other, reroll_options.clone()));
         }
-        rewards::offer_custom(cx, list)
+        rewards::offer_custom(cx, cx.owner(_me), list)
     }
 }

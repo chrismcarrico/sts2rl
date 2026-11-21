@@ -27,7 +27,7 @@ pub struct Akabeko;
 
 hooks! { impl Hooks<RelicRef> for Akabeko {
     fn after_side_turn_start(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(_me);
         if participants.contains(&owner) && cx.combat().turn_number <= 1 {
             let amount = Dec::from_i32(cx.relic_var(RelicId::Akabeko, Var::VigorPower).trunc_i32());
             PowerCmd::apply(cx, PowerId::VigorPower, owner, amount, Some(owner), None)?;

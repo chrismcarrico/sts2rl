@@ -30,10 +30,10 @@ use sts2_core::prelude::*;
 pub struct Sozu;
 
 hooks! { impl Hooks<RelicRef> for Sozu {
-    fn should_procure_potion(&self, _g: &Game, _me: RelicRef, _potion: PotionId) -> bool {
+    fn should_procure_potion(&self, _g: &Game, _me: RelicRef, _player: PlayerId, _potion: PotionId) -> bool {
         false
     }
-    fn modify_max_energy(&self, g: &Game, _me: RelicRef, amount: Dec) -> Dec {
+    fn modify_max_energy(&self, g: &Game, _me: RelicRef, _player: PlayerId, amount: Dec) -> Dec {
         amount + Dec::from_i32(g.relic_var(RelicId::Sozu, Var::Energy).trunc_i32())
     }
 }}

@@ -34,7 +34,7 @@ impl RelicBehavior for PunchDagger {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         let prefs = Prefs::enchant(1);
         let amount = Dec::from_i32(cx.relic_var(RelicId::PunchDagger, Var::Momentum).trunc_i32());
-        let sel = CardSelectCmd::from_deck_for_enchantment(cx, EnchantmentId::Momentum, None, prefs)?;
+        let sel = CardSelectCmd::from_deck_for_enchantment(cx, cx.owner(_me), EnchantmentId::Momentum, None, prefs)?;
         for item in sel {
             CardCmd::enchant(cx.g, EnchantmentId::Momentum, item, amount);
         }

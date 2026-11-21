@@ -35,8 +35,8 @@ impl Hooks<CardUid> for Acrobatics {}
 
 impl CardBehavior for Acrobatics {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
-        let sel = CardSelectCmd::from_hand_for_discard(cx, Prefs::discard(1), None, ModelRef::Card(me))?;
+        CardPileCmd::draw(cx, cx.owner(me), cx.card(me).var(Var::Cards), false)?;
+        let sel = CardSelectCmd::from_hand_for_discard(cx, cx.owner(me), Prefs::discard(1), None, ModelRef::Card(me))?;
         if let Some(&c) = sel.first() {
             CardCmd::discard(cx, c)?;
         }

@@ -134,17 +134,17 @@ impl EventBehavior for PunchOff {
 
     fn run(&self, cx: &mut Cx) -> R {
         let options = [EventOption::new("PUNCH_OFF.pages.INITIAL.options.NAB"), EventOption::new("PUNCH_OFF.pages.INITIAL.options.I_CAN_TAKE_THEM")];
-        match event::choose_option(cx, "PUNCH_OFF.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, PlayerId::SOLO, "PUNCH_OFF.pages.INITIAL.description", &options)? {
             0 => {
                 // Nab
-                CardPileCmd::add_curse_to_deck(cx, CardId::Injury)?;
-                rewards::offer_custom(cx, vec![Reward::random_relic()])?;
+                CardPileCmd::add_curse_to_deck(cx, PlayerId::SOLO, CardId::Injury)?;
+                rewards::offer_custom(cx, PlayerId::SOLO, vec![Reward::random_relic()])?;
                 event::finish(cx, "PUNCH_OFF.pages.NAB.description")
             }
             _ => {
                 // TakeThem
                 let options = [EventOption::new("PUNCH_OFF.pages.I_CAN_TAKE_THEM.options.FIGHT")];
-                event::choose_option(cx, "PUNCH_OFF.pages.I_CAN_TAKE_THEM.description", &options)?;
+                event::choose_option(cx, PlayerId::SOLO, "PUNCH_OFF.pages.I_CAN_TAKE_THEM.description", &options)?;
                 // Fight
                 let list = vec![Reward::random_relic(), Reward::random_potion()];
                 event::enter_combat(cx, EncounterId::PunchOffEventEncounter, list, false)

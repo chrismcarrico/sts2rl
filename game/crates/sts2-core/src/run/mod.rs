@@ -32,8 +32,10 @@ use types::*;
 // ------------------------------------------------------------------ small shared helpers
 
 /// `RunState.CreateCard(canonical, owner)`: a new pile-less card owned by the player.
-pub fn create_card(g: &mut Game, id: CardId) -> CardUid {
-    let uid = g.alloc_card(CardInst::new(id));
+pub fn create_card(g: &mut Game, owner: PlayerId, id: CardId) -> CardUid {
+    let mut inst = CardInst::new(id);
+    inst.owner = owner;
+    let uid = g.alloc_card(inst);
     card_b(id).after_created(g, uid);
     uid
 }
@@ -56,19 +58,19 @@ pub fn modify_card_being_added_to_deck(cx: &mut Cx, card: CardUid) -> R<CardUid>
 }
 
 /// Adds a card to the player's deck without hooks (run setup).
-pub fn add_starting_card(g: &mut Game, id: CardId) -> CardUid {
-    let uid = create_card(g, id);
+pub fn add_starting_card(g: &mut Game, p: PlayerId, id: CardId) -> CardUid {
+    let uid = create_card(g, p, id);
     g.card_mut(uid).floor_added = 1;
     g.card_mut(uid).pile = PileType::Deck;
-    g.players[0].deck.push(uid);
+    g.player_mut(p).deck.push(uid);
     uid
 }
 
-/// `RelicGrabBag.Remove` on the player's and the shared grab bag.
-pub fn remove_relic_from_grab_bags(g: &mut Game, id: RelicId) {
-    if let Some(run) = g.run.as_deref_mut() {
-        run.player_bag.remove(id);
-        run.shared_bag.remove(id);
+/// `RelicGrabBag.Remove` on player `p`'s and the shared grab bag.
+pub fn remove_relic_from_grab_bags(g: &mut Game, p: PlayerId, id: RelicId) {
+    if g.run.is_some() {
+        g.player_mut(p).relic_bag.remove(id);
+        g.run_mut().shared_bag.remove(id);
     }
 }
 
@@ -77,13 +79,13 @@ pub fn with_rng<T>(g: &mut Game, sel: RngSel, f: impl FnOnce(&mut Game, &mut Rng
     let placeholder = Rng::new(0);
     let mut rng = match sel {
         RngSel::Run(s) => std::mem::replace(&mut g.rngs[s as usize], placeholder),
-        RngSel::Player(s) => std::mem::replace(&mut g.players[0].rngs[s as usize], placeholder),
+        RngSel::Player(p, s) => std::mem::replace(&mut g.player_mut(p).rngs[s as usize], placeholder),
         RngSel::Event => std::mem::replace(&mut g.run_mut().event.as_mut().expect("event").rng, placeholder),
     };
     let out = f(g, &mut rng);
     match sel {
         RngSel::Run(s) => g.rngs[s as usize] = rng,
-        RngSel::Player(s) => g.players[0].rngs[s as usize] = rng,
+        RngSel::Player(p, s) => g.player_mut(p).rngs[s as usize] = rng,
         RngSel::Event => g.run_mut().event.as_mut().expect("event").rng = rng,
     }
     out
@@ -138,15 +140,22 @@ fn new_act_state(id: ActId) -> ActState {
 
 /// Builds a game ready for [`start_run`]: character, starting deck and relics, chosen acts.
 pub fn new_run_game(seed: &str, character: CharacterId, ascension: u8) -> Game {
-    let mut g = crate::api::new_game(seed, character, ascension);
-    let ch = character.def();
-    for &id in ch.deck {
-        add_starting_card(&mut g, id);
-    }
-    for &id in ch.relics {
-        let r = crate::api::add_relic_silently(&mut g, id);
-        if let Some(inst) = g.relic_mut(r) {
-            inst.floor_added = 1;
+    new_coop_run_game(seed, &[character], ascension)
+}
+
+/// [`new_run_game`] with one player per character, in slot order.
+pub fn new_coop_run_game(seed: &str, characters: &[CharacterId], ascension: u8) -> Game {
+    let mut g = crate::api::new_coop_game(seed, characters, ascension);
+    for p in g.player_ids() {
+        let ch = g.player(p).character.def();
+        for &id in ch.deck {
+            add_starting_card(&mut g, p, id);
+        }
+        for &id in ch.relics {
+            let r = crate::api::add_relic_silently(&mut g, p, id);
+            if let Some(inst) = g.relic_mut(r) {
+                inst.floor_added = 1;
+            }
         }
     }
     let acts = select_acts(g.seed).into_iter().map(new_act_state).collect();
@@ -158,16 +167,12 @@ pub fn new_run_game(seed: &str, character: CharacterId, ascension: u8) -> Game {
         history: Vec::new(),
         visited_events: Vec::new(),
         unknown_odds: [0; 4],
-        card_rarity_offset: (-0.05f32).to_bits(),
-        potion_odds: 0.4f32.to_bits(),
         shared_bag: RelicGrabBag { refresh_allowed: true, ..Default::default() },
-        player_bag: RelicGrabBag::default(),
         started_with_neow: true,
         prerolled_monster_hp: Vec::new(),
         wax_reward_relics: Vec::new(),
         pending_encounter_state: None,
         last_encounter_state: [0; 4],
-        card_shop_removals_used: 0,
         phase: Phase::NotStarted,
         room_type: RoomType::Unassigned,
         after_combat: None,
@@ -187,19 +192,24 @@ pub fn start_run(cx: &mut Cx) -> R {
     with_rng(cx.g, RngSel::Run(Stream::UpFront), |g, rng| {
         let shared = relic_bag::unlocked_relics(RelicPoolId::SharedRelicPool);
         g.run_mut().shared_bag.populate(shared, rng);
-        let ch = g.players[0].character;
-        g.run_mut().player_bag.populate_for_player(ch, rng);
+        // MP-APPROX: each player's bag is populated in slot order from the same stream.
+        for p in g.player_ids() {
+            let ch = g.player(p).character;
+            g.player_mut(p).relic_bag.populate_for_player(ch, rng);
+        }
     });
     // AscensionManager.ApplyEffectsTo
-    if cx.has_ascension(Ascension::TightBelt) {
-        crate::cmd::player::lose_max_potion_count(cx.g, 1);
-    }
-    if cx.has_ascension(Ascension::AscendersBane) {
-        add_starting_card(cx.g, CardId::AscendersBane);
+    for p in cx.player_ids() {
+        if cx.has_ascension(Ascension::TightBelt) {
+            crate::cmd::player::lose_max_potion_count(cx.g, p, 1);
+        }
+        if cx.has_ascension(Ascension::AscendersBane) {
+            add_starting_card(cx.g, p, CardId::AscendersBane);
+        }
     }
     generate_rooms(cx.g);
     // FinalizeStartingRelics
-    let relics: Vec<(RelicRef, RelicId)> = cx.players[0].relics.iter().map(|r| (r.uid, r.id)).collect();
+    let relics: Vec<(RelicRef, RelicId)> = cx.players.iter().flat_map(|pl| pl.relics.iter()).map(|r| (r.uid, r.id)).collect();
     for (r, id) in relics {
         relic_b(id).after_obtained(cx, r)?;
     }
@@ -560,22 +570,22 @@ fn enter_map_point(cx: &mut Cx, act_floor: i32, point_type: MapPointType) -> R {
         }
         Room::Treasure => {
             mark_room_visited(cx.g, room_type);
-            treasure::visit(cx)?;
+            treasure::visit(cx, PlayerId::P0)?; // MP-TODO(room)
             proceed_from_room(cx)?;
         }
         Room::Shop => {
             mark_room_visited(cx.g, room_type);
-            shop::visit(cx)?;
+            shop::visit(cx, PlayerId::P0)?; // MP-TODO(room)
             proceed_from_room(cx)?;
         }
         Room::RestSite => {
             mark_room_visited(cx.g, room_type);
-            rest::visit(cx)?;
+            rest::visit(cx, PlayerId::P0)?; // MP-TODO(room)
             proceed_from_room(cx)?;
         }
         Room::Event(ev) => {
             mark_room_visited(cx.g, room_type);
-            event::visit(cx, ev)?;
+            event::visit(cx, PlayerId::P0, ev)?; // MP-TODO(room)
             if cx.run().phase == Phase::Room {
                 proceed_from_room(cx)?;
             }
@@ -618,12 +628,12 @@ pub fn pump(cx: &mut Cx) -> R {
     match after {
         AfterCombat::RoomRewards => {
             let extra = std::mem::take(&mut cx.run_mut().extra_rewards);
-            rewards::offer_for_combat_room_end(cx, &room, gives, gold_proportion, extra)?;
+            rewards::offer_for_combat_room_end(cx, PlayerId::P0, &room, gives, gold_proportion, extra)?; // MP-TODO(room)
             combat::dispose_in(cx);
             proceed_from_room(cx)
         }
         AfterCombat::Event { event, extra_rewards, resume } => {
-            rewards::offer_for_combat_room_end(cx, &room, gives, gold_proportion, extra_rewards)?;
+            rewards::offer_for_combat_room_end(cx, PlayerId::P0, &room, gives, gold_proportion, extra_rewards)?; // MP-TODO(room)
             combat::dispose_in(cx);
             if resume && !cx.lost {
                 event::resume(cx, event)?;
@@ -666,7 +676,7 @@ pub fn enter_next_act(cx: &mut Cx) -> R {
         exit_current_rooms(cx);
         cx.run_mut().room_type = RoomType::Event;
         cx.run_mut().phase = Phase::Room;
-        event::visit(cx, EventId::TheArchitect)?;
+        event::visit(cx, PlayerId::P0, EventId::TheArchitect)?; // MP-TODO(room)
         if cx.run().phase == Phase::Room {
             cx.run_mut().phase = Phase::Finished { victory: true };
         }
@@ -694,7 +704,7 @@ pub fn treasure_extra_gold(cx: &mut Cx) -> R {
     if !has_quest {
         return Ok(());
     }
-    let list: Vec<CardUid> = cx.players[0].deck.iter().copied().filter(|c| cx.card(*c).id == CardId::SpoilsMap).collect();
+    let list: Vec<CardUid> = cx.players.iter().flat_map(|pl| pl.deck.iter()).copied().filter(|c| cx.card(*c).id == CardId::SpoilsMap).collect();
     for c in list {
         card_b(CardId::SpoilsMap).on_quest_complete(cx, c)?;
     }
@@ -713,7 +723,7 @@ pub fn debug_enter_event(cx: &mut Cx, id: EventId) -> R {
     cx.run_mut().phase = Phase::Room;
     let info = room_info_for(RoomType::Event);
     hook::before_room_entered(cx, &info)?;
-    event::visit(cx, id)?;
+    event::visit(cx, PlayerId::P0, id)?; // MP-TODO(room)
     if cx.run().phase == Phase::Room {
         proceed_from_room(cx)?;
     }
@@ -731,8 +741,8 @@ pub fn add_extra_reward(g: &mut Game, reward: Reward) {
 }
 
 /// `Player.HasEventPet()`: a relic with `AddsPet` (Byrdpip, Pael's Legion) is owned, or a Byrdonis Egg is in the deck.
-pub fn has_event_pet(g: &Game) -> bool {
-    g.players[0].relics.iter().any(|r| r.id.def().adds_pet) || g.players[0].deck.iter().any(|c| g.card(*c).id == CardId::ByrdonisEgg)
+pub fn has_event_pet(g: &Game, p: PlayerId) -> bool {
+    g.player(p).relics.iter().any(|r| r.id.def().adds_pet) || g.player(p).deck.iter().any(|c| g.card(*c).id == CardId::ByrdonisEgg)
 }
 
 /// `RunManager.Abandon()`: the run ends as a loss (`GuaranteeKillAllPlayers`); the phase becomes

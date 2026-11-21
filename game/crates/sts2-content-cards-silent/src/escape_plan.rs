@@ -35,10 +35,10 @@ impl Hooks<CardUid> for EscapePlan {}
 
 impl CardBehavior for EscapePlan {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        let drawn = CardPileCmd::draw(cx, Dec::from_i32(1), false)?;
+        let drawn = CardPileCmd::draw(cx, cx.owner(me), Dec::from_i32(1), false)?;
         if let Some(&c) = drawn.first() {
             if cx.card(c).ty() == CardType::Skill {
-                CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+                CreatureCmd::gain_block_var(cx, cx.owner_creature(me), me, Var::Block, Some(play))?;
             }
         }
 

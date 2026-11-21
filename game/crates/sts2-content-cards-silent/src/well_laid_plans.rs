@@ -34,7 +34,7 @@ impl Hooks<CardUid> for WellLaidPlans {}
 
 impl CardBehavior for WellLaidPlans {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let p = cx.player_creature();
+        let p = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::WellLaidPlansPower, p, cx.card(me).var(Var::RetainAmount), Some(p), Some(me))?;
         Ok(())
     }

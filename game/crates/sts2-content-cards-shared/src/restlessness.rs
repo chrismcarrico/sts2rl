@@ -54,11 +54,11 @@ impl CardBehavior for Restlessness {
         if is_only_card_in_hand(cx.g, me) {
             let mut i = 0;
             while i < cx.card(me).var_int(Var::Cards) {
-                CardPileCmd::draw_one(cx)?;
+                CardPileCmd::draw_one(cx, cx.owner(me))?;
                 i += 1;
             }
             let energy = Dec::from_i32(cx.card(me).var_int(Var::Energy));
-            PlayerCmd::gain_energy(cx, energy)?;
+            PlayerCmd::gain_energy(cx, cx.owner(me), energy)?;
         }
         Ok(())
     }

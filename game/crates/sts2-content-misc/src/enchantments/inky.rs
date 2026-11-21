@@ -65,7 +65,7 @@ impl EnchantmentBehavior for Inky {
             cx.hittable_enemies()
         };
         let weak = enchantment_var(EnchantmentId::Inky, Var::WeakPower);
-        PowerCmd::apply_all(cx, PowerId::WeakPower, &targets, weak, Some(cx.player_creature()), Some(card))?;
+        PowerCmd::apply_all(cx, PowerId::WeakPower, &targets, weak, Some(cx.owner_creature(card)), Some(card))?;
         Ok(())
     }
 

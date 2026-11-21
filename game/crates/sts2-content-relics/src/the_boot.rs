@@ -57,11 +57,11 @@ pub struct TheBoot;
 hooks! { impl Hooks<RelicRef> for TheBoot {
     fn modify_hp_lost_after_osty_late(&self, g: &Game, _me: RelicRef, target: CreatureId, amount: Dec, props: ValueProp, dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> Dec {
         // `dealer != Owner.Creature && dealer != Owner.Osty` (a null dealer equals a missing Osty, as in C#).
-        let osty = if g.combat.is_some() { g.osty() } else { None };
-        if dealer != Some(g.player_creature()) && dealer != osty {
+        let osty = if g.combat.is_some() { g.osty_of(g.owner(_me)) } else { None };
+        if dealer != Some(g.owner_creature(_me)) && dealer != osty {
             return amount;
         }
-        if target == g.player_creature() {
+        if target == g.owner_creature(_me) {
             return amount;
         }
         if !props.is_powered_attack() {

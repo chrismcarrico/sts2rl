@@ -40,7 +40,7 @@ use sts2_core::prelude::*;
 pub struct HistoryCourse;
 
 hooks! { impl Hooks<RelicRef> for HistoryCourse {
-    fn after_auto_pre_play_phase_entered(&self, cx: &mut Cx, _me: RelicRef) -> R {
+    fn after_auto_pre_play_phase_entered(&self, cx: &mut Cx, _me: RelicRef, _player: PlayerId) -> R {
         if cx.combat().turn_number == 1 {
             return Ok(());
         }

@@ -32,7 +32,7 @@ impl Hooks<CardUid> for CreativeAi {}
 
 impl CardBehavior for CreativeAi {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::CreativeAiPower, owner, cx.card(me).var(Var::CreativeAi), Some(owner), Some(me))?;
         Ok(())
     }

@@ -43,6 +43,6 @@ impl Hooks<CardUid> for SolarStrike {}
 impl CardBehavior for SolarStrike {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         attack_target(cx, me, play)?;
-        PlayerCmd::gain_stars(cx, cx.card(me).var(Var::Stars))
+        PlayerCmd::gain_stars(cx, cx.owner(me), cx.card(me).var(Var::Stars))
     }
 }

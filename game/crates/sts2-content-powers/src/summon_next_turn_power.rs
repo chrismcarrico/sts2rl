@@ -26,11 +26,11 @@ use sts2_core::prelude::*;
 pub struct SummonNextTurnPower;
 
 hooks! { impl Hooks<PowerRef> for SummonNextTurnPower {
-    fn after_player_turn_start(&self, cx: &mut Cx, me: PowerRef) -> R {
+    fn after_player_turn_start(&self, cx: &mut Cx, me: PowerRef, _player: PlayerId) -> R {
         // player == Owner.Player
         if cx.creature(me.owner).is_player && cx.power(me).amount_on_turn_start != 0 {
             let amount = Dec::from_i32(cx.power(me).amount);
-            OstyCmd::summon(cx, amount, Some(ModelRef::Power(me)))?;
+            OstyCmd::summon(cx, PlayerId::SOLO, amount, Some(ModelRef::Power(me)))?;
             PowerCmd::remove(cx, me)?;
         }
         Ok(())

@@ -28,7 +28,7 @@ pub struct PowerCell;
 
 hooks! { impl Hooks<RelicRef> for PowerCell {
     fn before_side_turn_start(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if participants.contains(&cx.player_creature()) && cx.combat().turn_number <= 1 {
+        if participants.contains(&cx.owner_creature(_me)) && cx.combat().turn_number <= 1 {
             let mut cards: Vec<CardUid> = cx
                 .combat()
                 .pcs[0].draw

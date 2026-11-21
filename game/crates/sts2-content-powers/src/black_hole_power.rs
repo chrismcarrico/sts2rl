@@ -50,7 +50,7 @@ hooks! { impl Hooks<PowerRef> for BlackHolePower {
         }
         Ok(())
     }
-    fn after_stars_gained(&self, cx: &mut Cx, me: PowerRef, amount: i32) -> R {
+    fn after_stars_gained(&self, cx: &mut Cx, me: PowerRef, _player: PlayerId, amount: i32) -> R {
         if amount > 0 && cx.creature(me.owner).is_player {
             deal_damage_to_all_enemies(cx, me)?;
         }

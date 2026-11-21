@@ -37,6 +37,6 @@ impl CardBehavior for BelieveInYou {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let _target = play.target.expect("cardPlay.Target");
         let amount = Dec::from_i32(cx.card(me).var_int(Var::Energy));
-        PlayerCmd::gain_energy(cx, amount)
+        PlayerCmd::gain_energy(cx, cx.owner(me), amount)
     }
 }

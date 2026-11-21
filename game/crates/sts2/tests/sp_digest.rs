@@ -115,13 +115,27 @@ fn play(ch: CharacterId, seed_n: u64, policy: u8) -> (u64, Vec<u64>) {
     let mut h = Fnv::new();
     let mut checkpoints = Vec::new();
     let mut n = 0u64;
+    // `SP_DIGEST_DUMP=<dir>` with `SP_DIGEST_ONLY=<Character SPDn policy>` writes every fed line of
+    // that run to `<dir>/<run>.txt`, to locate a divergence by diffing two builds.
+    let name = format!("{ch:?} SPD{seed_n} {}", ["random", "greedy", "tanky"][policy as usize]);
+    let mut dump = match (std::env::var("SP_DIGEST_DUMP"), std::env::var("SP_DIGEST_ONLY")) {
+        (Ok(dir), Ok(only)) if only == name => Some(std::fs::File::create(format!("{dir}/{}.txt", name.replace(' ', "_"))).expect("dump file")),
+        _ => None,
+    };
+    let mut feed = |h: &mut Fnv, line: &str| {
+        h.feed(line);
+        if let Some(f) = dump.as_mut() {
+            use std::io::Write;
+            let _ = writeln!(f, "{line}");
+        }
+    };
     loop {
-        h.feed(&project(&sim));
+        feed(&mut h, &project(&sim));
         if matches!(sim.context(), Context::RunOver { .. }) || n >= MAX_STEPS {
             break;
         }
         let legal: Vec<Action> = sim.legal_actions().to_vec();
-        h.feed(&format!("{legal:?}"));
+        feed(&mut h, &format!("{legal:?}"));
         let plays: Vec<Action> = if greedy { legal.iter().copied().filter(|a| matches!(a, Action::PlayCard { .. })).collect() } else { Vec::new() };
         let takes: Vec<Action> = if greedy && matches!(sim.context(), Context::Choice(_)) {
             legal.iter().copied().filter(|a| matches!(a, Action::Select { .. } | Action::Confirm)).collect()
@@ -137,7 +151,7 @@ fn play(ch: CharacterId, seed_n: u64, policy: u8) -> (u64, Vec<u64>) {
         };
         let a = pool[rng.next_int(pool.len() as i32) as usize];
         sim.step(a);
-        h.feed(&format!("{:?}", sim.drain_events()));
+        feed(&mut h, &format!("{a:?} -> {:?}", sim.drain_events()));
         n += 1;
         if n % CHECKPOINT == 0 {
             checkpoints.push(h.0);

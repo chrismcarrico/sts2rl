@@ -41,13 +41,13 @@ pub const MAX_LIFTS: i32 = 3;
 
 /// The numbers a rest-site option's description shows (`RestSiteOption.Description`'s
 /// `description.Add(name, value)`), by variable name. Display only.
-pub fn option_text_vars(g: &Game, o: RestOption) -> Vec<(&'static str, i32)> {
+pub fn option_text_vars(g: &Game, who: PlayerId, o: RestOption) -> Vec<(&'static str, i32)> {
     match o {
-        RestOption::Heal => vec![("Heal", heal_amount(g).trunc_i32())],
+        RestOption::Heal => vec![("Heal", heal_amount(g, who).trunc_i32())],
         RestOption::Smith { count } => vec![("Count", count)],
         RestOption::Lift => {
             // `Girya.TimesLifted` is what the relic's counter displays.
-            let lifted = g.get_relic(RelicId::Girya).and_then(|r| relic_b(RelicId::Girya).display_amount(g, r)).unwrap_or(0);
+            let lifted = g.get_relic_of(who, RelicId::Girya).and_then(|r| relic_b(RelicId::Girya).display_amount(g, r)).unwrap_or(0);
             vec![("LiftsLeft", MAX_LIFTS - lifted)]
         }
         RestOption::Cook => vec![("Cards", COOK_CARDS_TO_REMOVE), ("MaxHp", COOK_MAX_HP_GAIN)],
@@ -57,81 +57,81 @@ pub fn option_text_vars(g: &Game, o: RestOption) -> Vec<(&'static str, i32)> {
 }
 
 /// `HealRestSiteOption.GetBaseHealAmount(creature)`
-pub fn base_heal_amount(g: &Game) -> Dec {
-    Dec::from_i32(g.creature(CreatureId::PLAYER).max_hp) * crate::dec!(0.3)
+pub fn base_heal_amount(g: &Game, who: PlayerId) -> Dec {
+    Dec::from_i32(g.creature(who.creature()).max_hp) * crate::dec!(0.3)
 }
 
 /// `HealRestSiteOption.GetHealAmount(player)`
-pub fn heal_amount(g: &Game) -> Dec {
-    hook::modify_rest_site_heal_amount(g, CreatureId::PLAYER, base_heal_amount(g))
+pub fn heal_amount(g: &Game, who: PlayerId) -> Dec {
+    hook::modify_rest_site_heal_amount(g, who.creature(), base_heal_amount(g, who))
 }
 
 /// `HealRestSiteOption.ExecuteRestSiteHeal(player, isMimicked)` (also `PlayerCmd.MimicRestSiteHeal`).
-pub fn execute_rest_site_heal(cx: &mut Cx, is_mimicked: bool) -> R {
-    let amount = heal_amount(cx.g);
-    creature::heal(cx, CreatureId::PLAYER, amount)?;
-    hook::after_rest_site_heal(cx, is_mimicked)?;
+pub fn execute_rest_site_heal(cx: &mut Cx, who: PlayerId, is_mimicked: bool) -> R {
+    let amount = heal_amount(cx.g, who);
+    creature::heal(cx, who.creature(), amount)?;
+    hook::after_rest_site_heal(cx, who, is_mimicked)?;
     let mut list = Vec::new();
-    hook::modify_rest_site_heal_rewards(cx, &mut list, is_mimicked)?;
-    rewards::offer_custom(cx, list)
+    hook::modify_rest_site_heal_rewards(cx, who, &mut list, is_mimicked)?;
+    rewards::offer_custom(cx, who, list)
 }
 
 /// `RestSiteOption.IsEnabled`
-pub fn is_enabled(g: &Game, o: RestOption) -> bool {
+pub fn is_enabled(g: &Game, who: PlayerId, o: RestOption) -> bool {
     match o {
-        RestOption::Smith { .. } => g.players[0].deck.iter().any(|c| g.card(*c).is_upgradable()),
-        RestOption::Cook => g.players[0].deck.iter().filter(|c| card::is_removable(g, **c)).count() >= COOK_CARDS_TO_REMOVE as usize,
+        RestOption::Smith { .. } => g.players[who.idx()].deck.iter().any(|c| g.card(*c).is_upgradable()),
+        RestOption::Cook => g.players[who.idx()].deck.iter().filter(|c| card::is_removable(g, **c)).count() >= COOK_CARDS_TO_REMOVE as usize,
         _ => true,
     }
 }
 
 /// `RestSiteOption.OnSelect()`: returns false if the option was backed out of.
-fn on_select(cx: &mut Cx, o: RestOption) -> R<bool> {
+fn on_select(cx: &mut Cx, who: PlayerId, o: RestOption) -> R<bool> {
     match o {
         RestOption::Heal => {
-            execute_rest_site_heal(cx, false)?;
+            execute_rest_site_heal(cx, who, false)?;
             Ok(true)
         }
         RestOption::Smith { count } => {
             let prefs = card_select::Prefs::upgrade(count).cancelable().with_manual_confirmation();
-            let sel = card_select::from_deck_for_upgrade(cx, prefs)?;
+            let sel = card_select::from_deck_for_upgrade(cx, who, prefs)?;
             if sel.is_empty() {
                 return Ok(false);
             }
             for c in sel {
                 card_cmd::upgrade(cx.g, c);
             }
-            hook::after_rest_site_smith(cx)?;
+            hook::after_rest_site_smith(cx, who)?;
             Ok(true)
         }
         RestOption::Lift | RestOption::Kindle => {
             // `Girya.TimesLifted++` / `PumpkinCandle.Rekindle()`: the owning relic acts.
             let id = if o == RestOption::Lift { RelicId::Girya } else { RelicId::PumpkinCandle };
-            if let Some(r) = cx.get_relic(id) {
+            if let Some(r) = cx.get_relic_of(who, id) {
                 relic_b(id).on_rest_site_option(cx, r, o)?;
             }
             Ok(true)
         }
         RestOption::Dig => {
-            let relic = relic_bag::pull_next_relic_from_front(cx.g);
-            relic_cmd::obtain(cx, relic)?;
+            let relic = relic_bag::pull_next_relic_from_front(cx.g, who);
+            relic_cmd::obtain(cx, who, relic)?;
             Ok(true)
         }
         RestOption::Cook => {
             let prefs = card_select::Prefs::remove(COOK_CARDS_TO_REMOVE).cancelable().with_manual_confirmation();
-            let sel = card_select::from_deck_for_removal(cx, prefs, None)?;
+            let sel = card_select::from_deck_for_removal(cx, who, prefs, None)?;
             if sel.is_empty() {
                 return Ok(false);
             }
             for c in sel {
                 card_pile::remove_from_deck(cx, &[c])?;
             }
-            creature::gain_max_hp(cx, CreatureId::PLAYER, Dec::from_i32(COOK_MAX_HP_GAIN))?;
+            creature::gain_max_hp(cx, who.creature(), Dec::from_i32(COOK_MAX_HP_GAIN))?;
             Ok(true)
         }
         RestOption::Clone => {
             let cards: Vec<CardUid> =
-                cx.players[0].deck.iter().copied().filter(|c| cx.card(*c).enchant.as_ref().is_some_and(|e| e.id == EnchantmentId::Clone)).collect();
+                cx.players[who.idx()].deck.iter().copied().filter(|c| cx.card(*c).enchant.as_ref().is_some_and(|e| e.id == EnchantmentId::Clone)).collect();
             for c in cards {
                 let copy = super::clone_card(cx.g, c);
                 card_pile::add_to(cx, copy, PileType::Deck)?;
@@ -139,22 +139,22 @@ fn on_select(cx: &mut Cx, o: RestOption) -> R<bool> {
             Ok(true)
         }
         RestOption::Hatch => {
-            relic_cmd::obtain(cx, RelicId::Byrdpip)?;
+            relic_cmd::obtain(cx, who, RelicId::Byrdpip)?;
             Ok(true)
         }
     }
 }
 
 /// `RestSiteOption.Generate(player)`
-pub fn generate_options(cx: &mut Cx) -> R<Vec<RestOption>> {
+pub fn generate_options(cx: &mut Cx, who: PlayerId) -> R<Vec<RestOption>> {
     let mut list = vec![RestOption::Heal, RestOption::Smith { count: 1 }];
-    hook::modify_rest_site_options(cx, &mut list)?;
+    hook::modify_rest_site_options(cx, who, &mut list)?;
     Ok(list)
 }
 
-pub fn visit(cx: &mut Cx) -> R {
+pub fn visit(cx: &mut Cx, who: PlayerId) -> R {
     // RestSiteSynchronizer.BeginRestSite happens before the room-entered hook.
-    let mut options = generate_options(cx)?;
+    let mut options = generate_options(cx, who)?;
     let room = room_info_for(RoomType::RestSite);
     hook::after_room_entered(cx, &room)?;
     let mut chosen_any = false;
@@ -162,11 +162,12 @@ pub fn visit(cx: &mut Cx) -> R {
         if options.is_empty() {
             break;
         }
-        let selectable: Vec<usize> = (0..options.len()).filter(|i| is_enabled(cx.g, options[*i])).collect();
+        let selectable: Vec<usize> = (0..options.len()).filter(|i| is_enabled(cx.g, who, options[*i])).collect();
         if selectable.is_empty() {
             break;
         }
         let req = ChoiceRequest {
+            player: who,
             kind: SelectKind::RestSite,
             cards: Vec::new(),
             option_count: selectable.len() as u16,
@@ -184,11 +185,11 @@ pub fn visit(cx: &mut Cx) -> R {
         };
         let Some(&pick) = cx.choose(req)?.first() else { break };
         let idx = selectable[pick as usize];
-        if !on_select(cx, options[idx])? {
+        if !on_select(cx, who, options[idx])? {
             continue;
         }
         chosen_any = true;
-        if hook::should_disable_remaining_rest_site_options(cx.g) {
+        if hook::should_disable_remaining_rest_site_options(cx.g, who) {
             options.clear();
         } else {
             options.remove(idx);

@@ -27,11 +27,11 @@ use sts2_core::prelude::*;
 pub struct RadiancePower;
 
 hooks! { impl Hooks<PowerRef> for RadiancePower {
-    fn after_energy_reset(&self, cx: &mut Cx, me: PowerRef) -> R {
+    fn after_energy_reset(&self, cx: &mut Cx, me: PowerRef, _player: PlayerId) -> R {
         // `player == Owner.Player`
         if cx.creature(me.owner).is_player {
             let energy = cx.power_var(PowerId::RadiancePower, Var::Energy).trunc_i32();
-            PlayerCmd::gain_energy(cx, Dec::from_i32(energy))?;
+            PlayerCmd::gain_energy(cx, PlayerId::SOLO, Dec::from_i32(energy))?;
             PowerCmd::decrement(cx, me)?;
         }
         Ok(())

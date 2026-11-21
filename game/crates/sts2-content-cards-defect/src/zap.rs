@@ -35,7 +35,7 @@ impl Hooks<CardUid> for Zap {}
 
 impl CardBehavior for Zap {
     fn on_play(&self, cx: &mut Cx, _me: CardUid, _play: &CardPlay) -> R {
-        OrbCmd::channel(cx, OrbId::LightningOrb)?;
+        OrbCmd::channel(cx, cx.owner(_me), OrbId::LightningOrb)?;
         Ok(())
     }
 }

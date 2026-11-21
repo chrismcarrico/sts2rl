@@ -36,7 +36,7 @@ impl PotionBehavior for GlowwaterPotion {
         for item in list {
             CardCmd::exhaust(cx, item, false)?;
         }
-        CardPileCmd::draw(cx, cx.potion_var(PotionId::GlowwaterPotion, Var::Cards), false)?;
+        CardPileCmd::draw(cx, cx.owner(_me), cx.potion_var(PotionId::GlowwaterPotion, Var::Cards), false)?;
         Ok(())
     }
 }

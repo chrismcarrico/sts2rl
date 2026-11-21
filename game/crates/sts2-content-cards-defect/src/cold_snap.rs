@@ -41,7 +41,7 @@ impl CardBehavior for ColdSnap {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
         DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
-        OrbCmd::channel(cx, OrbId::FrostOrb)?;
+        OrbCmd::channel(cx, cx.owner(me), OrbId::FrostOrb)?;
         Ok(())
     }
 }

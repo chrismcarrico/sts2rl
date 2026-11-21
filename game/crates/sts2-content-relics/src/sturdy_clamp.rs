@@ -47,7 +47,7 @@ const MAX_RETAINED_BLOCK: i32 = 10;
 
 hooks! { impl Hooks<RelicRef> for SturdyClamp {
     fn should_clear_block(&self, g: &Game, _me: RelicRef, creature: CreatureId) -> bool {
-        if creature != g.player_creature() {
+        if creature != g.owner_creature(_me) {
             return true;
         }
         false
@@ -55,7 +55,7 @@ hooks! { impl Hooks<RelicRef> for SturdyClamp {
 
     // `this != preventer`: the engine only calls the preventer.
     fn after_preventing_block_clear(&self, cx: &mut Cx, _me: RelicRef, creature: CreatureId) -> R {
-        if creature != cx.player_creature() {
+        if creature != cx.owner_creature(_me) {
             return Ok(());
         }
         let block = cx.creature(creature).block;

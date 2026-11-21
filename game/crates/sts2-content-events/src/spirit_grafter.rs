@@ -56,18 +56,18 @@ impl EventBehavior for SpiritGrafter {
     fn run(&self, cx: &mut Cx) -> R {
         let options =
             [EventOption::new("SPIRIT_GRAFTER.pages.INITIAL.options.LET_IT_IN"), EventOption::new("SPIRIT_GRAFTER.pages.INITIAL.options.REJECTION")];
-        match event::choose_option(cx, "SPIRIT_GRAFTER.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, PlayerId::SOLO, "SPIRIT_GRAFTER.pages.INITIAL.description", &options)? {
             0 => {
                 // LetItIn
                 let heal = event::var(cx.g, "LetItInHealAmount");
                 CreatureCmd::heal(cx, cx.player_creature(), heal)?;
-                let card = run::create_card(cx.g, CardId::Metamorphosis);
+                let card = run::create_card(cx.g, PlayerId::SOLO, CardId::Metamorphosis);
                 CardPileCmd::add_to(cx, card, PileType::Deck)?;
                 event::finish(cx, "SPIRIT_GRAFTER.pages.LET_IT_IN.description")
             }
             _ => {
                 // Rejection
-                let card_model = CardSelectCmd::from_deck_for_upgrade(cx, Prefs::upgrade(1))?.first().copied();
+                let card_model = CardSelectCmd::from_deck_for_upgrade(cx, PlayerId::SOLO, Prefs::upgrade(1))?.first().copied();
                 if let Some(c) = card_model {
                     CardCmd::upgrade(cx.g, c);
                 }

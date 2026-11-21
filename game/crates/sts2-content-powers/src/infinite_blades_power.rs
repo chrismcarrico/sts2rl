@@ -26,11 +26,11 @@ use sts2_core::prelude::*;
 pub struct InfiniteBladesPower;
 
 hooks! { impl Hooks<PowerRef> for InfiniteBladesPower {
-    fn before_hand_draw(&self, cx: &mut Cx, me: PowerRef) -> R {
+    fn before_hand_draw(&self, cx: &mut Cx, me: PowerRef, _player: PlayerId) -> R {
         // player == Owner.Player
         if cx.creature(me.owner).is_player {
             let amount = cx.power(me).amount;
-            shared::shiv::create_in_hand(cx, amount)?;
+            shared::shiv::create_in_hand(cx, PlayerId::SOLO, amount)?;
         }
         Ok(())
     }

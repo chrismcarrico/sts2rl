@@ -96,7 +96,7 @@ const CARDS_ADDED: usize = 0;
 
 hooks! { impl Hooks<RelicRef> for BookOfFiveRings {
     fn after_card_changed_piles(&self, cx: &mut Cx, me: RelicRef, card: CardUid, _old_pile: PileType, _cloned_by: Option<ModelRef>) -> R {
-        if cx.is_dead(cx.player_creature()) {
+        if cx.is_dead(cx.owner_creature(me)) {
             return Ok(());
         }
         if cx.card(card).pile == PileType::Deck {
@@ -104,7 +104,7 @@ hooks! { impl Hooks<RelicRef> for BookOfFiveRings {
             let cards = cx.relic_var(RelicId::BookOfFiveRings, Var::Cards).trunc_i32();
             if cx.relic(me).unwrap().state[CARDS_ADDED] % cards == 0 {
                 let heal = cx.relic_var(RelicId::BookOfFiveRings, Var::Heal);
-                CreatureCmd::heal(cx, cx.player_creature(), heal)?;
+                CreatureCmd::heal(cx, cx.owner_creature(me), heal)?;
             }
         }
         Ok(())

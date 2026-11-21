@@ -50,14 +50,14 @@ impl CardBehavior for Protector {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
         if !cx.g.is_osty_missing() {
-            let osty = cx.osty().expect("Owner.Osty");
+            let osty = cx.osty_of(cx.owner(me)).expect("Owner.Osty");
             DamageCmd::attack_calculated(me, Var::CalculatedDamage).from_osty(osty, me).targeting(cx.g, target).execute(cx)?;
         }
         Ok(())
     }
 
     fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
-        match g.osty() {
+        match g.osty_of(g.owner(_me)) {
             Some(osty) if g.is_alive(osty) => Dec::from_i32(g.creature(osty).max_hp),
             _ => Dec::ZERO,
         }

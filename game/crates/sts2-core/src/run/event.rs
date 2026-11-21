@@ -131,18 +131,18 @@ pub fn relic_option(id: EventId, relic: RelicId, page: &str) -> EventOption {
 
 /// An ancient's page of relic options (`AncientEventModel.RelicOption` handlers): the player picks
 /// one, obtains its relic, and the event is `Done()`. Returns the relic that was chosen.
-pub fn choose_ancient_relic(cx: &mut Cx, options: &[EventOption]) -> R<RelicId> {
+pub fn choose_ancient_relic(cx: &mut Cx, who: PlayerId, options: &[EventOption]) -> R<RelicId> {
     let id = state(cx.g).id;
     if options.is_empty() {
         // `SetInitialEventState`: no options means the ancient starts pre-finished.
         finish(cx, &format!("{}.pages.DONE.description", id.slug()))?;
         return Ok(RelicId::Circlet);
     }
-    let pick = choose_option(cx, &format!("{}.pages.INITIAL.description", id.slug()), options)?;
+    let pick = choose_option(cx, who, &format!("{}.pages.INITIAL.description", id.slug()), options)?;
     let relic = options[pick].relic.expect("ancient option without a relic");
     match options[pick].relic_state {
-        Some(state) => crate::cmd::relic::obtain_with_state(cx, relic, state)?,
-        None => crate::cmd::relic::obtain(cx, relic)?,
+        Some(state) => crate::cmd::relic::obtain_with_state(cx, who, relic, state)?,
+        None => crate::cmd::relic::obtain(cx, who, relic)?,
     };
     finish(cx, &format!("{}.pages.DONE.description", id.slug()))?;
     Ok(relic)
@@ -169,16 +169,17 @@ fn flush_enter_hooks(cx: &mut Cx) -> R {
 }
 
 /// `SetEventState(description, options)` and wait for the player: returns the chosen option's index.
-pub fn choose_option(cx: &mut Cx, page_key: &str, options: &[EventOption]) -> R<usize> {
+pub fn choose_option(cx: &mut Cx, who: PlayerId, page_key: &str, options: &[EventOption]) -> R<usize> {
     flush_enter_hooks(cx)?;
     // A player who died during the event sees the game-over screen instead of another page.
-    if cx.is_dead(CreatureId::PLAYER) {
+    if cx.is_dead(who.creature()) {
         state_mut(cx.g).finished = true;
         return Err(crate::exec::Interrupt::Abort);
     }
     assert!(!options.is_empty(), "an event page needs at least one option");
     assert!(options.iter().any(|o| !o.locked), "event page {page_key} has only locked options");
     let req = ChoiceRequest {
+        player: who,
         kind: SelectKind::Event,
         cards: Vec::new(),
         option_count: options.len() as u16,
@@ -247,30 +248,30 @@ pub fn enter_combat_with(cx: &mut Cx, encounter: EncounterId, encounter_state: O
 }
 
 /// `AncientEventModel.BeforeEventStarted`
-fn ancient_before_event_started(cx: &mut Cx, id: EventId) -> R {
+fn ancient_before_event_started(cx: &mut Cx, who: PlayerId, id: EventId) -> R {
     if id == EventId::Neow {
-        creature::set_current_hp_internal(cx.g, CreatureId::PLAYER, Dec::ZERO);
+        creature::set_current_hp_internal(cx.g, who.creature(), Dec::ZERO);
     }
-    let c = cx.creature(CreatureId::PLAYER);
+    let c = cx.creature(who.creature());
     let mut amount = Dec::from_i32(c.max_hp - c.hp);
     if cx.has_ascension(Ascension::WearyTraveler) {
         amount = amount * crate::dec!(0.8);
     }
-    creature::heal(cx, CreatureId::PLAYER, amount)
+    creature::heal(cx, who.creature(), amount)
 }
 
 /// `EventRoom.EnterInternal` -> `EventModel.BeginEvent`, then the event runs to completion or to a combat.
-pub fn visit(cx: &mut Cx, id: EventId) -> R {
+pub fn visit(cx: &mut Cx, who: PlayerId, id: EventId) -> R {
     crate::coverage::hit(crate::coverage::Kind::Event, id as usize);
     let rng = Rng::new(event_seed(cx.g, id));
     cx.run_mut().event = Some(EventState { id, rng, vars: Vec::new(), str_vars: Vec::new(), state: [0; 8], cards: Vec::new(), finished: false, page: 0, closing_page: None, state_pending_enter: true });
     let b = event_b(id);
     if id.is_ancient() {
-        ancient_before_event_started(cx, id)?;
+        ancient_before_event_started(cx, who, id)?;
     }
     b.before_event_started(cx)?;
     b.calculate_vars(cx)?;
-    if cx.is_dead(CreatureId::PLAYER) {
+    if cx.is_dead(who.creature()) {
         return finish(cx, "GENERIC.youAreDead.description");
     }
     if id.is_ancient() && !hook::should_allow_ancient(cx.g, id) {

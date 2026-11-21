@@ -79,17 +79,17 @@ impl EventBehavior for WhisperingHollow {
 
     fn run(&self, cx: &mut Cx) -> R {
         let options = [EventOption::new("WHISPERING_HOLLOW.pages.INITIAL.options.GOLD"), EventOption::new("WHISPERING_HOLLOW.pages.INITIAL.options.HUG")];
-        match event::choose_option(cx, "WHISPERING_HOLLOW.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, PlayerId::SOLO, "WHISPERING_HOLLOW.pages.INITIAL.description", &options)? {
             0 => {
                 // Gold
                 let gold = event::var_int(cx.g, "Gold");
-                PlayerCmd::lose_gold(cx, Dec::from_i32(gold))?;
-                rewards::offer_custom(cx, vec![Reward::random_potion(), Reward::random_potion()])?;
+                PlayerCmd::lose_gold(cx, PlayerId::SOLO, Dec::from_i32(gold))?;
+                rewards::offer_custom(cx, PlayerId::SOLO, vec![Reward::random_potion(), Reward::random_potion()])?;
                 event::finish(cx, "WHISPERING_HOLLOW.pages.GOLD.description")
             }
             _ => {
                 // Hug
-                let list = CardSelectCmd::from_deck_for_transformation(cx, Prefs::transform(1))?;
+                let list = CardSelectCmd::from_deck_for_transformation(cx, PlayerId::SOLO, Prefs::transform(1))?;
                 for item in list {
                     CardCmd::transform_to_random(cx, item, RngSel::Event)?;
                 }

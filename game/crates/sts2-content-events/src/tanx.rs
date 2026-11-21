@@ -160,7 +160,7 @@ impl EventBehavior for Tanx {
         event::with_rng(cx, |r| r.shuffle(&mut list));
         list.truncate(3);
         let options = relic_options(EventId::Tanx, &list);
-        event::choose_ancient_relic(cx, &options)?;
+        event::choose_ancient_relic(cx, PlayerId::SOLO, &options)?;
         Ok(())
     }
 }

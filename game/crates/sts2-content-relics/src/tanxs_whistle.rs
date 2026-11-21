@@ -24,7 +24,7 @@ impl Hooks<RelicRef> for TanxsWhistle {}
 
 impl RelicBehavior for TanxsWhistle {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        let card = run::create_card(cx.g, CardId::Whistle);
+        let card = run::create_card(cx.g, cx.owner(_me), CardId::Whistle);
         CardPileCmd::add_to(cx, card, PileType::Deck)?;
         Ok(())
     }

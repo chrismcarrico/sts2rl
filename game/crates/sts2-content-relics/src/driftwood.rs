@@ -28,7 +28,7 @@ use sts2_core::prelude::*;
 pub struct Driftwood;
 
 hooks! { impl Hooks<RelicRef> for Driftwood {
-    fn try_modify_rewards_late(&self, _cx: &mut Cx, _me: RelicRef, rewards: &mut Vec<Reward>, _room: Option<&RoomInfo>, modified: &mut bool) -> R {
+    fn try_modify_rewards_late(&self, _cx: &mut Cx, _me: RelicRef, _player: PlayerId, rewards: &mut Vec<Reward>, _room: Option<&RoomInfo>, modified: &mut bool) -> R {
         // `rewards.OfType<CardReward>()`: top-level card rewards only.
         for item in rewards.iter_mut() {
             if let Reward::Card(c) = item {

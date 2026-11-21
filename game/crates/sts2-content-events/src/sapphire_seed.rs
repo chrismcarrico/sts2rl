@@ -61,12 +61,12 @@ impl EventBehavior for SapphireSeed {
 
     fn run(&self, cx: &mut Cx) -> R {
         let options = [EventOption::new("SAPPHIRE_SEED.pages.INITIAL.options.EAT"), EventOption::new("SAPPHIRE_SEED.pages.INITIAL.options.PLANT")];
-        match event::choose_option(cx, "SAPPHIRE_SEED.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, PlayerId::SOLO, "SAPPHIRE_SEED.pages.INITIAL.description", &options)? {
             0 => {
                 // Eat
                 let heal = event::var_int(cx.g, "Heal");
                 CreatureCmd::heal(cx, cx.player_creature(), Dec::from_i32(heal))?;
-                let card_model = CardSelectCmd::from_deck_for_upgrade(cx, Prefs::upgrade(1))?.first().copied();
+                let card_model = CardSelectCmd::from_deck_for_upgrade(cx, PlayerId::SOLO, Prefs::upgrade(1))?.first().copied();
                 if let Some(c) = card_model {
                     CardCmd::upgrade(cx.g, c);
                 }
@@ -75,7 +75,7 @@ impl EventBehavior for SapphireSeed {
             _ => {
                 // Plant
                 let cards: Vec<CardUid> = cx.players[0].deck.iter().copied().filter(|c| CardCmd::can_enchant(cx.g, EnchantmentId::Sown, *c)).collect();
-                let card_model = CardSelectCmd::from_deck_for_enchantment_cards(cx, &cards, EnchantmentId::Sown, Prefs::enchant(1))?.first().copied();
+                let card_model = CardSelectCmd::from_deck_for_enchantment_cards(cx, PlayerId::SOLO, &cards, EnchantmentId::Sown, Prefs::enchant(1))?.first().copied();
                 if let Some(c) = card_model {
                     CardCmd::enchant(cx.g, EnchantmentId::Sown, c, dec!(1));
                 }

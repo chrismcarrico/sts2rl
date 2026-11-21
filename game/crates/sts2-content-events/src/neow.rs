@@ -353,7 +353,7 @@ impl EventBehavior for Neow {
         let mut list3: Vec<RelicId> = list2.into_iter().take(2).collect();
         list3.push(curse);
         let options: Vec<EventOption> = list3.iter().map(|r| event::relic_option(EventId::Neow, *r, "INITIAL")).collect();
-        event::choose_ancient_relic(cx, &options)?;
+        event::choose_ancient_relic(cx, PlayerId::SOLO, &options)?;
         Ok(())
     }
 }

@@ -164,7 +164,7 @@ impl RelicBehavior for TouchOfOrobas {
         let id = slot(cx.g, me, STARTER_RELIC)
             .unwrap_or_else(|| cx.players[0].relics.iter().find(|r| r.id.def().rarity == RelicRarity::Starter).expect("Sequence contains no matching element").id);
         // `Owner.GetRelicById(id)`
-        let relic_by_id = cx.get_relic(id).expect("starter relic");
+        let relic_by_id = cx.get_relic_of(cx.owner(me), id).expect("starter relic");
         let id2 = slot(cx.g, me, UPGRADED_RELIC).unwrap_or_else(|| get_upgraded_starter_relic(id));
         RelicCmd::replace(cx, relic_by_id, id2)?;
         Ok(())

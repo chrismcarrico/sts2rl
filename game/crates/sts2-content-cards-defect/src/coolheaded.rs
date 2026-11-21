@@ -37,8 +37,8 @@ impl Hooks<CardUid> for Coolheaded {}
 
 impl CardBehavior for Coolheaded {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        OrbCmd::channel(cx, OrbId::FrostOrb)?;
-        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        OrbCmd::channel(cx, cx.owner(me), OrbId::FrostOrb)?;
+        CardPileCmd::draw(cx, cx.owner(me), cx.card(me).var(Var::Cards), false)?;
         Ok(())
     }
 }

@@ -37,7 +37,7 @@ impl CardBehavior for Coordinate {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
         let base_value = cx.card(me).var(Var::StrengthPower);
-        PowerCmd::apply(cx, PowerId::CoordinatePower, target, base_value, Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::CoordinatePower, target, base_value, Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

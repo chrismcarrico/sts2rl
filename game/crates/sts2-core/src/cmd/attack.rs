@@ -26,6 +26,9 @@ pub struct AttackCommand {
     single_target: Option<CreatureId>,
     multi_targeted: bool,
     allow_duplicates: bool,
+    /// Set by `FromCard`: `attacker` is a stand-in for the card owner's creature until `Execute`
+    /// resolves it (the builder has no access to the game).
+    attacker_is_card_owner: bool,
     pub attacker: Option<CreatureId>,
     /// `ModelSource`
     pub model_source: Option<ModelRef>,
@@ -50,6 +53,7 @@ pub fn attack(damage_per_hit: Dec) -> AttackCommand {
         single_target: None,
         multi_targeted: false,
         allow_duplicates: true,
+        attacker_is_card_owner: false,
         attacker: None,
         model_source: None,
         target_side: CombatSide::None,
@@ -126,7 +130,10 @@ impl AttackCommand {
     /// `FromCard(card)`: the attacker is the card's owner.
     pub fn from_card(mut self, card: CardUid) -> Self {
         assert!(self.attacker.is_none(), "Attacker has already been set.");
+        // A player creature: right for the side-based targeting below; the creature itself is
+        // resolved in `execute`.
         self.attacker = Some(CreatureId::PLAYER);
+        self.attacker_is_card_owner = true;
         self.model_source = Some(ModelRef::Card(card));
         self.source = SourceType::Card;
         self
@@ -210,6 +217,12 @@ impl AttackCommand {
 
     /// `Execute(choiceContext)`
     pub fn execute(mut self, cx: &mut Cx) -> R<AttackCommand> {
+        if self.attacker_is_card_owner {
+            if let Some(ModelRef::Card(c)) = self.model_source {
+                self.attacker = Some(cx.card(c).owner.creature());
+            }
+            self.attacker_is_card_owner = false;
+        }
         let attacker = self.attacker.expect("No attacker set.");
         if hook::is_over_or_ending(cx.g) {
             return Ok(self);

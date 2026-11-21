@@ -40,8 +40,8 @@ impl Hooks<CardUid> for Glimmer {}
 
 impl CardBehavior for Glimmer {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
-        let array = CardSelectCmd::from_hand(cx, Prefs::source(cx.card(me).var_int(Var::PutBack)), None, ModelRef::Card(me))?;
+        CardPileCmd::draw(cx, cx.owner(me), cx.card(me).var(Var::Cards), false)?;
+        let array = CardSelectCmd::from_hand(cx, cx.owner(me), Prefs::source(cx.card(me).var_int(Var::PutBack)), None, ModelRef::Card(me))?;
         if !array.is_empty() {
             CardPileCmd::add_many(cx, &array, PileType::Draw, CardPilePosition::Top, None)?;
         }

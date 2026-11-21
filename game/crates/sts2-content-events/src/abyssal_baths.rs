@@ -121,7 +121,7 @@ impl EventBehavior for AbyssalBaths {
             EventOption::new("ABYSSAL_BATHS.pages.INITIAL.options.IMMERSE"),
             EventOption::new("ABYSSAL_BATHS.pages.INITIAL.options.ABSTAIN"),
         ];
-        match event::choose_option(cx, "ABYSSAL_BATHS.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, PlayerId::SOLO, "ABYSSAL_BATHS.pages.INITIAL.description", &options)? {
             0 => {
                 // Immerse
                 on_immerse(cx)?;
@@ -135,7 +135,7 @@ impl EventBehavior for AbyssalBaths {
                     if cx.is_dead(CreatureId::PLAYER) {
                         return Ok(());
                     }
-                    if event::choose_option(cx, &page, &all)? != 0 {
+                    if event::choose_option(cx, PlayerId::SOLO, &page, &all)? != 0 {
                         // ExitBaths
                         return event::finish(cx, "ABYSSAL_BATHS.pages.EXIT_BATHS.description");
                     }

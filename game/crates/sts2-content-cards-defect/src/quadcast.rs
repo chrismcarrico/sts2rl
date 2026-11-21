@@ -49,7 +49,7 @@ impl CardBehavior for Quadcast {
         let mut i = 0;
         while i < cx.card(me).var_int(Var::Repeat) {
             let dequeue = i == cx.card(me).var_int(Var::Repeat) - 1;
-            OrbCmd::evoke_next(cx, dequeue)?;
+            OrbCmd::evoke_next(cx, cx.owner(me), dequeue)?;
             i += 1;
         }
         Ok(())

@@ -47,9 +47,9 @@ impl Hooks<CardUid> for GlimpseBeyond {}
 impl CardBehavior for GlimpseBeyond {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         let creatures: Vec<CreatureId> =
-            cx.teammates_of(cx.player_creature()).into_iter().filter(|&c| cx.is_alive(c) && cx.creature(c).is_player).collect();
+            cx.teammates_of(cx.owner_creature(me)).into_iter().filter(|&c| cx.is_alive(c) && cx.creature(c).is_player).collect();
         for _creature in creatures {
-            let cards = shared::soul::create(cx.g, cx.card(me).var_int(Var::Cards));
+            let cards = shared::soul::create(cx.g, cx.owner(me), cx.card(me).var_int(Var::Cards));
             CardPileCmd::add_generated_cards_to_combat(cx, &cards, PileType::Draw, true, CardPilePosition::Random)?;
         }
         Ok(())

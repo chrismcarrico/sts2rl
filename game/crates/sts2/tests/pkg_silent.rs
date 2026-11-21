@@ -69,7 +69,7 @@ fn go(sim: &mut Sim, id: CardId) {
 /// Generates a card into the hand through the normal command (hooks included).
 fn give(sim: &mut Sim, id: CardId, up: u8) -> CardUid {
     sim.with_cx(|cx| {
-        let c = combat::create_card(cx.g, id);
+        let c = combat::create_card(cx.g, PlayerId::P0, id);
         for _ in 0..up {
             card::upgrade_internal(cx.g, c);
         }
@@ -80,14 +80,14 @@ fn give(sim: &mut Sim, id: CardId, up: u8) -> CardUid {
 
 fn top_of_draw(sim: &mut Sim, id: CardId) -> CardUid {
     sim.with_cx(|cx| {
-        let c = combat::create_card(cx.g, id);
+        let c = combat::create_card(cx.g, PlayerId::P0, id);
         CardPileCmd::add(cx, c, PileType::Draw, CardPilePosition::Top, None)?;
         Ok(c)
     })
 }
 
 fn draw(sim: &mut Sim, n: i32) {
-    sim.with_cx(|cx| CardPileCmd::draw(cx, Dec::from_i32(n), false).map(|_| ()));
+    sim.with_cx(|cx| CardPileCmd::draw(cx, PlayerId::P0, Dec::from_i32(n), false).map(|_| ()));
 }
 
 fn discard_from_hand(sim: &mut Sim, id: CardId) {

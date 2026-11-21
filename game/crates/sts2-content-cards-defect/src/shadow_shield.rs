@@ -38,8 +38,8 @@ impl Hooks<CardUid> for ShadowShield {}
 
 impl CardBehavior for ShadowShield {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
-        OrbCmd::channel(cx, OrbId::DarkOrb)?;
+        CreatureCmd::gain_block_var(cx, cx.owner_creature(me), me, Var::Block, Some(play))?;
+        OrbCmd::channel(cx, cx.owner(me), OrbId::DarkOrb)?;
         Ok(())
     }
 }

@@ -134,7 +134,7 @@ impl EventBehavior for BattlewornDummy {
             EventOption::new("BATTLEWORN_DUMMY.pages.INITIAL.options.SETTING_2"),
             EventOption::new("BATTLEWORN_DUMMY.pages.INITIAL.options.SETTING_3"),
         ];
-        let pick = event::choose_option(cx, "BATTLEWORN_DUMMY.pages.INITIAL.description", &options)?;
+        let pick = event::choose_option(cx, PlayerId::SOLO, "BATTLEWORN_DUMMY.pages.INITIAL.description", &options)?;
         // StartCombat(setting)
         let mut state = [0; 4];
         state[ENC_SETTING] = pick as i32 + 1;
@@ -150,16 +150,16 @@ impl EventBehavior for BattlewornDummy {
         match enc[ENC_SETTING] {
             1 => {
                 // Character potion pool, then the shared pool.
-                let items = relic_bag::potion_options(cx.g, &[]);
-                let potion_model = cx.player_rng(PStream::Rewards).next_item(&items);
+                let items = relic_bag::potion_options(cx.g, PlayerId::SOLO, &[]);
+                let potion_model = cx.player_rng(PlayerId::SOLO, PStream::Rewards).next_item(&items);
                 if let Some(p) = potion_model {
-                    rewards::offer_custom(cx, vec![Reward::potion(p)])?;
+                    rewards::offer_custom(cx, PlayerId::SOLO, vec![Reward::potion(p)])?;
                 }
             }
             2 => upgrade_random_deck_cards(cx, 2),
             3 => {
-                let relic = relic_bag::pull_next_relic_from_front(cx.g);
-                RelicCmd::obtain(cx, relic)?;
+                let relic = relic_bag::pull_next_relic_from_front(cx.g, PlayerId::SOLO);
+                RelicCmd::obtain(cx, PlayerId::SOLO, relic)?;
             }
             _ => panic!("Setting must be set!"),
         }

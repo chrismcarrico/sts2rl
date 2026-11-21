@@ -70,7 +70,7 @@ hooks! { impl Hooks<RelicRef> for RuinedHelmet {
         if power != PowerId::StrengthPower {
             return None;
         }
-        if target != g.player_creature() {
+        if target != g.owner_creature(me) {
             return None;
         }
         if amount <= Dec::ZERO {

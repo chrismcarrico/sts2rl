@@ -55,12 +55,12 @@ const USED_THIS_COMBAT: usize = 0;
 
 hooks! { impl Hooks<RelicRef> for CentennialPuzzle {
     fn after_damage_received(&self, cx: &mut Cx, me: RelicRef, target: CreatureId, result: &DamageResult, _props: ValueProp, _dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
-        if hook::in_progress(cx.g) && target == cx.player_creature() && result.unblocked_damage > 0 && cx.relic(me).unwrap().state[USED_THIS_COMBAT] == 0 {
+        if hook::in_progress(cx.g) && target == cx.owner_creature(me) && result.unblocked_damage > 0 && cx.relic(me).unwrap().state[USED_THIS_COMBAT] == 0 {
             cx.relic_mut(me).unwrap().state[USED_THIS_COMBAT] = 1;
             let cards = cx.relic_var(RelicId::CentennialPuzzle, Var::Cards);
             let mut i = 0;
             while Dec::from_i32(i) < cards {
-                CardPileCmd::draw_one(cx)?;
+                CardPileCmd::draw_one(cx, cx.owner(me))?;
                 i += 1;
             }
         }

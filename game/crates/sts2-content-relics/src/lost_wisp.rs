@@ -29,7 +29,7 @@ hooks! { impl Hooks<RelicRef> for LostWisp {
         if hook::in_progress(cx.g) && cx.card(play.card).ty() == CardType::Power {
             let targets = cx.hittable_enemies();
             let damage = cx.relic_var(RelicId::LostWisp, Var::Damage);
-            CreatureCmd::damage(cx, &targets, damage, ValueProp::UNPOWERED, Some(cx.player_creature()), None)?;
+            CreatureCmd::damage(cx, &targets, damage, ValueProp::UNPOWERED, Some(cx.owner_creature(_me)), None)?;
         }
         Ok(())
     }

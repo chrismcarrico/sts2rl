@@ -57,11 +57,11 @@ pub struct RippleBasin;
 
 hooks! { impl Hooks<RelicRef> for RippleBasin {
     fn before_side_turn_end(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if participants.contains(&cx.player_creature())
+        if participants.contains(&cx.owner_creature(_me))
             && !cx.card_plays_finished().any(|(e, play)| e.happened_this_turn(cx.g) && cx.card(play.card).ty() == CardType::Attack)
         {
             let block = cx.relic_var(RelicId::RippleBasin, Var::Block);
-            CreatureCmd::gain_block(cx, cx.player_creature(), block, ValueProp::UNPOWERED, None)?;
+            CreatureCmd::gain_block(cx, cx.owner_creature(_me), block, ValueProp::UNPOWERED, None)?;
         }
         Ok(())
     }

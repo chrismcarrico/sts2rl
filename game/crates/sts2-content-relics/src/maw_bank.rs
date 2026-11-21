@@ -71,11 +71,11 @@ hooks! { impl Hooks<RelicRef> for MawBank {
         // event (whose room type differs from the base room's).
         let is_base_room = !cx.in_run() || cx.run().room_type == room.room_type;
         if is_base_room && cx.relic(me).expect("relic").state[HAS_ITEM_BEEN_BOUGHT] == 0 {
-            PlayerCmd::gain_gold(cx, cx.relic_var(RelicId::MawBank, Var::Gold))?;
+            PlayerCmd::gain_gold(cx, cx.owner(me), cx.relic_var(RelicId::MawBank, Var::Gold))?;
         }
         Ok(())
     }
-    fn after_item_purchased(&self, cx: &mut Cx, me: RelicRef, _entry: &ShopEntryInfo, gold_spent: i32) -> R {
+    fn after_item_purchased(&self, cx: &mut Cx, me: RelicRef, _player: PlayerId, _entry: &ShopEntryInfo, gold_spent: i32) -> R {
         if cx.relic(me).expect("relic").state[HAS_ITEM_BEEN_BOUGHT] != 0 {
             return Ok(());
         }

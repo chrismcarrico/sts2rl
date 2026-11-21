@@ -69,11 +69,11 @@ impl RelicBehavior for DustyTome {
         // configured instance (`EventOption::with_relic_state`, slot `ANCIENT_CARD` = card id + 1).
         // Obtained any other way the tome has not been set up, so it is set up here.
         if cx.relic(me).expect("relic").state[ANCIENT_CARD] == 0 {
-            let id = setup_for_player(cx.g);
+            let id = setup_for_player(cx.g, cx.owner(me));
             cx.relic_mut(me).expect("relic").state[ANCIENT_CARD] = id as i32 + 1;
         }
         let id = CardId::ALL[(cx.relic(me).expect("relic").state[ANCIENT_CARD] - 1) as usize];
-        let card = run::create_card(cx.g, id);
+        let card = run::create_card(cx.g, cx.owner(me), id);
         CardCmd::upgrade(cx.g, card);
         CardPileCmd::add_to(cx, card, PileType::Deck)?;
         Ok(())

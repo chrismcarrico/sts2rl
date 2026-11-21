@@ -228,7 +228,7 @@ fn get_owner_parry_amount(g: &Game, card: CardUid) -> Dec {
     if !g.card(card).pile.is_combat_pile() {
         return Dec::ZERO;
     }
-    Dec::from_i32(g.power_amount(g.player_creature(), PowerId::ParryPower))
+    Dec::from_i32(g.power_amount(g.owner_creature(card), PowerId::ParryPower))
 }
 
 // DROPPED(AfterCardChangedPiles): only plays the forge VFX and removes the blade's VFX node.
@@ -267,7 +267,7 @@ impl CardBehavior for SovereignBlade {
         if get_owner_parry_amount(cx.g, me) > Dec::ZERO {
             let amount = vars::calculate(cx.g, me, Var::CalculatedBlock, play.target);
             let props = cx.card(me).var_def(Var::CalculatedBlock).props;
-            let p = cx.player_creature();
+            let p = cx.owner_creature(me);
             CreatureCmd::gain_block(cx, p, amount, props, Some(play))?;
         }
         Ok(())

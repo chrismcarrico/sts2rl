@@ -33,7 +33,7 @@ impl Hooks<CardUid> for Rage {}
 
 impl CardBehavior for Rage {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        PowerCmd::apply(cx, PowerId::RagePower, cx.player_creature(), cx.card(me).var(Var::Power), Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::RagePower, cx.owner_creature(me), cx.card(me).var(Var::Power), Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

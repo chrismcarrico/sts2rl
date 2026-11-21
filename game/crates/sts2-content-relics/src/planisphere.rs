@@ -35,7 +35,7 @@ pub struct Planisphere;
 
 hooks! { impl Hooks<RelicRef> for Planisphere {
     fn after_room_entered(&self, cx: &mut Cx, _me: RelicRef, _room: &RoomInfo) -> R {
-        if !cx.is_dead(cx.player_creature()) && cx.in_run() {
+        if !cx.is_dead(cx.owner_creature(_me)) && cx.in_run() {
             // `Owner.RunState.CurrentMapPoint`
             let unknown = match (run::current_map_point(cx.g), cx.run().map.as_ref()) {
                 (Some(p), Some(m)) => m.p(p).ty == sts2_core::map::MapPointType::Unknown,
@@ -43,7 +43,7 @@ hooks! { impl Hooks<RelicRef> for Planisphere {
             };
             if unknown {
                 let heal = cx.relic_var(RelicId::Planisphere, Var::Heal);
-                CreatureCmd::heal(cx, cx.player_creature(), heal)?;
+                CreatureCmd::heal(cx, cx.owner_creature(_me), heal)?;
             }
         }
         Ok(())

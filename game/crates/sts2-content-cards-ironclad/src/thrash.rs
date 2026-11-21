@@ -92,7 +92,7 @@ impl CardBehavior for Thrash {
             } else if cx.card(c).var_index(Var::OstyDamage).is_some() {
                 damage = cx.card(c).var(Var::OstyDamage);
             }
-            damage = hook::modify_damage(cx.g, None, Some(cx.player_creature()), damage, ValueProp::MOVE, Some(c), hook::DamageHooks::ALL, hook::CardPreviewMode::None).0;
+            damage = hook::modify_damage(cx.g, None, Some(cx.owner_creature(me)), damage, ValueProp::MOVE, Some(c), hook::DamageHooks::ALL, hook::CardPreviewMode::None).0;
             cx.card_mut(me).add_var(Var::Damage, damage);
             // `ExtraDamage += damage`
             cx.card_mut(me).dec_state += damage;

@@ -35,7 +35,7 @@ impl Hooks<CardUid> for StoneArmor {}
 
 impl CardBehavior for StoneArmor {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        PowerCmd::apply(cx, PowerId::PlatingPower, cx.player_creature(), cx.card(me).var(Var::PlatingPower), Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::PlatingPower, cx.owner_creature(me), cx.card(me).var(Var::PlatingPower), Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

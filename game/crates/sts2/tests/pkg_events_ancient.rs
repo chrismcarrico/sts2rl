@@ -47,7 +47,7 @@ fn at_map(seed: &str, character: CharacterId) -> Sim {
 fn set_deck(sim: &mut Sim, cards: &[CardId]) -> Vec<CardUid> {
     let old = sim.g.players[0].deck.clone();
     sim.with_cx(|cx| core::cmd::card_pile::remove_from_deck(cx, &old));
-    cards.iter().map(|id| run::add_starting_card(&mut sim.g, *id)).collect()
+    cards.iter().map(|id| run::add_starting_card(&mut sim.g, PlayerId::P0, *id)).collect()
 }
 
 fn deck_ids(sim: &Sim) -> Vec<CardId> {
@@ -64,7 +64,7 @@ fn relic_state(sim: &Sim, id: RelicId) -> [i32; 6] {
 
 /// Puts a bare relic instance in the player's list (no pickup effects).
 fn give_relic_silently(sim: &mut Sim, id: RelicId) {
-    core::api::add_relic_silently(&mut sim.g, id);
+    core::api::add_relic_silently(&mut sim.g, PlayerId::P0, id);
 }
 
 fn set_hp(sim: &mut Sim, hp: i32, max_hp: i32) {
@@ -535,12 +535,12 @@ fn darv_expected(sim: &Sim, act_index: i32) -> (Vec<Option<RelicId>>, bool) {
 /// `DustyTome.SetupForPlayer`: the card the next `PlayerRng.Rewards` draw picks.
 fn dusty_tome_expected_card(sim: &mut Sim) -> CardId {
     let transcendence = [CardId::Break, CardId::Suppress, CardId::Protector, CardId::MeteorShower, CardId::Quadcast];
-    let items: Vec<CardId> = core::factory::character_cards(&sim.g)
+    let items: Vec<CardId> = core::factory::character_cards(&sim.g, PlayerId::P0)
         .into_iter()
         .filter(|c| c.def().rarity == CardRarity::Ancient && !transcendence.contains(c))
         .collect();
     assert!(!items.is_empty());
-    let mut rng = sim.g.player_rng(PStream::Rewards).clone();
+    let mut rng = sim.g.player_rng(PlayerId::P0, PStream::Rewards).clone();
     item(&mut rng, &items)
 }
 
@@ -554,7 +554,7 @@ fn darv_offers_by_act_and_sets_up_the_dusty_tome() {
                 let mut sim = at_map(seed, ch);
                 set_deck(&mut sim, &[Strike, Defend]);
                 sim.g.act_index = act;
-                let rewards_before = sim.g.player_rng(PStream::Rewards).counter();
+                let rewards_before = sim.g.player_rng(PlayerId::P0, PStream::Rewards).counter();
                 let tome_card = dusty_tome_expected_card(&mut sim);
                 sim.debug_enter_event(EventId::Darv);
                 let got = offered(&sim);
@@ -570,7 +570,7 @@ fn darv_offers_by_act_and_sets_up_the_dusty_tome() {
                     act2_seen |= act2;
                 }
                 // The tome is set up (one Rewards draw) when the options are generated, not when it is picked.
-                let drawn = sim.g.player_rng(PStream::Rewards).counter() - rewards_before;
+                let drawn = sim.g.player_rng(PlayerId::P0, PStream::Rewards).counter() - rewards_before;
                 assert_eq!(drawn, if tome { 1 } else { 0 }, "{seed} {ch:?} act {act}");
                 if !tome {
                     plain += 1;
@@ -587,7 +587,7 @@ fn darv_offers_by_act_and_sets_up_the_dusty_tome() {
                 let added = *sim.g.players[0].deck.last().unwrap();
                 assert!(sim.g.card(added).is_upgraded());
                 assert_eq!(sim.g.card(added).rarity(), CardRarity::Ancient);
-                assert_eq!(sim.g.player_rng(PStream::Rewards).counter() - rewards_before, 1);
+                assert_eq!(sim.g.player_rng(PlayerId::P0, PStream::Rewards).counter() - rewards_before, 1);
             }
         }
     }

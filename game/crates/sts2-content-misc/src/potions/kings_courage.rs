@@ -30,7 +30,7 @@ impl PotionBehavior for KingsCourage {
         let _target = target.expect("target");
         // `target.Player` is the single player.
         let amount = Dec::from_i32(cx.potion_var(PotionId::KingsCourage, Var::Forge).trunc_i32());
-        ForgeCmd::forge(cx, amount, Some(ModelRef::Potion(me)))?;
+        ForgeCmd::forge(cx, cx.owner(me), amount, Some(ModelRef::Potion(me)))?;
         Ok(())
     }
 }

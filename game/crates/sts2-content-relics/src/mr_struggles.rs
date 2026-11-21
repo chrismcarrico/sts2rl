@@ -25,10 +25,10 @@ use sts2_core::prelude::*;
 pub struct MrStruggles;
 
 hooks! { impl Hooks<RelicRef> for MrStruggles {
-    fn after_player_turn_start(&self, cx: &mut Cx, _me: RelicRef) -> R {
+    fn after_player_turn_start(&self, cx: &mut Cx, _me: RelicRef, _player: PlayerId) -> R {
         let targets = cx.hittable_enemies();
         let amount = Dec::from_i32(cx.combat().turn_number);
-        CreatureCmd::damage(cx, &targets, amount, ValueProp::UNPOWERED, Some(cx.player_creature()), None)?;
+        CreatureCmd::damage(cx, &targets, amount, ValueProp::UNPOWERED, Some(cx.owner_creature(_me)), None)?;
         Ok(())
     }
 }}

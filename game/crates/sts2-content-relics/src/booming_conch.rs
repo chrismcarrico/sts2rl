@@ -56,7 +56,7 @@ fn in_elite_room(g: &Game) -> bool {
 }
 
 hooks! { impl Hooks<RelicRef> for BoomingConch {
-    fn modify_hand_draw(&self, g: &Game, _me: RelicRef, count: Dec) -> Dec {
+    fn modify_hand_draw(&self, g: &Game, _me: RelicRef, _player: PlayerId, count: Dec) -> Dec {
         if g.combat().turn_number > 1 {
             return count;
         }
@@ -66,8 +66,8 @@ hooks! { impl Hooks<RelicRef> for BoomingConch {
         count + Dec::from_i32(g.relic_var(RelicId::BoomingConch, Var::Cards).trunc_i32())
     }
     fn after_side_turn_start(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if participants.contains(&cx.player_creature()) && cx.combat().turn_number <= 1 && in_elite_room(cx.g) {
-            PlayerCmd::gain_energy(cx, cx.relic_var(RelicId::BoomingConch, Var::Energy))?;
+        if participants.contains(&cx.owner_creature(_me)) && cx.combat().turn_number <= 1 && in_elite_room(cx.g) {
+            PlayerCmd::gain_energy(cx, cx.owner(_me), cx.relic_var(RelicId::BoomingConch, Var::Energy))?;
         }
         Ok(())
     }

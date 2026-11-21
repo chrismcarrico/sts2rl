@@ -75,13 +75,13 @@ impl CardBehavior for Splash {
         }
         let cards: Vec<CardId> =
             list.iter().flat_map(|p| CardFactory::unlocked_cards(*p)).filter(|c| c.def().ty == CardType::Attack).collect();
-        let list2 = CardFactory::get_distinct_for_combat(cx.g, &cards, 3, Stream::CombatCardGeneration);
+        let list2 = CardFactory::get_distinct_for_combat(cx.g, cx.owner(me), &cards, 3, Stream::CombatCardGeneration);
         if cx.card(me).is_upgraded() {
             for &item in &list2 {
                 CardCmd::upgrade(cx.g, item);
             }
         }
-        let card_model = CardSelectCmd::from_choose_a_card_screen(cx, &list2, true)?;
+        let card_model = CardSelectCmd::from_choose_a_card_screen(cx, cx.owner(me), &list2, true)?;
         if let Some(c) = card_model {
             cx.card_mut(c).set_to_free_this_turn();
             CardPileCmd::add_generated_card_to_combat(cx, c, PileType::Hand, true, CardPilePosition::Bottom)?;

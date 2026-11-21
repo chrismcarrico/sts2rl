@@ -40,7 +40,7 @@ impl CardBehavior for Mirage {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let amount = vars::calculate(cx.g, me, Var::CalculatedBlock, play.target);
         let props = cx.card(me).var_def(Var::CalculatedBlock).props;
-        CreatureCmd::gain_block(cx, cx.player_creature(), amount, props, Some(play))?;
+        CreatureCmd::gain_block(cx, cx.owner_creature(me), amount, props, Some(play))?;
 
         Ok(())
     }

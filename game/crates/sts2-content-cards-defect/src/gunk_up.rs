@@ -45,7 +45,7 @@ impl CardBehavior for GunkUp {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
         DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(cx.card(me).var_int(Var::Repeat)).from_card(me).targeting(cx.g, target).execute(cx)?;
-        let card = combat::create_card(cx.g, CardId::Slimed);
+        let card = combat::create_card(cx.g, cx.owner(me), CardId::Slimed);
         CardPileCmd::add_generated_card_to_combat(cx, card, PileType::Discard, true, CardPilePosition::Bottom)?;
         Ok(())
     }

@@ -66,7 +66,7 @@ fn go(sim: &mut Sim, id: CardId) {
 /// Generates a card into a pile through the normal command (hooks included).
 fn give_to(sim: &mut Sim, id: CardId, up: u8, pile: PileType) -> CardUid {
     sim.with_cx(|cx| {
-        let c = combat::create_card(cx.g, id);
+        let c = combat::create_card(cx.g, PlayerId::P0, id);
         for _ in 0..up {
             card::upgrade_internal(cx.g, c);
         }
@@ -81,7 +81,7 @@ fn give(sim: &mut Sim, id: CardId, up: u8) -> CardUid {
 
 fn top_of_draw(sim: &mut Sim, id: CardId) -> CardUid {
     sim.with_cx(|cx| {
-        let c = combat::create_card(cx.g, id);
+        let c = combat::create_card(cx.g, PlayerId::P0, id);
         CardPileCmd::add(cx, c, PileType::Draw, CardPilePosition::Top, None)?;
         Ok(c)
     })
@@ -89,7 +89,7 @@ fn top_of_draw(sim: &mut Sim, id: CardId) -> CardUid {
 
 /// `OstyCmd.Summon` with no source.
 fn summon(sim: &mut Sim, n: i32) {
-    sim.with_cx(|cx| OstyCmd::summon(cx, Dec::from_i32(n), None).map(|_| ()));
+    sim.with_cx(|cx| OstyCmd::summon(cx, PlayerId::P0, Dec::from_i32(n), None).map(|_| ()));
 }
 
 fn osty(sim: &Sim) -> CreatureId {
@@ -1577,9 +1577,9 @@ fn pagestorm_power_draws_when_an_ethereal_card_is_drawn() {
     top_of_draw(&mut s, STRIKE);
     top_of_draw(&mut s, STRIKE);
     top_of_draw(&mut s, CardId::Defile);
-    s.with_cx(|cx| CardPileCmd::draw_one(cx).map(|_| ()));
+    s.with_cx(|cx| CardPileCmd::draw_one(cx, PlayerId::P0).map(|_| ()));
     assert_eq!((count_in(&s, PileType::Hand, CardId::Defile), count_in(&s, PileType::Hand, STRIKE)), (1, 1));
-    s.with_cx(|cx| CardPileCmd::draw_one(cx).map(|_| ()));
+    s.with_cx(|cx| CardPileCmd::draw_one(cx, PlayerId::P0).map(|_| ()));
     assert_eq!(count_in(&s, PileType::Hand, STRIKE), 2);
 }
 

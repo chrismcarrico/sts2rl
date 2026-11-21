@@ -32,7 +32,7 @@ impl Hooks<CardUid> for Hailstorm {}
 
 impl CardBehavior for Hailstorm {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::HailstormPower, owner, cx.card(me).var(Var::HailstormPower), Some(owner), Some(me))?;
         Ok(())
     }

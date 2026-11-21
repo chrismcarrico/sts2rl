@@ -69,7 +69,7 @@ impl OrbBehavior for GlassOrb {
             if let Some(o) = cx.orb_mut(me) {
                 o.value = (o.value - Dec::ONE).max(Dec::ZERO);
             }
-            CreatureCmd::damage(cx, &targets, passive_val, ValueProp::UNPOWERED, Some(cx.player_creature()), None)?;
+            CreatureCmd::damage(cx, &targets, passive_val, ValueProp::UNPOWERED, Some(cx.owner_creature(me)), None)?;
         }
         Ok(())
     }

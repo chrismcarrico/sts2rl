@@ -66,17 +66,17 @@ impl EventBehavior for LostWisp {
 
     fn run(&self, cx: &mut Cx) -> R {
         let options = [EventOption::new("LOST_WISP.pages.INITIAL.options.CLAIM"), EventOption::new("LOST_WISP.pages.INITIAL.options.SEARCH")];
-        match event::choose_option(cx, "LOST_WISP.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, PlayerId::SOLO, "LOST_WISP.pages.INITIAL.description", &options)? {
             0 => {
                 // Claim
-                CardPileCmd::add_curses_to_deck(cx, &[CardId::Decay])?;
-                RelicCmd::obtain(cx, RelicId::LostWisp)?;
+                CardPileCmd::add_curses_to_deck(cx, PlayerId::SOLO, &[CardId::Decay])?;
+                RelicCmd::obtain(cx, PlayerId::SOLO, RelicId::LostWisp)?;
                 event::finish(cx, "LOST_WISP.pages.CLAIM.description")
             }
             _ => {
                 // Search
                 let gold = event::var_int(cx.g, "Gold");
-                PlayerCmd::gain_gold(cx, Dec::from_i32(gold))?;
+                PlayerCmd::gain_gold(cx, PlayerId::SOLO, Dec::from_i32(gold))?;
                 event::finish(cx, "LOST_WISP.pages.SEARCH.description")
             }
         }

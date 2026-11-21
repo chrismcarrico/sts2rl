@@ -23,7 +23,7 @@ pub struct PetrifiedToad;
 
 hooks! { impl Hooks<RelicRef> for PetrifiedToad {
     fn before_combat_start_late(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        PotionCmd::try_to_procure(cx, PotionId::PotionShapedRock)?;
+        PotionCmd::try_to_procure(cx, cx.owner(_me), PotionId::PotionShapedRock)?;
         Ok(())
     }
 }}

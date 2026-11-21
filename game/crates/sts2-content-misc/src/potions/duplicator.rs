@@ -24,7 +24,7 @@ impl Hooks<PotionRef> for Duplicator {}
 
 impl PotionBehavior for Duplicator {
     fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(_me);
         PowerCmd::apply(cx, PowerId::DuplicationPower, owner, Dec::ONE, Some(owner), None)?;
         Ok(())
     }

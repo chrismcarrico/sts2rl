@@ -36,8 +36,8 @@ impl Hooks<CardUid> for Survivor {}
 
 impl CardBehavior for Survivor {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
-        let sel = CardSelectCmd::from_hand_for_discard(cx, Prefs::discard(1), None, ModelRef::Card(me))?;
+        CreatureCmd::gain_block_var(cx, cx.owner_creature(me), me, Var::Block, Some(play))?;
+        let sel = CardSelectCmd::from_hand_for_discard(cx, cx.owner(me), Prefs::discard(1), None, ModelRef::Card(me))?;
         if let Some(&c) = sel.first() {
             CardCmd::discard(cx, c)?;
         }

@@ -52,7 +52,7 @@ use sts2_core::prelude::*;
 pub struct NightmarePower;
 
 hooks! { impl Hooks<PowerRef> for NightmarePower {
-    fn before_hand_draw(&self, cx: &mut Cx, me: PowerRef) -> R {
+    fn before_hand_draw(&self, cx: &mut Cx, me: PowerRef, _player: PlayerId) -> R {
         // player == Owner.Player
         if cx.creature(me.owner).is_player {
             let card = cx.power(me).card.expect("NightmarePower.selectedCard");

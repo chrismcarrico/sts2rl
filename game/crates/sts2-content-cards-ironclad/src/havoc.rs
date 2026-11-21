@@ -30,6 +30,6 @@ impl Hooks<CardUid> for Havoc {}
 
 impl CardBehavior for Havoc {
     fn on_play(&self, cx: &mut Cx, _me: CardUid, _play: &CardPlay) -> R {
-        CardPileCmd::auto_play_from_draw_pile(cx, 1, CardPilePosition::Top, true)
+        CardPileCmd::auto_play_from_draw_pile(cx, cx.owner(_me), 1, CardPilePosition::Top, true)
     }
 }

@@ -32,7 +32,7 @@ pub struct ToughBandages;
 
 hooks! { impl Hooks<RelicRef> for ToughBandages {
     fn after_card_discarded(&self, cx: &mut Cx, _me: RelicRef, _card: CardUid) -> R {
-        let p = cx.player_creature();
+        let p = cx.owner_creature(_me);
         if cx.creature(p).side == cx.combat().side {
             let block = cx.relic_var(RelicId::ToughBandages, Var::Block);
             CreatureCmd::gain_block(cx, p, block, block_props(), None)?;

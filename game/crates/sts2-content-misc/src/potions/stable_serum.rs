@@ -30,7 +30,7 @@ impl PotionBehavior for StableSerum {
         // PotionModel.AssertValidForTargetedPotion(target)
         let target = target.expect("target");
         let amount = cx.potion_var(PotionId::StableSerum, Var::Repeat);
-        PowerCmd::apply(cx, PowerId::RetainHandPower, target, amount, Some(cx.player_creature()), None)?;
+        PowerCmd::apply(cx, PowerId::RetainHandPower, target, amount, Some(cx.owner_creature(_me)), None)?;
         Ok(())
     }
 }

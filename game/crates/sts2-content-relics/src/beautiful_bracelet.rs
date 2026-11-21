@@ -38,7 +38,7 @@ impl Hooks<RelicRef> for BeautifulBracelet {}
 impl RelicBehavior for BeautifulBracelet {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         let count = cx.relic_var(RelicId::BeautifulBracelet, Var::Cards).trunc_i32();
-        let list = CardSelectCmd::from_deck_for_enchantment(cx, EnchantmentId::Swift, None, Prefs::enchant(count))?;
+        let list = CardSelectCmd::from_deck_for_enchantment(cx, cx.owner(_me), EnchantmentId::Swift, None, Prefs::enchant(count))?;
         for item in list {
             CardCmd::enchant(cx.g, EnchantmentId::Swift, item, dec!(3));
         }

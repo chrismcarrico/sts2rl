@@ -45,7 +45,7 @@ impl CardBehavior for Murder {
 
     /// Cards drawn this combat (`CardDrawnEntry` with `Actor == card.Owner.Creature`).
     fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
-        let owner = Some(g.player_creature());
+        let owner = Some(g.owner_creature(_me));
         let n = g.history().iter().filter(|e| matches!(e.kind, HistoryKind::CardDrawn { .. }) && e.actor == owner).count();
         Dec::from_i32(n as i32)
     }

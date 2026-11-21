@@ -138,11 +138,11 @@ impl EventBehavior for StoneOfAllTime {
             EventOption::new("STONE_OF_ALL_TIME.pages.INITIAL.options.PUSH")
         };
         let options = [event_option, event_option2];
-        match event::choose_option(cx, "STONE_OF_ALL_TIME.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, PlayerId::SOLO, "STONE_OF_ALL_TIME.pages.INITIAL.description", &options)? {
             0 => {
                 // Lift
                 let (slot, _) = drink_and_lift_potion.expect("lift option was not locked");
-                PotionCmd::discard(cx, slot)?;
+                PotionCmd::discard(cx, PlayerId::SOLO, slot)?;
                 let gain = event::var(cx.g, "DrinkMaxHpGain");
                 CreatureCmd::gain_max_hp(cx, cx.player_creature(), gain)?;
                 // `Rng.NextInt(100)`: the result is unused.
@@ -153,7 +153,7 @@ impl EventBehavior for StoneOfAllTime {
                 // Push
                 let loss = event::var(cx.g, "PushHpLoss");
                 hp_loss(cx, loss)?;
-                let selected = CardSelectCmd::from_deck_for_enchantment(cx, EnchantmentId::Vigorous, None, Prefs::enchant(1))?;
+                let selected = CardSelectCmd::from_deck_for_enchantment(cx, PlayerId::SOLO, EnchantmentId::Vigorous, None, Prefs::enchant(1))?;
                 for item in selected {
                     let amount = event::var(cx.g, "PushVigorousAmount");
                     CardCmd::enchant(cx.g, EnchantmentId::Vigorous, item, amount);

@@ -136,8 +136,8 @@ fn store(g: &mut Game, me: RelicRef, cards: &[CardUid]) {
 hooks! { impl Hooks<RelicRef> for PaelsTooth {
     fn after_combat_end(&self, cx: &mut Cx, me: RelicRef, _room: &RoomInfo) -> R {
         let mut cards = stored(cx.g, me);
-        if !cx.is_dead(cx.player_creature()) && !cards.is_empty() {
-            let serializable_card = cx.player_rng(PStream::Rewards).next_item(&cards).expect("non-empty");
+        if !cx.is_dead(cx.owner_creature(me)) && !cards.is_empty() {
+            let serializable_card = cx.g.player_rng(cx.g.owner(me), PStream::Rewards).next_item(&cards).expect("non-empty");
             // `CardModel.FromSerializable(serializableCard)`: the stored copy itself.
             let card_model = serializable_card;
             if cx.card(card_model).is_upgradable() {
@@ -164,7 +164,7 @@ impl RelicBehavior for PaelsTooth {
     fn after_obtained(&self, cx: &mut Cx, me: RelicRef) -> R {
         let n = cx.relic_var(RelicId::PaelsTooth, Var::Cards).trunc_i32();
         let filter = |g: &Game, c: CardUid| g.card(c).is_upgradable();
-        let mut enumerable = CardSelectCmd::from_deck_for_removal(cx, Prefs::remove(n), Some(&filter))?;
+        let mut enumerable = CardSelectCmd::from_deck_for_removal(cx, cx.owner(me), Prefs::remove(n), Some(&filter))?;
         // `.OrderBy(c => c.Id.Entry, StringComparer.Ordinal)` (stable).
         enumerable.sort_by(|a, b| cx.card(*a).id.slug().as_bytes().cmp(cx.card(*b).id.slug().as_bytes()));
         let mut cards = stored(cx.g, me);

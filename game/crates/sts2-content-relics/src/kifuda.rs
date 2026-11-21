@@ -39,7 +39,7 @@ impl RelicBehavior for Kifuda {
         // `Cancelable = false, RequireManualConfirmation = true`
         let prefs = Prefs::range(Prompt::Enchant, 0, cx.relic_var(RelicId::Kifuda, Var::Cards).trunc_i32()).with_manual_confirmation();
         let amount = dec!(3) /* _adroitAmount */;
-        let sel = CardSelectCmd::from_deck_for_enchantment(cx, EnchantmentId::Adroit, None, prefs)?;
+        let sel = CardSelectCmd::from_deck_for_enchantment(cx, cx.owner(_me), EnchantmentId::Adroit, None, prefs)?;
         for item in sel {
             CardCmd::enchant(cx.g, EnchantmentId::Adroit, item, amount);
         }

@@ -38,8 +38,8 @@ pub mod archaic_tooth {
     use super::*;
 
     /// `GetTranscendenceStarterCard(player)`: the first deck card that has a transcendence upgrade.
-    pub fn transcendence_starter_card(g: &Game) -> Option<CardUid> {
-        g.players[0].deck.iter().copied().find(|c| TRANSCENDENCE_UPGRADES.iter().any(|(s, _)| *s == g.card(*c).id))
+    pub fn transcendence_starter_card(g: &Game, p: PlayerId) -> Option<CardUid> {
+        g.player(p).deck.iter().copied().find(|c| TRANSCENDENCE_UPGRADES.iter().any(|(s, _)| *s == g.card(*c).id))
     }
 }
 
@@ -52,13 +52,13 @@ pub mod dusty_tome {
 
     /// `SetupForPlayer(player)`: one `PlayerRng.Rewards.NextItem` over the character's unlocked
     /// Ancient-rarity cards that are not transcendence cards.
-    pub fn setup_for_player(g: &mut Game) -> CardId {
-        let items: Vec<CardId> = crate::factory::character_cards(g)
+    pub fn setup_for_player(g: &mut Game, p: PlayerId) -> CardId {
+        let items: Vec<CardId> = crate::factory::character_cards(g, p)
             .into_iter()
             .filter(|c| c.def().rarity == CardRarity::Ancient && !TRANSCENDENCE_UPGRADES.iter().any(|(_, a)| a == c))
             .collect();
         // `NextItem(items).Id` throws on an empty list in C#.
-        g.player_rng(PStream::Rewards).next_item(&items).expect("an ancient card")
+        g.player_rng(p, PStream::Rewards).next_item(&items).expect("an ancient card")
     }
 
     /// The relic's slots once `AncientCard` is `card`.
@@ -108,8 +108,8 @@ pub mod touch_of_orobas {
 
     /// `SetupForPlayer(player)`: `Some(slots)` where the C# returns true (the player has a
     /// Starter-rarity relic; the first one is used).
-    pub fn setup_for_player(g: &Game) -> Option<[i32; 6]> {
-        let starter = g.players[0].relics.iter().find(|r| r.id.def().rarity == RelicRarity::Starter)?.id;
+    pub fn setup_for_player(g: &Game, p: PlayerId) -> Option<[i32; 6]> {
+        let starter = g.player(p).relics.iter().find(|r| r.id.def().rarity == RelicRarity::Starter)?.id;
         let mut state = [0; 6];
         state[STARTER_RELIC] = starter as i32 + 1;
         state[UPGRADED_RELIC] = upgraded_starter_relic(starter) as i32 + 1;

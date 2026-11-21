@@ -34,7 +34,7 @@ impl Hooks<CardUid> for Oblivion {}
 impl CardBehavior for Oblivion {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
-        PowerCmd::apply(cx, PowerId::OblivionPower, target, cx.card(me).var(Var::DoomPower), Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::OblivionPower, target, cx.card(me).var(Var::DoomPower), Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

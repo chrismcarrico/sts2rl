@@ -72,7 +72,7 @@ fn go(sim: &mut Sim, id: CardId) {
 /// Generates a card into the hand through the normal command (hooks included).
 fn give(sim: &mut Sim, id: CardId, up: u8) -> CardUid {
     sim.with_cx(|cx| {
-        let c = combat::create_card(cx.g, id);
+        let c = combat::create_card(cx.g, PlayerId::P0, id);
         for _ in 0..up {
             card::upgrade_internal(cx.g, c);
         }
@@ -84,7 +84,7 @@ fn give(sim: &mut Sim, id: CardId, up: u8) -> CardUid {
 /// Puts a fresh card into a pile without the "generated" hooks.
 fn put(sim: &mut Sim, id: CardId, pile: PileType) -> CardUid {
     sim.with_cx(|cx| {
-        let c = combat::create_card(cx.g, id);
+        let c = combat::create_card(cx.g, PlayerId::P0, id);
         CardPileCmd::add(cx, c, pile, CardPilePosition::Top, None)?;
         Ok(c)
     })
@@ -95,7 +95,7 @@ fn apply_by_player(sim: &mut Sim, target: CreatureId, id: PowerId, amount: i32) 
 }
 
 fn chan(sim: &mut Sim, id: OrbId) {
-    sim.with_cx(|cx| OrbCmd::channel(cx, id));
+    sim.with_cx(|cx| OrbCmd::channel(cx, PlayerId::P0, id));
 }
 
 fn orbs(sim: &Sim) -> Vec<OrbId> {
@@ -116,7 +116,7 @@ fn passive(sim: &mut Sim, i: usize, target: Option<CreatureId>) {
 }
 
 fn evoke_next(sim: &mut Sim) {
-    sim.with_cx(|cx| OrbCmd::evoke_next(cx, true));
+    sim.with_cx(|cx| OrbCmd::evoke_next(cx, PlayerId::P0, true));
 }
 
 fn cost(sim: &Sim, c: CardUid) -> i32 {
@@ -652,11 +652,11 @@ fn iteration_draws_on_the_first_status_drawn_each_turn() {
         assert_eq!(power(&s, P, PowerId::IterationPower), n as i32);
         let before = hand_ids(&s).len();
         put(&mut s, CardId::Dazed, PileType::Draw);
-        s.with_cx(|cx| CardPileCmd::draw_one(cx).map(|_| ()));
+        s.with_cx(|cx| CardPileCmd::draw_one(cx, PlayerId::P0).map(|_| ()));
         assert_eq!(hand_ids(&s).len(), before + 1 + n);
         let before = hand_ids(&s).len();
         put(&mut s, CardId::Dazed, PileType::Draw);
-        s.with_cx(|cx| CardPileCmd::draw_one(cx).map(|_| ()));
+        s.with_cx(|cx| CardPileCmd::draw_one(cx, PlayerId::P0).map(|_| ()));
         assert_eq!(hand_ids(&s).len(), before + 1, "only the first Status of the turn");
     }
 }
@@ -739,7 +739,7 @@ fn smokestack_hits_all_enemies_when_a_status_is_generated() {
         assert_eq!((ha - hp(&s, a), hb - hp(&s, b)), (dmg, dmg), "non-Status cards do nothing");
         // A Status not created by the player (creator == null) does nothing either.
         s.with_cx(|cx| {
-            let c = combat::create_card(cx.g, CardId::Dazed);
+            let c = combat::create_card(cx.g, PlayerId::P0, CardId::Dazed);
             CardPileCmd::add_generated_card_to_combat(cx, c, PileType::Discard, false, CardPilePosition::Bottom).map(|_| ())
         });
         assert_eq!((ha - hp(&s, a), hb - hp(&s, b)), (dmg, dmg));
@@ -1106,7 +1106,7 @@ fn capacitor_adds_slots_up_to_10() {
     assert_eq!(cap(&played(CardId::Capacitor, 0)), 5);
     assert_eq!(cap(&played(CardId::Capacitor, 1)), 6);
     let mut s = solo(CardId::Capacitor, 1);
-    s.with_cx(|cx| OrbCmd::add_slots(cx, 6));
+    s.with_cx(|cx| OrbCmd::add_slots(cx, PlayerId::P0, 6));
     assert_eq!(cap(&s), 9);
     go(&mut s, CardId::Capacitor);
     assert_eq!(cap(&s), 10);
@@ -1745,7 +1745,7 @@ fn uproar_shuffles_candidates_with_the_shuffle_stream() {
 #[test]
 fn voltaic_channels_as_many_lightning_as_channeled_this_combat() {
     let mut s = solo(CardId::Voltaic, 0);
-    s.with_cx(|cx| OrbCmd::add_slots(cx, 7));
+    s.with_cx(|cx| OrbCmd::add_slots(cx, PlayerId::P0, 7));
     chan(&mut s, L);
     chan(&mut s, F);
     chan(&mut s, L);

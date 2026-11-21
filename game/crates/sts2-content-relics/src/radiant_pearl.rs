@@ -39,11 +39,11 @@ use sts2_core::prelude::*;
 pub struct RadiantPearl;
 
 hooks! { impl Hooks<RelicRef> for RadiantPearl {
-    fn before_hand_draw(&self, cx: &mut Cx, _me: RelicRef) -> R {
+    fn before_hand_draw(&self, cx: &mut Cx, _me: RelicRef, _player: PlayerId) -> R {
         if cx.combat().turn_number == 1 {
             let mut list: Vec<CardUid> = Vec::new();
             for _ in 0..cx.relic_var(RelicId::RadiantPearl, Var::Cards).trunc_i32() {
-                list.push(combat::create_card(cx.g, CardId::Luminesce));
+                list.push(combat::create_card(cx.g, cx.owner(_me), CardId::Luminesce));
             }
             CardPileCmd::add_generated_cards_to_combat(cx, &list, PileType::Hand, true, CardPilePosition::Bottom)?;
         }

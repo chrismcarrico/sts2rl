@@ -1,5 +1,6 @@
 //! Run-layer behaviours that span several classes.
 
+use sts2::core::state::PlayerId;
 use sts2::core::api::{Action, Context, Sim};
 use sts2::core::exec::{ChoiceItem, SelectKind};
 use sts2::core::gen::{CardId, CharacterId, EnchantmentId, RelicId};
@@ -47,7 +48,7 @@ fn relic_taken_from_rewards_modifies_the_card_reward_still_on_offer() {
         let expect = sim.g.card(c).def().gains_block.then_some(2);
         assert_eq!(nimble(&sim, c), expect, "{:?}", sim.g.card(c).id);
     }
-    let _ = (run::has_event_pet(&sim.g), CardCreationSource::Other);
+    let _ = (run::has_event_pet(&sim.g, PlayerId::P0), CardCreationSource::Other);
 }
 
 /// A player who dies in the middle of an event gets no further page: the run is over.
@@ -71,8 +72,8 @@ fn potion_belt_is_usable_on_room_screens() {
     use sts2::core::gen::PotionId;
     use sts2::core::map::MapPointType;
     let mut sim = at_map("BELT");
-    assert!(add_potion_silently(&mut sim.g, PotionId::BloodPotion));
-    assert!(add_potion_silently(&mut sim.g, PotionId::BlockPotion));
+    assert!(add_potion_silently(&mut sim.g, PlayerId::P0, PotionId::BloodPotion));
+    assert!(add_potion_silently(&mut sim.g, PlayerId::P0, PotionId::BlockPotion));
     sim.g.creatures[0].hp = 10;
     sim.debug_offer_rewards(vec![Reward::gold(5), Reward::gold(7)]);
     assert_eq!(sim.context(), Context::Choice(SelectKind::Rewards));
@@ -94,7 +95,7 @@ fn potion_belt_is_usable_on_room_screens() {
     assert_eq!(sim.context(), Context::Map);
 
     // Foul Potion in a merchant room.
-    assert!(add_potion_silently(&mut sim.g, PotionId::FoulPotion));
+    assert!(add_potion_silently(&mut sim.g, PlayerId::P0, PotionId::FoulPotion));
     let next = run::travelable_coords(&sim.g);
     {
         let map = sim.g.run_mut().map.as_mut().unwrap();
@@ -118,7 +119,7 @@ fn locked_belt_offers_no_potion_actions() {
     use sts2::core::api::add_potion_silently;
     use sts2::core::gen::PotionId;
     let mut sim = at_map("LOCKED");
-    assert!(add_potion_silently(&mut sim.g, PotionId::BloodPotion));
+    assert!(add_potion_silently(&mut sim.g, PlayerId::P0, PotionId::BloodPotion));
     sim.g.players[0].can_remove_potions = false;
     sim.debug_offer_rewards(vec![Reward::gold(5)]);
     assert!(!sim.legal_actions().iter().any(|a| matches!(a, Action::UsePotion { .. } | Action::DiscardPotion { .. })));
@@ -194,7 +195,7 @@ fn multi_pick_selection_can_be_deselected() {
     spec.deck = Some(vec![(CardId::StrikeIronclad, 0); 5]);
     spec.relics = Some(vec![]);
     let mut sim = Sim::sandbox(&spec);
-    assert!(add_potion_silently(&mut sim.g, PotionId::Ashwater));
+    assert!(add_potion_silently(&mut sim.g, PlayerId::P0, PotionId::Ashwater));
     sim.start_combat(SandboxCombat::Monsters(vec![MonsterId::BigDummy]));
     let use_potion = sim.legal_actions().iter().copied().find(|a| matches!(a, Action::UsePotion { .. })).unwrap();
     sim.step(use_potion);

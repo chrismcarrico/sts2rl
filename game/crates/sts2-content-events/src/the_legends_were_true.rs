@@ -70,10 +70,10 @@ impl EventBehavior for TheLegendsWereTrue {
             EventOption::new("THE_LEGENDS_WERE_TRUE.pages.INITIAL.options.NAB_THE_MAP"),
             EventOption::new("THE_LEGENDS_WERE_TRUE.pages.INITIAL.options.SLOWLY_FIND_AN_EXIT"),
         ];
-        match event::choose_option(cx, "THE_LEGENDS_WERE_TRUE.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, PlayerId::SOLO, "THE_LEGENDS_WERE_TRUE.pages.INITIAL.description", &options)? {
             0 => {
                 // NabTheMap
-                let card = run::create_card(cx.g, CardId::SpoilsMap);
+                let card = run::create_card(cx.g, PlayerId::SOLO, CardId::SpoilsMap);
                 CardPileCmd::add_to(cx, card, PileType::Deck)?;
                 event::finish(cx, "THE_LEGENDS_WERE_TRUE.pages.NAB_THE_MAP.description")
             }
@@ -81,10 +81,10 @@ impl EventBehavior for TheLegendsWereTrue {
                 // SlowlyFindAnExit
                 let damage = event::var(cx.g, "Damage");
                 hp_loss(cx, damage)?;
-                let items = relic_bag::potion_options(cx.g, &[]);
-                let potion_model = cx.player_rng(PStream::Rewards).next_item(&items);
+                let items = relic_bag::potion_options(cx.g, PlayerId::SOLO, &[]);
+                let potion_model = cx.player_rng(PlayerId::SOLO, PStream::Rewards).next_item(&items);
                 if let Some(p) = potion_model {
-                    rewards::offer_custom(cx, vec![Reward::potion(p)])?;
+                    rewards::offer_custom(cx, PlayerId::SOLO, vec![Reward::potion(p)])?;
                 }
                 event::finish(cx, "THE_LEGENDS_WERE_TRUE.pages.SLOWLY_FIND_AN_EXIT.description")
             }

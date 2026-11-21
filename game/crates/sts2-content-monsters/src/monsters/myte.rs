@@ -128,7 +128,7 @@ impl MonsterBehavior for Myte {
 fn toxic_move(cx: &mut Cx, _me: CreatureId, targets: &[CreatureId]) -> R {
     // The `TestMode.IsOff` block only aims a VFX node.
     for _ in targets {
-        CardPileCmd::add_to_combat_and_preview(cx, CardId::Toxic, PileType::Hand, TOXIC_COUNT, false, CardPilePosition::Bottom)?;
+        CardPileCmd::add_to_combat_and_preview(cx, PlayerId::SOLO, CardId::Toxic, PileType::Hand, TOXIC_COUNT, false, CardPilePosition::Bottom)?;
     }
     Ok(())
 }

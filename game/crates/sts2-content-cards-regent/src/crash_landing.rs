@@ -45,7 +45,7 @@ impl CardBehavior for CrashLanding {
         let num = MAX_CARDS_IN_HAND as i32 - cx.combat().pcs[0].hand.len() as i32;
         let mut list = Vec::new();
         for _ in 0..num {
-            list.push(combat::create_card(cx.g, CardId::Debris));
+            list.push(combat::create_card(cx.g, cx.owner(me), CardId::Debris));
         }
         CardPileCmd::add_generated_cards_to_combat(cx, &list, PileType::Hand, true, CardPilePosition::Bottom)?;
         Ok(())

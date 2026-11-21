@@ -217,7 +217,7 @@ impl EventBehavior for SlipperyBridge {
         let mut hold_on_key = "SLIPPERY_BRIDGE.pages.INITIAL.options.HOLD_ON_0".to_string();
         loop {
             let options = [EventOption::new("SLIPPERY_BRIDGE.pages.INITIAL.options.OVERCOME"), EventOption::new(hold_on_key.clone())];
-            if event::choose_option(cx, &page, &options)? == 0 {
+            if event::choose_option(cx, PlayerId::SOLO, &page, &options)? == 0 {
                 // Overcome
                 let card = random_card_to_lose.expect("RandomCardToLose");
                 CardPileCmd::remove_from_deck(cx, &[card])?;

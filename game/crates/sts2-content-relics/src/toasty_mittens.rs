@@ -46,8 +46,8 @@ use sts2_core::prelude::*;
 pub struct ToastyMittens;
 
 hooks! { impl Hooks<RelicRef> for ToastyMittens {
-    fn before_hand_draw(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        CardPileCmd::shuffle_if_necessary(cx)?;
+    fn before_hand_draw(&self, cx: &mut Cx, _me: RelicRef, _player: PlayerId) -> R {
+        CardPileCmd::shuffle_if_necessary(cx, cx.owner(_me))?;
         let cards: Vec<CardUid> = cx.combat().pcs[0].draw.clone();
         let mut card_model: Option<CardUid> = None;
         if cx.combat().turn_number == 1 {
@@ -59,7 +59,7 @@ hooks! { impl Hooks<RelicRef> for ToastyMittens {
         if let Some(c) = card_model {
             CardCmd::exhaust(cx, c, false)?;
         }
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(_me);
         PowerCmd::apply(cx, PowerId::StrengthPower, owner, cx.relic_var(RelicId::ToastyMittens, Var::StrengthPower), Some(owner), None)?;
         Ok(())
     }

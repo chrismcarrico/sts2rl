@@ -127,13 +127,13 @@ hooks! { impl Hooks<RelicRef> for Metronome {
         Ok(())
     }
 
-    fn after_orb_channeled(&self, cx: &mut Cx, me: RelicRef, _orb: OrbRef) -> R {
+    fn after_orb_channeled(&self, cx: &mut Cx, me: RelicRef, _player: PlayerId, _orb: OrbRef) -> R {
         cx.relic_mut(me).unwrap().state[ORBS_CHANNELED] += 1;
         if cx.relic(me).unwrap().state[ORBS_CHANNELED] == cx.relic_var(RelicId::Metronome, Var::OrbCount).trunc_i32() {
             // `CreatureCmd.Damage(ctx, targets, DynamicVars.Damage, Owner.Creature)`: the var's value and props (Unpowered).
             let targets = cx.hittable_enemies();
             let damage = cx.relic_var(RelicId::Metronome, Var::Damage);
-            CreatureCmd::damage(cx, &targets, damage, ValueProp::UNPOWERED, Some(cx.player_creature()), None)?;
+            CreatureCmd::damage(cx, &targets, damage, ValueProp::UNPOWERED, Some(cx.owner_creature(me)), None)?;
         }
         Ok(())
     }

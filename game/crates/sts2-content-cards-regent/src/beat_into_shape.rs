@@ -52,7 +52,7 @@ impl CardBehavior for BeatIntoShape {
         let mut amount = vars::calculate(cx.g, me, Var::CalculatedForge, Some(target));
         // `attackCommand.Results.Count()`: one entry per hit.
         amount -= Dec::from_i32(attack_command.results.len() as i32) * cx.card(me).var(Var::CalculationExtra);
-        ForgeCmd::forge(cx, amount, Some(ModelRef::Card(me)))?;
+        ForgeCmd::forge(cx, cx.owner(me), amount, Some(ModelRef::Card(me)))?;
         Ok(())
     }
     fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, target: Option<CreatureId>) -> Dec {
@@ -61,7 +61,7 @@ impl CardBehavior for BeatIntoShape {
             .iter()
             .filter(|e| match &e.kind {
                 HistoryKind::DamageReceived { result, dealer, .. } => {
-                    Some(result.receiver) == target && *dealer == Some(g.player_creature()) && result.props.is_powered_attack() && e.happened_this_turn(g)
+                    Some(result.receiver) == target && *dealer == Some(g.owner_creature(_me)) && result.props.is_powered_attack() && e.happened_this_turn(g)
                 }
                 _ => false,
             })

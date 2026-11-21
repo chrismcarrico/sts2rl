@@ -79,7 +79,7 @@ hooks! { impl Hooks<PowerRef> for StormPower {
         let (_, lightning) = cx.power_mut(me).cards.remove(pos);
         if lightning > 0 {
             for _ in 0..lightning {
-                OrbCmd::channel(cx, OrbId::LightningOrb)?;
+                OrbCmd::channel(cx, PlayerId::SOLO, OrbId::LightningOrb)?;
             }
         }
         Ok(())

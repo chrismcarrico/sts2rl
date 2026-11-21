@@ -325,7 +325,7 @@ fn slither_randomizes_the_cost_when_drawn() {
     let mut rng = s.g.rng(Stream::CombatEnergyCosts).clone();
     s.with_cx(|cx| {
         CardPileCmd::add(cx, c, PileType::Draw, CardPilePosition::Top, None)?;
-        CardPileCmd::draw_one(cx)?;
+        CardPileCmd::draw_one(cx, PlayerId::P0)?;
         Ok(())
     });
     let expected = rng.next_int(4);

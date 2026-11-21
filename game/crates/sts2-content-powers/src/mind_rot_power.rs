@@ -31,7 +31,7 @@ pub struct MindRotPower;
 
 // DROPPED(AfterModifyingHandDraw): only `Flash()`.
 hooks! { impl Hooks<PowerRef> for MindRotPower {
-    fn modify_hand_draw(&self, g: &Game, me: PowerRef, count: Dec) -> Dec {
+    fn modify_hand_draw(&self, g: &Game, me: PowerRef, _player: PlayerId, count: Dec) -> Dec {
         if !g.creature(me.owner).is_player {
             return count;
         }

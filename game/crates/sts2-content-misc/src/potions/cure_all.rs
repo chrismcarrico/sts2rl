@@ -35,8 +35,8 @@ impl PotionBehavior for CureAll {
     fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
         // PotionModel.AssertValidForTargetedPotion(target)
         let _target = target.expect("target");
-        PlayerCmd::gain_energy(cx, cx.potion_var(PotionId::CureAll, Var::Energy))?;
-        CardPileCmd::draw(cx, cx.potion_var(PotionId::CureAll, Var::Cards), false)?;
+        PlayerCmd::gain_energy(cx, cx.owner(_me), cx.potion_var(PotionId::CureAll, Var::Energy))?;
+        CardPileCmd::draw(cx, cx.owner(_me), cx.potion_var(PotionId::CureAll, Var::Cards), false)?;
         Ok(())
     }
 }

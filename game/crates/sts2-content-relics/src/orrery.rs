@@ -36,6 +36,6 @@ impl RelicBehavior for Orrery {
         for _ in 0..cx.relic_var(RelicId::Orrery, Var::Cards).trunc_i32() {
             list.push(Reward::cards(options.clone(), 3));
         }
-        rewards::offer_custom(cx, list)
+        rewards::offer_custom(cx, cx.owner(_me), list)
     }
 }

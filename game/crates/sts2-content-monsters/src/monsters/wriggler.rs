@@ -148,7 +148,7 @@ fn bite_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
 }
 
 fn wriggle_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
-    CardPileCmd::add_to_combat_and_preview(cx, CardId::Infection, PileType::Discard, 1, false, CardPilePosition::Bottom)?;
+    CardPileCmd::add_to_combat_and_preview(cx, PlayerId::SOLO, CardId::Infection, PileType::Discard, 1, false, CardPilePosition::Bottom)?;
     PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(WRIGGLE_STRENGTH), Some(me), None)?;
     Ok(())
 }

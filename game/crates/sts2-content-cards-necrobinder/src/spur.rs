@@ -39,10 +39,10 @@ impl Hooks<CardUid> for Spur {}
 
 impl CardBehavior for Spur {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        OstyCmd::summon(cx, cx.card(me).var(Var::Summon), Some(ModelRef::Card(me)))?;
+        OstyCmd::summon(cx, cx.owner(me), cx.card(me).var(Var::Summon), Some(ModelRef::Card(me)))?;
         // `CreatureCmd.Heal(Owner.Osty, ..)`: Osty exists after any non-zero summon. If a hook reduced the
         // summon to 0 and there never was an Osty, the C# dereferences null; here the heal is skipped.
-        if let Some(osty) = cx.osty() {
+        if let Some(osty) = cx.osty_of(cx.owner(me)) {
             CreatureCmd::heal(cx, osty, cx.card(me).var(Var::Heal))?;
         }
         Ok(())

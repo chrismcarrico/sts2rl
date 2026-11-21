@@ -57,7 +57,7 @@ impl RelicBehavior for SereTalon {
         let curses = cx.relic_var(RelicId::SereTalon, Var::Curses).trunc_i32();
         add_random_curses(cx, curses)?;
         for _ in 0..cx.relic_var(RelicId::SereTalon, Var::Wishes).trunc_i32() {
-            let card2 = run::create_card(cx.g, CardId::Wish);
+            let card2 = run::create_card(cx.g, cx.owner(_me), CardId::Wish);
             CardPileCmd::add_to(cx, card2, PileType::Deck)?;
         }
         Ok(())

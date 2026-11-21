@@ -117,13 +117,13 @@ pub struct StoneCalendar;
 hooks! { impl Hooks<RelicRef> for StoneCalendar {
     // DROPPED(AfterSideTurnStart), DROPPED(AfterCombatEnd), DROPPED(AfterRoomEntered): Status / counter refresh only.
     fn before_side_turn_end(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if participants.contains(&cx.player_creature()) {
+        if participants.contains(&cx.owner_creature(_me)) {
             let int_value = cx.relic_var(RelicId::StoneCalendar, Var::DamageTurn).trunc_i32();
             let turn_number = cx.combat().turn_number;
             if turn_number == int_value {
                 let def = RelicId::StoneCalendar.def().vars.iter().find(|v| v.key == Var::Damage).expect("Damage var");
                 let targets = cx.hittable_enemies();
-                CreatureCmd::damage(cx, &targets, def.base, def.props, Some(cx.player_creature()), None)?;
+                CreatureCmd::damage(cx, &targets, def.base, def.props, Some(cx.owner_creature(_me)), None)?;
             }
         }
         Ok(())

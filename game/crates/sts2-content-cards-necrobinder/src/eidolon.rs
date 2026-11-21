@@ -68,7 +68,7 @@ impl CardBehavior for Eidolon {
             exhausted_count += 1;
         }
         if exhausted_count >= INTANGIBLE_THRESHOLD {
-            PowerCmd::apply(cx, PowerId::IntangiblePower, cx.player_creature(), Dec::ONE, Some(cx.player_creature()), Some(me))?;
+            PowerCmd::apply(cx, PowerId::IntangiblePower, cx.owner_creature(me), Dec::ONE, Some(cx.owner_creature(me)), Some(me))?;
         }
         Ok(())
     }

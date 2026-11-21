@@ -35,12 +35,12 @@ impl Hooks<RelicRef> for PrecariousShears {}
 impl RelicBehavior for PrecariousShears {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         let n = cx.relic_var(RelicId::PrecariousShears, Var::Cards).trunc_i32();
-        let list = CardSelectCmd::from_deck_for_removal(cx, Prefs::remove(n), None)?;
+        let list = CardSelectCmd::from_deck_for_removal(cx, cx.owner(_me), Prefs::remove(n), None)?;
         for item in list {
             CardPileCmd::remove_from_deck(cx, &[item])?;
         }
         let amount = cx.relic_var(RelicId::PrecariousShears, Var::Damage);
-        CreatureCmd::damage_one(cx, cx.player_creature(), amount, var_props(RelicId::PrecariousShears, Var::Damage), None, None)?;
+        CreatureCmd::damage_one(cx, cx.owner_creature(_me), amount, var_props(RelicId::PrecariousShears, Var::Damage), None, None)?;
         Ok(())
     }
 }

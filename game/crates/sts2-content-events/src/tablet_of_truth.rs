@@ -158,7 +158,7 @@ impl EventBehavior for TabletOfTruth {
         let mut page = "TABLET_OF_TRUTH.pages.INITIAL.description".to_string();
         let mut options = [EventOption::new("TABLET_OF_TRUTH.pages.INITIAL.options.DECIPHER_1"), EventOption::new("TABLET_OF_TRUTH.pages.INITIAL.options.SMASH")];
         loop {
-            if event::choose_option(cx, &page, &options)? != 0 {
+            if event::choose_option(cx, PlayerId::SOLO, &page, &options)? != 0 {
                 if decipher_count == 0 {
                     // Smash
                     let gain = event::var(cx.g, "SmashHPGain");

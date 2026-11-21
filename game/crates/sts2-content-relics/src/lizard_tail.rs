@@ -59,7 +59,7 @@ const WAS_USED: usize = 0;
 
 hooks! { impl Hooks<RelicRef> for LizardTail {
     fn should_die_late(&self, g: &Game, me: RelicRef, creature: CreatureId) -> bool {
-        if creature != g.player_creature() {
+        if creature != g.owner_creature(me) {
             return true;
         }
         if g.relic(me).unwrap().state[WAS_USED] != 0 {

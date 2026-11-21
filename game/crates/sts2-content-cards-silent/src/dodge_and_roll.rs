@@ -32,8 +32,8 @@ impl Hooks<CardUid> for DodgeAndRoll {}
 
 impl CardBehavior for DodgeAndRoll {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        let amount = CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
-        let p = cx.player_creature();
+        let amount = CreatureCmd::gain_block_var(cx, cx.owner_creature(me), me, Var::Block, Some(play))?;
+        let p = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::BlockNextTurnPower, p, amount, Some(p), Some(me))?;
         Ok(())
     }

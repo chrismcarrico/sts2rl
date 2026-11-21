@@ -59,19 +59,19 @@ impl EventBehavior for TheLanternKey {
     fn run(&self, cx: &mut Cx) -> R {
         let options =
             [EventOption::new("THE_LANTERN_KEY.pages.INITIAL.options.RETURN_THE_KEY"), EventOption::new("THE_LANTERN_KEY.pages.INITIAL.options.KEEP_THE_KEY")];
-        match event::choose_option(cx, "THE_LANTERN_KEY.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, PlayerId::SOLO, "THE_LANTERN_KEY.pages.INITIAL.description", &options)? {
             0 => {
                 // ReturnTheKey
                 let gold = event::var(cx.g, "Gold");
-                PlayerCmd::gain_gold(cx, gold)?;
+                PlayerCmd::gain_gold(cx, PlayerId::SOLO, gold)?;
                 event::finish(cx, "THE_LANTERN_KEY.pages.DONE.options.RETURN_THE_KEY.description")
             }
             _ => {
                 // KeepTheKey
                 let options = [EventOption::new("THE_LANTERN_KEY.pages.KEEP_THE_KEY.options.FIGHT")];
-                event::choose_option(cx, "THE_LANTERN_KEY.pages.KEEP_THE_KEY.description", &options)?;
+                event::choose_option(cx, PlayerId::SOLO, "THE_LANTERN_KEY.pages.KEEP_THE_KEY.description", &options)?;
                 // Fight
-                let card = run::create_card(cx.g, CardId::LanternKey);
+                let card = run::create_card(cx.g, PlayerId::SOLO, CardId::LanternKey);
                 let list = vec![Reward::SpecialCard { card }];
                 event::enter_combat(cx, EncounterId::MysteriousKnightEventEncounter, list, false)
             }

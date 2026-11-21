@@ -33,6 +33,6 @@ impl Hooks<CardUid> for Alignment {}
 
 impl CardBehavior for Alignment {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        PlayerCmd::gain_energy(cx, Dec::from_i32(cx.card(me).var_int(Var::Energy)))
+        PlayerCmd::gain_energy(cx, cx.owner(me), Dec::from_i32(cx.card(me).var_int(Var::Energy)))
     }
 }

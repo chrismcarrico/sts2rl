@@ -61,7 +61,7 @@ hooks! { impl Hooks<RelicRef> for Permafrost {
     fn after_card_played(&self, cx: &mut Cx, me: RelicRef, play: &CardPlay) -> R {
         if hook::in_progress(cx.g) && cx.card(play.card).ty() == CardType::Power && cx.relic(me).unwrap().state[ACTIVATED_THIS_COMBAT] == 0 {
             let def = RelicId::Permafrost.def().vars.iter().find(|v| v.key == Var::Block).expect("Block var");
-            CreatureCmd::gain_block(cx, cx.player_creature(), def.base, def.props, None)?;
+            CreatureCmd::gain_block(cx, cx.owner_creature(me), def.base, def.props, None)?;
             cx.relic_mut(me).unwrap().state[ACTIVATED_THIS_COMBAT] = 1;
         }
         Ok(())

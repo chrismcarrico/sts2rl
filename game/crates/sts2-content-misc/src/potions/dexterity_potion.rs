@@ -30,7 +30,7 @@ impl PotionBehavior for DexterityPotion {
         // PotionModel.AssertValidForTargetedPotion(target)
         let target = target.expect("target");
         let amount = cx.potion_var(PotionId::DexterityPotion, Var::DexterityPower);
-        PowerCmd::apply(cx, PowerId::DexterityPower, target, amount, Some(cx.player_creature()), None)?;
+        PowerCmd::apply(cx, PowerId::DexterityPower, target, amount, Some(cx.owner_creature(_me)), None)?;
         Ok(())
     }
 }

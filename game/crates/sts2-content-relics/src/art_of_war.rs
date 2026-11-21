@@ -121,7 +121,7 @@ hooks! { impl Hooks<RelicRef> for ArtOfWar {
     }
 
     fn after_side_turn_end(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if !participants.contains(&cx.player_creature()) {
+        if !participants.contains(&cx.owner_creature(me)) {
             return Ok(());
         }
         let r = cx.relic_mut(me).unwrap();
@@ -130,11 +130,11 @@ hooks! { impl Hooks<RelicRef> for ArtOfWar {
         Ok(())
     }
 
-    fn after_energy_reset(&self, cx: &mut Cx, me: RelicRef) -> R {
+    fn after_energy_reset(&self, cx: &mut Cx, me: RelicRef, _player: PlayerId) -> R {
         if cx.combat().turn_number > 1 {
             if cx.relic(me).unwrap().state[LAST_TURN] == 0 {
                 let energy = cx.relic_var(RelicId::ArtOfWar, Var::Energy);
-                PlayerCmd::gain_energy(cx, energy)?;
+                PlayerCmd::gain_energy(cx, cx.owner(me), energy)?;
             }
             let r = cx.relic_mut(me).unwrap();
             r.state[LAST_TURN] = 0;

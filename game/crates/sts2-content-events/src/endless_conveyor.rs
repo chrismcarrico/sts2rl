@@ -289,7 +289,7 @@ fn roll_dish(cx: &mut Cx) {
         return;
     }
     let mut list: Vec<(Dish, f32)> = vec![(Dish::Caviar, 6.0), (Dish::SpicySnappy, 3.0), (Dish::JellyLiver, 3.0), (Dish::FriedEel, 3.0)];
-    if PotionCmd::has_open_potion_slots(cx.g) {
+    if PotionCmd::has_open_potion_slots(cx.g, PlayerId::SOLO) {
         list.push((Dish::SuspiciousCondiment, 3.0));
     }
     let player = cx.player_creature();
@@ -331,30 +331,30 @@ fn dish_action(cx: &mut Cx, dish: Dish) -> R {
         }
         Dish::SuspiciousCondiment => {
             // `Character.PotionPool.GetUnlockedPotions(..).Concat(SharedPotionPool.GetUnlockedPotions(..))`
-            let items = relic_bag::potion_options(cx.g, &[]);
-            let potion_model = cx.player_rng(PStream::Rewards).next_item(&items);
+            let items = relic_bag::potion_options(cx.g, PlayerId::SOLO, &[]);
+            let potion_model = cx.player_rng(PlayerId::SOLO, PStream::Rewards).next_item(&items);
             if let Some(p) = potion_model {
-                rewards::offer_custom(cx, vec![Reward::potion(p)])?;
+                rewards::offer_custom(cx, PlayerId::SOLO, vec![Reward::potion(p)])?;
             }
         }
         Dish::JellyLiver => {
-            let card_model = CardSelectCmd::from_deck_for_transformation(cx, Prefs::transform(1))?.first().copied();
+            let card_model = CardSelectCmd::from_deck_for_transformation(cx, PlayerId::SOLO, Prefs::transform(1))?.first().copied();
             if let Some(c) = card_model {
                 CardCmd::transform_to_random(cx, c, RngSel::Event)?;
             }
         }
         Dish::SeapunkSalad => {
-            let card = run::create_card(cx.g, CardId::FeedingFrenzy);
+            let card = run::create_card(cx.g, PlayerId::SOLO, CardId::FeedingFrenzy);
             CardPileCmd::add_to(cx, card, PileType::Deck)?;
         }
         Dish::FriedEel => {
             let options = CardCreationOptions::for_non_combat_with_default_odds(vec![CardPoolId::ColorlessCardPool], CardFilter::None);
-            let card = rewards::create_for_reward(cx, 1, &options)?[0];
+            let card = rewards::create_for_reward(cx, PlayerId::SOLO, 1, &options)?[0];
             CardPileCmd::add_to(cx, card, PileType::Deck)?;
         }
         Dish::GoldenFysh => {
             let gold = event::var(cx.g, "GoldenFyshGold");
-            PlayerCmd::gain_gold(cx, gold)?;
+            PlayerCmd::gain_gold(cx, PlayerId::SOLO, gold)?;
         }
         Dish::SpicySnappy => {
             let list: Vec<CardUid> = cx.players[0].deck.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
@@ -404,7 +404,7 @@ impl EventBehavior for EndlessConveyor {
     fn run(&self, cx: &mut Cx) -> R {
         // GenerateInitialOptions
         let options = [generate_grab_something_off_the_belt_option(cx), EventOption::new("ENDLESS_CONVEYOR.pages.INITIAL.options.OBSERVE_CHEF")];
-        if event::choose_option(cx, "ENDLESS_CONVEYOR.pages.INITIAL.description", &options)? == 1 {
+        if event::choose_option(cx, PlayerId::SOLO, "ENDLESS_CONVEYOR.pages.INITIAL.description", &options)? == 1 {
             // ObserveChef
             let enumerable: Vec<CardUid> = cx.players[0].deck.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
             if !enumerable.is_empty() {
@@ -418,7 +418,7 @@ impl EventBehavior for EndlessConveyor {
             let current = Dish::from_i32(event::state(cx.g).state[CURRENT_DISH]);
             if current != Dish::GoldenFysh {
                 let gold = event::var_int(cx.g, "Gold");
-                PlayerCmd::lose_gold(cx, Dec::from_i32(gold))?;
+                PlayerCmd::lose_gold(cx, PlayerId::SOLO, Dec::from_i32(gold))?;
             }
             dish_action(cx, current)?;
             roll_dish(cx);
@@ -427,7 +427,7 @@ impl EventBehavior for EndlessConveyor {
             set_current_dish_title(cx);
             let options =
                 [generate_grab_something_off_the_belt_option(cx), EventOption::new("ENDLESS_CONVEYOR.pages.GRAB_SOMETHING_OFF_THE_BELT.options.LEAVE")];
-            if event::choose_option(cx, "ENDLESS_CONVEYOR.pages.GRAB_SOMETHING_OFF_THE_BELT.description", &options)? == 1 {
+            if event::choose_option(cx, PlayerId::SOLO, "ENDLESS_CONVEYOR.pages.GRAB_SOMETHING_OFF_THE_BELT.description", &options)? == 1 {
                 // Leave
                 return event::finish(cx, "ENDLESS_CONVEYOR.pages.LEAVE.description");
             }

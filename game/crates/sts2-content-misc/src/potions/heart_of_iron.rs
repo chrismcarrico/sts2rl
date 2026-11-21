@@ -34,7 +34,7 @@ impl PotionBehavior for HeartOfIron {
         // PotionModel.AssertValidForTargetedPotion(target)
         let target = target.expect("target");
         let amount = cx.potion_var(PotionId::HeartOfIron, Var::PlatingPower);
-        PowerCmd::apply(cx, PowerId::PlatingPower, target, amount, Some(cx.player_creature()), None)?;
+        PowerCmd::apply(cx, PowerId::PlatingPower, target, amount, Some(cx.owner_creature(_me)), None)?;
         Ok(())
     }
 }

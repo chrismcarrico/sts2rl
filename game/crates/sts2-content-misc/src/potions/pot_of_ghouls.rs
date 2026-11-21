@@ -30,7 +30,7 @@ impl PotionBehavior for PotOfGhouls {
         let amount = cx.potion_var(PotionId::PotOfGhouls, Var::Cards).trunc_i32();
         let mut souls = Vec::new();
         for _ in 0..amount {
-            souls.push(combat::create_card(cx.g, CardId::Soul));
+            souls.push(combat::create_card(cx.g, cx.owner(_me), CardId::Soul));
         }
         CardPileCmd::add_generated_cards_to_combat(cx, &souls, PileType::Hand, true, CardPilePosition::Bottom)?;
         Ok(())

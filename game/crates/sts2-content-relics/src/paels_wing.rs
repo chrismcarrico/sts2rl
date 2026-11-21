@@ -90,7 +90,7 @@ const REWARDS_SACRIFICED: usize = 0;
 // DROPPED: `IsActivating` / `DoActivateVisuals` (counter display only).
 
 hooks! { impl Hooks<RelicRef> for PaelsWing {
-    fn try_modify_card_reward_alternatives(&self, _cx: &mut Cx, _me: RelicRef, _reward: &CardReward, alternatives: &mut Vec<CardRewardAlt>, modified: &mut bool) -> R {
+    fn try_modify_card_reward_alternatives(&self, _cx: &mut Cx, _me: RelicRef, _player: PlayerId, _reward: &CardReward, alternatives: &mut Vec<CardRewardAlt>, modified: &mut bool) -> R {
         // `new CardRewardAlternative("SACRIFICE", OnSacrifice, PostAlternateCardRewardAction.EndSelectionAndCompleteReward)`
         alternatives.push(CardRewardAlt::Custom { owner: RelicId::PaelsWing, completes_reward: true, ends_selection: true });
         *modified = true;
@@ -105,8 +105,8 @@ impl RelicBehavior for PaelsWing {
         cx.relic_mut(me).unwrap().state[REWARDS_SACRIFICED] += 1;
         let sacrifices = cx.relic_var(RelicId::PaelsWing, Var::Sacrifices).trunc_i32();
         if cx.relic(me).unwrap().state[REWARDS_SACRIFICED] % sacrifices == 0 {
-            let relic = relic_bag::pull_next_relic_from_front(cx.g);
-            RelicCmd::obtain(cx, relic)?;
+            let relic = relic_bag::pull_next_relic_from_front(cx.g, PlayerId::SOLO);
+            RelicCmd::obtain(cx, PlayerId::SOLO, relic)?;
         }
         Ok(())
     }

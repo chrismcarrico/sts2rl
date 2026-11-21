@@ -33,7 +33,7 @@ impl Hooks<CardUid> for EchoForm {}
 
 impl CardBehavior for EchoForm {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::EchoFormPower, owner, cx.card(me).var(Var::EchoForm), Some(owner), Some(me))?;
         Ok(())
     }

@@ -40,7 +40,7 @@ impl Hooks<CardUid> for Largesse {}
 impl CardBehavior for Largesse {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let _target = play.target.expect("cardPlay.Target");
-        let card_model = CardFactory::get_distinct_for_combat(cx.g, &CardFactory::unlocked_cards(CardPoolId::ColorlessCardPool), 1, Stream::CombatCardGeneration).first().copied();
+        let card_model = CardFactory::get_distinct_for_combat(cx.g, cx.owner(me), &CardFactory::unlocked_cards(CardPoolId::ColorlessCardPool), 1, Stream::CombatCardGeneration).first().copied();
         if let Some(card_model) = card_model {
             if cx.card(me).is_upgraded() {
                 CardCmd::upgrade(cx.g, card_model);

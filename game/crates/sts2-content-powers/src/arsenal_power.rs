@@ -28,7 +28,7 @@ pub struct ArsenalPower;
 hooks! { impl Hooks<PowerRef> for ArsenalPower {
     fn after_card_generated_for_combat(&self, cx: &mut Cx, me: PowerRef, _card: CardUid, by_player: bool) -> R {
         // `creator != null && creator.Creature == Owner`
-        if by_player && cx.player_creature() == me.owner {
+        if by_player && cx.owner_creature(_card) == me.owner {
             let amount = Dec::from_i32(cx.power(me).amount);
             PowerCmd::apply(cx, PowerId::StrengthPower, me.owner, amount, Some(me.owner), None)?;
         }

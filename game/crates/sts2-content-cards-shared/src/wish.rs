@@ -34,7 +34,7 @@ impl Hooks<CardUid> for Wish {}
 
 impl CardBehavior for Wish {
     fn on_play(&self, cx: &mut Cx, _me: CardUid, _play: &CardPlay) -> R {
-        let card_model = CardSelectCmd::from_combat_pile(cx, PileType::Draw, Prefs::source(1), None)?.first().copied();
+        let card_model = CardSelectCmd::from_combat_pile(cx, cx.owner(_me), PileType::Draw, Prefs::source(1), None)?.first().copied();
         if let Some(c) = card_model {
             CardPileCmd::add_to(cx, c, PileType::Hand)?;
         }

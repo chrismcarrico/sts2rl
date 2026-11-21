@@ -28,9 +28,9 @@ pub struct Candelabra;
 
 hooks! { impl Hooks<RelicRef> for Candelabra {
     fn after_side_turn_start(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if participants.contains(&cx.player_creature()) && cx.combat().turn_number == 2 {
+        if participants.contains(&cx.owner_creature(_me)) && cx.combat().turn_number == 2 {
             let energy = cx.relic_var(RelicId::Candelabra, Var::Energy);
-            PlayerCmd::gain_energy(cx, energy)?;
+            PlayerCmd::gain_energy(cx, cx.owner(_me), energy)?;
         }
         Ok(())
     }

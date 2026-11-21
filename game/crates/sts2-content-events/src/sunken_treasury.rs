@@ -62,18 +62,18 @@ impl EventBehavior for SunkenTreasury {
     fn run(&self, cx: &mut Cx) -> R {
         let options =
             [EventOption::new("SUNKEN_TREASURY.pages.INITIAL.options.FIRST_CHEST"), EventOption::new("SUNKEN_TREASURY.pages.INITIAL.options.SECOND_CHEST")];
-        match event::choose_option(cx, "SUNKEN_TREASURY.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, PlayerId::SOLO, "SUNKEN_TREASURY.pages.INITIAL.description", &options)? {
             0 => {
                 // FirstChest
                 let gold = event::var(cx.g, "SmallChestGold");
-                PlayerCmd::gain_gold(cx, gold)?;
+                PlayerCmd::gain_gold(cx, PlayerId::SOLO, gold)?;
                 event::finish(cx, "SUNKEN_TREASURY.pages.FIRST_CHEST.description")
             }
             _ => {
                 // SecondChest
                 let gold = event::var(cx.g, "LargeChestGold");
-                PlayerCmd::gain_gold(cx, gold)?;
-                CardPileCmd::add_curse_to_deck(cx, CardId::Greed)?;
+                PlayerCmd::gain_gold(cx, PlayerId::SOLO, gold)?;
+                CardPileCmd::add_curse_to_deck(cx, PlayerId::SOLO, CardId::Greed)?;
                 // locString.Add("Monologue", new LocString("characters", "<CHARACTER>.goldMonologue"))
                 let monologue = format!("@characters:{}.goldMonologue", cx.players[0].character.slug());
                 event::set_str_var(cx.g, "Monologue", monologue);

@@ -121,7 +121,7 @@ impl MonsterBehavior for SlimedBerserker {
 }
 
 fn vomit_ichor_move(cx: &mut Cx, _me: CreatureId, _targets: &[CreatureId]) -> R {
-    CardPileCmd::add_to_combat_and_preview(cx, CardId::Slimed, PileType::Discard, VOMIT_SLIME_IN_DISCARD, false, CardPilePosition::Bottom)?;
+    CardPileCmd::add_to_combat_and_preview(cx, PlayerId::SOLO, CardId::Slimed, PileType::Discard, VOMIT_SLIME_IN_DISCARD, false, CardPilePosition::Bottom)?;
     Ok(())
 }
 

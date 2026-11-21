@@ -90,7 +90,7 @@ pub struct VelvetChoker;
 const CARDS_PLAYED_THIS_TURN: usize = 0;
 
 hooks! { impl Hooks<RelicRef> for VelvetChoker {
-    fn modify_max_energy(&self, g: &Game, _me: RelicRef, amount: Dec) -> Dec {
+    fn modify_max_energy(&self, g: &Game, _me: RelicRef, _player: PlayerId, amount: Dec) -> Dec {
         amount + g.relic_var(RelicId::VelvetChoker, Var::Energy)
     }
     fn should_play(&self, g: &Game, me: RelicRef, _card: CardUid, _auto_play_type: AutoPlayType) -> bool {
@@ -113,7 +113,7 @@ hooks! { impl Hooks<RelicRef> for VelvetChoker {
         Ok(())
     }
     fn before_side_turn_start(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if !participants.contains(&cx.player_creature()) {
+        if !participants.contains(&cx.owner_creature(me)) {
             return Ok(());
         }
         cx.relic_mut(me).unwrap().state[CARDS_PLAYED_THIS_TURN] = 0;

@@ -42,10 +42,10 @@ impl Hooks<CardUid> for Deathbringer {}
 impl CardBehavior for Deathbringer {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         let enemies = cx.hittable_enemies();
-        PowerCmd::apply_all(cx, PowerId::DoomPower, &enemies, cx.card(me).var(Var::DoomPower), Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply_all(cx, PowerId::DoomPower, &enemies, cx.card(me).var(Var::DoomPower), Some(cx.owner_creature(me)), Some(me))?;
         // `CombatState.HittableEnemies` is evaluated again for the second call.
         let enemies = cx.hittable_enemies();
-        PowerCmd::apply_all(cx, PowerId::WeakPower, &enemies, cx.card(me).var(Var::WeakPower), Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply_all(cx, PowerId::WeakPower, &enemies, cx.card(me).var(Var::WeakPower), Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

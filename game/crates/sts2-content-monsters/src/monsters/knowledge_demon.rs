@@ -278,13 +278,13 @@ fn choose_curse(cx: &mut Cx, me: CreatureId, target: CreatureId) -> R {
     let set = CURSE_OF_KNOWLEDGE_SETS[counter];
     let mut cards: Vec<CardUid> = Vec::with_capacity(set.len());
     for id in set {
-        let card = combat::create_card(cx.g, id);
+        let card = combat::create_card(cx.g, PlayerId::SOLO, id);
         if id == CardId::Disintegration {
             cx.card_mut(card).set_var(Var::DisintegrationPower, Dec::from_i32(disintegration_damage));
         }
         cards.push(card);
     }
-    let chosen = CardSelectCmd::from_choose_a_card_screen(cx, &cards, false)?;
+    let chosen = CardSelectCmd::from_choose_a_card_screen(cx, PlayerId::SOLO, &cards, false)?;
     if let Some(card) = chosen {
         // `((IChoosable)cardModel).OnChosen()`
         card_b(cx.card(card).id).on_chosen(cx, card)?;
