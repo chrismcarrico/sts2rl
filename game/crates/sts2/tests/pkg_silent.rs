@@ -1115,7 +1115,7 @@ fn the_hunt_queues_a_card_reward_in_a_run() {
     assert_eq!(power(&s, P, PowerId::TheHuntPower), 1);
     let rewards = &s.g.run().extra_rewards;
     assert_eq!(rewards.len(), 1);
-    match &rewards[0] {
+    match &rewards[0].1 {
         sts2::core::run::types::Reward::Card(r) => assert_eq!(r.option_count, 3),
         other => panic!("expected a card reward, got {other:?}"),
     }

@@ -163,8 +163,10 @@ fn flush_enter_hooks(cx: &mut Cx) -> R {
             let rolled = crate::combat::preroll_encounter_hp(cx.g, e);
             cx.run_mut().prerolled_monster_hp = rolled;
         }
-        let room = room_info_for(RoomType::Event);
-        hook::after_room_entered(cx, &room)?;
+        if !std::mem::replace(&mut cx.run_mut().event_room_entered, true) {
+            let room = room_info_for(RoomType::Event);
+            hook::after_room_entered(cx, &room)?;
+        }
         let id = state(cx.g).id;
         event_b(id).after_event_started(cx)?;
         // `RunManager.EnterAct(0)`: `EnterMapCoord` has returned; `Hook.AfterActEntered` follows.
@@ -242,7 +244,8 @@ pub fn enter_combat_with(cx: &mut Cx, encounter: EncounterId, encounter_state: O
     cx.run_mut().pending_encounter_state = encounter_state;
     flush_enter_hooks(cx)?;
     let id = state(cx.g).id;
-    cx.run_mut().after_combat = Some(AfterCombat::Event { event: id, extra_rewards, resume: should_resume });
+    let owner = owner(cx.g);
+    cx.run_mut().after_combat = Some(AfterCombat::Event { event: id, owner, extra_rewards, resume: should_resume });
     {
         let idx = cx.act_index as usize;
         if let Some(e) = cx.run_mut().history.get_mut(idx).and_then(|l| l.last_mut()) {

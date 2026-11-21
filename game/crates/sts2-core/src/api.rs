@@ -505,8 +505,8 @@ impl Sim {
             return vec![p.request.player];
         }
         match self.context() {
-            // MP-APPROX: on the map any player may pick the next point for the party.
-            Context::Map => self.g.player_ids().filter(|&p| self.g.is_alive(p.creature())).collect(),
+            // The living players who have not voted for the next point yet.
+            Context::Map => self.g.player_ids().filter(|&p| self.g.is_alive(p.creature()) && !run::has_voted(&self.g, p)).collect(),
             Context::CombatPlay => {
                 let c = self.g.combat();
                 self.g.player_ids().filter(|&p| self.g.is_alive(p.creature()) && !c.pcs[p.idx()].ready_to_end_turn).collect()
@@ -611,7 +611,7 @@ impl Sim {
             match run.phase {
                 run::types::Phase::Finished { .. } => return,
                 run::types::Phase::Map => {
-                    if g.is_dead(who.creature()) {
+                    if g.is_dead(who.creature()) || run::has_voted(g, who) {
                         return;
                     }
                     for c in run::travelable_coords(g) {
@@ -710,7 +710,14 @@ impl Sim {
                 self.log.append(&mut x.log);
             }
             Action::EndTurn => self.run_root(Root::EndTurn { player: who }),
-            Action::Travel { col, row } => self.run_root(Root::Travel(crate::map::MapCoord { col: col as i32, row: row as i32 })),
+            Action::Travel { col, row } => {
+                let coord = crate::map::MapCoord { col: col as i32, row: row as i32 };
+                if !self.g.is_multiplayer() {
+                    self.run_root(Root::Travel(coord));
+                } else if let Some(to) = run::vote_travel(&mut self.g, who, coord) {
+                    self.run_root(Root::Travel(to));
+                }
+            }
         }
     }
 

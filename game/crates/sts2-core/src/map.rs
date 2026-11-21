@@ -221,6 +221,8 @@ pub struct MapParams {
 }
 
 /// `new StandardActMap(mapRng, actModel, isMultiplayer: false, ...)`
+// MP-APPROX: co-op runs use the single-player map too; the `isMultiplayer` branch of the generator
+// is not preserved.
 pub fn generate_standard(rng: &mut Rng, params: &MapParams) -> ActMap {
     let map_length = (act_base_number_of_rooms(params.act) + 1) as usize;
     let mut m = ActMap {

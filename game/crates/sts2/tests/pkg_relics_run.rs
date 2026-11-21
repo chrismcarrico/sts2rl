@@ -156,7 +156,7 @@ fn shop_entries(sim: &Sim) -> Vec<(ShopEntryInfo, i32)> {
 
 /// Unmodified prices of the open shop, in display order.
 fn shop_base_costs(sim: &Sim) -> Vec<i32> {
-    let s = sim.g.run().shop.as_ref().expect("shop");
+    let s = sim.g.run().shops[0].as_ref().expect("shop");
     let mut out: Vec<i32> = Vec::new();
     out.extend(s.character_cards.iter().chain(s.colorless_cards.iter()).filter(|e| e.card.is_some()).map(|e| e.cost));
     out.extend(s.relics.iter().filter(|e| e.0.is_some()).map(|e| e.1));

@@ -58,11 +58,8 @@ impl CardBehavior for TheHunt {
             if cx.in_run() {
                 let room_type = cx.combat().room_type;
                 let reward = Reward::cards(CardCreationOptions::for_room(cx.g, cx.owner(me), room_type), 3);
-                // An event-started combat keeps its room's extra rewards with the pending `AfterCombat::Event`.
-                match &mut cx.run_mut().after_combat {
-                    Some(AfterCombat::Event { extra_rewards, .. }) => extra_rewards.push(reward),
-                    _ => cx.run_mut().extra_rewards.push(reward),
-                }
+                let owner = cx.owner(me);
+                sts2_core::run::add_extra_reward_for(cx.g, owner, reward);
             }
             let p = cx.owner_creature(me);
             PowerCmd::apply(cx, PowerId::TheHuntPower, p, Dec::from_i32(1), Some(p), Some(me))?;

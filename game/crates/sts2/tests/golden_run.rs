@@ -547,7 +547,7 @@ fn merchant_inventories_match_oracle() {
             g.players[0].card_shop_removals_used = n as i32;
             let mut x = Exec::default();
             shop::create_inventory(&mut Cx::new(&mut g, &mut x), PlayerId::P0).expect("no choice");
-            let s = g.run().shop.clone().expect("shop");
+            let s = g.run().shops[0].clone().expect("shop");
             let card_rows = |row: &[shop::CardEntry]| -> Vec<String> {
                 row.iter()
                     .map(|en| {
@@ -578,7 +578,7 @@ fn merchant_inventories_match_oracle() {
                 .chain([exp["removal"].i()])
                 .collect();
             assert_eq!(listed_exp, listed, "listed prices: {ctx}");
-            g.run_mut().shop = None;
+            g.run_mut().shops.clear();
         }
         assert_eq!(e["counters"].ints(), counters(&g), "rng counters: {}", c.ctx());
     }
@@ -623,7 +623,7 @@ fn card_transforms_match_oracle() {
 /// Flat dump of the open shop in the oracle's layout: 7 cards x [card, upgrade, listed cost, on sale], 3 relics x
 /// [relic, listed cost], 3 potions x [potion, listed cost], removal cost. Returned as labelled strings for readable diffs.
 fn inventory_dump(g: &Game) -> Vec<String> {
-    let s = g.run().shop.as_ref().expect("shop");
+    let s = g.run().shops[0].as_ref().expect("shop");
     let listed = shop::entries(g, PlayerId::P0);
     assert_eq!(listed.len(), 14, "every entry should be stocked");
     let mut out = Vec::new();

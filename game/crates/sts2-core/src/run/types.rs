@@ -170,7 +170,8 @@ pub enum AfterCombat {
     /// A map-point combat: offer room-end rewards, then return to the map (or change act after a boss).
     RoomRewards,
     /// A combat started by an event (`EnterCombatWithoutExitingEvent`).
-    Event { event: EventId, extra_rewards: Vec<Reward>, resume: bool },
+    /// `owner` is the event's player, who also gets `extra_rewards`.
+    Event { event: EventId, owner: PlayerId, extra_rewards: Vec<Reward>, resume: bool },
 }
 
 #[derive(PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
@@ -199,13 +200,18 @@ pub struct Run {
     pub room_type: RoomType,
     pub after_combat: Option<AfterCombat>,
     /// Extra rewards queued for the current combat room (`CombatRoom.ExtraRewards`).
-    pub extra_rewards: Vec<Reward>,
+    pub extra_rewards: Vec<(PlayerId, Reward)>,
     /// The event being visited and its state.
     pub event: Option<EventState>,
+    /// The event room's `AfterRoomEntered` has fired (the players' event instances share one room).
+    pub event_room_entered: bool,
+    /// Each player's vote for the next map point while on the map (indexed by player; empty in
+    /// single player, where a pick travels at once).
+    pub map_votes: Vec<Option<MapCoord>>,
     /// Rewards currently on offer (for observation while a rewards choice is pending).
     pub offered_rewards: Vec<Reward>,
-    /// The shop currently open (for observation while a shop choice is pending).
-    pub shop: Option<super::shop::Shop>,
+    /// Each player's merchant inventory while the shop room is open (indexed by player).
+    pub shops: Vec<Option<super::shop::Shop>>,
     /// Misc run-wide flags set by content (`ExtraRunFields` and similar), named by the porting class.
     pub flags: [i32; 8],
 }
@@ -245,4 +251,4 @@ impl Run {
     }
 }
 
-crate::state::clone_reusing!(Run { acts, map, visited, act_floor, history, visited_events, unknown_odds, shared_bag, started_with_neow, prerolled_monster_hp, wax_reward_relics, pending_encounter_state, last_encounter_state, phase, room_type, after_combat, extra_rewards, event, offered_rewards, shop, flags });
+crate::state::clone_reusing!(Run { acts, map, visited, act_floor, history, visited_events, unknown_odds, shared_bag, started_with_neow, prerolled_monster_hp, wax_reward_relics, pending_encounter_state, last_encounter_state, phase, room_type, after_combat, extra_rewards, event, event_room_entered, map_votes, offered_rewards, shops, flags });

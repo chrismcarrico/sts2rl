@@ -445,7 +445,7 @@ fn heist_power_returns_the_gold_as_a_reward_when_its_owner_dies() {
     assert!(sim.g.run().extra_rewards.is_empty());
     assert!(sim.in_combat());
     sim.with_cx(|cx| CreatureCmd::kill(cx, fat, false));
-    assert_eq!(sim.g.run().extra_rewards, vec![Reward::Gold { min: 60, max: 60, amount: Some(60), stolen_back: true, rng: None }]);
+    assert_eq!(sim.g.run().extra_rewards, vec![(sts2::core::state::PlayerId::P0, Reward::Gold { min: 60, max: 60, amount: Some(60), stolen_back: true, rng: None })]);
     assert_eq!(encounter_b(EncounterId::GremlinMercNormal).gold_proportion(&sim.g), 1.0, "killed, not escaped");
 }
 

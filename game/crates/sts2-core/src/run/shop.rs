@@ -97,7 +97,7 @@ fn calc_card_cost(g: &mut Game, who: PlayerId, id: CardId, on_sale: bool) -> i32
 fn create_card_for_merchant(cx: &mut Cx, who: PlayerId, pool: &[CardId], kind: CardSlotKind) -> R<CardUid> {
     let mut options: Vec<CardId> = pool.to_vec();
     hook::modify_merchant_card_pool(cx, who, &mut options)?;
-    options.retain(|c| c.def().rarity != CardRarity::Basic && c.def().mp != MpConstraint::MultiplayerOnly);
+    options.retain(|c| c.def().rarity != CardRarity::Basic && crate::factory::allowed_for_player_count(cx.g, *c));
     let items: Vec<CardId> = match kind {
         CardSlotKind::Type(ty) => {
             let rolled = odds::roll_card_rarity_without_changing_future_odds(cx.g, who, CardRarityOddsType::Shop);
@@ -117,22 +117,22 @@ fn create_card_for_merchant(cx: &mut Cx, who: PlayerId, pool: &[CardId], kind: C
     Ok(card)
 }
 
-fn shop(g: &Game) -> &Shop {
-    g.run().shop.as_ref().expect("shop")
+fn shop(g: &Game, who: PlayerId) -> &Shop {
+    g.run().shops.get(who.idx()).and_then(|s| s.as_ref()).expect("shop")
 }
-fn shop_mut(g: &mut Game) -> &mut Shop {
-    g.run_mut().shop.as_mut().expect("shop")
+fn shop_mut(g: &mut Game, who: PlayerId) -> &mut Shop {
+    g.run_mut().shops.get_mut(who.idx()).and_then(|s| s.as_mut()).expect("shop")
 }
 
 /// `MerchantCardEntry.Populate()` for slot `i` of the character or colorless row.
 fn populate_card_entry(cx: &mut Cx, who: PlayerId, colorless: bool, i: usize) -> R {
     // Cards already offered anywhere in the inventory are excluded.
     let taken: Vec<CardId> =
-        shop(cx.g).character_cards.iter().chain(shop(cx.g).colorless_cards.iter()).filter_map(|e| e.card).map(|c| cx.card(c).id).collect();
+        shop(cx.g, who).character_cards.iter().chain(shop(cx.g, who).colorless_cards.iter()).filter_map(|e| e.card).map(|c| cx.card(c).id).collect();
     let pool_id = if colorless { CardPoolId::ColorlessCardPool } else { cx.players[who.idx()].character.def().card_pool.expect("card pool") };
     let pool = crate::dotnet::linq::except(&factory::unlocked_cards(pool_id), &taken);
     let (kind, on_sale) = {
-        let e = if colorless { &shop(cx.g).colorless_cards[i] } else { &shop(cx.g).character_cards[i] };
+        let e = if colorless { &shop(cx.g, who).colorless_cards[i] } else { &shop(cx.g, who).character_cards[i] };
         (e.kind, e.on_sale)
     };
     let card = create_card_for_merchant(cx, who, &pool, kind)?;
@@ -141,7 +141,7 @@ fn populate_card_entry(cx: &mut Cx, who: PlayerId, colorless: bool, i: usize) ->
     let card = list[0];
     let id = cx.card(card).id;
     let cost = calc_card_cost(cx.g, who, id, on_sale);
-    let e = if colorless { &mut shop_mut(cx.g).colorless_cards[i] } else { &mut shop_mut(cx.g).character_cards[i] };
+    let e = if colorless { &mut shop_mut(cx.g, who).colorless_cards[i] } else { &mut shop_mut(cx.g, who).character_cards[i] };
     e.card = Some(card);
     e.cost = cost;
     Ok(())
@@ -167,37 +167,40 @@ fn potion_cost(g: &mut Game, who: PlayerId, id: PotionId) -> i32 {
 
 /// `MerchantInventory.CreateForNormalMerchant(player)`
 pub fn create_inventory(cx: &mut Cx, who: PlayerId) -> R {
-    cx.run_mut().shop = Some(Shop { character_cards: Vec::new(), colorless_cards: Vec::new(), relics: Vec::new(), potions: Vec::new(), removal_used: false });
+    let n = cx.players.len();
+    let shops = &mut cx.run_mut().shops;
+    shops.resize_with(n, || None);
+    shops[who.idx()] = Some(Shop { character_cards: Vec::new(), colorless_cards: Vec::new(), relics: Vec::new(), potions: Vec::new(), removal_used: false });
     // PopulateCharacterCardEntries
     let sale = cx.player_rng(who, PStream::Shops).next_int(COLORED_CARD_TYPES.len() as i32) as usize;
     for (i, ty) in COLORED_CARD_TYPES.iter().enumerate() {
-        shop_mut(cx.g).character_cards.push(CardEntry { kind: CardSlotKind::Type(*ty), colorless: false, card: None, on_sale: false, cost: 0 });
+        shop_mut(cx.g, who).character_cards.push(CardEntry { kind: CardSlotKind::Type(*ty), colorless: false, card: None, on_sale: false, cost: 0 });
         populate_card_entry(cx, who, false, i)?;
         if sale == i {
             // SetOnSale(): the price is rolled again, then halved.
-            let id = cx.card(shop(cx.g).character_cards[i].card.expect("card")).id;
+            let id = cx.card(shop(cx.g, who).character_cards[i].card.expect("card")).id;
             let cost = calc_card_cost(cx.g, who, id, true);
-            let e = &mut shop_mut(cx.g).character_cards[i];
+            let e = &mut shop_mut(cx.g, who).character_cards[i];
             e.on_sale = true;
             e.cost = cost;
         }
     }
     // PopulateColorlessCardEntries
     for (i, rarity) in COLORLESS_CARD_RARITIES.iter().enumerate() {
-        shop_mut(cx.g).colorless_cards.push(CardEntry { kind: CardSlotKind::Rarity(*rarity), colorless: true, card: None, on_sale: false, cost: 0 });
+        shop_mut(cx.g, who).colorless_cards.push(CardEntry { kind: CardSlotKind::Rarity(*rarity), colorless: true, card: None, on_sale: false, cost: 0 });
         populate_card_entry(cx, who, true, i)?;
     }
     // PopulateRelicEntries
     let rarities = [relic_bag::roll_relic_rarity_for_player(cx.g, who), relic_bag::roll_relic_rarity_for_player(cx.g, who), RelicRarity::Shop];
     for rarity in rarities {
         let (relic, cost) = fill_relic_slot(cx.g, who, rarity, &[]);
-        shop_mut(cx.g).relics.push((Some(relic), cost));
+        shop_mut(cx.g, who).relics.push((Some(relic), cost));
     }
     // PopulatePotionEntries
     let potions = with_rng(cx.g, RngSel::Player(who, PStream::Shops), |g, r| relic_bag::create_random_potions(relic_bag::potion_options(g, who, &[]), 3, r));
     for p in potions.into_iter().flatten() {
         let cost = potion_cost(cx.g, who, p);
-        shop_mut(cx.g).potions.push((Some(p), cost));
+        shop_mut(cx.g, who).potions.push((Some(p), cost));
     }
     Ok(())
 }
@@ -215,7 +218,7 @@ fn entry_cost(g: &Game, who: PlayerId, info: &ShopEntryInfo, base: i32) -> i32 {
 
 /// Every stocked entry with its current price, in display order.
 pub fn entries(g: &Game, who: PlayerId) -> Vec<(ShopEntryInfo, i32)> {
-    let s = shop(g);
+    let s = shop(g, who);
     let mut out = Vec::new();
     for e in s.character_cards.iter().chain(s.colorless_cards.iter()) {
         if let Some(card) = e.card {
@@ -254,7 +257,7 @@ pub fn purchase_listed(cx: &mut Cx, who: PlayerId, info: ShopEntryInfo, cost: i3
     // Which of the stocked potion slots (in order) the listing index refers to.
     let potion_slot: Option<usize> = listed.and_then(|l| {
         let before = entries(cx.g, who).iter().take(l).filter(|(i, _)| matches!(i, ShopEntryInfo::Potion(_))).count();
-        shop(cx.g).potions.iter().enumerate().filter(|(_, (p, _))| p.is_some()).map(|(i, _)| i).nth(before)
+        shop(cx.g, who).potions.iter().enumerate().filter(|(_, (p, _))| p.is_some()).map(|(i, _)| i).nth(before)
     });
     if cost > cx.players[who.idx()].gold && !ignore_cost {
         return Ok(false);
@@ -270,14 +273,14 @@ pub fn purchase_listed(cx: &mut Cx, who: PlayerId, info: ShopEntryInfo, cost: i3
                 player_cmd::lose_gold(cx, who, Dec::from_i32(cost))?;
             }
             let (row_colorless, idx) = {
-                let s = shop(cx.g);
+                let s = shop(cx.g, who);
                 let row = if colorless { &s.colorless_cards } else { &s.character_cards };
                 (colorless, row.iter().position(|e| e.card == Some(card)).expect("entry"))
             };
             if hook::should_refill_merchant_entry(cx.g, who, &info) {
                 // RestockAfterPurchase
                 {
-                    let s = shop_mut(cx.g);
+                    let s = shop_mut(cx.g, who);
                     let e = if row_colorless { &mut s.colorless_cards[idx] } else { &mut s.character_cards[idx] };
                     // The purchased card stays in the entry while it is repopulated, so it is
                     // excluded from the new roll like every other card on offer.
@@ -285,7 +288,7 @@ pub fn purchase_listed(cx: &mut Cx, who: PlayerId, info: ShopEntryInfo, cost: i3
                 }
                 populate_card_entry(cx, who, row_colorless, idx)?;
             } else {
-                let s = shop_mut(cx.g);
+                let s = shop_mut(cx.g, who);
                 let e = if row_colorless { &mut s.colorless_cards[idx] } else { &mut s.character_cards[idx] };
                 e.card = None;
             }
@@ -295,14 +298,14 @@ pub fn purchase_listed(cx: &mut Cx, who: PlayerId, info: ShopEntryInfo, cost: i3
                 player_cmd::lose_gold(cx, who, Dec::from_i32(cost))?;
             }
             relic_cmd::obtain(cx, who, r)?;
-            let idx = shop(cx.g).relics.iter().position(|(x, _)| *x == Some(r)).expect("entry");
+            let idx = shop(cx.g, who).relics.iter().position(|(x, _)| *x == Some(r)).expect("entry");
             if hook::should_refill_merchant_entry(cx.g, who, &info) {
-                let blacklist: Vec<RelicId> = shop(cx.g).relics.iter().filter_map(|(x, _)| *x).collect();
+                let blacklist: Vec<RelicId> = shop(cx.g, who).relics.iter().filter_map(|(x, _)| *x).collect();
                 let rarity = relic_bag::roll_relic_rarity_for_player(cx.g, who);
                 let (relic, c) = fill_relic_slot(cx.g, who, rarity, &blacklist);
-                shop_mut(cx.g).relics[idx] = (Some(relic), c);
+                shop_mut(cx.g, who).relics[idx] = (Some(relic), c);
             } else {
-                shop_mut(cx.g).relics[idx].0 = None;
+                shop_mut(cx.g, who).relics[idx].0 = None;
             }
         }
         ShopEntryInfo::Potion(p) => {
@@ -318,20 +321,20 @@ pub fn purchase_listed(cx: &mut Cx, who: PlayerId, info: ShopEntryInfo, cost: i3
                 player_cmd::lose_gold(cx, who, Dec::from_i32(cost))?;
             }
             let idx = potion_slot
-                .filter(|i| shop(cx.g).potions[*i].0 == Some(p))
-                .or_else(|| shop(cx.g).potions.iter().position(|(x, _)| *x == Some(p)))
+                .filter(|i| shop(cx.g, who).potions[*i].0 == Some(p))
+                .or_else(|| shop(cx.g, who).potions.iter().position(|(x, _)| *x == Some(p)))
                 .expect("entry");
             if hook::should_refill_merchant_entry(cx.g, who, &info) {
                 let np = with_rng(cx.g, RngSel::Player(who, PStream::Shops), |g, r| relic_bag::create_random_potion_out_of_combat(g, who, r, &[]));
                 match np {
                     Some(np) => {
                         let c = potion_cost(cx.g, who, np);
-                        shop_mut(cx.g).potions[idx] = (Some(np), c);
+                        shop_mut(cx.g, who).potions[idx] = (Some(np), c);
                     }
-                    None => shop_mut(cx.g).potions[idx].0 = None,
+                    None => shop_mut(cx.g, who).potions[idx].0 = None,
                 }
             } else {
-                shop_mut(cx.g).potions[idx].0 = None;
+                shop_mut(cx.g, who).potions[idx].0 = None;
             }
         }
         ShopEntryInfo::CardRemoval => {
@@ -344,19 +347,19 @@ pub fn purchase_listed(cx: &mut Cx, who: PlayerId, info: ShopEntryInfo, cost: i3
             }
             card_pile::remove_from_deck(cx, &[card])?;
             cx.player_mut(who).card_shop_removals_used += 1;
-            shop_mut(cx.g).removal_used = true;
+            shop_mut(cx.g, who).removal_used = true;
         }
     }
     hook::after_item_purchased(cx, who, &info, cost)?;
     // `UpdateEntries`: every remaining card entry re-runs the creation-result hook.
     for colorless in [false, true] {
-        let n = if colorless { shop(cx.g).colorless_cards.len() } else { shop(cx.g).character_cards.len() };
+        let n = if colorless { shop(cx.g, who).colorless_cards.len() } else { shop(cx.g, who).character_cards.len() };
         for i in 0..n {
-            let card = if colorless { shop(cx.g).colorless_cards[i].card } else { shop(cx.g).character_cards[i].card };
+            let card = if colorless { shop(cx.g, who).colorless_cards[i].card } else { shop(cx.g, who).character_cards[i].card };
             let Some(c) = card else { continue };
             let mut list = vec![c];
             hook::modify_merchant_card_creation_results(cx, who, &mut list)?;
-            let s = shop_mut(cx.g);
+            let s = shop_mut(cx.g, who);
             let e = if colorless { &mut s.colorless_cards[i] } else { &mut s.character_cards[i] };
             e.card = Some(list[0]);
         }
@@ -367,7 +370,7 @@ pub fn purchase_listed(cx: &mut Cx, who: PlayerId, info: ShopEntryInfo, cost: i3
 /// `LordsParasol.PurchaseEverything(inventory)`: every stocked card, relic and potion entry is
 /// bought at no cost, then the card removal (not cancelable).
 pub fn purchase_everything(cx: &mut Cx, who: PlayerId) -> R {
-    if cx.run().shop.is_none() {
+    if cx.run().shops.get(who.idx()).is_none_or(|s| s.is_none()) {
         return Ok(());
     }
     let list = entries(cx.g, who);
@@ -380,12 +383,20 @@ pub fn purchase_everything(cx: &mut Cx, who: PlayerId) -> R {
     Ok(())
 }
 
-pub fn visit(cx: &mut Cx, who: PlayerId) -> R {
-    create_inventory(cx, who)?;
+/// `MerchantRoom.EnterInternal`: every player's inventory, the room-entered hook, then each
+/// player shops in turn.
+// MP-APPROX: the players shop one after another in slot order (the original lets them browse at
+// the same time).
+pub fn visit(cx: &mut Cx) -> R {
+    for who in cx.player_ids() {
+        create_inventory(cx, who)?;
+    }
     let room = room_info_for(RoomType::Shop);
     hook::after_room_entered(cx, &room)?;
-    browse(cx, who)?;
-    cx.run_mut().shop = None;
+    for who in cx.player_ids() {
+        browse(cx, who)?;
+    }
+    cx.run_mut().shops.clear();
     Ok(())
 }
 

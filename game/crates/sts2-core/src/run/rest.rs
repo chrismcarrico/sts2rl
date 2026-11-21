@@ -152,11 +152,28 @@ pub fn generate_options(cx: &mut Cx, who: PlayerId) -> R<Vec<RestOption>> {
     Ok(list)
 }
 
-pub fn visit(cx: &mut Cx, who: PlayerId) -> R {
-    // RestSiteSynchronizer.BeginRestSite happens before the room-entered hook.
-    let mut options = generate_options(cx, who)?;
+/// `RestSiteRoom.EnterInternal`: every player's options (`RestSiteSynchronizer.BeginRestSite`,
+/// before the room-entered hook), the hook, then each player picks.
+// MP-APPROX: the players pick one after another in slot order (the original lets them pick at the
+// same time).
+pub fn visit(cx: &mut Cx) -> R {
+    let mut all = Vec::new();
+    for who in cx.player_ids() {
+        all.push(generate_options(cx, who)?);
+    }
     let room = room_info_for(RoomType::RestSite);
     hook::after_room_entered(cx, &room)?;
+    for (k, options) in all.into_iter().enumerate() {
+        if cx.lost {
+            break;
+        }
+        rest_for(cx, PlayerId(k as u8), options)?;
+    }
+    Ok(())
+}
+
+/// One player's turn at the rest site.
+fn rest_for(cx: &mut Cx, who: PlayerId, mut options: Vec<RestOption>) -> R {
     let mut chosen_any = false;
     loop {
         if options.is_empty() {

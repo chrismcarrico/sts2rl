@@ -125,7 +125,7 @@ const EASY: EncounterId = EncounterId::NibbitsWeak;
 /// Fights and wins `e`; leaves the rewards screen pending.
 fn fight_to_rewards(sim: &mut Sim, e: EncounterId, extra: Vec<Reward>) {
     start_room_combat(sim, e);
-    sim.g.run_mut().extra_rewards.extend(extra);
+    sim.g.run_mut().extra_rewards.extend(extra.into_iter().map(|r| (sts2::core::state::PlayerId::P0, r)));
     win_combat(sim);
     assert_eq!(sim.context(), Context::Choice(SelectKind::Rewards));
 }
@@ -912,7 +912,7 @@ fn silver_crucible_upgrades_the_first_3_card_rewards_and_skips_the_first_chest()
     // First chest: no relic, no gold.
     let gold = sim.g.players[0].gold;
     let relics = sim.g.players[0].relics.len();
-    sim.with_cx(|cx| run::treasure::visit(cx, PlayerId::P0));
+    sim.with_cx(|cx| run::treasure::visit(cx));
     assert_eq!((sim.g.players[0].gold, sim.g.players[0].relics.len()), (gold, relics));
     assert_eq!(state(&sim, RelicId::SilverCrucible)[1], 1);
     assert!(!hook::should_generate_treasure(&sim.g, PlayerId::P0));

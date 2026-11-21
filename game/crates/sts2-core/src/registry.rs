@@ -203,6 +203,11 @@ pub trait EventBehavior: Sync + 'static {
     fn combat_layout_encounter(&self) -> Option<EncounterId> {
         None
     }
+    /// `IsShared`: one instance of the event for the whole party (run for player 0) instead of
+    /// one per player.
+    fn is_shared(&self) -> bool {
+        false
+    }
     /// `FakeMerchant.FoulPotionThrown(potion)`: a Foul Potion was thrown during this event.
     fn foul_potion_thrown(&self, cx: &mut Cx) -> R {
         Ok(())

@@ -79,12 +79,20 @@ impl CardCreationOptions {
         self
     }
 
-    /// `GetPossibleCards(player)`
+    /// `GetPossibleCards(player)` in single player.
     pub fn possible_cards(&self) -> Vec<CardId> {
         if self.card_pools.is_empty() {
             return self.custom_pool.clone().expect("neither the pool nor custom pool were set");
         }
         self.card_pools.iter().flat_map(|p| factory::unlocked_cards(*p)).filter(|c| self.filter.accepts(*c)).collect()
+    }
+
+    /// `GetPossibleCards(player)` for this game's number of players.
+    pub fn possible_cards_for(&self, g: &Game) -> Vec<CardId> {
+        if self.card_pools.is_empty() {
+            return self.custom_pool.clone().expect("neither the pool nor custom pool were set");
+        }
+        self.card_pools.iter().flat_map(|p| factory::unlocked_cards_for(g, *p)).filter(|c| self.filter.accepts(*c)).collect()
     }
 }
 
@@ -133,8 +141,8 @@ fn create_one_for_reward(cx: &mut Cx, who: PlayerId, blacklist: &[CardId], optio
     // so the changes are seen by later cards and by `TryModifyCardRewardOptions`.
     hook::modify_card_reward_creation_options(cx, who, options)?;
     // `GetPossibleCards(player).Except(blacklist)`: distinct, first-occurrence order.
-    let pool = crate::dotnet::linq::except(&options.possible_cards(), blacklist);
-    let pool: Vec<CardId> = pool.into_iter().filter(|c| c.def().mp != MpConstraint::MultiplayerOnly).collect();
+    let pool = crate::dotnet::linq::except(&options.possible_cards_for(cx.g), blacklist);
+    let pool: Vec<CardId> = pool.into_iter().filter(|c| crate::factory::allowed_for_player_count(cx.g, *c)).collect();
     let items: Vec<CardId> = if options.rarity_odds == CardRarityOddsType::Uniform {
         pool.iter().copied().filter(|c| !matches!(c.def().rarity, CardRarity::Basic | CardRarity::Ancient)).collect()
     } else {

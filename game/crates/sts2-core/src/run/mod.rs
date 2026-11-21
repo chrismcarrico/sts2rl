@@ -178,8 +178,10 @@ pub fn new_coop_run_game(seed: &str, characters: &[CharacterId], ascension: u8) 
         after_combat: None,
         extra_rewards: Vec::new(),
         event: None,
+        event_room_entered: false,
+        map_votes: Vec::new(),
         offered_rewards: Vec::new(),
-        shop: None,
+        shops: Vec::new(),
         flags: [0; 8],
     }));
     odds::reset_unknown_odds(g.run_mut());
@@ -379,6 +381,31 @@ pub(crate) fn flush_act_entered(cx: &mut Cx) -> R {
     Ok(())
 }
 
+/// Records player `who`'s vote for the next map point. Returns the point to travel to once every
+/// living player has voted.
+// MP-APPROX: the map-vote synchronizer is not preserved: the point with most votes wins, a tie goes
+// to the point voted by the lowest slot among the tied ones.
+pub fn vote_travel(g: &mut Game, who: PlayerId, coord: MapCoord) -> Option<MapCoord> {
+    let n = g.players.len();
+    let living: Vec<bool> = g.player_ids().map(|p| g.is_alive(p.creature())).collect();
+    let votes = &mut g.run_mut().map_votes;
+    votes.resize(n, None);
+    votes[who.idx()] = Some(coord);
+    if (0..n).any(|k| living[k] && votes[k].is_none()) {
+        return None;
+    }
+    let cast: Vec<MapCoord> = votes.iter().flatten().copied().collect();
+    let best = cast.iter().map(|c| cast.iter().filter(|d| *d == c).count()).max().unwrap_or(0);
+    let winner = cast.iter().copied().find(|c| cast.iter().filter(|d| *d == c).count() == best);
+    votes.clear();
+    winner
+}
+
+/// Whether player `who` has voted for the next map point.
+pub fn has_voted(g: &Game, who: PlayerId) -> bool {
+    g.run().map_votes.get(who.idx()).is_some_and(|v| v.is_some())
+}
+
 /// `RunState.CurrentMapPoint`
 pub fn current_map_point(g: &Game) -> Option<PointId> {
     let run = g.run();
@@ -496,8 +523,9 @@ fn exit_current_rooms(cx: &mut Cx) {
     let g = &mut *cx.g;
     if let Some(run) = g.run.as_deref_mut() {
         run.event = None;
+        run.event_room_entered = false;
         run.prerolled_monster_hp.clear();
-        run.shop = None;
+        run.shops.clear();
         run.after_combat = None;
         run.extra_rewards.clear();
         run.offered_rewards.clear();
@@ -570,26 +598,43 @@ fn enter_map_point(cx: &mut Cx, act_floor: i32, point_type: MapPointType) -> R {
         }
         Room::Treasure => {
             mark_room_visited(cx.g, room_type);
-            treasure::visit(cx, PlayerId::P0)?; // MP-TODO(room)
+            treasure::visit(cx)?;
             proceed_from_room(cx)?;
         }
         Room::Shop => {
             mark_room_visited(cx.g, room_type);
-            shop::visit(cx, PlayerId::P0)?; // MP-TODO(room)
+            shop::visit(cx)?;
             proceed_from_room(cx)?;
         }
         Room::RestSite => {
             mark_room_visited(cx.g, room_type);
-            rest::visit(cx, PlayerId::P0)?; // MP-TODO(room)
+            rest::visit(cx)?;
             proceed_from_room(cx)?;
         }
         Room::Event(ev) => {
             mark_room_visited(cx.g, room_type);
-            event::visit(cx, PlayerId::P0, ev)?; // MP-TODO(room)
+            visit_event_room(cx, ev)?;
             if cx.run().phase == Phase::Room {
                 proceed_from_room(cx)?;
             }
         }
+    }
+    Ok(())
+}
+
+/// An event room for the party: a shared event (and any event in single player) runs once, for
+/// player 0; any other event runs for each player in slot order, each with their own instance.
+// MP-APPROX: the players go through their instances one after another; one whose event starts a
+// fight ends the room for the others.
+pub fn visit_event_room(cx: &mut Cx, ev: EventId) -> R {
+    if !cx.is_multiplayer() || event_b(ev).is_shared() {
+        return event::visit(cx, PlayerId::P0, ev);
+    }
+    for p in cx.player_ids() {
+        if cx.run().phase != Phase::Room || cx.lost {
+            break;
+        }
+        event::visit(cx, p, ev)?;
     }
     Ok(())
 }
@@ -625,15 +670,25 @@ pub fn pump(cx: &mut Cx) -> R {
     let gold_proportion = f32::from_bits(gold_bits);
     let gives = room.encounter.is_none_or(|e| encounter_b(e).should_give_rewards());
     let after = cx.run_mut().after_combat.take().unwrap_or(AfterCombat::RoomRewards);
+    // Every player gets their own rewards screen, in slot order; the event's player also gets the
+    // event's extra rewards (before the ones added during the fight).
+    // MP-APPROX: the screens are shown one after another (the original shows them together).
+    let extra = std::mem::take(&mut cx.run_mut().extra_rewards);
+    let (event_owner, event_extra) = match &after {
+        AfterCombat::Event { owner, extra_rewards, .. } => (Some(*owner), extra_rewards.clone()),
+        AfterCombat::RoomRewards => (None, Vec::new()),
+    };
+    for p in cx.player_ids() {
+        let mut mine: Vec<Reward> = if event_owner == Some(p) { event_extra.clone() } else { Vec::new() };
+        mine.extend(extra.iter().filter(|(q, _)| *q == p).map(|(_, r)| r.clone()));
+        rewards::offer_for_combat_room_end(cx, p, &room, gives, gold_proportion, mine)?;
+    }
     match after {
         AfterCombat::RoomRewards => {
-            let extra = std::mem::take(&mut cx.run_mut().extra_rewards);
-            rewards::offer_for_combat_room_end(cx, PlayerId::P0, &room, gives, gold_proportion, extra)?; // MP-TODO(room)
             combat::dispose_in(cx);
             proceed_from_room(cx)
         }
-        AfterCombat::Event { event, extra_rewards, resume } => {
-            rewards::offer_for_combat_room_end(cx, PlayerId::P0, &room, gives, gold_proportion, extra_rewards)?; // MP-TODO(room)
+        AfterCombat::Event { event, resume, .. } => {
             combat::dispose_in(cx);
             if resume && !cx.lost {
                 event::resume(cx, event)?;
@@ -676,7 +731,7 @@ pub fn enter_next_act(cx: &mut Cx) -> R {
         exit_current_rooms(cx);
         cx.run_mut().room_type = RoomType::Event;
         cx.run_mut().phase = Phase::Room;
-        event::visit(cx, PlayerId::P0, EventId::TheArchitect)?; // MP-TODO(room)
+        visit_event_room(cx, EventId::TheArchitect)?;
         if cx.run().phase == Phase::Room {
             cx.run_mut().phase = Phase::Finished { victory: true };
         }
@@ -723,21 +778,24 @@ pub fn debug_enter_event(cx: &mut Cx, id: EventId) -> R {
     cx.run_mut().phase = Phase::Room;
     let info = room_info_for(RoomType::Event);
     hook::before_room_entered(cx, &info)?;
-    event::visit(cx, PlayerId::P0, id)?; // MP-TODO(room)
+    visit_event_room(cx, id)?;
     if cx.run().phase == Phase::Room {
         proceed_from_room(cx)?;
     }
     Ok(())
 }
 
-/// `CombatRoom.AddExtraReward(player, reward)`: an extra reward for the combat in progress.
-/// Does nothing outside a run (sandbox combats have no rewards).
-pub fn add_extra_reward(g: &mut Game, reward: Reward) {
+/// `CombatRoom.AddExtraReward(player, reward)`: an extra reward for player `p` for the combat in
+/// progress. Does nothing outside a run (sandbox combats have no rewards).
+pub fn add_extra_reward_for(g: &mut Game, p: PlayerId, reward: Reward) {
     let Some(run) = g.run.as_deref_mut() else { return };
-    match run.after_combat.as_mut() {
-        Some(AfterCombat::Event { extra_rewards, .. }) => extra_rewards.push(reward),
-        _ => run.extra_rewards.push(reward),
-    }
+    run.extra_rewards.push((p, reward));
+}
+
+/// [`add_extra_reward_for`] the first player.
+#[deprecated(note = "MP: use add_extra_reward_for(g, player, reward)")]
+pub fn add_extra_reward(g: &mut Game, reward: Reward) {
+    add_extra_reward_for(g, PlayerId::P0, reward)
 }
 
 /// `Player.HasEventPet()`: a relic with `AddsPet` (Byrdpip, Pael's Legion) is owned, or a Byrdonis Egg is in the deck.
