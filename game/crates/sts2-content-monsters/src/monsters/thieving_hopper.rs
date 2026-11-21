@@ -329,14 +329,17 @@ impl MonsterBehavior for ThievingHopper {
 }
 
 fn thievery_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
+    // MP-OK: `LocalContext.GetMe(targets) ?? targets.First()` only aims a bone node at a creature.
     let mut cards_to_steal: Vec<CardUid> = Vec::new();
     for &target in targets {
         if cx.is_dead(target) {
             continue;
         }
-        // `CardPile.GetCards(player, PileType.Draw, PileType.Discard).Where(c => c.DeckVersion != null)`
-        let list: Vec<CardUid> =
-            cx.combat().pcs[0].draw.iter().chain(cx.combat().pcs[0].discard.iter()).copied().filter(|&c| cx.card(c).deck_version.is_some()).collect();
+        // `CardPile.GetCards(target.Player ?? target.PetOwner, PileType.Draw, PileType.Discard).Where(c => c.DeckVersion != null)`
+        // MP: the target's own piles.
+        let player = cx.controller_of(target).expect("a move target is a player or a pet");
+        let pc = cx.pc(player);
+        let list: Vec<CardUid> = pc.draw.iter().chain(pc.discard.iter()).copied().filter(|&c| cx.card(c).deck_version.is_some()).collect();
         let mut enumerable: Vec<CardUid> = list.clone();
         for predicate in STEAL_PRIORITIES {
             let enumerable2: Vec<CardUid> = list.iter().copied().filter(|&c| predicate(cx.card(c))).collect();
@@ -352,6 +355,7 @@ fn thievery_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
         }
     }
     for item in cards_to_steal {
+        // MP-OK: `if (creatureNode != null && LocalContext.IsMine(item))`: shows the stolen card node only.
         // `(SwipePower)ModelDb.Power<SwipePower>().ToMutable()`
         let swipe = PowerCmd::new_instance(cx.g, PowerId::SwipePower, me);
         // `swipe.Steal(item)`: the deck copy leaves the deck but stays allocated so it can be returned.

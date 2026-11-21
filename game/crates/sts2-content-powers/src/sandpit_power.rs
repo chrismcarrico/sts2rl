@@ -183,6 +183,8 @@ pub struct SandpitPower;
 // `UpdateCreaturePositions` only move creature nodes / update music and are no-ops.
 // DROPPED: `_initialAmount`, `_initialTargetPosition`: only read by `UpdateCreaturePositions`.
 // DROPPED(AfterPowerAmountChanged): test branch is a no-op (node positions, music parameter).
+// MP-OK: `LocalContext.IsMe(Target)` (music parameter, Osty node offset) is presentation only.
+// MP-OK: `player.IsOstyAlive && LocalContext.IsMe(Target)` in `UpdateCreaturePositions`: node positions only.
 // DROPPED(AfterCreatureAddedToCombat): test branch is a no-op (`UpdateCreaturePositions`).
 // DROPPED(AfterOstyRevived): test branch is a no-op (`UpdateCreaturePositions`).
 // DROPPED(BeforeSideTurnEnd): test branch is a no-op (`UpdateCreaturePositions`).
@@ -202,9 +204,10 @@ impl PowerBehavior for SandpitPower {
         if cx.is_dead(old_owner) || cx.is_dead(target) {
             return Ok(());
         }
-        // AllAffectedCreatures: `Target.Player.Creature`, then `Target.Pets`.
-        let mut all: Vec<CreatureId> = vec![cx.player_creature()];
-        all.extend(cx.combat().pcs[0].pets.iter().copied());
+        // MP: AllAffectedCreatures: `Target.Player.Creature`, then `Target.Pets` (the target player's own).
+        let tp = cx.controller_of(target).expect("SandpitPower.Target is a player");
+        let mut all: Vec<CreatureId> = vec![tp.creature()];
+        all.extend(cx.pc(tp).pets.iter().copied());
         for c in all {
             if cx.creature(c).is_player || cx.creature(c).monster_id() == Some(MonsterId::Osty) {
                 CreatureCmd::kill(cx, c, true)?;

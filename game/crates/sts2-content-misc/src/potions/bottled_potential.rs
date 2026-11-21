@@ -30,11 +30,13 @@ impl Hooks<PotionRef> for BottledPotential {}
 impl PotionBehavior for BottledPotential {
     fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
         // PotionModel.AssertValidForTargetedPotion(target)
-        let _target = target.expect("target");
-        let hand: Vec<CardUid> = cx.combat().pcs[0].hand.clone();
+        let target = target.expect("target");
+        // MP: `target.Player` (an AnyPlayer potion can be thrown to a teammate).
+        let tp = cx.player_of(target).expect("AnyPlayer potion target is a player");
+        let hand: Vec<CardUid> = cx.pc(tp).hand.clone();
         CardPileCmd::add_many(cx, &hand, PileType::Draw, CardPilePosition::Bottom, None)?;
-        CardPileCmd::shuffle(cx, cx.owner(_me))?;
-        CardPileCmd::draw(cx, cx.owner(_me), cx.potion_var(PotionId::BottledPotential, Var::Cards), false)?;
+        CardPileCmd::shuffle(cx, tp)?;
+        CardPileCmd::draw(cx, tp, cx.potion_var(PotionId::BottledPotential, Var::Cards), false)?;
         Ok(())
     }
 }

@@ -191,6 +191,7 @@ fn snore_move(_cx: &mut Cx, _me: CreatureId, _targets: &[CreatureId]) -> R {
     Ok(())
 }
 
+// MP-OK: `LocalContext.GetMe(CombatState)` in RolloutMove only positions a bone node toward the local player.
 fn rollout_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
     multi_attack(cx, me, cx.asc(ROLLOUT_DAMAGE), 1)?;
     PowerCmd::apply(cx, PowerId::StrengthPower, me, dec!(2), Some(me), None)?;

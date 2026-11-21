@@ -36,12 +36,14 @@ hooks! { impl Hooks<PowerRef> for HeistPower {
             return Ok(());
         }
         // `CombatState.RunState.CurrentRoom is CombatRoom combatRoom`: a sandbox combat has no room to
-        // carry rewards. `Target.Player` is the single player.
+        // carry rewards.
+        // MP-APPROX: `AddExtraReward(Target.Player, new GoldReward(Amount, Target.Player, ...))`: the
+        // engine's extra rewards are not kept per player (see `port/core_requests/mp-powers-misc-monsters.md`).
         if cx.in_run() {
             let amount = cx.power(me).amount;
             run::add_extra_reward(cx.g, Reward::Gold { min: amount, max: amount, amount: Some(amount), stolen_back: true, rng: None });
         }
-        // DROPPED: MarkLootReturned: run-history bookkeeping.
+        // MP-OK: `MarkLootReturned` on `Target.Player.NetId`'s history entry: run-history bookkeeping only.
         Ok(())
     }
 }}

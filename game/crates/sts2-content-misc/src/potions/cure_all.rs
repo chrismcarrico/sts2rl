@@ -34,9 +34,11 @@ impl Hooks<PotionRef> for CureAll {}
 impl PotionBehavior for CureAll {
     fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
         // PotionModel.AssertValidForTargetedPotion(target)
-        let _target = target.expect("target");
-        PlayerCmd::gain_energy(cx, cx.owner(_me), cx.potion_var(PotionId::CureAll, Var::Energy))?;
-        CardPileCmd::draw(cx, cx.owner(_me), cx.potion_var(PotionId::CureAll, Var::Cards), false)?;
+        let target = target.expect("target");
+        // MP: `target.Player` (an AnyPlayer potion can be thrown to a teammate).
+        let tp = cx.player_of(target).expect("AnyPlayer potion target is a player");
+        PlayerCmd::gain_energy(cx, tp, cx.potion_var(PotionId::CureAll, Var::Energy))?;
+        CardPileCmd::draw(cx, tp, cx.potion_var(PotionId::CureAll, Var::Cards), false)?;
         Ok(())
     }
 }

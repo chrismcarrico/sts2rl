@@ -24,11 +24,12 @@ use sts2_core::prelude::*;
 pub struct PerfectFit;
 
 hooks! { impl Hooks<CardUid> for PerfectFit {
-    fn modify_shuffle_order(&self, cx: &mut Cx, me: CardUid, _player: PlayerId, is_initial_shuffle: bool) -> R {
+    fn modify_shuffle_order(&self, cx: &mut Cx, me: CardUid, player: PlayerId, is_initial_shuffle: bool) -> R {
         // `cards` is the list being shuffled: the engine exposes it as `Combat::shuffle_scratch` while
         // the hook runs for a non-initial shuffle (`CardPileCmd::shuffle`).
         if !is_initial_shuffle {
-            let cards = &mut cx.combat_mut().pcs[0].shuffle_scratch;
+            // MP: `cards` is the shuffling player's list.
+            let cards = &mut cx.pc_mut(player).shuffle_scratch;
             if let Some(i) = cards.iter().position(|c| *c == me) {
                 cards.remove(i);
                 cards.insert(0, me);

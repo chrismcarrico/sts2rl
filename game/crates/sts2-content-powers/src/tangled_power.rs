@@ -63,7 +63,8 @@ pub struct TangledPower;
 
 hooks! { impl Hooks<PowerRef> for TangledPower {
     fn after_card_entered_combat(&self, cx: &mut Cx, me: PowerRef, card: CardUid) -> R {
-        if cx.creature(me.owner).is_player && cx.card(card).afflict.is_none() && cx.card(card).ty() == CardType::Attack {
+        // MP: `card.Owner == Owner.Player && ...`
+        if cx.player_of(me.owner) == Some(cx.card(card).owner) && cx.card(card).afflict.is_none() && cx.card(card).ty() == CardType::Attack {
             CardCmd::afflict(cx, AfflictionId::Entangled, card, Dec::ONE)?;
         }
         Ok(())
@@ -77,7 +78,8 @@ hooks! { impl Hooks<PowerRef> for TangledPower {
     }
 
     fn try_modify_energy_cost_in_combat(&self, g: &Game, me: PowerRef, card: CardUid, original_cost: Dec) -> Option<Dec> {
-        if !has_affliction(g, card, AfflictionId::Entangled) || !g.creature(me.owner).is_player {
+        // MP: `if (!(card.Affliction is Entangled) || card.Owner != Owner.Player) return false;`
+        if !has_affliction(g, card, AfflictionId::Entangled) || g.player_of(me.owner) != Some(g.card(card).owner) {
             return None;
         }
         Some(original_cost + Dec::from_i32(g.power(me).amount))
@@ -87,8 +89,8 @@ hooks! { impl Hooks<PowerRef> for TangledPower {
 impl PowerBehavior for TangledPower {
     fn after_applied(&self, cx: &mut Cx, me: PowerRef, _applier: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
         // `Owner.Player.PlayerCombatState.AllCards` (throws in C# when the owner is not a player).
-        if cx.creature(me.owner).is_player {
-            for c in cx.g.all_combat_cards() {
+        if let Some(p) = cx.player_of(me.owner) {
+            for c in cx.g.combat_cards_of(p) {
                 if cx.card(c).ty() == CardType::Attack {
                     CardCmd::afflict(cx, AfflictionId::Entangled, c, Dec::ONE)?;
                 }
@@ -98,8 +100,8 @@ impl PowerBehavior for TangledPower {
     }
 
     fn after_removed(&self, cx: &mut Cx, _me: PowerRef, old_owner: CreatureId) -> R {
-        if cx.creature(old_owner).is_player {
-            clear_afflictions(cx.g, AfflictionId::Entangled);
+        if let Some(p) = cx.player_of(old_owner) {
+            clear_afflictions(cx.g, p, AfflictionId::Entangled);
         }
         Ok(())
     }

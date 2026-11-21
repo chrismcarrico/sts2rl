@@ -237,6 +237,7 @@ fn can_summon(g: &Game, me: CreatureId) -> bool {
     if combat::next_free_slot(g).is_empty() {
         return false;
     }
+    // MP-OK: `GetTeammatesOf(Creature)` is the enemy side (the monster's teammates), not players.
     let list: Vec<CreatureId> = g.teammates_of(me).into_iter().filter(|c| *c != me).collect();
     for item in list {
         let Some(m) = g.creature(item).monster.as_ref() else { continue };

@@ -55,8 +55,8 @@ pub struct ConfusedPower;
 
 hooks! { impl Hooks<PowerRef> for ConfusedPower {
     fn after_card_drawn(&self, cx: &mut Cx, me: PowerRef, card: CardUid, _from_hand_draw: bool) -> R {
-        // card.Owner != Owner.Player
-        if !cx.creature(me.owner).is_player {
+        // MP: `if (card.Owner != Owner.Player) return;`
+        if cx.player_of(me.owner) != Some(cx.card(card).owner) {
             return Ok(());
         }
         if cx.card(card).cost.canonical < 0 {

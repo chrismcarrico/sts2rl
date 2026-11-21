@@ -106,7 +106,12 @@ hooks! { impl Hooks<PowerRef> for HardenedShellPower {
     }
 }}
 
+// MP: the `ShouldScaleInMultiplayer` override (listed in "Other overrides") is ported here.
 impl PowerBehavior for HardenedShellPower {
+    // MP: `ShouldScaleInMultiplayer => true`.
+    fn should_scale_in_multiplayer(&self) -> bool {
+        true
+    }
     fn display_amount(&self, g: &Game, me: PowerRef) -> i32 {
         let p = g.power(me);
         (p.amount - p.data[DAMAGE_RECEIVED_THIS_TURN]).max(0)

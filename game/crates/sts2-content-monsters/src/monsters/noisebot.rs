@@ -72,12 +72,14 @@ impl MonsterBehavior for Noisebot {
 }
 
 fn noise_move(cx: &mut Cx, _me: CreatureId, targets: &[CreatureId]) -> R {
-    for _target in targets {
-        // Player player = target.Player ?? target.PetOwner (the one player)
-        let card = combat::create_card(cx.g, PlayerId::SOLO, CardId::Dazed);
+    for &target in targets {
+        // MP: `Player player = target.Player ?? target.PetOwner`
+        let player = cx.controller_of(target).expect("a move target is a player or a pet");
+        let card = combat::create_card(cx.g, player, CardId::Dazed);
         CardPileCmd::add_generated_card_to_combat(cx, card, PileType::Discard, false, CardPilePosition::Bottom)?;
-        let card2 = combat::create_card(cx.g, PlayerId::SOLO, CardId::Dazed);
+        let card2 = combat::create_card(cx.g, player, CardId::Dazed);
         CardPileCmd::add_generated_card_to_combat(cx, card2, PileType::Draw, false, CardPilePosition::Random)?;
+        // MP-OK: `if (LocalContext.IsMe(player)) PreviewCardPileAdd(...)`: preview only.
     }
     Ok(())
 }

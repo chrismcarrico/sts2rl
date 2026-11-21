@@ -28,8 +28,10 @@ use sts2_core::prelude::*;
 pub struct Imbued;
 
 hooks! { impl Hooks<CardUid> for Imbued {
-    fn after_auto_pre_play_phase_entered(&self, cx: &mut Cx, me: CardUid, _player: PlayerId) -> R {
-        if cx.combat().turn_number <= 1 {
+    fn after_auto_pre_play_phase_entered(&self, cx: &mut Cx, me: CardUid, player: PlayerId) -> R {
+        // MP: `if (player == Card.Owner && player.PlayerCombatState.TurnNumber <= 1)`
+        // MP-APPROX: `PlayerCombatState.TurnNumber` is per player in C#; the engine keeps one turn number for the fight.
+        if player == cx.card(me).owner && cx.combat().turn_number <= 1 {
             CardCmd::auto_play(cx, me, None, AutoPlayType::Default, false)?;
         }
         Ok(())

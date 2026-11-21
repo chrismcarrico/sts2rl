@@ -117,7 +117,6 @@ fn the_fight_is_lost_only_when_every_player_is_dead() {
 }
 
 #[test]
-#[ignore = "MP content pass: BlockPotion targets its owner"]
 fn relics_and_potions_belong_to_their_holder() {
     sts2::init();
     let mut a = SandboxSpec::new("COOP6", CharacterId::Ironclad);
@@ -133,7 +132,13 @@ fn relics_and_potions_belong_to_their_holder() {
     }
     sim.start_combat(SandboxCombat::Encounter(EncounterId::NibbitsWeak));
     // Each belt is its owner's: P1 drinks their Block Potion, P0 is not affected.
-    let use_block = sim.legal_actions_for(P1).iter().copied().find(|a| matches!(a, Action::UsePotion { .. })).expect("P1 can use a potion");
+    // (BlockPotion is `AnyPlayer`: P1 drinks it themself, not thrown to P0.)
+    let use_block = sim
+        .legal_actions_for(P1)
+        .iter()
+        .copied()
+        .find(|a| matches!(a, Action::UsePotion { target: Some(t), .. } if *t == P1.creature()))
+        .expect("P1 can use a potion");
     sim.step_as(P1, use_block);
     assert!(sim.g.creature(P1.creature()).block > 0);
     assert_eq!(sim.g.creature(P0.creature()).block, 0);

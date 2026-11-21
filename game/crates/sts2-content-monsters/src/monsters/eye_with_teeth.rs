@@ -47,11 +47,14 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_misc::add_to_combat_and_preview_targets;
+
 pub struct EyeWithTeeth;
 
 /// `_distractAmount`
 const DISTRACT_AMOUNT: i32 = 3;
 
+// MP-OK: `GetTeammatesOf(Creature)` in the animator's Dead condition: enemy side, animation only.
 impl Hooks<CreatureId> for EyeWithTeeth {}
 
 impl MonsterBehavior for EyeWithTeeth {
@@ -73,7 +76,8 @@ impl MonsterBehavior for EyeWithTeeth {
     }
 }
 
-fn distract_move(cx: &mut Cx, _me: CreatureId, _targets: &[CreatureId]) -> R {
-    CardPileCmd::add_to_combat_and_preview(cx, PlayerId::SOLO, CardId::Dazed, PileType::Discard, DISTRACT_AMOUNT, false, CardPilePosition::Bottom)?;
+fn distract_move(cx: &mut Cx, _me: CreatureId, targets: &[CreatureId]) -> R {
+    // MP: `AddToCombatAndPreview<..>(targets, ...)`: every targeted player gets the cards.
+    add_to_combat_and_preview_targets(cx, targets, CardId::Dazed, PileType::Discard, DISTRACT_AMOUNT)?;
     Ok(())
 }

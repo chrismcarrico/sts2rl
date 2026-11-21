@@ -83,6 +83,8 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_misc::add_to_combat_and_preview_targets;
+
 pub struct HauntedShip;
 
 const HAUNT_DAZED: i32 = 5;
@@ -118,6 +120,7 @@ fn stomp_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
 
 fn haunt_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
     PowerCmd::apply_all(cx, PowerId::WeakPower, targets, dec!(3), Some(me), None)?;
-    CardPileCmd::add_to_combat_and_preview(cx, PlayerId::SOLO, CardId::Dazed, PileType::Discard, HAUNT_DAZED, false, CardPilePosition::Bottom)?;
+    // MP: `AddToCombatAndPreview<..>(targets, ...)`: every targeted player gets the cards.
+    add_to_combat_and_preview_targets(cx, targets, CardId::Dazed, PileType::Discard, HAUNT_DAZED)?;
     Ok(())
 }

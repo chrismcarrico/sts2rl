@@ -69,6 +69,7 @@ impl Hooks<CreatureId> for LivingShield {}
 
 /// `GetAllyCount()`
 fn get_ally_count(g: &Game, me: CreatureId) -> usize {
+    // MP-OK: `GetTeammatesOf(Creature)` is the enemy side (the monster's teammates), not players.
     g.teammates_of(me).iter().filter(|c| g.is_alive(**c) && **c != me).count()
 }
 fn has_allies(g: &Game, me: CreatureId) -> bool {
