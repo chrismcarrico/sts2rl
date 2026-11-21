@@ -200,22 +200,26 @@ fn potion_to_card_type(cx: &mut Cx, owned: &[(u8, PotionId)]) -> Vec<CardType> {
 
 impl EventBehavior for TheFutureOfPotions {
     fn before_event_started(&self, cx: &mut Cx) -> R {
-        cx.players[0].can_remove_potions = false;
+        let me = event::owner(cx.g);
+        cx.player_mut(me).can_remove_potions = false;
         Ok(())
     }
 
     fn on_event_finished(&self, cx: &mut Cx) -> R {
-        cx.players[0].can_remove_potions = true;
+        let me = event::owner(cx.g);
+        cx.player_mut(me).can_remove_potions = true;
         Ok(())
     }
 
     fn is_allowed(&self, g: &Game) -> bool {
-        potions(g).len() >= 2
+        // MP: `runState.Players.All(p => p.Potions.Count() >= 2)`
+        g.player_ids().all(|p| potions(g, p).len() >= 2)
     }
 
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         // GenerateInitialOptions
-        let list2 = potions(cx.g);
+        let list2 = potions(cx.g, event::owner(cx.g));
         let num = list2.len().min(3);
         if num == 0 {
             // `SetEventState` with no options: the event is finished (`PotionToCardType` is never built).
@@ -234,17 +238,17 @@ impl EventBehavior for TheFutureOfPotions {
                     .with_description_var("Type", format!("@gameplay_ui:CARD_TYPE.{}", card_type_key(card_types[i])))
             })
             .collect();
-        let pick = event::choose_option(cx, PlayerId::SOLO, "THE_FUTURE_OF_POTIONS.pages.INITIAL.description", &list)?;
+        let pick = event::choose_option(cx, me, "THE_FUTURE_OF_POTIONS.pages.INITIAL.description", &list)?;
         // Trade(potion)
         let (slot, potion) = list2[pick];
         let target_rarity = get_card_rarity(potion);
-        PotionCmd::discard(cx, PlayerId::SOLO, slot)?;
-        let pool = cx.players[0].character.def().card_pool.expect("character has a card pool");
+        PotionCmd::discard(cx, me, slot)?;
+        let pool = cx.player(me).character.def().card_pool.expect("character has a card pool");
         let options = CardCreationOptions::for_non_combat_with_uniform_odds(vec![pool], CardFilter::TypeAndRarity(card_types[pick], target_rarity))
             .with_flags(CardCreationFlags::NO_RARITY_MODIFICATION | CardCreationFlags::NO_CARD_POOL_MODIFICATIONS);
         // `reward.AfterGenerated += UpgradeCardsInReward`
         let reward = Reward::cards(options, 3).upgrading_after_generated();
-        rewards::offer_custom(cx, PlayerId::SOLO, vec![reward])?;
+        rewards::offer_custom(cx, me, vec![reward])?;
         // Done
         event::finish(cx, "THE_FUTURE_OF_POTIONS.pages.DONE.description")
     }

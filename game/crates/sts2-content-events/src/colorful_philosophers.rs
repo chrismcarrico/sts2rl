@@ -72,11 +72,13 @@ impl EventBehavior for ColorfulPhilosophers {
         Ok(())
     }
 
-    // IsAllowed: `UnlockState.CharacterCardPools.Count() > 1`. Every character is unlocked, so always true.
+    // MP-OK: IsAllowed `runState.Players.All(p => p.UnlockState.CharacterCardPools.Count() > 1)`:
+    // every character is unlocked for every player, so always true.
 
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         // GenerateInitialOptions. `Owner.UnlockState.CharacterCardPools` holds all five pools.
-        let own = cx.players[0].character.def().card_pool;
+        let own = cx.player(me).character.def().card_pool;
         let mut list: Vec<(CardPoolId, EventOption)> = Vec::new();
         for (pool, color) in CARD_POOL_COLOR_ORDER {
             if own != Some(pool) {
@@ -90,7 +92,7 @@ impl EventBehavior for ColorfulPhilosophers {
             list.remove(i as usize);
         }
         let options: Vec<EventOption> = list.iter().map(|(_, o)| o.clone()).collect();
-        let pick = event::choose_option(cx, PlayerId::SOLO, "COLORFUL_PHILOSOPHERS.pages.INITIAL.description", &options)?;
+        let pick = event::choose_option(cx, me, "COLORFUL_PHILOSOPHERS.pages.INITIAL.description", &options)?;
         // OfferRewards(pool)
         let pool = list[pick].0;
         let cards = event::var_int(cx.g, "Cards") as usize;
@@ -102,7 +104,7 @@ impl EventBehavior for ColorfulPhilosophers {
                 Reward::cards(options, cards)
             })
             .collect();
-        rewards::offer_custom(cx, PlayerId::SOLO, rewards)?;
+        rewards::offer_custom(cx, me, rewards)?;
         event::finish(cx, "COLORFUL_PHILOSOPHERS.pages.DONE.description")
     }
 }

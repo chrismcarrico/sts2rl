@@ -55,17 +55,18 @@ impl EventBehavior for RoomFullOfCheese {
     }
 
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         let options =
             [EventOption::new("ROOM_FULL_OF_CHEESE.pages.INITIAL.options.GORGE"), EventOption::new("ROOM_FULL_OF_CHEESE.pages.INITIAL.options.SEARCH")];
-        match event::choose_option(cx, PlayerId::SOLO, "ROOM_FULL_OF_CHEESE.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, me, "ROOM_FULL_OF_CHEESE.pages.INITIAL.description", &options)? {
             0 => {
                 // Gorge
-                let pool = cx.players[0].character.def().card_pool.expect("character has a card pool");
+                let pool = cx.player(me).character.def().card_pool.expect("character has a card pool");
                 let options = CardCreationOptions::for_non_combat_with_uniform_odds(vec![pool], CardFilter::Rarity(CardRarity::Common))
                     .with_flags(CardCreationFlags::NO_RARITY_MODIFICATION);
-                let cards = rewards::create_for_reward(cx, PlayerId::SOLO, 8, &options)?;
+                let cards = rewards::create_for_reward(cx, me, 8, &options)?;
                 // prompt: `ROOM_FULL_OF_CHEESE.pages.GORGE.selectionScreenPrompt`
-                let selected = CardSelectCmd::from_simple_grid_for_rewards(cx, PlayerId::SOLO, &cards, Prefs::source(2))?;
+                let selected = CardSelectCmd::from_simple_grid_for_rewards(cx, me, &cards, Prefs::source(2))?;
                 for item in selected {
                     CardPileCmd::add_to(cx, item, PileType::Deck)?;
                 }
@@ -75,7 +76,7 @@ impl EventBehavior for RoomFullOfCheese {
                 // Search
                 let damage = event::var(cx.g, "Damage");
                 hp_loss(cx, damage)?;
-                RelicCmd::obtain(cx, PlayerId::SOLO, RelicId::ChosenCheese)?;
+                RelicCmd::obtain(cx, me, RelicId::ChosenCheese)?;
                 event::finish(cx, "ROOM_FULL_OF_CHEESE.pages.SEARCH.description")
             }
         }

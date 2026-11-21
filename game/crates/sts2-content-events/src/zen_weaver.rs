@@ -65,9 +65,10 @@ pub struct ZenWeaver;
 
 /// `RemoveCardsAndProceed(cost, count)`
 fn remove_cards_and_proceed(cx: &mut Cx, cost: i32, count: i32) -> R {
-    let cards = CardSelectCmd::from_deck_for_removal(cx, PlayerId::SOLO, Prefs::remove(count), None)?;
+    let me = event::owner(cx.g);
+    let cards = CardSelectCmd::from_deck_for_removal(cx, me, Prefs::remove(count), None)?;
     CardPileCmd::remove_from_deck(cx, &cards)?;
-    PlayerCmd::lose_gold(cx, PlayerId::SOLO, Dec::from_i32(cost))
+    PlayerCmd::lose_gold(cx, me, Dec::from_i32(cost))
 }
 
 /// `CreateLockedOption()`
@@ -85,11 +86,13 @@ impl EventBehavior for ZenWeaver {
 
     fn is_allowed(&self, g: &Game) -> bool {
         // `DynamicVars["EmotionalAwarenessCost"]` of the canonical event: 125.
-        g.players[0].gold >= 125
+        // MP: `runState.Players.All(p => p.Gold >= EmotionalAwarenessCost)`
+        g.player_ids().all(|p| g.player(p).gold >= 125)
     }
 
     fn run(&self, cx: &mut Cx) -> R {
-        let gold = cx.players[0].gold;
+        let me = event::owner(cx.g);
+        let gold = cx.player(me).gold;
         let event_option = EventOption::new("ZEN_WEAVER.pages.INITIAL.options.BREATHING_TECHNIQUES");
         let event_option2 = if gold < event::var_int(cx.g, "EmotionalAwarenessCost") {
             create_locked_option()
@@ -102,14 +105,14 @@ impl EventBehavior for ZenWeaver {
             EventOption::new("ZEN_WEAVER.pages.INITIAL.options.ARACHNID_ACUPUNCTURE")
         };
         let options = [event_option, event_option2, event_option3];
-        match event::choose_option(cx, PlayerId::SOLO, "ZEN_WEAVER.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, me, "ZEN_WEAVER.pages.INITIAL.description", &options)? {
             0 => {
                 // BreathingTechniques
                 let cost = event::var_int(cx.g, "BreathingTechniquesCost");
-                PlayerCmd::lose_gold(cx, PlayerId::SOLO, Dec::from_i32(cost))?;
+                PlayerCmd::lose_gold(cx, me, Dec::from_i32(cost))?;
                 let mut array = Vec::new();
                 for _ in 0..2 {
-                    array.push(run::create_card(cx.g, PlayerId::SOLO, CardId::Enlightenment));
+                    array.push(run::create_card(cx.g, me, CardId::Enlightenment));
                 }
                 CardPileCmd::add_many(cx, &array, PileType::Deck, CardPilePosition::Bottom, None)?;
                 event::finish(cx, "ZEN_WEAVER.pages.BREATHING_TECHNIQUES.description")

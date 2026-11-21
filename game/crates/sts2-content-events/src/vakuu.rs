@@ -170,10 +170,12 @@ impl EventBehavior for Vakuu {
         event::set_var(cx.g, "Visits", dec!(0));
         // CalculateVars(): `AncientStats[Id].GetVisitsAs(character) + 1` from the progress save. The
         // simulator keeps no progress save, so the visit count is 0. The var is only read by text.
+        // MP-OK: `if (LocalContext.IsMe(Owner))` around the visit count: the local save; display only.
         event::set_var(cx.g, "Visits", dec!(1));
         Ok(())
     }
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         // GenerateInitialOptions
         let mut list: Vec<RelicId> = POOL_1.to_vec();
         let mut list2: Vec<RelicId> = POOL_2.to_vec();
@@ -182,7 +184,7 @@ impl EventBehavior for Vakuu {
         event::with_rng(cx, |r| r.shuffle(&mut list2));
         event::with_rng(cx, |r| r.shuffle(&mut list3));
         let options = relic_options(EventId::Vakuu, &[list[0], list2[0], list3[0]]);
-        event::choose_ancient_relic(cx, PlayerId::SOLO, &options)?;
+        event::choose_ancient_relic(cx, me, &options)?;
         Ok(())
     }
 }

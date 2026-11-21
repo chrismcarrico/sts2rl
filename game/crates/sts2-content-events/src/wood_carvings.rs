@@ -76,7 +76,8 @@ fn transformable_basic(g: &Game, c: CardUid) -> bool {
 
 /// `Bird()` / `Torus()`
 fn carve(cx: &mut Cx, id: CardId, page: &str) -> R {
-    let card_model = CardSelectCmd::from_deck_generic(cx, PlayerId::SOLO, Prefs::transform(1), Some(&transformable_basic), None)?.first().copied();
+    let me = event::owner(cx.g);
+    let card_model = CardSelectCmd::from_deck_generic(cx, me, Prefs::transform(1), Some(&transformable_basic), None)?.first().copied();
     if let Some(c) = card_model {
         CardCmd::transform_to(cx, c, id)?;
     }
@@ -92,23 +93,25 @@ impl EventBehavior for WoodCarvings {
     }
 
     fn is_allowed(&self, g: &Game) -> bool {
-        g.players[0].deck.iter().any(|c| g.card(*c).rarity() == CardRarity::Basic && card::is_removable(g, *c))
+        // MP: `runState.Players.All(p => deck.Any(c => c.Rarity == Basic && c.IsRemovable))`
+        g.player_ids().all(|p| g.player(p).deck.iter().any(|c| g.card(*c).rarity() == CardRarity::Basic && card::is_removable(g, *c)))
     }
 
     fn run(&self, cx: &mut Cx) -> R {
-        let event_option = if !cx.players[0].deck.iter().any(|c| CardCmd::can_enchant(cx.g, EnchantmentId::Slither, *c)) {
+        let me = event::owner(cx.g);
+        let event_option = if !cx.player(me).deck.iter().any(|c| CardCmd::can_enchant(cx.g, EnchantmentId::Slither, *c)) {
             EventOption::locked("WOOD_CARVINGS.pages.INITIAL.options.SNAKE_LOCKED")
         } else {
             EventOption::new("WOOD_CARVINGS.pages.INITIAL.options.SNAKE")
         };
         let options =
             [EventOption::new("WOOD_CARVINGS.pages.INITIAL.options.BIRD"), event_option, EventOption::new("WOOD_CARVINGS.pages.INITIAL.options.TORUS")];
-        match event::choose_option(cx, PlayerId::SOLO, "WOOD_CARVINGS.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, me, "WOOD_CARVINGS.pages.INITIAL.description", &options)? {
             // Bird
             0 => carve(cx, CardId::Peck, "WOOD_CARVINGS.pages.BIRD.description"),
             1 => {
                 // Snake
-                let card_model = CardSelectCmd::from_deck_for_enchantment(cx, PlayerId::SOLO, EnchantmentId::Slither, None, Prefs::enchant(1))?.first().copied();
+                let card_model = CardSelectCmd::from_deck_for_enchantment(cx, me, EnchantmentId::Slither, None, Prefs::enchant(1))?.first().copied();
                 if let Some(c) = card_model {
                     CardCmd::enchant(cx.g, EnchantmentId::Slither, c, dec!(1));
                 }

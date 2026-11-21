@@ -69,30 +69,32 @@ impl EventBehavior for LuminousChoir {
 
     fn is_allowed(&self, g: &Game) -> bool {
         // Evaluated on the canonical event, whose `Gold` var is still the base value.
-        g.players[0].gold >= BASE_GOLD && relic_bag::has_available_relics(g, PlayerId::SOLO)
+        // MP: `runState.Players.All(p => p.Gold >= Gold && p.RelicGrabBag.HasAvailableRelics(runState))`
+        g.player_ids().all(|p| g.player(p).gold >= BASE_GOLD && relic_bag::has_available_relics(g, p))
     }
 
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         let mut options = vec![EventOption::new("LUMINOUS_CHOIR.pages.INITIAL.options.REACH_INTO_THE_FLESH")];
-        if cx.players[0].gold >= event::var_int(cx.g, "Gold") {
+        if cx.player(me).gold >= event::var_int(cx.g, "Gold") {
             options.push(EventOption::new("LUMINOUS_CHOIR.pages.INITIAL.options.OFFER_TRIBUTE"));
         } else {
             options.push(EventOption::locked("LUMINOUS_CHOIR.pages.INITIAL.options.OFFER_TRIBUTE_LOCKED"));
         }
-        match event::choose_option(cx, PlayerId::SOLO, "LUMINOUS_CHOIR.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, me, "LUMINOUS_CHOIR.pages.INITIAL.description", &options)? {
             0 => {
                 // ReachIntoTheFlesh
-                let cards = CardSelectCmd::from_deck_for_removal(cx, PlayerId::SOLO, Prefs::remove(2), None)?;
+                let cards = CardSelectCmd::from_deck_for_removal(cx, me, Prefs::remove(2), None)?;
                 CardPileCmd::remove_from_deck(cx, &cards)?;
-                CardPileCmd::add_curse_to_deck(cx, PlayerId::SOLO, CardId::SporeMind)?;
+                CardPileCmd::add_curse_to_deck(cx, me, CardId::SporeMind)?;
                 event::finish(cx, "LUMINOUS_CHOIR.pages.REACH_INTO_THE_FLESH.description")
             }
             _ => {
                 // OfferTribute
                 let gold = event::var_int(cx.g, "Gold");
-                PlayerCmd::lose_gold(cx, PlayerId::SOLO, Dec::from_i32(gold))?;
-                let relic = relic_bag::pull_next_relic_from_front(cx.g, PlayerId::SOLO);
-                RelicCmd::obtain(cx, PlayerId::SOLO, relic)?;
+                PlayerCmd::lose_gold(cx, me, Dec::from_i32(gold))?;
+                let relic = relic_bag::pull_next_relic_from_front(cx.g, me);
+                RelicCmd::obtain(cx, me, relic)?;
                 event::finish(cx, "LUMINOUS_CHOIR.pages.OFFER_TRIBUTE.description")
             }
         }

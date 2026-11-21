@@ -100,33 +100,35 @@ impl EventBehavior for WaterloggedScriptorium {
     }
 
     fn is_allowed(&self, g: &Game) -> bool {
-        g.players[0].gold >= 55
+        // MP: `runState.Players.All(p => p.Gold >= 55)`
+        g.player_ids().all(|p| g.player(p).gold >= 55)
     }
 
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         let mut list2 = vec![EventOption::new("WATERLOGGED_SCRIPTORIUM.pages.INITIAL.options.BLOODY_INK")];
-        if cx.players[0].gold >= event::var_int(cx.g, "Gold") {
+        if cx.player(me).gold >= event::var_int(cx.g, "Gold") {
             list2.push(EventOption::new("WATERLOGGED_SCRIPTORIUM.pages.INITIAL.options.TENTACLE_QUILL"));
         } else {
             list2.push(EventOption::locked("WATERLOGGED_SCRIPTORIUM.pages.INITIAL.options.TENTACLE_QUILL_LOCKED"));
         }
-        if cx.players[0].gold >= event::var_int(cx.g, "PricklySpongeGold") {
+        if cx.player(me).gold >= event::var_int(cx.g, "PricklySpongeGold") {
             list2.push(EventOption::new("WATERLOGGED_SCRIPTORIUM.pages.INITIAL.options.PRICKLY_SPONGE"));
         } else {
             list2.push(EventOption::locked("WATERLOGGED_SCRIPTORIUM.pages.INITIAL.options.PRICKLY_SPONGE_LOCKED"));
         }
-        match event::choose_option(cx, PlayerId::SOLO, "WATERLOGGED_SCRIPTORIUM.pages.INITIAL.description", &list2)? {
+        match event::choose_option(cx, me, "WATERLOGGED_SCRIPTORIUM.pages.INITIAL.description", &list2)? {
             0 => {
                 // BloodyInk
                 let max_hp = event::var(cx.g, "MaxHp");
-                CreatureCmd::gain_max_hp(cx, cx.player_creature(), max_hp)?;
+                CreatureCmd::gain_max_hp(cx, me.creature(), max_hp)?;
                 event::finish(cx, "WATERLOGGED_SCRIPTORIUM.pages.BLOODY_INK.description")
             }
             1 => {
                 // TentacleQuill
                 let gold = event::var(cx.g, "Gold");
-                PlayerCmd::lose_gold(cx, PlayerId::SOLO, gold)?;
-                let card_model = CardSelectCmd::from_deck_for_enchantment(cx, PlayerId::SOLO, EnchantmentId::Steady, None, Prefs::enchant(1))?.first().copied();
+                PlayerCmd::lose_gold(cx, me, gold)?;
+                let card_model = CardSelectCmd::from_deck_for_enchantment(cx, me, EnchantmentId::Steady, None, Prefs::enchant(1))?.first().copied();
                 if let Some(c) = card_model {
                     CardCmd::enchant(cx.g, EnchantmentId::Steady, c, dec!(1));
                 }
@@ -135,9 +137,9 @@ impl EventBehavior for WaterloggedScriptorium {
             _ => {
                 // PricklySponge
                 let gold = event::var(cx.g, "PricklySpongeGold");
-                PlayerCmd::lose_gold(cx, PlayerId::SOLO, gold)?;
+                PlayerCmd::lose_gold(cx, me, gold)?;
                 let count = event::var_int(cx.g, "Cards");
-                let selected = CardSelectCmd::from_deck_for_enchantment(cx, PlayerId::SOLO, EnchantmentId::Steady, None, Prefs::enchant(count))?;
+                let selected = CardSelectCmd::from_deck_for_enchantment(cx, me, EnchantmentId::Steady, None, Prefs::enchant(count))?;
                 for item in selected {
                     CardCmd::enchant(cx.g, EnchantmentId::Steady, item, dec!(1));
                 }

@@ -194,24 +194,25 @@ fn set_trial_finished(cx: &mut Cx, trial_result_loc: &str) -> R {
 impl Trial {
     /// `Accept()` and the verdict handlers it leads to.
     fn accept(cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         match event::with_rng(cx, |r| r.next_int(3)) {
             0 => {
                 let options = [EventOption::new("TRIAL.pages.MERCHANT.options.GUILTY"), EventOption::new("TRIAL.pages.MERCHANT.options.INNOCENT")];
                 event::set_str_var(cx.g, "TrialStory", "@events:TRIAL.pages.MERCHANT.description");
-                match event::choose_option(cx, PlayerId::SOLO, "TRIAL.pages.MERCHANT.description", &options)? {
+                match event::choose_option(cx, me, "TRIAL.pages.MERCHANT.description", &options)? {
                     0 => {
                         // MerchantGuilty
-                        CardPileCmd::add_curse_to_deck(cx, PlayerId::SOLO, CardId::Regret)?;
+                        CardPileCmd::add_curse_to_deck(cx, me, CardId::Regret)?;
                         for _ in 0..2 {
-                            let relic = relic_bag::pull_next_relic_from_front(cx.g, PlayerId::SOLO);
-                            RelicCmd::obtain(cx, PlayerId::SOLO, relic)?;
+                            let relic = relic_bag::pull_next_relic_from_front(cx.g, me);
+                            RelicCmd::obtain(cx, me, relic)?;
                         }
                         set_trial_finished(cx, "TRIAL.pages.MERCHANT_GUILTY.description")
                     }
                     _ => {
                         // MerchantInnocent
-                        CardPileCmd::add_curse_to_deck(cx, PlayerId::SOLO, CardId::Shame)?;
-                        for item in CardSelectCmd::from_deck_for_upgrade(cx, PlayerId::SOLO, Prefs::upgrade(2))? {
+                        CardPileCmd::add_curse_to_deck(cx, me, CardId::Shame)?;
+                        for item in CardSelectCmd::from_deck_for_upgrade(cx, me, Prefs::upgrade(2))? {
                             CardCmd::upgrade(cx.g, item);
                         }
                         set_trial_finished(cx, "TRIAL.pages.MERCHANT_INNOCENT.description")
@@ -221,16 +222,16 @@ impl Trial {
             1 => {
                 let options = [EventOption::new("TRIAL.pages.NOBLE.options.GUILTY"), EventOption::new("TRIAL.pages.NOBLE.options.INNOCENT")];
                 event::set_str_var(cx.g, "TrialStory", "@events:TRIAL.pages.NOBLE.description");
-                match event::choose_option(cx, PlayerId::SOLO, "TRIAL.pages.NOBLE.description", &options)? {
+                match event::choose_option(cx, me, "TRIAL.pages.NOBLE.description", &options)? {
                     0 => {
                         // NobleGuilty
-                        CreatureCmd::heal(cx, cx.player_creature(), dec!(10))?;
+                        CreatureCmd::heal(cx, me.creature(), dec!(10))?;
                         set_trial_finished(cx, "TRIAL.pages.NOBLE_GUILTY.description")
                     }
                     _ => {
                         // NobleInnocent
-                        CardPileCmd::add_curse_to_deck(cx, PlayerId::SOLO, CardId::Regret)?;
-                        PlayerCmd::gain_gold(cx, PlayerId::SOLO, dec!(300))?;
+                        CardPileCmd::add_curse_to_deck(cx, me, CardId::Regret)?;
+                        PlayerCmd::gain_gold(cx, me, dec!(300))?;
                         set_trial_finished(cx, "TRIAL.pages.NOBLE_INNOCENT.description")
                     }
                 }
@@ -239,22 +240,22 @@ impl Trial {
                 let options =
                     [EventOption::new("TRIAL.pages.NONDESCRIPT.options.GUILTY"), EventOption::new("TRIAL.pages.NONDESCRIPT.options.INNOCENT")];
                 event::set_str_var(cx.g, "TrialStory", "@events:TRIAL.pages.NONDESCRIPT.description");
-                match event::choose_option(cx, PlayerId::SOLO, "TRIAL.pages.NONDESCRIPT.description", &options)? {
+                match event::choose_option(cx, me, "TRIAL.pages.NONDESCRIPT.description", &options)? {
                     0 => {
                         // NondescriptGuilty
-                        CardPileCmd::add_curse_to_deck(cx, PlayerId::SOLO, CardId::Doubt)?;
-                        let pool = cx.players[0].character.def().card_pool.expect("card pool");
+                        CardPileCmd::add_curse_to_deck(cx, me, CardId::Doubt)?;
+                        let pool = cx.player(me).character.def().card_pool.expect("card pool");
                         let mut list = Vec::new();
                         for _ in 0..2 {
                             list.push(Reward::cards(CardCreationOptions::for_non_combat_with_default_odds(vec![pool], CardFilter::None), 3));
                         }
-                        rewards::offer_custom(cx, PlayerId::SOLO, list)?;
+                        rewards::offer_custom(cx, me, list)?;
                         set_trial_finished(cx, "TRIAL.pages.NONDESCRIPT_GUILTY.description")
                     }
                     _ => {
                         // NondescriptInnocent
-                        CardPileCmd::add_curse_to_deck(cx, PlayerId::SOLO, CardId::Doubt)?;
-                        let list = CardSelectCmd::from_deck_for_transformation(cx, PlayerId::SOLO, Prefs::transform(2))?;
+                        CardPileCmd::add_curse_to_deck(cx, me, CardId::Doubt)?;
+                        let list = CardSelectCmd::from_deck_for_transformation(cx, me, Prefs::transform(2))?;
                         for item in list {
                             CardCmd::transform_to_random(cx, item, RngSel::Event)?;
                         }
@@ -273,14 +274,18 @@ impl EventBehavior for Trial {
         Ok(())
     }
 
+    // MP-OK: `LocalContext.IsMe(Owner)` before `RemoveNodesOnPortrait()`: portrait nodes only.
+    // MP-OK: `LocalContext.IsMe(Owner)` before `SetPortrait(..)`: portrait only.
+    // MP-OK: `LocalContext.IsMe(Owner)` before `AddVfxAnchoredToPortrait(..)`: VFX only.
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         let options = [EventOption::new("TRIAL.pages.INITIAL.options.ACCEPT"), EventOption::new("TRIAL.pages.INITIAL.options.REJECT")];
-        match event::choose_option(cx, PlayerId::SOLO, "TRIAL.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, me, "TRIAL.pages.INITIAL.description", &options)? {
             0 => Trial::accept(cx),
             _ => {
                 // Reject
                 let options = [EventOption::new("TRIAL.pages.REJECT.options.ACCEPT"), EventOption::new("TRIAL.pages.REJECT.options.DOUBLE_DOWN")];
-                match event::choose_option(cx, PlayerId::SOLO, "TRIAL.pages.REJECT.description", &options)? {
+                match event::choose_option(cx, me, "TRIAL.pages.REJECT.description", &options)? {
                     0 => Trial::accept(cx),
                     _ => {
                         // DoubleDown: `NAbandonRunConfirmPopup` -> `RunManager.Abandon()`. Choosing the

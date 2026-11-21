@@ -153,15 +153,16 @@ const OPTION_POOL: [RelicId; 9] = [
 
 impl EventBehavior for Nonupeipe {
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         // GenerateInitialOptions
         let mut list: Vec<RelicId> = OPTION_POOL.to_vec();
-        if count_enchantable(cx.g, EnchantmentId::Swift) >= 4 {
+        if count_enchantable(cx.g, event::owner(cx.g), EnchantmentId::Swift) >= 4 {
             list.push(RelicId::BeautifulBracelet);
         }
         event::with_rng(cx, |r| r.shuffle(&mut list));
         list.truncate(3);
         let options = relic_options(EventId::Nonupeipe, &list);
-        event::choose_ancient_relic(cx, PlayerId::SOLO, &options)?;
+        event::choose_ancient_relic(cx, me, &options)?;
         Ok(())
     }
 }

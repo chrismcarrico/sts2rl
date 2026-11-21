@@ -215,6 +215,7 @@ const VALID_RELIC_SETS: [(Filter, &[RelicId]); 9] = [
 
 impl EventBehavior for Darv {
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         // GenerateInitialOptions
         let act_index = cx.act_index as i32;
         let mut source: Vec<RelicId> = Vec::new();
@@ -232,13 +233,13 @@ impl EventBehavior for Darv {
         let options = if event::with_rng(cx, |r| r.next_bool()) {
             let mut list = relic_options(EventId::Darv, &source[..2]);
             // `dustyTome.SetupForPlayer(Owner)` draws from `PlayerRng.Rewards` here, when the options are built.
-            let state = dusty_tome::state_for(dusty_tome::setup_for_player(cx.g, PlayerId::SOLO));
+            let state = dusty_tome::state_for(dusty_tome::setup_for_player(cx.g, me));
             list.push(event::relic_option(EventId::Darv, RelicId::DustyTome, "INITIAL").with_relic_state(state));
             list
         } else {
             relic_options(EventId::Darv, &source[..3])
         };
-        event::choose_ancient_relic(cx, PlayerId::SOLO, &options)?;
+        event::choose_ancient_relic(cx, me, &options)?;
         Ok(())
     }
 }
