@@ -214,6 +214,8 @@ pub struct Run {
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub struct EventState {
     pub id: EventId,
+    /// `EventModel.Owner`: the player the event is run for (player 0 for a shared event).
+    pub player: PlayerId,
     /// The event's own Rng (`seed + hash(id)`), recreated on each visit.
     pub rng: crate::dotnet::Rng,
     /// Dynamic vars rolled in `CalculateVars`, by var key.

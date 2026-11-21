@@ -74,6 +74,11 @@ impl EventOption {
     }
 }
 
+/// `EventModel.Owner`: the player the event in progress belongs to.
+pub fn owner(g: &Game) -> PlayerId {
+    state(g).player
+}
+
 pub fn state(g: &Game) -> &EventState {
     g.run().event.as_ref().expect("no event in progress")
 }
@@ -263,8 +268,8 @@ fn ancient_before_event_started(cx: &mut Cx, who: PlayerId, id: EventId) -> R {
 /// `EventRoom.EnterInternal` -> `EventModel.BeginEvent`, then the event runs to completion or to a combat.
 pub fn visit(cx: &mut Cx, who: PlayerId, id: EventId) -> R {
     crate::coverage::hit(crate::coverage::Kind::Event, id as usize);
-    let rng = Rng::new(event_seed(cx.g, id));
-    cx.run_mut().event = Some(EventState { id, rng, vars: Vec::new(), str_vars: Vec::new(), state: [0; 8], cards: Vec::new(), finished: false, page: 0, closing_page: None, state_pending_enter: true });
+    let rng = Rng::new(event_seed(cx.g, who, id));
+    cx.run_mut().event = Some(EventState { id, player: who, rng, vars: Vec::new(), str_vars: Vec::new(), state: [0; 8], cards: Vec::new(), finished: false, page: 0, closing_page: None, state_pending_enter: true });
     let b = event_b(id);
     if id.is_ancient() {
         ancient_before_event_started(cx, who, id)?;

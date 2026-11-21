@@ -100,7 +100,7 @@ fn some(ids: &[RelicId]) -> Vec<Option<RelicId>> {
 
 /// The event's own Rng as it is when the event starts.
 fn event_rng(sim: &Sim, id: EventId) -> Rng {
-    Rng::new(run::event_seed(&sim.g, id))
+    Rng::new(run::event_seed(&sim.g, PlayerId::P0, id))
 }
 
 fn item<T: Copy>(rng: &mut Rng, items: &[T]) -> T {

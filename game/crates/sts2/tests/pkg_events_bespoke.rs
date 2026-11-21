@@ -259,7 +259,7 @@ fn trial_seed(case: i32) -> Sim {
     for i in 0..200 {
         let seed = format!("TRIAL{i}");
         let g = run::new_run_game(&seed, CharacterId::Ironclad, 0);
-        if Rng::new(run::event_seed(&g, EventId::Trial)).next_int(3) == case {
+        if Rng::new(run::event_seed(&g, PlayerId::P0, EventId::Trial)).next_int(3) == case {
             return ironclad(&seed);
         }
     }
@@ -456,7 +456,7 @@ fn endless_conveyor_first_dish_follows_the_weights() {
         }
         let total: f32 = list.iter().map(|d| d.1).sum();
         assert_eq!(total, if hurt { 24.0 } else { 18.0 });
-        let roll = Rng::new(run::event_seed(&sim.g, EventId::EndlessConveyor)).next_float(1.0) * total;
+        let roll = Rng::new(run::event_seed(&sim.g, PlayerId::P0, EventId::EndlessConveyor)).next_float(1.0) * total;
         let mut acc = 0f32;
         let mut expected = "";
         for (id, w) in &list {
@@ -792,7 +792,7 @@ fn fake_merchant(seed: &str, gold: i32, foul_potion: bool) -> (Sim, Vec<(RelicId
     }
     // `_inventoryRelics.UnstableShuffle(Rng).Take(6)`, each priced `Round(50f * Shops.NextFloat(0.85f, 1.15f))`.
     let mut list = INVENTORY_RELICS.to_vec();
-    Rng::new(run::event_seed(&sim.g, EventId::FakeMerchant)).shuffle(&mut list);
+    Rng::new(run::event_seed(&sim.g, PlayerId::P0, EventId::FakeMerchant)).shuffle(&mut list);
     let mut shops = sim.g.players[0].rngs[PStream::Shops as usize].clone();
     let expected: Vec<(RelicId, i32)> = list
         .into_iter()
@@ -1169,7 +1169,7 @@ fn sphere(seed: &str, option: u16) -> (Sim, Oracle) {
     let mut sim = ironclad(seed);
     sim.g.players[0].gold = 300;
     sim.debug_enter_event(EventId::CrystalSphere);
-    let mut rng = Rng::new(run::event_seed(&sim.g, EventId::CrystalSphere));
+    let mut rng = Rng::new(run::event_seed(&sim.g, PlayerId::P0, EventId::CrystalSphere));
     // `UncoverFutureCost += Rng.NextInt(1, 50)`
     let cost = 50 + rng.next_int_range(1, 50);
     assert!((51..=99).contains(&cost));

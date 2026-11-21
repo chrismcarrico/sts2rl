@@ -787,7 +787,7 @@ fn event_rngs_match_oracle() {
         let game = fresh(seed, CharacterId::Ironclad, 0);
         for (slug, exp) in events.iter().zip(e["rngs"].arr()) {
             let id = EventId::from_slug(slug).unwrap_or_else(|| panic!("unknown event {slug}"));
-            let s = run::event_seed(&game, id);
+            let s = run::event_seed(&game, PlayerId::P0, id);
             assert_eq!(exp[0].i(), s as i64, "event rng seed: seed={seed} event={slug}");
             assert_eq!(exp[1].i(), sts2::core::dotnet::Rng::new(s).next_int(1_000_000) as i64, "first roll: seed={seed} event={slug}");
         }

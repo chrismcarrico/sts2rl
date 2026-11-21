@@ -111,7 +111,7 @@ fn allowed(sim: &Sim, id: EventId) -> bool {
 
 /// The event's own Rng as it is when the event starts.
 fn event_rng(sim: &Sim, id: EventId) -> Rng {
-    Rng::new(run::event_seed(&sim.g, id))
+    Rng::new(run::event_seed(&sim.g, PlayerId::P0, id))
 }
 
 /// `StableShuffle` of deck cards: sort by (model id, upgrade), then shuffle.

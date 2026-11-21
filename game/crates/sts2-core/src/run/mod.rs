@@ -692,9 +692,9 @@ pub fn total_floor_of(g: &Game) -> i32 {
     total_floor(g.run())
 }
 
-/// Seed for an event's Rng: `(uint)((int)Seed + slot) + hash(Id.Entry)` (slot 0).
-pub fn event_seed(g: &Game, id: EventId) -> u32 {
-    g.seed.wrapping_add(deterministic_hash_code(id.slug()) as u32)
+/// Seed for an event's Rng: `(uint)((int)Seed + slot) + hash(Id.Entry)`.
+pub fn event_seed(g: &Game, who: PlayerId, id: EventId) -> u32 {
+    g.seed.wrapping_add(who.0 as u32).wrapping_add(deterministic_hash_code(id.slug()) as u32)
 }
 
 /// `OneOffSynchronizer.TryHandleSpoilsMap`: extra treasure gold from the Spoils Map quest card.

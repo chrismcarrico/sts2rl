@@ -161,6 +161,17 @@ fn roll_unique_hp(g: &mut Game, min: i32, max: i32, taken: &[i32]) -> i32 {
     }
 }
 
+/// `Creature.ScaleHpForMultiplayer(hp, encounter, playerCount, actIndex)`: the identity for one player.
+// MP-APPROX: the C# body is not preserved; taken as `hp * playerCount` (ignoring the encounter and
+// the act) until it can be checked against the original.
+pub fn scale_hp_for_multiplayer(g: &Game, hp: Dec, _encounter: Option<EncounterId>) -> Dec {
+    let n = g.players.len() as i32;
+    if n <= 1 {
+        return hp;
+    }
+    hp * Dec::from_i32(n)
+}
+
 /// `CombatState.CreateCreature(monster, side, slot)`: creates the creature (rolling HP) but does
 /// not add it to a side yet.
 pub fn create_creature(g: &mut Game, id: MonsterId, side: CombatSide, slot: Option<&str>) -> CreatureId {
@@ -177,6 +188,10 @@ pub fn create_creature(g: &mut Game, id: MonsterId, side: CombatSide, slot: Opti
             Some(v) => v,
             None => unique_monster_hp(g, id, side),
         };
+        if g.is_multiplayer() {
+            let encounter = g.combat.as_deref().and_then(|c| c.encounter);
+            hp = scale_hp_for_multiplayer(g, Dec::from_i32(hp), encounter).trunc_i32();
+        }
     }
     let slot = slot_index(g, slot);
     let combat_id = {
