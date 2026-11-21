@@ -52,7 +52,6 @@ fn to_map(sim: &mut Sim) -> Vec<PlayerId> {
 }
 
 #[test]
-#[ignore = "MP content pass: Neow asks its event owner (events package)"]
 fn each_player_meets_neow() {
     let mut sim = coop_run("COOPRUN1");
     assert!(matches!(sim.context(), Context::Choice(SelectKind::Event)));

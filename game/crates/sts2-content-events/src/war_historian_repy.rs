@@ -174,6 +174,10 @@ fn remove_lantern_keys_for_second_choice(cx: &mut Cx) -> R {
 }
 
 impl EventBehavior for WarHistorianRepy {
+    // MP: `IsShared => true`.
+    fn is_shared(&self) -> bool {
+        true
+    }
     fn is_allowed(&self, _g: &Game) -> bool {
         false
     }

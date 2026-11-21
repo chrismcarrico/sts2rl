@@ -33,7 +33,7 @@ impl PotionBehavior for CosmicConcoction {
         // LAZY: the C# enumerable creates each card just before it is upgraded and added; the shuffle
         // happens once, before the first card, as it does here.
         let n = cx.potion_var(PotionId::CosmicConcoction, Var::Cards).trunc_i32().max(0) as usize;
-        let pool = CardFactory::unlocked_cards(CardPoolId::ColorlessCardPool);
+        let pool = CardFactory::unlocked_cards_for(cx.g, CardPoolId::ColorlessCardPool);
         let distinct_for_combat = CardFactory::get_distinct_for_combat(cx.g, cx.owner(_me), &pool, n, Stream::CombatCardGeneration);
         for item in distinct_for_combat {
             CardCmd::upgrade(cx.g, item);

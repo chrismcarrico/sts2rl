@@ -47,6 +47,10 @@ pub struct MorphicGrove;
 const TRANSFORM_COUNT: i32 = 2;
 
 impl EventBehavior for MorphicGrove {
+    // MP: `IsShared => true`.
+    fn is_shared(&self) -> bool {
+        true
+    }
     fn calculate_vars(&self, cx: &mut Cx) -> R {
         event::set_var(cx.g, "MaxHp", dec!(5));
         Ok(())

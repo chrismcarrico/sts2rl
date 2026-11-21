@@ -33,9 +33,8 @@ hooks! { impl Hooks<RelicRef> for Toolbox {
     fn before_hand_draw(&self, cx: &mut Cx, _me: RelicRef, player: PlayerId) -> R {
         // MP: `if (player == Owner && TurnNumber == 1)`
         if player == cx.owner(_me) && cx.combat().turn_number == 1 {
-            // MP-APPROX: `GetUnlockedCards(.., RunState.CardMultiplayerConstraint)`: the engine's pool
-            // always drops MultiplayerOnly cards (core request mp-relics-a #1).
-            let pool = CardFactory::unlocked_cards(CardPoolId::ColorlessCardPool);
+            // MP: `GetUnlockedCards(.., RunState.CardMultiplayerConstraint)`.
+            let pool = CardFactory::unlocked_cards_for(cx.g, CardPoolId::ColorlessCardPool);
             let count = cx.relic_var(RelicId::Toolbox, Var::Cards).trunc_i32() as usize;
             let cards = CardFactory::get_distinct_for_combat(cx.g, cx.owner(_me), &pool, count, Stream::CombatCardGeneration);
             let card_model = CardSelectCmd::from_choose_a_card_screen(cx, cx.owner(_me), &cards, false)?;

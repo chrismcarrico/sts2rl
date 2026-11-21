@@ -209,6 +209,10 @@ impl FakeMerchant {
 // DROPPED: `Dialogue` (merchant talk lines), `LayoutType`, `GameInfoOptions`, the `NFakeMerchant` node.
 // MP: `IsShared => true`: one event for the party; its logic runs for the owner.
 impl EventBehavior for FakeMerchant {
+    // MP: `IsShared => true`.
+    fn is_shared(&self) -> bool {
+        true
+    }
     /// The Foul Potion is thrown from the belt while the merchant's screen is open
     /// (`FoulPotion.OnUse` -> `FoulPotionThrown`); the screen then gives way to the fight.
     fn foul_potion_thrown(&self, cx: &mut Cx) -> R {

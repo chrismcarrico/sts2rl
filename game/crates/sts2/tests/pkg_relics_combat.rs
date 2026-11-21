@@ -90,11 +90,11 @@ fn gain_block(sim: &mut Sim, n: i32) {
 }
 
 fn relic_state(sim: &Sim, id: RelicId) -> [i32; 6] {
-    sim.g.relic(sim.g.get_relic(id).unwrap()).unwrap().state
+    sim.g.relic(sim.g.get_relic_of(PlayerId::P0, id).unwrap()).unwrap().state
 }
 
 fn shown(sim: &Sim, id: RelicId) -> Option<i32> {
-    let r = sim.g.get_relic(id).unwrap();
+    let r = sim.g.get_relic_of(PlayerId::P0, id).unwrap();
     sts2::core::registry::relic_b(id).display_amount(&sim.g, r)
 }
 
@@ -631,7 +631,7 @@ fn letter_opener_hits_all_enemies_every_third_skill() {
 #[test]
 fn lizard_tail_prevents_death_once() {
     let mut s = simple(RelicId::LizardTail);
-    let tail = s.g.get_relic(RelicId::LizardTail).unwrap();
+    let tail = s.g.get_relic_of(PlayerId::P0, RelicId::LizardTail).unwrap();
     assert!(!sts2::core::registry::relic_b(RelicId::LizardTail).is_used_up(&s.g, tail));
     hurt(&mut s, 999);
     assert_eq!(player_hp(&s), 40, "50% of 80");
@@ -771,7 +771,7 @@ fn pen_nib_doubles_every_tenth_attack() {
 fn pen_nib_doubles_fractional_damage_before_truncation() {
     let mut s = simple(RelicId::PenNib);
     let e = e0(&s);
-    let r = s.g.get_relic(RelicId::PenNib).unwrap();
+    let r = s.g.get_relic_of(PlayerId::P0, RelicId::PenNib).unwrap();
     s.g.relic_mut(r).unwrap().state[0] = 9;
     apply_power(&mut s, P, PowerId::WeakPower, 1);
     strikes(&mut s, 1);
@@ -781,7 +781,7 @@ fn pen_nib_doubles_fractional_damage_before_truncation() {
 #[test]
 fn pen_nib_killing_blow_clears_the_reference() {
     let mut s = game("RC", CharacterId::Ironclad, &of(STRIKE, 5), &[RelicId::PenNib]);
-    let r = s.g.get_relic(RelicId::PenNib).unwrap();
+    let r = s.g.get_relic_of(PlayerId::P0, RelicId::PenNib).unwrap();
     s.g.relic_mut(r).unwrap().state[0] = 9;
     fight(&mut s, &[MonsterId::TenHpMonster]);
     go(&mut s, STRIKE);
@@ -792,7 +792,7 @@ fn pen_nib_killing_blow_clears_the_reference() {
 #[test]
 fn pen_nib_reference_left_over_at_combat_end_goes_stale() {
     let mut s = simple(RelicId::PenNib);
-    let r = s.g.get_relic(RelicId::PenNib).unwrap();
+    let r = s.g.get_relic_of(PlayerId::P0, RelicId::PenNib).unwrap();
     // A play that was cut short (the owner died mid-play) leaves the reference set.
     s.g.relic_mut(r).unwrap().state[1] = s.g.combat().pcs[0].hand[0].0 as i32 + 1;
     kill_enemies_and_end(&mut s);
@@ -833,7 +833,7 @@ fn petrified_toad_procures_a_potion_shaped_rock() {
 fn phylactery_unbound_summons_five_then_two_each_turn() {
     let mut s = game("RC", CharacterId::Necrobinder, &of(CardId::DefendNecrobinder, 5), &[RelicId::PhylacteryUnbound]);
     fight(&mut s, &[DUMMY]);
-    let osty = s.g.osty().expect("Osty");
+    let osty = s.g.osty_of(PlayerId::P0).expect("Osty");
     assert_eq!((s.g.creature(osty).max_hp, s.g.creature(osty).hp), (7, 7), "5 + 2");
     end_turns(&mut s, 1);
     assert_eq!(s.g.creature(osty).max_hp, 9);

@@ -87,6 +87,10 @@ use sts2_core::prelude::*;
 pub struct DenseVegetation;
 
 impl EventBehavior for DenseVegetation {
+    // MP: `IsShared => true`.
+    fn is_shared(&self) -> bool {
+        true
+    }
     fn calculate_vars(&self, cx: &mut Cx) -> R {
         let me = event::owner(cx.g);
         event::set_var(cx.g, "HpLoss", dec!(8));

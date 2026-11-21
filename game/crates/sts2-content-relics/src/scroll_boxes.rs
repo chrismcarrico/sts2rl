@@ -115,7 +115,7 @@ fn neow_player(g: &Game) -> PlayerId {
 /// `CanGenerateBundles(player)`
 pub fn can_generate_bundles(g: &Game, player: PlayerId) -> bool {
     // MP: `GetCardPool(player.Character)`
-    let unlocked_cards = CardFactory::unlocked_cards(get_card_pool(g, player));
+    let unlocked_cards = CardFactory::unlocked_cards_for(g, get_card_pool(g, player));
     let num = unlocked_cards.iter().filter(|c| c.def().rarity == CardRarity::Common).count();
     let num2 = unlocked_cards.iter().filter(|c| c.def().rarity == CardRarity::Uncommon).count();
     if num >= 4 {

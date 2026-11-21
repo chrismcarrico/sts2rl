@@ -39,7 +39,7 @@ impl CardBehavior for BundleOfJoy {
         // LAZY: the C# enumerable shuffles on the first `MoveNext` and creates each card just before
         // it is added. The shuffle is still the first thing that happens; only creation is eager here.
         let n = cx.card(me).var_int(Var::Cards).max(0) as usize;
-        let distinct_for_combat = CardFactory::get_distinct_for_combat(cx.g, cx.owner(me), &CardFactory::unlocked_cards(CardPoolId::ColorlessCardPool), n, Stream::CombatCardGeneration);
+        let distinct_for_combat = CardFactory::get_distinct_for_combat(cx.g, cx.owner(me), &CardFactory::unlocked_cards_for(cx.g, CardPoolId::ColorlessCardPool), n, Stream::CombatCardGeneration);
         for item in distinct_for_combat {
             CardPileCmd::add_generated_card_to_combat(cx, item, PileType::Hand, true, CardPilePosition::Bottom)?;
         }

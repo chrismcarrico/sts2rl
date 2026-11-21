@@ -43,10 +43,8 @@ impl CardBehavior for Largesse {
         // MP: the card is generated for (and owned by) `cardPlay.Target.Player`, with the run's shared
         // `CombatCardGeneration` stream.
         let target_player = cx.player_of(target).expect("cardPlay.Target.Player");
-        // MP-APPROX: `GetUnlockedCards(unlockState, RunState.CardMultiplayerConstraint)` and
-        // `GetDistinctForCombat` filter with the single-player constraint (core `factory::unlocked_cards`
-        // and `filter_for_player_count` drop multiplayer-only cards); see port/core_requests/mp-cards-b.md.
-        let pool = CardFactory::unlocked_cards(CardPoolId::ColorlessCardPool);
+        // MP: `GetUnlockedCards(unlockState, RunState.CardMultiplayerConstraint)`.
+        let pool = CardFactory::unlocked_cards_for(cx.g, CardPoolId::ColorlessCardPool);
         let card_model = CardFactory::get_distinct_for_combat(cx.g, target_player, &pool, 1, Stream::CombatCardGeneration).first().copied();
         if let Some(card_model) = card_model {
             if cx.card(me).is_upgraded() {

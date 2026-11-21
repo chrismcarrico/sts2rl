@@ -145,7 +145,7 @@ fn select_item(sim: &mut Sim, pred: impl Fn(&ChoiceItem) -> bool) {
 /// may raise player choices. Returns with the relic's first choice pending (or the rewards screen).
 fn obtain_via_reward(sim: &mut Sim, id: RelicId) {
     enter_combat(sim);
-    run::add_extra_reward(&mut sim.g, Reward::relic(id));
+    run::add_extra_reward_for(&mut sim.g, sts2::core::state::PlayerId::P0, Reward::relic(id));
     win_combat(sim);
     assert_eq!(sim.context(), Context::Choice(SelectKind::Rewards));
     select_item(sim, |i| *i == ChoiceItem::Relic(id));

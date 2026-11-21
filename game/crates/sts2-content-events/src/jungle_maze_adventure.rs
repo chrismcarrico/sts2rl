@@ -78,6 +78,10 @@ use sts2_core::prelude::*;
 pub struct JungleMazeAdventure;
 
 impl EventBehavior for JungleMazeAdventure {
+    // MP: `IsShared => true`.
+    fn is_shared(&self) -> bool {
+        true
+    }
     fn calculate_vars(&self, cx: &mut Cx) -> R {
         event::set_var(cx.g, "SoloGold", dec!(150));
         event::set_var(cx.g, "SoloHp", dec!(18));

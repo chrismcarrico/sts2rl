@@ -2057,7 +2057,7 @@ fn sweeping_gaze_attacks_with_osty() {
     for (up, dmg) in [(0u8, 10), (1, 15)] {
         let mut s = start_as(CharacterId::Necrobinder, "CS", &[(CardId::SweepingGaze, up), (CardId::DefendNecrobinder, 0)], &[DUMMY]);
         s.with_cx(|cx| sts2::core::cmd::osty::summon(cx, PlayerId::P0, Dec::from_i32(5), None).map(|_| ()));
-        assert!(s.g.is_osty_alive());
+        assert!(s.g.is_osty_alive_of(PlayerId::P0));
         let e = e0(&s);
         let h = hp(&s, e);
         let before = rng_counter(&s, Stream::CombatTargets);

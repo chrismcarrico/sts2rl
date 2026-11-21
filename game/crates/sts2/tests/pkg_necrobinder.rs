@@ -93,7 +93,7 @@ fn summon(sim: &mut Sim, n: i32) {
 }
 
 fn osty(sim: &Sim) -> CreatureId {
-    sim.g.osty().expect("an Osty")
+    sim.g.osty_of(PlayerId::P0).expect("an Osty")
 }
 
 fn max_hp(sim: &Sim, c: CreatureId) -> i32 {
@@ -329,7 +329,7 @@ fn summon_revives_a_dead_osty() {
     let mut s = with_osty(CardId::Bodyguard, 0, 3);
     let o = osty(&s);
     hurt(&mut s, o, 3);
-    assert!(s.g.is_osty_missing());
+    assert!(!s.g.is_osty_alive_of(PlayerId::P0));
     go(&mut s, CardId::Bodyguard);
     assert_eq!(osty(&s), o);
     assert_eq!((hp(&s, o), max_hp(&s, o)), (5, 5));
@@ -408,7 +408,7 @@ fn dirge_summons_x_times_and_adds_x_souls() {
     let mut s = solo(CardId::Dirge, 0);
     energy(&mut s, 0);
     go(&mut s, CardId::Dirge);
-    assert!(s.g.osty().is_none());
+    assert!(s.g.osty_of(PlayerId::P0).is_none());
     assert!(pile_ids(&s, PileType::Draw).is_empty());
 }
 
@@ -418,7 +418,7 @@ fn invoke_summons_and_gives_energy_next_turn() {
         let mut s = played(CardId::Invoke, up);
         assert_eq!(power(&s, P, PowerId::SummonNextTurnPower), n);
         assert_eq!(power(&s, P, PowerId::EnergyNextTurnPower), n);
-        assert!(s.g.osty().is_none());
+        assert!(s.g.osty_of(PlayerId::P0).is_none());
         end_turns(&mut s, 1);
         // SummonNextTurnPower.AfterPlayerTurnStart
         assert_eq!(max_hp(&s, osty(&s)), n);
@@ -676,7 +676,7 @@ fn bone_shards_hits_all_blocks_and_kills_osty() {
         go(&mut s, CardId::BoneShards);
         assert_eq!((hs[0] - hp(&s, enemy(&s, 0)), hs[1] - hp(&s, enemy(&s, 1))), (n, n));
         assert_eq!(block(&s, P), n);
-        assert!(s.g.is_osty_missing());
+        assert!(!s.g.is_osty_alive_of(PlayerId::P0));
     }
     // Without Osty nothing happens, not even the block.
     let s = played(CardId::BoneShards, 0);
@@ -790,7 +790,7 @@ fn sacrifice_kills_osty_for_block_twice_its_max_hp() {
     go(&mut s, CardId::Sacrifice);
     // 18 * 0.75 = 13.5 -> 13
     assert_eq!(block(&s, P), 13);
-    assert!(s.g.is_osty_missing());
+    assert!(!s.g.is_osty_alive_of(PlayerId::P0));
     let s = played(CardId::Sacrifice, 0);
     assert_eq!(block(&s, P), 0);
     let s = solo(CardId::Sacrifice, 1);
@@ -1449,7 +1449,7 @@ fn devour_life_power_summons_when_a_soul_is_played() {
     apply_power(&mut s, P, PowerId::DevourLifePower, 2);
     give(&mut s, CardId::Soul, 0);
     go(&mut s, DEF);
-    assert!(s.g.osty().is_none());
+    assert!(s.g.osty_of(PlayerId::P0).is_none());
     play(&mut s, CardId::Soul, None);
     assert_eq!(max_hp(&s, osty(&s)), 2);
 }
@@ -1760,7 +1760,7 @@ fn spirit_of_ash_power_blocks_when_an_ethereal_card_is_played() {
 fn summon_next_turn_power_summons_once_at_the_start_of_the_next_turn() {
     let mut s = solo(DEF, 0);
     apply_power(&mut s, P, PowerId::SummonNextTurnPower, 4);
-    assert!(s.g.osty().is_none());
+    assert!(s.g.osty_of(PlayerId::P0).is_none());
     end_turns(&mut s, 1);
     assert_eq!(max_hp(&s, osty(&s)), 4);
     assert_eq!(power(&s, P, PowerId::SummonNextTurnPower), 0);

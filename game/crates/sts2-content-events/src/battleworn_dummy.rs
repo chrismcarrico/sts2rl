@@ -128,6 +128,10 @@ fn set_hp_vars(cx: &mut Cx, scale: bool) {
 }
 
 impl EventBehavior for BattlewornDummy {
+    // MP: `IsShared => true`.
+    fn is_shared(&self) -> bool {
+        true
+    }
     fn calculate_vars(&self, cx: &mut Cx) -> R {
         // CanonicalVars: the unscaled `MinInitialHp`.
         set_hp_vars(cx, false);

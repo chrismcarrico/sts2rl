@@ -190,7 +190,7 @@ fn card_template_vars(g: &Game, card: CardUid, target: Option<CreatureId>) -> Va
         .text("TargetType", target_type_name(sts2::core::card::target_type(g, card)))
         .text("CardType", card_type_name(c.ty()))
         .flag("GainsBlock", c.def().gains_block)
-        .flag("IsOstyAlive", g.is_osty_alive())
+        .flag("IsOstyAlive", g.is_osty_alive_of(PlayerId::P0))
 }
 
 /// `CardModel.GetDescriptionForPile`: the card text with previewed numbers, keyword lines,

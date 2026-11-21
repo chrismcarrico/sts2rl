@@ -125,7 +125,7 @@ pub fn card_detail(g: &Game, c: CardUid, target: Option<CreatureId>, show_upgrad
 
 pub fn relic_row(g: &Game, id: RelicId) -> Line<'static> {
     let mut spans = vec![Span::styled(text::relic_name(id), gold().add_modifier(Modifier::BOLD))];
-    if let Some(r) = g.get_relic(id) {
+    if let Some(r) = g.get_relic_of(PlayerId::P0, id) {
         if let Some(n) = view::relic_counter(g, r) {
             spans.push(Span::styled(format!(" ({n})"), Style::default().fg(Color::LightCyan)));
         }
@@ -155,7 +155,7 @@ pub fn relic_detail_offer(g: &Game, id: RelicId, state: Option<[i32; 6]>, width:
 pub fn relic_detail_with(g: &Game, id: RelicId, state: Option<[i32; 6]>, width: usize) -> Vec<Line<'static>> {
     let mut out = vec![plain_line(text::relic_name(id), gold().add_modifier(Modifier::BOLD)), plain_line(text::relic_rarity_name(id.def().rarity), dim()), Line::default()];
     push_wrapped(&mut out, &text::relic_desc_with(g, id, state), width);
-    if let Some(r) = g.get_relic(id) {
+    if let Some(r) = g.get_relic_of(PlayerId::P0, id) {
         if let Some(n) = view::relic_counter(g, r) {
             out.push(plain_line(format!("Counter: {n}"), Style::default().fg(Color::LightCyan)));
         }

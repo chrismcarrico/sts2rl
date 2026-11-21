@@ -516,7 +516,7 @@ fn suck_power_ignores_fully_blocked_hits_and_other_attackers() {
 #[test]
 fn suck_power_prunes_the_pet_owners_result_for_later_after_attack_listeners() {
     use sts2::core::prelude::OstyCmd;
-    let wounds = |sim: &Sim| sim.g.all_combat_cards().iter().filter(|c| sim.g.card(**c).id == CardId::Wound).count();
+    let wounds = |sim: &Sim| sim.g.combat_cards_of(PlayerId::P0).iter().filter(|c| sim.g.card(**c).id == CardId::Wound).count();
     for with_suck in [true, false] {
         let mut sim = start("SUCKPET", 0, &[MonsterId::FossilStalker]);
         let e = enemy(&sim, 0);

@@ -1739,7 +1739,7 @@ fn galactic_dust_counts_stars_spent() {
     let mut s = relic_fight(&[RelicId::GalacticDust], &deck);
     energy(&mut s, 20);
     set_stars(&mut s, 20);
-    let r = s.g.get_relic(RelicId::GalacticDust).unwrap();
+    let r = s.g.get_relic_of(PlayerId::P0, RelicId::GalacticDust).unwrap();
     let shown = |s: &Sim| sts2::core::registry::relic_b(RelicId::GalacticDust).display_amount(&s.g, r);
     go(&mut s, CardId::Comet);
     assert_eq!((block(&s, P), shown(&s)), (0, Some(5)));
@@ -1781,7 +1781,7 @@ fn mini_regent_gives_strength_once_per_turn() {
     go(&mut s, CardId::CloakOfStars);
     assert_eq!(power(&s, P, PowerId::StrengthPower), 2);
     // Reset when the combat ends.
-    let r = s.g.get_relic(RelicId::MiniRegent).unwrap();
+    let r = s.g.get_relic_of(PlayerId::P0, RelicId::MiniRegent).unwrap();
     assert_eq!(s.g.relic(r).unwrap().state[0], 1);
     s.with_cx(|cx| hook::after_combat_end(cx, &combat::room_info(cx.g)));
     assert_eq!(s.g.relic(r).unwrap().state[0], 0);

@@ -20,7 +20,6 @@ fn ids(sim: &Sim, cards: &[CardUid]) -> Vec<CardId> {
 }
 
 #[test]
-#[ignore = "MP content pass: hand-draw relics filter by owner (RingOfTheSnake)"]
 fn every_player_joins_the_fight_with_their_own_cards() {
     let mut sim = coop_sandbox("COOP1", &[CharacterId::Ironclad, CharacterId::Silent]);
     sim.start_combat(SandboxCombat::Encounter(EncounterId::NibbitsWeak));
@@ -28,9 +27,10 @@ fn every_player_joins_the_fight_with_their_own_cards() {
     let c = g.combat();
     assert_eq!(&c.allies[..2], &[P0.creature(), P1.creature()]);
     assert_eq!(c.pcs.len(), 2);
-    for p in [P0, P1] {
+    // The Silent's Ring of the Snake draws her 2 more on turn 1, and only her.
+    for (p, n) in [(P0, 5), (P1, 7)] {
         let pc = g.pc(p);
-        assert_eq!(pc.hand.len(), 5, "{p:?} draws a full hand");
+        assert_eq!(pc.hand.len(), n, "{p:?} draws their own opening hand");
         assert_eq!(pc.energy, 3);
         for &card in pc.hand.iter().chain(&pc.draw) {
             assert_eq!(g.card(card).owner, p, "{p:?}'s piles hold only their cards");
@@ -42,7 +42,6 @@ fn every_player_joins_the_fight_with_their_own_cards() {
 }
 
 #[test]
-#[ignore = "MP content pass: hand-draw relics filter by owner (RingOfTheSnake)"]
 fn a_players_card_spends_that_players_energy_and_hits_for_them() {
     let mut sim = coop_sandbox("COOP2", &[CharacterId::Ironclad, CharacterId::Silent]);
     sim.start_combat(SandboxCombat::Encounter(EncounterId::NibbitsWeak));
@@ -58,7 +57,7 @@ fn a_players_card_spends_that_players_energy_and_hits_for_them() {
     sim.step_as(P1, play);
     assert_eq!(sim.g.pc(P1).energy, 2);
     assert_eq!(sim.g.pc(P0).energy, 3);
-    assert_eq!(sim.g.pc(P1).hand.len(), 4);
+    assert_eq!(sim.g.pc(P1).hand.len(), 6);
     assert_eq!(sim.g.pc(P0).hand.len(), 5);
     assert!(sim.g.creature(enemy).hp < hp);
     let dealer = sim.drain_events().into_iter().find_map(|e| match e {

@@ -116,6 +116,10 @@ pub struct PunchOff;
 // `LayoutType` / `CanonicalEncounter`: the combat layout shows `PunchOffEventEncounter` behind the event.
 
 impl EventBehavior for PunchOff {
+    // MP: `IsShared => true`.
+    fn is_shared(&self) -> bool {
+        true
+    }
     /// `LayoutType => EventLayoutType.Combat`, `CanonicalEncounter`.
     fn combat_layout_encounter(&self) -> Option<EncounterId> {
         Some(EncounterId::PunchOffEventEncounter)

@@ -47,6 +47,10 @@ pub struct TheLanternKey;
 // `LayoutType` / `CanonicalEncounter`: the combat layout shows `MysteriousKnightEventEncounter` behind the event.
 
 impl EventBehavior for TheLanternKey {
+    // MP: `IsShared => true`.
+    fn is_shared(&self) -> bool {
+        true
+    }
     /// `LayoutType => EventLayoutType.Combat`, `CanonicalEncounter`.
     fn combat_layout_encounter(&self) -> Option<EncounterId> {
         Some(EncounterId::MysteriousKnightEventEncounter)

@@ -345,7 +345,7 @@ fn relic_text_vars_come_from_the_relic_classes() {
     let mut sim = sandbox_with("TUIREL2", CharacterId::Silent, Some(vec![(CardId::Suppress, 0), (CardId::Backflip, 1)]), &held);
     let idx = |all: usize| all as i32 + 1;
     let slot = |sim: &mut Sim, id: RelicId, i: usize, v: i32| {
-        let r = sim.g.get_relic(id).unwrap();
+        let r = sim.g.get_relic_of(PlayerId::P0, id).unwrap();
         sim.g.relic_mut(r).unwrap().state[i] = v;
     };
     slot(&mut sim, RelicId::SeaGlass, 0, idx(CharacterId::ALL.iter().position(|c| *c == CharacterId::Defect).unwrap()));
@@ -370,7 +370,7 @@ fn relic_text_vars_come_from_the_relic_classes() {
     assert_eq!(view::relic_text_vars(&sim.g, PlayerId::P0, RelicId::WingedBoots), [("Rooms", TextVar::Int(2))]);
     // The held Archaic Tooth names the ancient card in the deck and the starter it came from.
     assert_eq!(view::relic_text_vars(&sim.g, PlayerId::P0, RelicId::ArchaicTooth), [("StarterCard", TextVar::Card(CardId::Neutralize)), ("AncientCard", TextVar::Card(CardId::Suppress))]);
-    let r = sim.g.get_relic(RelicId::WongosMysteryTicket).unwrap();
+    let r = sim.g.get_relic_of(PlayerId::P0, RelicId::WongosMysteryTicket).unwrap();
     assert_eq!(view::relic_inst_text_vars(&sim.g, r), [("RemainingCombats", TextVar::Int(3))]);
     // More combats than the ticket needs: never negative.
     slot(&mut sim, RelicId::WongosMysteryTicket, 0, 9);
@@ -436,7 +436,7 @@ fn rest_site_option_numbers() {
     // 30% of the Ironclad's 80 Max HP.
     assert_eq!(rest::option_text_vars(&sim.g, PlayerId::P0, RestOption::Heal), [("Heal", 24)]);
     assert_eq!(rest::option_text_vars(&sim.g, PlayerId::P0, RestOption::Lift), [("LiftsLeft", 3)]);
-    let girya = sim.g.get_relic(RelicId::Girya).unwrap();
+    let girya = sim.g.get_relic_of(PlayerId::P0, RelicId::Girya).unwrap();
     sim.g.relic_mut(girya).unwrap().state[0] = 2; // `TimesLifted`
     assert_eq!(rest::option_text_vars(&sim.g, PlayerId::P0, RestOption::Lift), [("LiftsLeft", 1)]);
     for o in [RestOption::Dig, RestOption::Clone, RestOption::Hatch] {

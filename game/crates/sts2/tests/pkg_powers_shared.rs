@@ -637,7 +637,7 @@ fn die_for_you_redirects_attack_damage_to_osty() {
     let mut s = game("PS", CharacterId::Necrobinder, &of(CardId::StrikeNecrobinder, 5), &[]);
     fight(&mut s, &[HITTER]);
     s.with_cx(|cx| OstyCmd::summon(cx, PlayerId::P0, Dec::from_i32(5), None).map(|_| ()));
-    let osty = s.g.osty().expect("osty");
+    let osty = s.g.osty_of(PlayerId::P0).expect("osty");
     assert_eq!(power(&s, osty, PowerId::DieForYouPower), 1);
     let (ph, oh) = (player_hp(&s), hp(&s, osty));
     // HP loss that is not a powered attack is not redirected.

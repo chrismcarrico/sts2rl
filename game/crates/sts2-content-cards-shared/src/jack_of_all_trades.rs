@@ -38,7 +38,7 @@ impl Hooks<CardUid> for JackOfAllTrades {}
 impl CardBehavior for JackOfAllTrades {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         let pool: Vec<CardId> =
-            CardFactory::unlocked_cards(CardPoolId::ColorlessCardPool).into_iter().filter(|c| *c != CardId::JackOfAllTrades).collect();
+            CardFactory::unlocked_cards_for(cx.g, CardPoolId::ColorlessCardPool).into_iter().filter(|c| *c != CardId::JackOfAllTrades).collect();
         let count = cx.card(me).var_int(Var::Cards).max(0) as usize;
         // `.ToList()`: all cards are created before the first is added.
         let distinct_for_combat = CardFactory::get_distinct_for_combat(cx.g, cx.owner(me), &pool, count, Stream::CombatCardGeneration);

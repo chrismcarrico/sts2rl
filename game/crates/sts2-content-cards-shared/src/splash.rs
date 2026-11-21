@@ -74,7 +74,7 @@ impl CardBehavior for Splash {
             }
         }
         let cards: Vec<CardId> =
-            list.iter().flat_map(|p| CardFactory::unlocked_cards(*p)).filter(|c| c.def().ty == CardType::Attack).collect();
+            list.iter().flat_map(|p| CardFactory::unlocked_cards_for(cx.g, *p)).filter(|c| c.def().ty == CardType::Attack).collect();
         let list2 = CardFactory::get_distinct_for_combat(cx.g, cx.owner(me), &cards, 3, Stream::CombatCardGeneration);
         if cx.card(me).is_upgraded() {
             for &item in &list2 {

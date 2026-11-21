@@ -87,7 +87,7 @@ fn obtain_from_treasure(sim: &mut Sim, relic: RelicId) {
     assert_eq!(sim.context(), Context::Choice(SelectKind::Treasure));
     assert_eq!(items(sim), vec![ChoiceItem::Relic(relic)]);
     sim.step(Action::Select { idx: 0 });
-    assert!(sim.g.has_relic(relic));
+    assert!(sim.g.has_relic_of(PlayerId::P0, relic));
 }
 
 /// Wins the current combat: everything but one enemy is killed outright, the last one is left
@@ -238,7 +238,7 @@ fn girya_gives_strength_per_lift_and_offers_lift_up_to_three_times() {
     set_relic_state(&mut sim, RelicId::Girya, 0, 2);
     fight(&mut sim, &[DUMMY]);
     assert_eq!(power_of(&sim, PowerId::StrengthPower), 2);
-    assert_eq!(relic_b(RelicId::Girya).display_amount(&sim.g, sim.g.get_relic(RelicId::Girya).unwrap()), Some(2));
+    assert_eq!(relic_b(RelicId::Girya).display_amount(&sim.g, sim.g.get_relic_of(PlayerId::P0, RelicId::Girya).unwrap()), Some(2));
 
     let mut sim = game("RR-GIRYA0", CharacterId::Ironclad, &FIVE_DEF, &[RelicId::Girya]);
     fight(&mut sim, &[DUMMY]);
@@ -360,7 +360,7 @@ fn reptile_trinket_gives_three_temporary_strength_per_potion_used() {
 fn stone_calendar_deals_52_to_all_enemies_at_the_end_of_turn_seven() {
     let mut sim = game("RR-CAL", CharacterId::Ironclad, &FIVE_DEF, &[RelicId::StoneCalendar]);
     fight(&mut sim, &[DUMMY, DUMMY]);
-    let me = sim.g.get_relic(RelicId::StoneCalendar).unwrap();
+    let me = sim.g.get_relic_of(PlayerId::P0, RelicId::StoneCalendar).unwrap();
     assert_eq!(relic_b(RelicId::StoneCalendar).display_amount(&sim.g, me), Some(1));
     // Unpowered: neither Strength nor Vulnerable changes the 52.
     apply_power(&mut sim, P, PowerId::StrengthPower, 5);
@@ -725,7 +725,7 @@ fn white_beast_statue_forces_a_potion_reward_after_every_combat() {
 fn lasting_candy_adds_a_power_card_to_every_second_combat_reward() {
     let mut sim = new_run("RR-CANDY");
     give(&mut sim, RelicId::LastingCandy);
-    let me = sim.g.get_relic(RelicId::LastingCandy).unwrap();
+    let me = sim.g.get_relic_of(PlayerId::P0, RelicId::LastingCandy).unwrap();
     win_room(&mut sim, MapPointType::Monster);
     assert_eq!(relic_state(&sim, RelicId::LastingCandy)[0], 1);
     assert_eq!(relic_b(RelicId::LastingCandy).display_amount(&sim.g, me), Some(1));
