@@ -1,0 +1,177 @@
+"""Co-op Slay the Spire 2 as an RLlib `MultiAgentEnv`: one agent per player.
+
+Agents are `"p0"`, `"p1"`, ... (player slots). The game is turn-based at the level of single
+decisions: at every step exactly one agent — chosen among the players the game waits on by the
+`schedule` — gets an observation and must act. The observation and action layout are the
+single-agent `Sts2Env` ones, seen from that agent's player (its own hand, relics and potions; the
+others under `teammates`; teammate targets numbered after the enemies).
+
+The reward is a team reward: every agent receives the same value at every step (RLlib accumulates
+the reward of agents that did not act until their next observation).
+"""
+
+from __future__ import annotations
+
+from typing import Any, Optional
+
+import numpy as np
+from gymnasium import spaces
+from ray.rllib.env.multi_agent_env import MultiAgentEnv
+
+from sts2rl import rewards
+from sts2rl.gym_env import observation_space
+from sts2rl.sim import CHARACTERS, Sts2Sim, layout
+
+_LAYOUT = layout()
+SCHEDULES = ("round_robin", "sequential", "random")
+
+
+def agent_id(player: int) -> str:
+    return f"p{player}"
+
+
+class Sts2MultiAgentEnv(MultiAgentEnv):
+    """Config (a dict, as RLlib's `env_config`; all optional):
+
+    - `players`: party size, 2 to 4 (default 2).
+    - `party`: a fixed list of character names, one per player (sets `players`); otherwise each
+      player's character is sampled from `characters` (default: all five).
+    - `ascension`: an int, or `(low, high)` to sample from inclusively (default 0).
+    - `mode`: `"run"` (default) or `"combat"` (one co-op fight against `scenario`, a dict with an
+      `encounter` or `monsters`, or a function of a `numpy` generator returning one).
+    - `reward_fn`: see `sts2rl.rewards`; it sees player 0's `stats()` (which include the party's
+      `team_hp`) and the outcome (default: `rewards.sparse`).
+    - `schedule`: who acts when several players can — `"round_robin"` (default: the next acting
+      player after the last one), `"sequential"` (the same player while they can act) or
+      `"random"`.
+    - `max_steps`: decisions per episode before it is truncated (default 20,000).
+    - `auto_single_action`: when the scheduled player has one legal action, take it (default true).
+    """
+
+    def __init__(self, config: Optional[dict] = None):
+        super().__init__()
+        config = dict(config or {})
+        self.party: Optional[tuple] = tuple(config["party"]) if config.get("party") else None
+        self.n_players: int = len(self.party) if self.party else int(config.get("players", 2))
+        if not 2 <= self.n_players <= 4:
+            raise ValueError("a party is 2..4 players")
+        self.characters = tuple(config.get("characters", CHARACTERS))
+        asc = config.get("ascension", 0)
+        self.ascension = (asc, asc) if isinstance(asc, int) else tuple(asc)
+        self.mode: str = config.get("mode", "run")
+        if self.mode not in ("run", "combat"):
+            raise ValueError(f"mode is 'run' or 'combat', not {self.mode!r}")
+        self.scenario = config.get("scenario")
+        if self.mode == "combat" and self.scenario is None:
+            self.scenario = {"encounter": "NibbitsWeak"}
+        self.reward_fn = config.get("reward_fn", rewards.sparse)
+        self._needs_events = bool(getattr(self.reward_fn, "needs_events", False))
+        self.schedule: str = config.get("schedule", "round_robin")
+        if self.schedule not in SCHEDULES:
+            raise ValueError(f"schedule is one of {SCHEDULES}")
+        self.max_steps: int = config.get("max_steps", 20_000)
+        self.auto_single_action: bool = config.get("auto_single_action", True)
+
+        self.agents = self.possible_agents = [agent_id(p) for p in range(self.n_players)]
+        obs_space = observation_space()
+        act_space = spaces.Discrete(_LAYOUT["actions"]["n"])
+        self.observation_spaces = {a: obs_space for a in self.agents}
+        self.action_spaces = {a: act_space for a in self.agents}
+        self.sim = Sts2Sim()
+        self._rng = np.random.default_rng()
+        self._current: Optional[int] = None
+        self._last: int = -1
+        self._steps = 0
+
+    # ---- RLlib API
+
+    def reset(self, *, seed: Optional[int] = None, options: Optional[dict] = None):
+        if seed is not None:
+            self._rng = np.random.default_rng(seed)
+        game_seed = f"{int(self._rng.integers(0, 2**62)):X}"
+        if self.party:
+            party = list(self.party)
+        else:
+            party = [self.characters[int(self._rng.integers(len(self.characters)))] for _ in range(self.n_players)]
+        ascension = int(self._rng.integers(self.ascension[0], self.ascension[1] + 1))
+        if self.mode == "run":
+            self.sim.reset(game_seed, ascension=ascension, characters=party)
+        else:
+            scenario = self.scenario(self._rng) if callable(self.scenario) else dict(self.scenario)
+            scenario.setdefault("ascension", ascension)
+            self.sim.reset(game_seed, mode="combat", scenario=scenario, characters=party)
+        self.sim.log_enabled = self._needs_events
+        self._steps = 0
+        self._last = -1
+        self._advance()
+        return self._obs(), self._infos()
+
+    def step(self, action_dict: dict):
+        if self._current is None:
+            raise RuntimeError("the episode is over; call reset()")
+        aid = agent_id(self._current)
+        if aid not in action_dict:
+            raise ValueError(f"expected an action for {aid}, got {sorted(action_dict)}")
+        before = self.sim.stats(0)
+        self.sim.step_index(int(action_dict[aid]), self._current)
+        self._last = self._current
+        self._steps += 1
+        self._advance()
+        terminated = self._current is None
+        truncated = not terminated and self._steps >= self.max_steps
+        after = self.sim.stats(0)
+        info = rewards.StepInfo(before, after, terminated, truncated, self.sim.victory, self.sim.events() if self._needs_events else None)
+        r = float(self.reward_fn(info))
+        rew = {a: r for a in self.agents}
+        done = terminated or truncated
+        terms = {a: terminated for a in self.agents}
+        terms["__all__"] = terminated
+        truncs = {a: truncated for a in self.agents}
+        truncs["__all__"] = truncated
+        obs = {} if done else self._obs()
+        infos = {} if done else self._infos()
+        return obs, rew, terms, truncs, infos
+
+    # ---- internals
+
+    def _pick(self, acting: list[int]) -> int:
+        if self.schedule == "random":
+            return acting[int(self._rng.integers(len(acting)))]
+        if self.schedule == "sequential" and self._last in acting:
+            return self._last
+        # Round robin: the first acting player after the last one, cyclically.
+        later = [p for p in acting if p > self._last]
+        return later[0] if later else acting[0]
+
+    def _advance(self) -> None:
+        """Schedules the next agent and takes the decisions that are not decisions."""
+        while True:
+            acting = self.sim.acting_players()
+            if not acting:
+                self._current = None
+                return
+            p = self._pick(acting)
+            legal = self.sim.legal_action_indices(p)
+            if len(legal) == 1 and self.auto_single_action:
+                self.sim.step_index(legal[0], p)
+                self._last = p
+            elif not legal:
+                # A state the action layout cannot express (its caps make this all but unreachable).
+                self.sim.step(self.sim.legal_actions(p)[0], p)
+                self._last = p
+            else:
+                self._current = p
+                return
+
+    def _obs(self) -> dict:
+        p = self._current
+        arrays, _ = self.sim.encode(p)
+        arrays["action_mask"] = self.sim.action_mask(p)
+        return {agent_id(p): arrays}
+
+    def _infos(self) -> dict[str, Any]:
+        p = self._current
+        info = dict(self.sim.stats(p))
+        info["context"] = self.sim.context
+        info["steps"] = self._steps
+        return {agent_id(p): info}

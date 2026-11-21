@@ -2,7 +2,8 @@
 
 use sts2::*;
 use sts2_agent::encode::{encode, layout, Encoded};
-use sts2_agent::{actions, observe, play};
+use sts2::core::dotnet::Rng;
+use sts2_agent::{actions, observe, observe_for, play};
 
 fn check_arrays(enc: &Encoded) {
     for (g, a) in layout().iter().zip(&enc.groups) {
@@ -24,16 +25,17 @@ fn layout_covers_scripted_play() {
     let mut steps = 0;
     for i in (0..400).filter(|i| i % 8 != 7) {
         steps += play::play_run(i, 40_000, |sim, taken| {
+            let who = sim.default_actor();
             let legal: Vec<Action> = sim.legal_actions().to_vec();
-            let dropped = actions::mask(sim, &mut mask);
+            let dropped = actions::mask(sim, who, &mut mask);
             assert_eq!(dropped, 0, "run {i}: a legal action has no number: {legal:?}");
             let numbered: Vec<Action> = legal.iter().copied().filter(|a| !matches!(a, Action::Deselect { .. })).collect();
             assert_eq!(mask.iter().filter(|m| **m == 1).count(), numbered.len(), "run {i}: two legal actions share a number: {numbered:?}");
             for a in numbered {
-                let n = actions::encode(&sim.g, a).unwrap();
-                assert_eq!(actions::decode(sim, n), Some(a));
+                let n = actions::encode(&sim.g, who, a).unwrap();
+                assert_eq!(actions::decode(sim, who, n), Some(a));
             }
-            assert!(matches!(taken, Action::Deselect { .. }) || actions::encode(&sim.g, taken).is_some());
+            assert!(matches!(taken, Action::Deselect { .. }) || actions::encode(&sim.g, who, taken).is_some());
             encode(&observe(sim), &mut enc);
             assert_eq!(enc.overflow, 0, "run {i}: an entity did not fit");
             check_arrays(&enc);
@@ -51,7 +53,8 @@ fn oversized_states_are_truncated_not_broken() {
     let mut overflowed = false;
     for i in [7, 15, 23, 31] {
         play::play_run(i, 6_000, |sim, _| {
-            actions::mask(sim, &mut mask);
+            let who = sim.default_actor();
+            actions::mask(sim, who, &mut mask);
             encode(&observe(sim), &mut enc);
             overflowed |= enc.overflow > 0;
             check_arrays(&enc);
@@ -115,4 +118,53 @@ fn reference_hash() {
         std::fs::write(path, &hash).unwrap();
     }
     assert_eq!(std::fs::read_to_string(path).unwrap(), hash, "rerun with WRITE_REFERENCE=1 if the state changed shape");
+}
+
+/// Co-op play: for every acting player, every legal action has a number relative to that player,
+/// numbers decode back, and the player's own observation encodes within its arrays. Teammate
+/// targets get numbers too.
+#[test]
+fn layout_covers_coop_play() {
+    sts2::init();
+    let chars = [CharacterId::Ironclad, CharacterId::Silent, CharacterId::Defect, CharacterId::Necrobinder, CharacterId::Regent];
+    let mut enc = Encoded::new();
+    let mut mask = vec![0u8; actions::N];
+    let mut teammate_targets = 0;
+    for i in 0..24u64 {
+        let n = 2 + (i % 3) as usize;
+        let party: Vec<CharacterId> = (0..n).map(|k| chars[(i as usize + k) % 5]).collect();
+        let mut sim = Sim::new_coop_run(&format!("COOPLAYOUT{i}"), &party, 0);
+        sim.log_enabled = false;
+        let mut rng = Rng::new(i as u32);
+        for _ in 0..3000 {
+            let acting = sim.acting_players();
+            if acting.is_empty() {
+                break;
+            }
+            for &who in &acting {
+                let legal: Vec<Action> = sim.legal_actions_for(who).to_vec();
+                assert_eq!(actions::mask(&mut sim, who, &mut mask), 0, "a legal action has no number: {legal:?}");
+                for a in legal.iter().copied().filter(|a| !matches!(a, Action::Deselect { .. })) {
+                    let k = actions::encode(&sim.g, who, a).unwrap();
+                    assert_eq!(actions::decode(&mut sim, who, k), Some(a));
+                    if let Action::PlayCard { target: Some(t), .. } | Action::UsePotion { target: Some(t), .. } = a {
+                        if sim.g.player_of(t).is_some_and(|q| q != who) {
+                            teammate_targets += 1;
+                        }
+                    }
+                }
+                let obs = observe_for(&sim, who);
+                assert_eq!(obs.teammates.len(), n - 1);
+                assert_eq!(obs.global.player as usize, who.idx());
+                encode(&obs, &mut enc);
+                check_arrays(&enc);
+            }
+            let who = acting[rng.next_int(acting.len() as i32) as usize];
+            let legal: Vec<Action> = sim.legal_actions_for(who).to_vec();
+            let plays: Vec<Action> = legal.iter().copied().filter(|a| matches!(a, Action::PlayCard { .. } | Action::Select { .. } | Action::Confirm)).collect();
+            let pool = if !plays.is_empty() && rng.next_int(4) != 0 { &plays } else { &legal };
+            sim.step_as(who, pool[rng.next_int(pool.len() as i32) as usize]);
+        }
+    }
+    let _ = teammate_targets;
 }

@@ -1,4 +1,5 @@
-//! The game as the player sees it. Everything an agent is given goes through [`observe`]:
+//! The game as one player sees it. Everything an agent is given goes through [`observe_for`]
+//! (or [`observe`], for the player the game is waiting on):
 //! the draw pile is listed in the game's display order (not its real order), and nothing of the
 //! RNG state, unopened card rewards, relic bags or upcoming encounters is included.
 
@@ -27,6 +28,15 @@ pub enum ContextKind {
 
 #[derive(Serialize, Clone, Debug)]
 pub struct Global {
+    /// The observing player's slot and the number of players.
+    pub player: u8,
+    pub players: u8,
+    /// The game is waiting on this player (`Sim::acting_players`).
+    pub acting: bool,
+    /// The player has ended their turn and waits for the others.
+    pub ready: bool,
+    /// The pending choice is this player's (`choice` is only shown then).
+    pub my_choice: bool,
     pub character: CharacterId,
     pub ascension: u8,
     /// 0-based.
@@ -134,6 +144,27 @@ pub struct CreatureObs {
     pub powers: Vec<PowerObs>,
 }
 
+/// Another player, as the observing player sees them.
+#[derive(Serialize, Clone, Debug)]
+pub struct TeammateObs {
+    pub player: u8,
+    /// Their creature: the target of an action that names this teammate.
+    pub creature: u16,
+    pub character: CharacterId,
+    pub hp: i32,
+    pub max_hp: i32,
+    pub block: i32,
+    pub alive: bool,
+    pub gold: i32,
+    pub deck_count: usize,
+    pub energy: i32,
+    pub stars: i32,
+    pub hand_count: usize,
+    pub ready: bool,
+    pub acting: bool,
+    pub powers: Vec<PowerObs>,
+}
+
 #[derive(Serialize, Clone, Debug)]
 pub struct OrbObs {
     pub id: OrbId,
@@ -237,6 +268,8 @@ pub struct Observation {
     pub enemies: Vec<CreatureObs>,
     /// The player's pets.
     pub allies: Vec<CreatureObs>,
+    /// The other players, in this player's relative order (`actions::teammates`).
+    pub teammates: Vec<TeammateObs>,
     pub orbs: Vec<OrbObs>,
     pub relics: Vec<RelicObs>,
     /// By belt slot.
@@ -416,10 +449,21 @@ fn map_obs(g: &Game) -> Option<MapObs> {
     Some(MapObs { cols: m.cols, rows: m.rows, points })
 }
 
-/// The visible state of `sim`.
+/// The visible state of `sim` for the player it is waiting on (the only one in single player).
 pub fn observe(sim: &Sim) -> Observation {
+    observe_for(sim, sim.default_actor())
+}
+
+/// The observing player's `PlayerCombatState`.
+fn pc_of(c: &Combat, who: PlayerId) -> &PlayerCombat {
+    &c.pcs[who.idx()]
+}
+
+/// The visible state of `sim` for player `who`.
+pub fn observe_for(sim: &Sim, who: PlayerId) -> Observation {
     let g = &sim.g;
     let ctx = sim.context();
+    let acting = sim.acting_players();
     let (context, select_kind, victory) = match ctx {
         Context::CombatPlay => (ContextKind::CombatPlay, None, None),
         Context::Choice(k) => (ContextKind::Choice, Some(k), None),
@@ -430,14 +474,21 @@ pub fn observe(sim: &Sim) -> Observation {
     };
     let combat = g.combat.as_deref().filter(|c| !c.ended);
     let run_state = g.run.as_deref();
-    let player = g.creature(CreatureId::PLAYER);
+    let player = g.creature(who.creature());
+    let me = g.player(who);
     let act = run_state.and_then(|r| r.acts.get(g.act_index as usize));
+    let my_choice = sim.pending_choice().is_some_and(|(r, _)| r.player == who);
     let global = Global {
-        character: g.players[0].character,
+        player: who.0,
+        players: g.players.len() as u8,
+        acting: acting.contains(&who),
+        ready: combat.is_some_and(|c| pc_of(c, who).ready_to_end_turn),
+        my_choice,
+        character: me.character,
         ascension: g.ascension,
         act: g.act_index,
         floor: g.total_floor,
-        gold: g.players[0].gold,
+        gold: me.gold,
         hp: player.hp,
         max_hp: player.max_hp,
         block: player.block,
@@ -449,17 +500,17 @@ pub fn observe(sim: &Sim) -> Observation {
         encounter: combat.and_then(|c| c.encounter),
         event: run_state.and_then(|r| r.event.as_ref()).map(|e| e.id),
         event_page: run_state.and_then(|r| r.event.as_ref()).map_or(0, |e| e.page),
-        energy: combat.map_or(0, |c| c.pcs[0].energy),
-        max_energy: g.players[0].max_energy,
-        stars: combat.map_or(0, |c| c.pcs[0].stars),
+        energy: combat.map_or(0, |c| pc_of(c, who).energy),
+        max_energy: me.max_energy,
+        stars: combat.map_or(0, |c| pc_of(c, who).stars),
         turn: combat.map_or(0, |c| c.turn_number),
         round: combat.map_or(0, |c| c.round),
-        orb_capacity: combat.map_or(0, |c| c.pcs[0].orb_capacity),
-        draw_count: combat.map_or(0, |c| c.pcs[0].draw.len()),
-        discard_count: combat.map_or(0, |c| c.pcs[0].discard.len()),
-        exhaust_count: combat.map_or(0, |c| c.pcs[0].exhaust.len()),
-        deck_count: g.players[0].deck.len(),
-        potion_slots: g.players[0].potions.len(),
+        orb_capacity: combat.map_or(0, |c| pc_of(c, who).orb_capacity),
+        draw_count: combat.map_or(0, |c| pc_of(c, who).draw.len()),
+        discard_count: combat.map_or(0, |c| pc_of(c, who).discard.len()),
+        exhaust_count: combat.map_or(0, |c| pc_of(c, who).exhaust.len()),
+        deck_count: me.deck.len(),
+        potion_slots: me.potions.len(),
         incoming_damage: if combat.is_some() { view::incoming_damage(g) } else { 0 },
         boss: act.and_then(|a| a.boss),
         second_boss: act.and_then(|a| a.second_boss),
@@ -468,24 +519,50 @@ pub fn observe(sim: &Sim) -> Observation {
     let (mut powers, mut enemies, mut allies, mut orbs) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     match combat {
         Some(c) => {
-            hand.extend(c.pcs[0].hand.iter().map(|u| card_obs(g, *u)));
+            hand.extend(pc_of(c, who).hand.iter().map(|u| card_obs(g, *u)));
             // The game lists the draw pile by rarity and id (`view::sorted_draw_pile`); here ties
             // are broken by fields that say nothing about a card's position.
-            let mut draw = c.pcs[0].draw.clone();
+            let mut draw = pc_of(c, who).draw.clone();
             draw.sort_by_key(|u| {
                 let card = g.card(*u);
                 (card.def().rarity as u8, card.id as u16, card.upgrade, u.0)
             });
             cards.extend(draw.into_iter().map(|u| card_obs(g, u)));
-            cards.extend(c.pcs[0].discard.iter().chain(c.pcs[0].exhaust.iter()).map(|u| card_obs(g, *u)));
-            powers = powers_obs(g, CreatureId::PLAYER);
+            cards.extend(pc_of(c, who).discard.iter().chain(pc_of(c, who).exhaust.iter()).map(|u| card_obs(g, *u)));
+            powers = powers_obs(g, who.creature());
             enemies.extend(c.enemies.iter().map(|e| creature_obs(g, *e)));
-            allies.extend(c.allies.iter().filter(|a| **a != CreatureId::PLAYER).map(|a| creature_obs(g, *a)));
-            orbs.extend(c.pcs[0].orbs.iter().map(|o| OrbObs { id: o.id, value: o.value.to_f64() }));
+            // This player's pets (the other players are `teammates`).
+            allies.extend(c.allies.iter().filter(|a| g.creature(**a).pet_owner == Some(who)).map(|a| creature_obs(g, *a)));
+            orbs.extend(pc_of(c, who).orbs.iter().map(|o| OrbObs { id: o.id, value: o.value.to_f64() }));
         }
-        None => cards.extend(g.players[0].deck.iter().map(|u| card_obs(g, *u))),
+        None => cards.extend(me.deck.iter().map(|u| card_obs(g, *u))),
     }
-    let relics = g.players[0].relics.iter().map(|r| RelicObs { id: r.id, counter: view::relic_counter(g, r.uid), used_up: view::relic_used_up(g, r.uid) }).collect();
-    let potions = g.players[0].potions.iter().map(|p| p.as_ref().map(|p| p.id)).collect();
-    Observation { global, hand, cards, powers, enemies, allies, orbs, relics, potions, choice: choice_obs(sim), map: map_obs(g) }
+    let teammates = crate::actions::teammates(g, who)
+        .into_iter()
+        .map(|q| {
+            let cr = g.creature(q.creature());
+            let qc = combat.map(|c| &c.pcs[q.idx()]);
+            TeammateObs {
+                player: q.0,
+                creature: q.creature().0,
+                character: g.player(q).character,
+                hp: cr.hp,
+                max_hp: cr.max_hp,
+                block: cr.block,
+                alive: cr.is_alive(),
+                gold: g.player(q).gold,
+                deck_count: g.player(q).deck.len(),
+                energy: qc.map_or(0, |p| p.energy),
+                stars: qc.map_or(0, |p| p.stars),
+                hand_count: qc.map_or(0, |p| p.hand.len()),
+                ready: qc.is_some_and(|p| p.ready_to_end_turn),
+                acting: acting.contains(&q),
+                powers: if combat.is_some() { powers_obs(g, q.creature()) } else { Vec::new() },
+            }
+        })
+        .collect();
+    let relics = me.relics.iter().map(|r| RelicObs { id: r.id, counter: view::relic_counter(g, r.uid), used_up: view::relic_used_up(g, r.uid) }).collect();
+    let potions = me.potions.iter().map(|p| p.as_ref().map(|p| p.id)).collect();
+    let choice = if my_choice { choice_obs(sim) } else { None };
+    Observation { global, hand, cards, powers, enemies, allies, teammates, orbs, relics, potions, choice, map: map_obs(g) }
 }

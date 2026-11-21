@@ -40,7 +40,7 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
-use sts2_core::run::types::{AfterCombat, CardCreationOptions, Reward};
+use sts2_core::run::types::{CardCreationOptions, Reward};
 
 pub struct TheHunt;
 

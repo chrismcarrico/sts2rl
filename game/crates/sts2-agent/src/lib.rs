@@ -7,4 +7,4 @@ pub mod encode;
 pub mod obs;
 pub mod play;
 
-pub use obs::{observe, Observation};
+pub use obs::{observe, observe_for, Observation};
