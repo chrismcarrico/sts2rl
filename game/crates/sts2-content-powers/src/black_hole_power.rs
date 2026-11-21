@@ -45,13 +45,15 @@ fn deal_damage_to_all_enemies(cx: &mut Cx, me: PowerRef) -> R {
 
 hooks! { impl Hooks<PowerRef> for BlackHolePower {
     fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
-        if play.resources.stars_spent > 0 && cx.creature(me.owner).is_player && play.is_last_in_series() {
+        // MP: `cardPlay.Resources.StarsSpent > 0 && cardPlay.Card.Owner == Owner.Player && cardPlay.IsLastInSeries`
+        if play.resources.stars_spent > 0 && Some(cx.card(play.card).owner) == cx.player_of(me.owner) && play.is_last_in_series() {
             deal_damage_to_all_enemies(cx, me)?;
         }
         Ok(())
     }
-    fn after_stars_gained(&self, cx: &mut Cx, me: PowerRef, _player: PlayerId, amount: i32) -> R {
-        if amount > 0 && cx.creature(me.owner).is_player {
+    fn after_stars_gained(&self, cx: &mut Cx, me: PowerRef, gainer: PlayerId, amount: i32) -> R {
+        // `amount > 0 && gainer == Owner.Player`
+        if amount > 0 && cx.player_of(me.owner) == Some(gainer) {
             deal_damage_to_all_enemies(cx, me)?;
         }
         Ok(())

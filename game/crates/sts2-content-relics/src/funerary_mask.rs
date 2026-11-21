@@ -30,12 +30,13 @@ use sts2_core::prelude::*;
 pub struct FuneraryMask;
 
 hooks! { impl Hooks<RelicRef> for FuneraryMask {
-    fn before_hand_draw(&self, cx: &mut Cx, _me: RelicRef, _player: PlayerId) -> R {
-        if cx.combat().turn_number == 1 {
+    fn before_hand_draw(&self, cx: &mut Cx, me: RelicRef, player: PlayerId) -> R {
+        // MP: `if (player == Owner && Owner.PlayerCombatState.TurnNumber == 1)` (turns are shared)
+        if player == cx.owner(me) && cx.combat().turn_number == 1 {
             let cards = cx.relic_var(RelicId::FuneraryMask, Var::Cards);
             let mut i = 0;
             while Dec::from_i32(i) < cards {
-                let card = combat::create_card(cx.g, cx.owner(_me), CardId::Soul);
+                let card = combat::create_card(cx.g, cx.owner(me), CardId::Soul);
                 CardPileCmd::add_generated_card_to_combat(cx, card, PileType::Draw, true, CardPilePosition::Random)?;
                 i += 1;
             }

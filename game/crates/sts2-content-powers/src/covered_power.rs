@@ -83,7 +83,7 @@ hooks! { impl Hooks<PowerRef> for CoveredPower {
 
 impl PowerBehavior for CoveredPower {
     fn after_applied(&self, cx: &mut Cx, me: PowerRef, _applier: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
-        // DROPPED: the `Applier` StringVar (player name, description only).
+        // MP-OK: the `Applier` StringVar (`GetPlayerName(.., Applier.Player.NetId)`) is the description only.
         let applier = cx.power(me).applier.expect("Applier");
         let mut intercept_power = cx.get_power(applier, PowerId::InterceptPower);
         if intercept_power.is_none() {

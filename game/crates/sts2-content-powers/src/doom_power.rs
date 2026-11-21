@@ -122,6 +122,7 @@ pub struct DoomPower;
 // `PlayVfx` (and with it `Monster.OnDieToDoom`, which only hides nodes) is presentation.
 use sts2_core::shared::doom::{doom_kill, doomed_creatures as get_doomed_creatures, is_owner_doomed};
 
+// MP-OK: `GetTeammatesOf(creature).Where(c => c.IsAlive)` in `PlayVfx` only picks a VFX wait time.
 hooks! { impl Hooks<PowerRef> for DoomPower {
     fn before_side_turn_end(&self, cx: &mut Cx, me: PowerRef, side: CombatSide, participants: &[CreatureId]) -> R {
         if !hook::is_over_or_ending(cx.g) && participants.contains(&me.owner) && !cx.is_dead(me.owner) && is_owner_doomed(cx.g, me) {

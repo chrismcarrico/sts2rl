@@ -28,7 +28,8 @@ pub struct DanseMacabrePower;
 
 hooks! { impl Hooks<PowerRef> for DanseMacabrePower {
     fn before_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
-        if cx.player_creature() == me.owner && card::cost_resolved(cx.g, play.card) >= cx.power_var(PowerId::DanseMacabrePower, Var::Energy).trunc_i32() {
+        // MP: `cardPlay.Card.Owner.Creature == Owner && ...`
+        if cx.owner_creature(play.card) == me.owner && card::cost_resolved(cx.g, play.card) >= cx.power_var(PowerId::DanseMacabrePower, Var::Energy).trunc_i32() {
             let amount = Dec::from_i32(cx.power(me).amount);
             CreatureCmd::gain_block(cx, me.owner, amount, ValueProp::UNPOWERED, None)?;
         }

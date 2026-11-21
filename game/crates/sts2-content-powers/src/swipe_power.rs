@@ -83,9 +83,9 @@ hooks! { impl Hooks<PowerRef> for SwipePower {
         // victim's card (`Steal` takes it from `card.Owner`'s deck), so it returns to that deck.
         cx.card_mut(deck_version).removed = false;
         // ((CombatRoom)runState.CurrentRoom).AddExtraReward(Target.Player, new SpecialCardReward(deckVersion, player))
-        // MP-APPROX: the engine's extra rewards are not kept per player; the reward's card carries
-        // its owner (`Target.Player`), see `port/core_requests/mp-powers-misc-monsters.md`.
-        run::add_extra_reward(cx.g, Reward::SpecialCard { card: deck_version });
+        // MP: the reward goes to the robbed player (`Target.Player`, the stolen card's owner).
+        let robbed = cx.power(me).target.and_then(|t| cx.player_of(t)).unwrap_or_else(|| cx.card(deck_version).owner);
+        run::add_extra_reward_for(cx.g, robbed, Reward::SpecialCard { card: deck_version });
         // DROPPED: SetCustomDescriptionEncounterSource: reward text.
         // MP-OK: `MarkLootReturned` on `Target.Player.NetId`'s map-point history entry: run-history bookkeeping only.
         // MP-OK: `Steal`'s `MarkLootStolen` on `card.Owner.NetId`: run-history bookkeeping only (`shared::swipe::steal`).

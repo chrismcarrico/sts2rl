@@ -51,14 +51,15 @@ pub struct SlothPower;
 
 hooks! { impl Hooks<PowerRef> for SlothPower {
     fn should_play(&self, g: &Game, me: PowerRef, _card: CardUid, _auto_play_type: AutoPlayType) -> bool {
+        // MP: `if (card.Owner.Creature != Owner) return true;`
         if g.owner_creature(_card) != me.owner {
             return true;
         }
         g.power(me).data[CARDS_PLAYED_THIS_TURN] < g.power(me).amount
     }
-    fn before_card_played(&self, cx: &mut Cx, me: PowerRef, _play: &CardPlay) -> R {
-        // `cardPlay.Card.Owner != Owner.Player`
-        if !cx.creature(me.owner).is_player {
+    fn before_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        // MP: `if (cardPlay.Card.Owner != Owner.Player) return;`
+        if Some(cx.card(play.card).owner) != cx.player_of(me.owner) {
             return Ok(());
         }
         cx.power_mut(me).data[CARDS_PLAYED_THIS_TURN] += 1;

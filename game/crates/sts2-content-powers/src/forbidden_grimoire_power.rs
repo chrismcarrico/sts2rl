@@ -26,12 +26,13 @@ pub struct ForbiddenGrimoirePower;
 
 hooks! { impl Hooks<PowerRef> for ForbiddenGrimoirePower {
     fn after_combat_end(&self, cx: &mut Cx, me: PowerRef, _room: &RoomInfo) -> R {
-        // `room.AddExtraReward(Owner.Player, new CardRemovalReward(Owner.Player))`. A sandbox combat has no room.
+        // MP: `room.AddExtraReward(Owner.Player, new CardRemovalReward(Owner.Player))`. A sandbox combat has no room.
         if !cx.in_run() {
             return Ok(());
         }
+        let player = cx.player_of(me.owner).expect("Owner.Player");
         for _ in 0..cx.power(me).amount {
-            run::add_extra_reward(cx.g, sts2_core::run::types::Reward::CardRemoval);
+            run::add_extra_reward_for(cx.g, player, sts2_core::run::types::Reward::CardRemoval);
         }
         Ok(())
     }

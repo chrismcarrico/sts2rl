@@ -175,7 +175,15 @@ hooks! { impl Hooks<PowerRef> for ReattachPower {
     }
 }}
 
+// MP: `GetOtherSegments` (`GetTeammatesOf(Owner).Except(Owner).Where(HasPower<ReattachPower>)`) is
+// `shared::reattach::are_all_other_segments_dead` (the enemy side).
 impl PowerBehavior for ReattachPower {
+    // MP: `public override bool ShouldScaleInMultiplayer => true;`
+    // MP-OK: the `ShouldScaleInMultiplayer` in the header's override list is this same override.
+    fn should_scale_in_multiplayer(&self) -> bool {
+        true
+    }
+
     fn should_power_be_removed_after_owner_death(&self, _g: &Game, _me: PowerRef) -> bool {
         false
     }

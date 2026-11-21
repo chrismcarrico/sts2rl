@@ -31,14 +31,18 @@ use sts2_core::prelude::*;
 pub struct HammerTimePower;
 
 hooks! { impl Hooks<PowerRef> for HammerTimePower {
-    fn after_forge(&self, cx: &mut Cx, me: PowerRef, _player: PlayerId, _amount: Dec, source: Option<ModelRef>) -> R {
+    fn after_forge(&self, cx: &mut Cx, me: PowerRef, forger: PlayerId, amount: Dec, source: Option<ModelRef>) -> R {
         // `source is HammerTimePower || forger != Owner.Player`
         let from_hammer_time = matches!(source, Some(ModelRef::Power(p)) if cx.power(p).id == PowerId::HammerTimePower);
-        if from_hammer_time || !cx.creature(me.owner).is_player {
+        if from_hammer_time || cx.player_of(me.owner) != Some(forger) {
             return Ok(());
         }
-        // `CombatState.Players.Where(p => p.Creature.IsAlive && p != forger)` is empty in single player,
-        // so nobody else forges.
+        // MP: `CombatState.Players.Where(p => p.Creature.IsAlive && p != forger)` (empty in single player)
+        let others: Vec<PlayerId> = cx.player_ids().filter(|&p| p != forger && cx.is_alive(p.creature())).collect();
+        // MP: `foreach (Player item in enumerable) await ForgeCmd.Forge(amount, item, this);`
+        for item in others {
+            ForgeCmd::forge(cx, item, amount, Some(ModelRef::Power(me)))?;
+        }
         Ok(())
     }
 }}

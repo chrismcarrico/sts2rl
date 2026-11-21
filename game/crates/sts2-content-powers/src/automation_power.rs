@@ -55,13 +55,13 @@ fn cards_left(g: &Game, me: PowerRef) -> i32 {
 pub struct AutomationPower;
 
 hooks! { impl Hooks<PowerRef> for AutomationPower {
-    fn after_card_drawn(&self, cx: &mut Cx, me: PowerRef, _card: CardUid, _from_hand_draw: bool) -> R {
-        // `card.Owner == Owner.Player`
-        if cx.creature(me.owner).is_player {
+    fn after_card_drawn(&self, cx: &mut Cx, me: PowerRef, card: CardUid, _from_hand_draw: bool) -> R {
+        // MP: `if (card.Owner == Owner.Player)`
+        if Some(cx.card(card).owner) == cx.player_of(me.owner) {
             cx.power_mut(me).data[CARDS_LEFT_DELTA] -= 1;
             if cards_left(cx.g, me) <= 0 {
                 let amount = Dec::from_i32(cx.power(me).amount);
-                PlayerCmd::gain_energy(cx, cx.owner(_card), amount)?;
+                PlayerCmd::gain_energy(cx, cx.owner(card), amount)?;
                 cx.power_mut(me).data[CARDS_LEFT_DELTA] = 0;
             }
         }

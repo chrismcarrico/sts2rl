@@ -54,15 +54,19 @@ hooks! { impl Hooks<PowerRef> for LethalityPower {
             return Dec::ONE;
         }
         let Some(card_source) = card_source else { return Dec::ONE };
-        // cardSource.Owner.Creature != Owner
-        if g.player_creature() != me.owner {
+        // MP: `if (cardSource.Owner.Creature != Owner) return 1m;`
+        if g.owner_creature(card_source) != me.owner {
             return Dec::ONE;
         }
         let in_play = g.card(card_source).pile == PileType::Play;
         if in_play && g.card(card_source).current_play_index > 0 {
             return Dec::ONE;
         }
-        let num = g.card_plays_started().filter(|(e, play)| e.happened_this_turn(g) && g.card(play.card).ty() == CardType::Attack).count() as i32;
+        // MP: `... && e.CardPlay.Card.Owner.Creature == Owner`
+        let num = g
+            .card_plays_started()
+            .filter(|(e, play)| e.happened_this_turn(g) && g.card(play.card).ty() == CardType::Attack && g.owner_creature(play.card) == me.owner)
+            .count() as i32;
         let num2 = if in_play { 1 } else { 0 };
         if num > num2 {
             return Dec::ONE;

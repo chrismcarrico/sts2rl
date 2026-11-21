@@ -40,6 +40,7 @@ pub struct CuriousPower;
 
 hooks! { impl Hooks<PowerRef> for CuriousPower {
     fn try_modify_energy_cost_in_combat(&self, g: &Game, me: PowerRef, card: CardUid, original_cost: Dec) -> Option<Dec> {
+        // MP: `if (card.Owner.Creature != Owner) return false;`
         if g.owner_creature(card) != me.owner {
             return None;
         }
