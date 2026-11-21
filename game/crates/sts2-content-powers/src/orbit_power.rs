@@ -55,6 +55,7 @@ pub struct OrbitPower;
 
 hooks! { impl Hooks<PowerRef> for OrbitPower {
     fn after_energy_spent(&self, cx: &mut Cx, me: PowerRef, _card: CardUid, amount: i32) -> R {
+        // MP: `if (card.Owner.Creature == Owner && amount > 0)`
         if cx.owner_creature(_card) == me.owner && amount > 0 {
             cx.power_mut(me).data[ENERGY_SPENT] += amount;
             let data = cx.power(me).data;

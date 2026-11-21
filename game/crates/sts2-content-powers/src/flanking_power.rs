@@ -46,7 +46,7 @@
 use sts2_core::prelude::*;
 
 // Applied only by the multiplayer-only card `Flanking`; ported literally.
-// DROPPED: AfterApplied: only fills the `Applier` StringVar (player name) for hover text.
+// MP-OK: `AfterApplied` only fills the `Applier` StringVar (`GetPlayerName(.., Applier.Player.NetId)`) for hover text.
 
 pub struct FlankingPower;
 

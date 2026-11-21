@@ -68,7 +68,7 @@ use sts2_core::prelude::*;
 // `Data.coveredCreatures` (a `List<Creature>` used only for `Contains` and `Count`) is a bit set
 // over creature handles spread across `data[0..4]`; `CoveredPower.AfterApplied` sets the bits
 // (`AddCoveredCreature`).
-// DROPPED: the `Covering` StringVar (player names, description only).
+// MP-OK: the `Covering` StringVar (`GetPlayerName(.., coveredCreatures[i].Player.NetId)`) is the description only.
 
 /// `Data.coveredCreatures.Count`
 fn covered_count(g: &Game, me: PowerRef) -> i32 {

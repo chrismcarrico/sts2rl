@@ -37,18 +37,20 @@ use sts2_core::prelude::*;
 pub struct TyrannyPower;
 
 hooks! { impl Hooks<PowerRef> for TyrannyPower {
-    fn modify_hand_draw(&self, g: &Game, me: PowerRef, _player: PlayerId, count: Dec) -> Dec {
-        if !g.creature(me.owner).is_player {
+    fn modify_hand_draw(&self, g: &Game, me: PowerRef, player: PlayerId, count: Dec) -> Dec {
+        // MP: `if (player != Owner.Player) return count;`
+        if g.player_of(me.owner) != Some(player) {
             return count;
         }
         count + Dec::from_i32(g.power(me).amount)
     }
-    fn after_player_turn_start(&self, cx: &mut Cx, me: PowerRef, _player: PlayerId) -> R {
-        if !cx.creature(me.owner).is_player {
+    fn after_player_turn_start(&self, cx: &mut Cx, me: PowerRef, player: PlayerId) -> R {
+        // MP: `if (player != Owner.Player) return;`
+        if cx.player_of(me.owner) != Some(player) {
             return Ok(());
         }
         let amount = cx.power(me).amount;
-        for item in CardSelectCmd::from_hand(cx, PlayerId::SOLO, Prefs::exhaust(amount), None, ModelRef::Power(me))? {
+        for item in CardSelectCmd::from_hand(cx, player, Prefs::exhaust(amount), None, ModelRef::Power(me))? {
             CardCmd::exhaust(cx, item, false)?;
         }
         Ok(())

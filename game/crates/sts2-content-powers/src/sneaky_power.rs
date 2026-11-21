@@ -29,7 +29,8 @@ pub struct SneakyPower;
 
 hooks! { impl Hooks<PowerRef> for SneakyPower {
     fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
-        if cx.player_creature() != me.owner && cx.card(play.card).ty() == CardType::Attack {
+        // MP: `if (cardPlay.Card.Owner.Creature != Owner && cardPlay.Card.Type == CardType.Attack)`
+        if cx.owner_creature(play.card) != me.owner && cx.card(play.card).ty() == CardType::Attack {
             let amount = Dec::from_i32(cx.power(me).amount);
             CreatureCmd::gain_block(cx, me.owner, amount, ValueProp::UNPOWERED, None)?;
         }

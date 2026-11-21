@@ -25,10 +25,11 @@ use sts2_core::prelude::*;
 pub struct StarNextTurnPower;
 
 hooks! { impl Hooks<PowerRef> for StarNextTurnPower {
-    fn after_energy_reset(&self, cx: &mut Cx, me: PowerRef, _player: PlayerId) -> R {
-        if cx.creature(me.owner).is_player {
+    fn after_energy_reset(&self, cx: &mut Cx, me: PowerRef, player: PlayerId) -> R {
+        // MP: `if (player == Owner.Player)`
+        if cx.player_of(me.owner) == Some(player) {
             let amount = Dec::from_i32(cx.power(me).amount);
-            PlayerCmd::gain_stars(cx, PlayerId::SOLO, amount)?;
+            PlayerCmd::gain_stars(cx, player, amount)?;
             PowerCmd::remove(cx, me)?;
         }
         Ok(())

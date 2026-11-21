@@ -30,8 +30,8 @@ pub struct SpiritOfAshPower;
 
 hooks! { impl Hooks<PowerRef> for SpiritOfAshPower {
     fn before_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
-        // cardPlay.Card.Owner == Owner.Player
-        if cx.creature(me.owner).is_player && card::has_keyword(cx.g, play.card, Keywords::ETHEREAL) {
+        // MP: `cardPlay.Card.Owner == Owner.Player && ...Ethereal`
+        if Some(cx.card(play.card).owner) == cx.player_of(me.owner) && card::has_keyword(cx.g, play.card, Keywords::ETHEREAL) {
             let amount = Dec::from_i32(cx.power(me).amount);
             CreatureCmd::gain_block(cx, me.owner, amount, ValueProp::UNPOWERED, None)?;
         }

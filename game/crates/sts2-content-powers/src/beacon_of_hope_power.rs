@@ -68,6 +68,7 @@ hooks! { impl Hooks<PowerRef> for BeaconOfHopePower {
         if amount_to_give < Dec::ONE {
             return Ok(());
         }
+        // MP: `GetTeammatesOf(Owner).Where(c => c.IsAlive && c.IsPlayer && c.Player.Creature != Owner)`
         // LAZY: the `Where` is enumerated by the `foreach`; nothing changes the team in between.
         let enumerable: Vec<CreatureId> =
             cx.teammates_of(me.owner).into_iter().filter(|&c| cx.is_alive(c) && cx.creature(c).is_player && c != me.owner).collect();

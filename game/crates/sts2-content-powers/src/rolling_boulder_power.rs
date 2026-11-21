@@ -49,8 +49,9 @@ use sts2_core::prelude::*;
 pub struct RollingBoulderPower;
 
 hooks! { impl Hooks<PowerRef> for RollingBoulderPower {
-    fn after_player_turn_start(&self, cx: &mut Cx, me: PowerRef, _player: PlayerId) -> R {
-        if !cx.creature(me.owner).is_player {
+    fn after_player_turn_start(&self, cx: &mut Cx, me: PowerRef, player: PlayerId) -> R {
+        // MP: `if (player != Owner.Player) return;`
+        if cx.player_of(me.owner) != Some(player) {
             return Ok(());
         }
         // `TestMode.IsOn` branch (`port/testmode_decisions.md`): one batched `DoDamage` over the

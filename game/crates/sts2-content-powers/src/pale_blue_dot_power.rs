@@ -38,11 +38,13 @@ use sts2_core::prelude::*;
 pub struct PaleBlueDotPower;
 
 hooks! { impl Hooks<PowerRef> for PaleBlueDotPower {
-    fn modify_hand_draw(&self, g: &Game, me: PowerRef, _player: PlayerId, count: Dec) -> Dec {
-        if !g.creature(me.owner).is_player {
+    fn modify_hand_draw(&self, g: &Game, me: PowerRef, player: PlayerId, count: Dec) -> Dec {
+        // MP: `if (player != Owner.Player) return count;`
+        if g.player_of(me.owner) != Some(player) {
             return count;
         }
-        let num = g.card_plays_finished().filter(|(e, _)| e.happened_last_player_turn(g)).count() as i32;
+        // MP: `... c.HappenedLastPlayerTurn(player) && c.CardPlay.Card.Owner == Owner.Player`
+        let num = g.card_plays_finished().filter(|(e, play)| e.happened_last_player_turn(g) && g.card(play.card).owner == player).count() as i32;
         if num < g.power_var(PowerId::PaleBlueDotPower, Var::CardPlay).trunc_i32() {
             return count;
         }

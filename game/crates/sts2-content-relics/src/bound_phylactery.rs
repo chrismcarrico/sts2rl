@@ -45,8 +45,9 @@ hooks! { impl Hooks<RelicRef> for BoundPhylactery {
         summon_pet(cx, me)
     }
 
-    fn after_energy_reset_late(&self, cx: &mut Cx, me: RelicRef, _player: PlayerId) -> R {
-        if cx.combat().turn_number != 1 {
+    fn after_energy_reset_late(&self, cx: &mut Cx, me: RelicRef, player: PlayerId) -> R {
+        // MP: `if (player == Owner && Owner.PlayerCombatState.TurnNumber != 1)` (turns are shared)
+        if player == cx.owner(me) && cx.combat().turn_number != 1 {
             summon_pet(cx, me)?;
         }
         Ok(())

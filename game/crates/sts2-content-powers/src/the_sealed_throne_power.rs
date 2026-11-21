@@ -25,10 +25,12 @@ use sts2_core::prelude::*;
 pub struct TheSealedThronePower;
 
 hooks! { impl Hooks<PowerRef> for TheSealedThronePower {
-    fn before_card_played(&self, cx: &mut Cx, me: PowerRef, _play: &CardPlay) -> R {
-        if cx.creature(me.owner).is_player {
+    fn before_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        // MP: `if (cardPlay.Card.Owner == Owner.Player)`
+        let player = cx.card(play.card).owner;
+        if cx.player_of(me.owner) == Some(player) {
             let amount = Dec::from_i32(cx.power(me).amount);
-            PlayerCmd::gain_stars(cx, PlayerId::SOLO, amount)?;
+            PlayerCmd::gain_stars(cx, player, amount)?;
         }
         Ok(())
     }

@@ -48,7 +48,7 @@ use sts2_core::prelude::*;
 pub struct KnockdownPower;
 
 // Only applied by the multiplayer-only `Knockdown`; ported literally.
-// DROPPED: `AfterApplied` (sets the `Applier` StringVar, description only).
+// MP-OK: `AfterApplied` only sets the `Applier` StringVar (`GetPlayerName(.., Applier.Player.NetId)`), description only.
 hooks! { impl Hooks<PowerRef> for KnockdownPower {
     fn modify_damage_multiplicative(&self, g: &Game, me: PowerRef, target: Option<CreatureId>, _amount: Dec, props: ValueProp,
                                     dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> Dec {

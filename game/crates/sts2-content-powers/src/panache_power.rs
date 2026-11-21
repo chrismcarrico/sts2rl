@@ -78,9 +78,9 @@ fn reset_cards_left(g: &mut Game, me: PowerRef) {
 pub struct PanachePower;
 
 hooks! { impl Hooks<PowerRef> for PanachePower {
-    fn after_card_played(&self, cx: &mut Cx, me: PowerRef, _play: &CardPlay) -> R {
-        // `cardPlay.Card.Owner != Owner.Player`
-        if !cx.creature(me.owner).is_player {
+    fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        // MP: `if (cardPlay.Card.Owner != Owner.Player) return;`
+        if Some(cx.card(play.card).owner) != cx.player_of(me.owner) {
             return Ok(());
         }
         if cx.power(me).data[ALREADY_APPLIED] != 0 {

@@ -84,7 +84,8 @@ pub struct MonologuePower;
 
 hooks! { impl Hooks<PowerRef> for MonologuePower {
     fn before_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
-        if cx.player_creature() != me.owner {
+        // MP: `if (cardPlay.Card.Owner.Creature != Owner) return;`
+        if cx.owner_creature(play.card) != me.owner {
             return Ok(());
         }
         // `Dictionary.Add` throws on a duplicate key.
@@ -94,7 +95,8 @@ hooks! { impl Hooks<PowerRef> for MonologuePower {
         Ok(())
     }
     fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
-        if cx.creature(me.owner).is_player {
+        // MP: `cardPlay.Card.Owner == Owner.Player && amountsForPlayedCards.Remove(cardPlay.Card, out value)`
+        if Some(cx.card(play.card).owner) == cx.player_of(me.owner) {
             if let Some(i) = cx.power(me).cards.iter().position(|(k, _)| *k == play.card) {
                 let (_, value) = cx.power_mut(me).cards.remove(i);
                 PowerCmd::apply(cx, PowerId::StrengthPower, me.owner, Dec::from_i32(value), Some(me.owner), None)?;
