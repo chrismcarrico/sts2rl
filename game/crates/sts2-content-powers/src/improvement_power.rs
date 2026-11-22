@@ -33,7 +33,9 @@ pub struct ImprovementPower;
 
 hooks! { impl Hooks<PowerRef> for ImprovementPower {
     fn after_combat_end(&self, cx: &mut Cx, me: PowerRef, _room: &RoomInfo) -> R {
-        let mut list: Vec<CardUid> = cx.players[0].deck.iter().copied().filter(|&c| cx.card(c).is_upgradable()).collect();
+        // MP: `GetPile(Owner.Player)`: the power's owner's deck.
+        let Some(owner) = cx.player_of(me.owner) else { return Ok(()) };
+        let mut list: Vec<CardUid> = cx.players[owner.idx()].deck.iter().copied().filter(|&c| cx.card(c).is_upgradable()).collect();
         let mut num = 0;
         while num < cx.power(me).amount {
             if list.is_empty() {

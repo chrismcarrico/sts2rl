@@ -191,7 +191,7 @@ def test_playable_matches_the_legal_actions():
         for _ in range(300):
             if sim.done:
                 break
-            if sim.context == "CombatPlay":
+            if sim.context in ("CombatPlay", "Choice"):  # choices included: nothing is playable then
                 hand = sim.observation()["hand"]
                 playable = {i for i, c in enumerate(hand) if c["playable"]}
                 legal = {a.hand for a in sim.legal_actions() if isinstance(a, PlayCard)}

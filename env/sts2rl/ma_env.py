@@ -19,6 +19,7 @@ from gymnasium import spaces
 from ray.rllib.env.multi_agent_env import MultiAgentEnv
 
 from sts2rl import rewards
+from sts2rl.config import ascension_range, character_names
 from sts2rl.guard import ReopenGuard
 from sts2rl.gym_env import observation_space
 from sts2rl.sim import CHARACTERS, Sts2Sim, layout
@@ -48,26 +49,22 @@ class Sts2MultiAgentEnv(MultiAgentEnv):
     - `max_steps`: decisions per episode before it is truncated (default 20,000).
     - `auto_single_action`: when the scheduled player has one legal action, take it (default true).
     - `guard_reopen`: per player, mask an option of a room screen that opened a selection the
-      player then cancelled, until the screen is left (see `sts2rl.guard`; default false).
+      player then backed out of with nothing changed, until the screen is left (see
+      `sts2rl.guard`; default false).
     """
 
     def __init__(self, config: Optional[dict] = None):
         super().__init__()
         config = dict(config or {})
-        self.party: Optional[tuple] = tuple(config["party"]) if config.get("party") else None
+        party = config.get("party")
+        self.party: Optional[tuple] = character_names(party, "party") if party is not None else None
         if self.party and "players" in config and int(config["players"]) != len(self.party):
             raise ValueError(f"players={config['players']} but the party has {len(self.party)} characters")
         self.n_players: int = len(self.party) if self.party else int(config.get("players", 2))
         if not 2 <= self.n_players <= 4:
             raise ValueError("a party is 2..4 players")
-        self.characters = tuple(config.get("characters", CHARACTERS))
-        if not self.characters:
-            raise ValueError("characters: give at least one name to sample from")
-        unknown = [c for c in (self.party or ()) + self.characters if c not in CHARACTERS]
-        if unknown:
-            raise ValueError(f"unknown characters {unknown}; known: {list(CHARACTERS)}")
-        asc = config.get("ascension", 0)
-        self.ascension = (asc, asc) if isinstance(asc, int) else tuple(asc)
+        self.characters = character_names(config.get("characters", CHARACTERS), "characters")
+        self.ascension = ascension_range(config.get("ascension", 0))
         self.mode: str = config.get("mode", "run")
         if self.mode not in ("run", "combat"):
             raise ValueError(f"mode is 'run' or 'combat', not {self.mode!r}")
@@ -171,7 +168,7 @@ class Sts2MultiAgentEnv(MultiAgentEnv):
                 self._current = None
                 return
             p = self._pick(acting)
-            legal = self.sim.legal_action_indices(p)
+            legal = self.guard.legal(self.sim, p) if self.guard is not None else self.sim.legal_action_indices(p)
             if len(legal) == 1 and self.auto_single_action:
                 self._take(p, legal[0])
                 self._last = p
@@ -195,14 +192,14 @@ class Sts2MultiAgentEnv(MultiAgentEnv):
         if self.guard is None:
             self.sim.step_index(index, p)
             return
-        if not self.guard.allowed(p, index):
+        if not self.guard.allowed(self.sim, p, index):
             raise ValueError(f"action {index} is masked by guard_reopen for player {p}")
         self.guard.step(self.sim, p, index)
 
     def _obs_of(self, p: int) -> dict:
         arrays, _ = self.sim.encode(p)
         mask = self.sim.action_mask(p)
-        arrays["action_mask"] = self.guard.mask(p, mask) if self.guard is not None else mask
+        arrays["action_mask"] = self.guard.mask(self.sim, p, mask) if self.guard is not None else mask
         return arrays
 
     def _info_of(self, p: int) -> dict[str, Any]:

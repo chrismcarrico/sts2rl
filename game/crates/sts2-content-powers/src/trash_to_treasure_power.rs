@@ -32,11 +32,12 @@ pub struct TrashToTreasurePower;
 hooks! { impl Hooks<PowerRef> for TrashToTreasurePower {
     fn after_card_generated_for_combat(&self, cx: &mut Cx, me: PowerRef, card: CardUid, creator: Option<PlayerId>) -> R {
         // creator != null && creator.Creature == Owner
-        if cx.card(card).ty() == CardType::Status && creator.is_some_and(|p| p.creature() == me.owner) {
+        if let Some(owner) = creator.filter(|p| cx.card(card).ty() == CardType::Status && p.creature() == me.owner) {
+            // MP: channels for `Owner.Player` (the creator), not the card's owner.
             let mut i = 0;
             while i < cx.power(me).amount {
                 let orb = OrbCmd::get_random_orb(cx.rng(Stream::CombatOrbs));
-                OrbCmd::channel(cx, cx.owner(card), orb)?;
+                OrbCmd::channel(cx, owner, orb)?;
                 i += 1;
             }
         }

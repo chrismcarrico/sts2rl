@@ -61,7 +61,10 @@ obs, reward, terminated, truncated, info = env.step(action)
 ```
 
 Config keys: `mode`, `characters`, `ascension`, `scenario`, `reward_fn`, `max_steps`,
-`auto_single_action` (see the class docstring).
+`auto_single_action`, `guard_reopen` (see the class docstring). `guard_reopen` (off by default)
+masks a room-screen option (card removal, Smith, a card reward, ...) once the agent has opened it
+and backed out with nothing changed, until it leaves the screen: it breaks open/back-out loops
+without changing the game (`sts2rl.guard`).
 
 **Actions.** One `Discrete(388)` over a fixed layout (`sts2rl.layout()["actions"]`): end turn,
 play hand card `i` at target `t`, use / discard potion in slot `i`, select option `i`, confirm,
@@ -112,7 +115,7 @@ obs = sim.observation(1)       # the game as player 1 sees it (their hand; the o
 exactly one agent (chosen among the acting players by `schedule`: `round_robin`, `sequential` or
 `random`) gets an observation and acts; the reward is a team reward given to every agent. Config:
 `players` or `party`, `characters`, `ascension`, `mode`, `scenario`, `reward_fn`, `schedule`,
-`max_steps`, `auto_single_action`. `sts2rl.rllib.build_ma_config()` trains one shared policy for
+`max_steps`, `auto_single_action`, `guard_reopen` (per player). `sts2rl.rllib.build_ma_config()` trains one shared policy for
 all players with PPO.
 
 ## RLlib

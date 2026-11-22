@@ -88,7 +88,8 @@ pub struct CardObs {
     pub keywords: u8,
     pub enchantment: Option<(EnchantmentId, i32)>,
     pub affliction: Option<(AfflictionId, i32)>,
-    /// In hand and playable right now (a card that needs a target has one).
+    /// In hand and playable right now by the observing player (a card that needs a target has one;
+    /// false while a choice is pending or after the player's turn has ended).
     pub playable: bool,
     /// The damage / block number on the card face, where it has one.
     pub damage: Option<i32>,
@@ -544,6 +545,11 @@ pub fn observe_for(sim: &Sim, who: PlayerId) -> Observation {
     match combat {
         Some(c) => {
             hand.extend(pc_of(c, who).hand.iter().map(|u| card_obs(g, *u)));
+            // A card is playable only when `who` may play cards now: their turn is open (not ended,
+            // alive) and no choice is pending, as `legal_actions_for(who)` requires.
+            if !(ctx == Context::CombatPlay && acting.contains(&who)) {
+                hand.iter_mut().for_each(|h| h.playable = false);
+            }
             // The game lists the draw pile by rarity and id (`view::sorted_draw_pile`); here ties
             // are broken by fields that say nothing about a card's position.
             let mut draw = pc_of(c, who).draw.clone();

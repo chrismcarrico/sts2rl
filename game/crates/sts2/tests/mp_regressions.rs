@@ -284,3 +284,26 @@ fn shop_potions_cannot_be_bought_with_a_full_belt() {
     sim.step(Action::DiscardPotion { slot: 0 });
     assert!(potion_entries(&sim).iter().all(|(_, ok)| *ok));
 }
+
+// ---- round 3
+
+#[test]
+fn improvement_upgrades_its_owners_deck() {
+    sts2::init();
+    for owner in [P0, P1] {
+        let mut a = SandboxSpec::new("IMP", CharacterId::Ironclad);
+        a.relics = Some(vec![]);
+        let mut b = SandboxSpec::new("IMP", CharacterId::Ironclad);
+        b.relics = Some(vec![]);
+        let mut sim = Sim::sandbox_coop(&[a, b]);
+        sim.start_combat(SandboxCombat::Monsters(vec![MonsterId::OneHpMonster]));
+        sim.with_cx(|cx| PowerCmd::apply(cx, PowerId::ImprovementPower, owner.creature(), Dec::from_i32(2), None, None).map(|_| ()));
+        // The fight is won by a Strike; the power acts at the end of combat.
+        play(&mut sim, P0, CardId::StrikeIronclad);
+        assert!(sim.g.combat.as_deref().is_none_or(|c| c.ended), "{:?}", sim.context());
+        let upgraded = |p: PlayerId| sim.g.player(p).deck.iter().filter(|c| sim.g.card(**c).upgrade > 0).count();
+        let other = if owner == P0 { P1 } else { P0 };
+        assert_eq!(upgraded(owner), 2, "{owner:?} owns the power");
+        assert_eq!(upgraded(other), 0);
+    }
+}

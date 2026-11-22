@@ -152,7 +152,8 @@ pub fn sorted_draw_pile(g: &Game, p: PlayerId) -> Vec<CardUid> {
 /// A power's displayed amount and (possibly computed) type.
 pub fn power_display(g: &Game, p: PowerRef) -> (i32, PowerType) {
     let b = power_b(g.power(p).id);
-    (b.display_amount(g, p), b.power_type(g, p))
+    // `TypeForCurrentAmount`: a negative Strength or Dexterity counts as a debuff.
+    (b.display_amount(g, p), crate::cmd::power::type_for_current_amount(g, p))
 }
 
 /// The counter shown on a relic, if it has one.

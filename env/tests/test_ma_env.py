@@ -139,8 +139,15 @@ def test_a_teammates_screen_kind_is_hidden():
 
 
 def test_ma_env_validates_characters_at_construction():
+    from sts2rl import Sts2Env
     from sts2rl.ma_env import Sts2MultiAgentEnv
 
+    for bad in ({"characters": "Ironclad"}, {"party": []}, {"ascension": 25}, {"ascension": -1}, {"ascension": (5, 2)}):
+        with pytest.raises(ValueError):
+            Sts2MultiAgentEnv({"players": 2, **bad} if "party" not in bad else bad)
+    for bad in ({"characters": "Ironclad"}, {"characters": []}, {"ascension": 11}, {"ascension": (5, 2)}):
+        with pytest.raises(ValueError):
+            Sts2Env(bad)
     with pytest.raises(ValueError):
         Sts2MultiAgentEnv({"players": 2, "characters": []})
     with pytest.raises(ValueError):
@@ -151,41 +158,132 @@ def test_ma_env_validates_characters_at_construction():
 
 def test_intent_damage_is_computed_for_the_observing_player():
     sim = Sts2Sim().reset(seed="INTENT", mode="combat", scenario={"encounter": "NibbitsWeak"}, characters=["Ironclad", "Silent"])
-    raw = sim.native
-    # Make player 1 Vulnerable through a debug path: compare the intents each player sees.
     before = [sum((i["damage"] or 0) * (i["hits"] or 0) for e in sim.observation(p)["enemies"] for i in e["intents"]) for p in (0, 1)]
     assert before[0] == before[1]
     assert sim.observation(0)["global"]["incoming_damage"] == before[0]
 
 
-def test_reopen_guard_masks_a_cancelled_opener():
+def _play_to(sim, want, guard=None, limit=4000, pick=None):
+    """Steps player 0 (first legal action, or `pick`) until `want(observation)` holds."""
+    for _ in range(limit):
+        if sim.done:
+            return False
+        o = sim.observation(0)
+        if want(o):
+            return True
+        legal = sim.legal_action_indices(0)
+        if not legal:
+            sim.step(sim.legal_actions(0)[0], 0)
+            continue
+        i = pick(sim, o, legal) if pick else legal[0]
+        guard.step(sim, 0, i) if guard else sim.step_index(i, 0)
+    return False
+
+
+def _shop_pick(sim, o, legal):
+    # Leave shops (the last option is leaving) so runs go on.
+    ch = o["choice"]
+    return legal[-1] if ch and ch["kind"] == "Shop" else legal[0]
+
+
+def test_reopen_guard_masks_a_cancelled_opener_by_identity():
     from sts2rl.guard import ReopenGuard
     from sts2rl import Select, Skip
 
-    # Find a shop with a card removal on some seed; open the removal, cancel, check it is masked.
-    for seed in ("SH1", "SH2", "SH4", "SH5", "SH6", "SH7"):
-        sim = Sts2Sim().reset(seed=seed, character="Ironclad")
+    def cheap_buy(o):
+        """An item before the removal that leaves enough gold for the removal, if any."""
+        ch = o["choice"]
+        if not (ch and ch["kind"] == "Shop"):
+            return None
+        ops = ch["options"]
+        rem = next((i for i, op in enumerate(ops) if op["kind"] == "ShopRemoval" and op["affordable"]), None)
+        if rem is None:
+            return None
+        gold = o["global"]["gold"]
+        return next((i for i, op in enumerate(ops[:rem]) if op["affordable"] and op["kind"] != "ShopPotion" and op["cost"] + ops[rem]["cost"] <= gold), None)
+
+    def at_shop(o):
+        return cheap_buy(o) is not None
+
+    for seed in range(30):
+        sim = Sts2Sim().reset(seed=f"SH{seed}", character="Ironclad")
+        if not _play_to(sim, at_shop, pick=_shop_pick):
+            continue
         guard = ReopenGuard()
-        for _ in range(3000):
-            if sim.done:
-                break
-            o = sim.observation()
-            ch = o["choice"]
-            if ch and ch["kind"] == "Shop":
-                removal = next((i for i, op in enumerate(ch["options"]) if op["kind"] == "ShopRemoval" and op["affordable"]), None)
-                if removal is not None:
-                    idx = sim.index_of_action(Select(removal))
-                    guard.step(sim, 0, idx)
-                    assert sim.observation()["choice"]["kind"] == "DeckForRemoval"
-                    guard.step(sim, 0, sim.index_of_action(Skip()))
-                    assert sim.observation()["choice"]["kind"] == "Shop"
-                    mask = guard.mask(0, sim.action_mask())
-                    assert sim.action_mask()[idx] == 1 and mask[idx] == 0
-                    assert not guard.allowed(0, idx)
-                    return
-            legal = sim.legal_actions()
-            sim.step(legal[-1] if ch and ch["kind"] == "Shop" else legal[0])
-    pytest.skip("no affordable card removal reached")
+        ch = sim.observation()["choice"]
+        removal = next(i for i, op in enumerate(ch["options"]) if op["kind"] == "ShopRemoval")
+        idx = sim.index_of_action(Select(removal))
+        guard.step(sim, 0, idx)
+        assert sim.observation()["choice"]["kind"] == "DeckForRemoval"
+        guard.step(sim, 0, sim.index_of_action(Skip()))
+        assert sim.observation()["choice"]["kind"] == "Shop"
+        assert sim.action_mask()[idx] == 1 and guard.mask(sim, 0, sim.action_mask())[idx] == 0
+        assert not guard.allowed(sim, 0, idx)
+        # Buy something else: the removal moves up the list and stays masked.
+        buy = cheap_buy(sim.observation())
+        guard.step(sim, 0, sim.index_of_action(Select(buy)))
+        while sim.observation()["choice"]["kind"] != "Shop":
+            guard.step(sim, 0, sim.legal_action_indices(0)[0])
+        ch = sim.observation()["choice"]
+        removal = next(i for i, op in enumerate(ch["options"]) if op["kind"] == "ShopRemoval")
+        idx = sim.index_of_action(Select(removal))
+        assert sim.action_mask()[idx] == 1, "still affordable"
+        mask = guard.mask(sim, 0, sim.action_mask())
+        assert mask[idx] == 0, "the ban follows the removal"
+        assert mask.sum() == sim.action_mask().sum() - 1, "nothing else is masked"
+        return
+    pytest.skip("no shop with an affordable removal and another item reached")
+
+
+def test_reopen_guard_bans_a_skipped_card_reward_only():
+    from sts2rl.guard import ReopenGuard
+    from sts2rl import Select
+
+    def at_rewards(o):
+        ch = o["choice"]
+        return bool(ch and ch["kind"] == "Rewards" and len(ch["options"]) >= 2 and any(op["kind"] == "CardPack" for op in ch["options"]))
+
+    for seed in range(12):
+        sim = Sts2Sim().reset(seed=f"CR{seed}", character="Silent")
+        if not _play_to(sim, at_rewards, pick=_shop_pick):
+            continue
+        guard = ReopenGuard()
+        ch = sim.observation()["choice"]
+        pack = next(i for i, op in enumerate(ch["options"]) if op["kind"] == "CardPack")
+        guard.step(sim, 0, sim.index_of_action(Select(pack)))
+        inner = sim.observation()["choice"]
+        skip = next(i for i, op in enumerate(inner["options"]) if op["kind"] == "CardRewardSkip")
+        guard.step(sim, 0, sim.index_of_action(Select(skip)))
+        ch = sim.observation()["choice"]
+        assert ch["kind"] == "Rewards"
+        pack = next(i for i, op in enumerate(ch["options"]) if op["kind"] == "CardPack")
+        full = sim.action_mask()
+        mask = guard.mask(sim, 0, full)
+        assert mask[sim.index_of_action(Select(pack))] == 0
+        assert mask.sum() == full.sum() - 1
+        return
+    pytest.skip("no reward screen with a card pack and another reward reached")
+
+
+def test_reopen_guard_does_not_ban_an_opener_that_changed_something():
+    from sts2rl.guard import ReopenGuard
+    from sts2rl import Select
+
+    # Taking a card reward (not skipping) changes the screen: nothing is banned.
+    for seed in range(12):
+        sim = Sts2Sim().reset(seed=f"CR{seed}", character="Silent")
+        if not _play_to(sim, lambda o: bool(o["choice"] and o["choice"]["kind"] == "Rewards" and any(op["kind"] == "CardPack" for op in o["choice"]["options"])), pick=_shop_pick):
+            continue
+        guard = ReopenGuard()
+        ch = sim.observation()["choice"]
+        pack = next(i for i, op in enumerate(ch["options"]) if op["kind"] == "CardPack")
+        guard.step(sim, 0, sim.index_of_action(Select(pack)))
+        inner = sim.observation()["choice"]
+        card = next(i for i, op in enumerate(inner["options"]) if op["kind"] == "Card")
+        guard.step(sim, 0, sim.index_of_action(Select(card)))
+        assert not guard._banned.get(0)
+        return
+    pytest.skip("no card reward reached")
 
 
 def test_reopen_guard_env_option_runs():
@@ -206,3 +304,14 @@ def test_reopen_guard_env_option_runs():
         obs, rew, terms, truncs, _ = menv.step({aid: int(rng.choice(np.flatnonzero(o["action_mask"])))})
         if terms["__all__"] or truncs["__all__"]:
             break
+
+
+def test_playable_is_false_when_the_player_cannot_play():
+    from sts2rl import EndTurn
+
+    sim = Sts2Sim().reset(seed="X1", mode="combat", scenario={"encounter": "NibbitsWeak"}, characters=["Ironclad", "Silent"])
+    assert any(c["playable"] for c in sim.observation(0)["hand"])
+    sim.step(EndTurn(), 0)
+    assert sim.legal_actions(0) == []
+    assert not any(c["playable"] for c in sim.observation(0)["hand"]), "player 0 has ended the turn"
+    assert any(c["playable"] for c in sim.observation(1)["hand"])

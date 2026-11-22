@@ -9,6 +9,7 @@ import numpy as np
 from gymnasium import spaces
 
 from sts2rl import rewards, scenarios
+from sts2rl.config import ascension_range, character_names
 from sts2rl.guard import ReopenGuard
 from sts2rl.sim import CHARACTERS, Sts2Sim, layout
 
@@ -45,7 +46,8 @@ class Sts2Env(gym.Env):
     - `max_steps`: agent decisions per episode before it is truncated (default 10,000).
     - `auto_single_action`: when only one action is legal, take it without asking (default true).
     - `guard_reopen`: mask an option of a room screen that opened a selection the agent then
-      cancelled, until the screen is left (see `sts2rl.guard`; default false).
+      backed out of with nothing changed, until the screen is left (see `sts2rl.guard`; default
+      false).
 
     The action is an index into the fixed layout `layout()["actions"]`; `obs["action_mask"]`
     marks the legal ones. An illegal index raises `ValueError`.
@@ -58,9 +60,8 @@ class Sts2Env(gym.Env):
         self.mode: str = config.get("mode", "run")
         if self.mode not in ("run", "combat"):
             raise ValueError(f"mode is 'run' or 'combat', not {self.mode!r}")
-        self.characters = tuple(config.get("characters", CHARACTERS))
-        asc = config.get("ascension", 0)
-        self.ascension = (asc, asc) if isinstance(asc, int) else tuple(asc)
+        self.characters = character_names(config.get("characters", CHARACTERS), "characters")
+        self.ascension = ascension_range(config.get("ascension", 0))
         scenario = config.get("scenario")
         if scenario is None and self.mode == "combat":
             scenario = scenarios.starter_vs_act_encounters(characters=self.characters, ascension=self.ascension[0])
@@ -117,7 +118,7 @@ class Sts2Env(gym.Env):
         """Takes the decisions that are not decisions: a single legal action, or (a state the
         action layout cannot express, which its caps make all but unreachable) none numbered."""
         while not self.sim.done:
-            legal = self.sim.legal_action_indices()
+            legal = self.guard.legal(self.sim, 0) if self.guard is not None else self.sim.legal_action_indices()
             if len(legal) == 1 and self.auto_single_action:
                 self._take(legal[0])
             elif not legal:
@@ -129,7 +130,7 @@ class Sts2Env(gym.Env):
         if self.guard is None:
             self.sim.step_index(index)
             return
-        if not self.guard.allowed(0, index):
+        if not self.guard.allowed(self.sim, 0, index):
             raise ValueError(f"action {index} is masked by guard_reopen")
         self.guard.step(self.sim, 0, index)
 
@@ -137,7 +138,7 @@ class Sts2Env(gym.Env):
         arrays, overflow = self.sim.encode()
         self._overflow += overflow
         mask = self.sim.action_mask()
-        arrays["action_mask"] = self.guard.mask(0, mask) if self.guard is not None else mask
+        arrays["action_mask"] = self.guard.mask(self.sim, 0, mask) if self.guard is not None else mask
         return arrays
 
     def _info(self, stats: Optional[dict] = None) -> dict[str, Any]:

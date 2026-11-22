@@ -191,3 +191,19 @@ fn intent_damage_is_per_player() {
     sim.with_cx(|cx| PowerCmd::apply(cx, PowerId::VulnerablePower, PlayerId(1).creature(), Dec::from_i32(2), None, None).map(|_| ()));
     assert!(total(&sim, 1) > total(&sim, 0), "player 1 is Vulnerable: {} vs {}", total(&sim, 1), total(&sim, 0));
 }
+
+/// A negative Strength is a debuff (`TypeForCurrentAmount`).
+#[test]
+fn negative_strength_is_observed_as_a_debuff() {
+    use sts2::core::prelude::{Dec, PowerCmd};
+    use sts2::core::state::PlayerId;
+    sts2::init();
+    let mut sim = Sim::sandbox_coop(&[SandboxSpec::new("NEG", CharacterId::Ironclad), SandboxSpec::new("NEG", CharacterId::Silent)]);
+    sim.start_combat(SandboxCombat::Encounter(EncounterId::NibbitsWeak));
+    let me = PlayerId(0).creature();
+    sim.with_cx(|cx| PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(2), None, None).map(|_| ()));
+    let debuff = |sim: &Sim| observe_for(sim, PlayerId(0)).powers.iter().find(|p| p.id == PowerId::StrengthPower).map(|p| (p.amount, p.debuff));
+    assert_eq!(debuff(&sim), Some((2, false)));
+    sim.with_cx(|cx| PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(-5), None, None).map(|_| ()));
+    assert_eq!(debuff(&sim), Some((-3, true)));
+}
