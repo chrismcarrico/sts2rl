@@ -2,15 +2,24 @@
 
 from __future__ import annotations
 
+import numbers
+
+import numpy as np
+
 from sts2rl.sim import CHARACTERS
 
 
-def character_names(value, what: str, allow_empty: bool = False) -> tuple:
-    """A list of character names (a single name is not a list)."""
-    if isinstance(value, str) or not hasattr(value, "__iter__"):
+def _int(value) -> bool:
+    """An integer (numpy integers included), not a bool."""
+    return isinstance(value, numbers.Integral) and not isinstance(value, bool)
+
+
+def character_names(value, what: str) -> tuple:
+    """A non-empty list or tuple of known character names."""
+    if not isinstance(value, (list, tuple)):
         raise ValueError(f"{what}: a list of character names, not {value!r}")
     names = tuple(value)
-    if not names and not allow_empty:
+    if not names:
         raise ValueError(f"{what}: give at least one character name")
     unknown = [c for c in names if c not in CHARACTERS]
     if unknown:
@@ -20,7 +29,25 @@ def character_names(value, what: str, allow_empty: bool = False) -> tuple:
 
 def ascension_range(value) -> tuple[int, int]:
     """An int or `(low, high)` within 0..=10."""
-    low, high = (value, value) if isinstance(value, int) else tuple(value)
-    if not (isinstance(low, int) and isinstance(high, int) and 0 <= low <= high <= 10):
-        raise ValueError(f"ascension: an int or (low, high) with 0 <= low <= high <= 10, not {value!r}")
+    if _int(value):
+        low = high = value
+    elif isinstance(value, (list, tuple)) and len(value) == 2 and all(_int(v) for v in value):
+        low, high = value
+    else:
+        raise ValueError(f"ascension: an int or (low, high) of ints, not {value!r}")
+    low, high = int(low), int(high)
+    if not 0 <= low <= high <= 10:
+        raise ValueError(f"ascension: 0 <= low <= high <= 10, not {value!r}")
     return low, high
+
+
+def positive_int(value, what: str) -> int:
+    if not _int(value) or value < 1:
+        raise ValueError(f"{what}: a positive int, not {value!r}")
+    return int(value)
+
+
+def flag(value, what: str) -> bool:
+    if not isinstance(value, (bool, np.bool_)):
+        raise ValueError(f"{what}: True or False, not {value!r}")
+    return bool(value)

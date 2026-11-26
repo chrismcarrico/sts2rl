@@ -228,8 +228,13 @@ def test_reopen_guard_masks_a_cancelled_opener_by_identity():
         removal = next(i for i, op in enumerate(ch["options"]) if op["kind"] == "ShopRemoval")
         idx = sim.index_of_action(Select(removal))
         assert sim.action_mask()[idx] == 1, "still affordable"
+        # The purchase changed the player's state: the ban is dropped (the removal may be worth
+        # reconsidering), and backing out again bans it again, wherever it now is.
+        assert guard.mask(sim, 0, sim.action_mask())[idx] == 1
+        guard.step(sim, 0, idx)
+        guard.step(sim, 0, sim.index_of_action(Skip()))
         mask = guard.mask(sim, 0, sim.action_mask())
-        assert mask[idx] == 0, "the ban follows the removal"
+        assert mask[idx] == 0
         assert mask.sum() == sim.action_mask().sum() - 1, "nothing else is masked"
         return
     pytest.skip("no shop with an affordable removal and another item reached")
@@ -263,6 +268,41 @@ def test_reopen_guard_bans_a_skipped_card_reward_only():
         assert mask.sum() == full.sum() - 1
         return
     pytest.skip("no reward screen with a card pack and another reward reached")
+
+
+def test_reopen_guard_handles_a_cancelled_smith():
+    from sts2rl.guard import ReopenGuard
+    from sts2rl import Select, Skip
+
+    def is_smith(op):
+        rest = op.get("rest")
+        return op["kind"] == "Rest" and ("Smith" in rest if isinstance(rest, (dict, str)) else False)
+
+    for seed in range(20):
+        sim = Sts2Sim().reset(seed=f"SM{seed}", character="Ironclad")
+        if not _play_to(sim, lambda o: bool(o["choice"] and o["choice"]["kind"] == "RestSite" and any(is_smith(op) for op in o["choice"]["options"])), pick=_shop_pick, limit=6000):
+            continue
+        guard = ReopenGuard()
+        ch = sim.observation()["choice"]
+        smith = next(i for i, op in enumerate(ch["options"]) if is_smith(op))
+        idx = sim.index_of_action(Select(smith))
+        guard.step(sim, 0, idx)
+        assert sim.observation()["choice"]["kind"] != "RestSite"
+        guard.step(sim, 0, sim.index_of_action(Skip()))
+        assert sim.observation()["choice"]["kind"] == "RestSite"
+        assert guard.mask(sim, 0, sim.action_mask())[idx] == 0
+        return
+    pytest.skip("no rest site with Smith reached")
+
+
+def test_reopen_guard_tells_identical_options_apart():
+    from sts2rl.guard import _option_keys
+
+    pack = {"kind": "CardPack", "card": None, "relic": None, "potion": None, "amount": 3, "rest": None, "key": None}
+    smith = {"kind": "Rest", "card": None, "relic": None, "potion": None, "amount": 0, "rest": {"Smith": {"count": 1}}, "key": None}
+    keys = _option_keys({"options": [pack, dict(pack), smith]})
+    assert len(set(keys)) == 3, "two identical card packs are two options"
+    hash(keys[2])  # a dict-valued field is hashable in a key
 
 
 def test_reopen_guard_does_not_ban_an_opener_that_changed_something():
@@ -315,3 +355,21 @@ def test_playable_is_false_when_the_player_cannot_play():
     assert sim.legal_actions(0) == []
     assert not any(c["playable"] for c in sim.observation(0)["hand"]), "player 0 has ended the turn"
     assert any(c["playable"] for c in sim.observation(1)["hand"])
+
+
+def test_env_config_values_are_checked():
+    from sts2rl import Sts2Env
+    from sts2rl.ma_env import Sts2MultiAgentEnv
+
+    for good in ({"ascension": np.int64(3)}, {"ascension": (np.int64(1), np.int64(3))}, {"ascension": [0, 10]}, {"guard_reopen": np.bool_(True)}):
+        Sts2Env(good)
+        Sts2MultiAgentEnv({"players": 2, **good})
+    for bad in ({"ascension": True}, {"ascension": 2.0}, {"ascension": None}, {"ascension": (3,)}, {"ascension": (1, 2, 3)}, {"ascension": "3"},
+                {"max_steps": 0}, {"guard_reopen": "no"}, {"auto_single_action": 1}, {"characters": {"Silent": 1}}):
+        with pytest.raises(ValueError):
+            Sts2Env(bad)
+        with pytest.raises(ValueError):
+            Sts2MultiAgentEnv({"players": 2, **bad})
+    for bad in (2.5, True, 0):
+        with pytest.raises(ValueError):
+            Sts2MultiAgentEnv({"players": bad})

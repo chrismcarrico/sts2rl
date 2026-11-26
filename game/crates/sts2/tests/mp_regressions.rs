@@ -307,3 +307,35 @@ fn improvement_upgrades_its_owners_deck() {
         assert_eq!(upgraded(other), 0);
     }
 }
+
+// ---- round 4
+
+/// The colorless cards Spectrum Shift puts in its owner's hand at the start of a turn.
+fn spectrum_shift_cards(players: usize) -> Vec<CardId> {
+    sts2::init();
+    let specs: Vec<SandboxSpec> = (0..players)
+        .map(|_| {
+            let mut s = SandboxSpec::new("SPEC", CharacterId::Regent);
+            s.relics = Some(vec![]);
+            s.max_hp = Some(999);
+            s
+        })
+        .collect();
+    let mut sim = Sim::sandbox_coop(&specs);
+    sim.start_combat(SandboxCombat::Monsters(vec![MonsterId::BigDummy]));
+    // More than the pool holds: every allowed card is generated once.
+    sim.with_cx(|cx| PowerCmd::apply(cx, PowerId::SpectrumShiftPower, P0.creature(), Dec::from_i32(200), None, None).map(|_| ()));
+    for p in 0..players {
+        sim.step_as(PlayerId(p as u8), Action::EndTurn);
+    }
+    let pc = sim.g.pc(P0);
+    pc.hand.iter().chain(pc.draw.iter()).chain(pc.discard.iter()).map(|c| sim.g.card(*c).id).collect()
+}
+
+#[test]
+fn spectrum_shift_offers_multiplayer_only_cards_in_co_op_only() {
+    use sts2::core::types::MpConstraint;
+    let mp_only = |cards: &[CardId]| cards.iter().filter(|c| c.def().mp == MpConstraint::MultiplayerOnly).count();
+    assert!(mp_only(&spectrum_shift_cards(2)) > 0, "co-op: multiplayer-only colorless cards are in the pool");
+    assert_eq!(mp_only(&spectrum_shift_cards(1)), 0, "single player: they are not");
+}

@@ -33,6 +33,7 @@ The original's code for these is not in the decompiled headers kept with the por
 | Map | Each living player votes; most votes wins, a tie goes to the lowest slot. |
 | Events | A shared event (`IsShared`) runs once, driven by the first living player; any other event runs once per living player with their own instance; an event that starts a fight ends the room for the players after its owner. |
 | Dead players outside combat | A player who died outside combat (an event's HP cost) takes no part in events, shops, rest sites, treasure or map votes until the party wins its next fight, which revives them at 1 HP. The run is lost only when every player is dead. |
+| Dead players in combat | A dead player stays among the combat's creatures (as in single player until the fight ends): enemy moves that hit every player can still apply powers to them (`Creature.CanReceivePowers`'s body is not preserved; the port checks only that the creature is in combat and hittable). Their hand and energy stay as they were; they cannot act, and every power is cleared when the fight is won. |
 | Trial (Reject → Double Down) | In single player the run is abandoned, as in C#; in co-op the chooser dies (the option `ThatWillKillPlayerIf(true)`) and the party goes on. |
 | End of turn | The end-of-turn phases run once every living player is ready, for all players together; no backing out of a ready turn. |
 | Extra turns | Any player asking for one gives one to every player; turn numbers are shared. |

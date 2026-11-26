@@ -19,7 +19,7 @@ from gymnasium import spaces
 from ray.rllib.env.multi_agent_env import MultiAgentEnv
 
 from sts2rl import rewards
-from sts2rl.config import ascension_range, character_names
+from sts2rl.config import ascension_range, character_names, flag, positive_int
 from sts2rl.guard import ReopenGuard
 from sts2rl.gym_env import observation_space
 from sts2rl.sim import CHARACTERS, Sts2Sim, layout
@@ -58,6 +58,8 @@ class Sts2MultiAgentEnv(MultiAgentEnv):
         config = dict(config or {})
         party = config.get("party")
         self.party: Optional[tuple] = character_names(party, "party") if party is not None else None
+        if "players" in config:
+            positive_int(config["players"], "players")
         if self.party and "players" in config and int(config["players"]) != len(self.party):
             raise ValueError(f"players={config['players']} but the party has {len(self.party)} characters")
         self.n_players: int = len(self.party) if self.party else int(config.get("players", 2))
@@ -76,9 +78,9 @@ class Sts2MultiAgentEnv(MultiAgentEnv):
         self.schedule: str = config.get("schedule", "round_robin")
         if self.schedule not in SCHEDULES:
             raise ValueError(f"schedule is one of {SCHEDULES}")
-        self.max_steps: int = config.get("max_steps", 20_000)
-        self.auto_single_action: bool = config.get("auto_single_action", True)
-        self.guard = ReopenGuard() if config.get("guard_reopen", False) else None
+        self.max_steps: int = positive_int(config.get("max_steps", 20_000), "max_steps")
+        self.auto_single_action: bool = flag(config.get("auto_single_action", True), "auto_single_action")
+        self.guard = ReopenGuard() if flag(config.get("guard_reopen", False), "guard_reopen") else None
 
         self.agents = self.possible_agents = [agent_id(p) for p in range(self.n_players)]
         obs_space = observation_space()

@@ -207,3 +207,29 @@ fn negative_strength_is_observed_as_a_debuff() {
     sim.with_cx(|cx| PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(-5), None, None).map(|_| ()));
     assert_eq!(debuff(&sim), Some((-3, true)));
 }
+
+/// Cards listed in a choice are not playable; keywords given for one turn are shown.
+#[test]
+fn option_cards_and_single_turn_keywords() {
+    use sts2::core::state::PlayerId;
+    use sts2::core::types::Keywords;
+    sts2::init();
+    let mut spec = SandboxSpec::new("OPT", CharacterId::Silent);
+    spec.deck = Some(vec![(CardId::Survivor, 0), (CardId::StrikeSilent, 0), (CardId::StrikeSilent, 0), (CardId::StrikeSilent, 0), (CardId::StrikeSilent, 0)]);
+    spec.relics = Some(vec![]);
+    let mut sim = Sim::sandbox_coop(&[spec]);
+    sim.start_combat(SandboxCombat::Monsters(vec![MonsterId::BigDummy]));
+    let p = PlayerId(0);
+    let strike = sim.g.pc(p).hand.iter().copied().find(|c| sim.g.card(*c).id == CardId::StrikeSilent).unwrap();
+    sim.g.card_mut(strike).single_turn_sly = true;
+    let o = observe_for(&sim, p);
+    let k = o.hand.iter().find(|c| c.uid == strike.0).unwrap().keywords;
+    assert!(Keywords::from_bits_truncate(k).contains(Keywords::SLY), "single-turn Sly is shown");
+    let survivor = sim.list_legal_actions_for(p).into_iter().find(|a| matches!(a, Action::PlayCard { hand, .. } if sim.g.card(sim.g.pc(p).hand[*hand as usize]).id == CardId::Survivor)).unwrap();
+    sim.step_as(p, survivor);
+    let o = observe_for(&sim, p);
+    let choice = o.choice.expect("a discard choice");
+    assert!(!choice.options.is_empty());
+    assert!(choice.options.iter().all(|op| op.card.as_ref().is_none_or(|c| !c.playable)), "options are not playable");
+    assert!(o.hand.iter().all(|c| !c.playable));
+}

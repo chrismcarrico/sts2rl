@@ -315,6 +315,11 @@ fn has_target(g: &Game, uid: CardUid) -> bool {
     }
 }
 
+/// A card shown as an option of a choice: it is not playable while the choice is pending.
+fn option_card(g: &Game, uid: CardUid) -> CardObs {
+    CardObs { playable: false, ..card_obs(g, uid) }
+}
+
 pub fn card_obs(g: &Game, uid: CardUid) -> CardObs {
     let c = g.card(uid);
     let in_combat_pile = g.in_combat() && c.pile.is_combat_pile();
@@ -345,7 +350,11 @@ pub fn card_obs(g: &Game, uid: CardUid) -> CardObs {
         cost: card::cost(g, uid),
         costs_x: c.cost.costs_x,
         star_cost: card::star_cost_with_modifiers(g, uid),
-        keywords: c.keywords.bits(),
+        // Keywords given for this turn only (Hand Trick's Sly, Well-Laid Plans' Retain) count.
+        keywords: (c.keywords
+            | if c.single_turn_sly { Keywords::SLY } else { Keywords::empty() }
+            | if c.single_turn_retain { Keywords::RETAIN } else { Keywords::empty() })
+        .bits(),
         enchantment: c.enchant.as_ref().map(|e| (e.id, e.amount)),
         affliction: c.afflict.as_ref().map(|a| (a.id, a.amount)),
         playable: in_combat_pile && c.pile == PileType::Hand && card::can_play(g, uid) && has_target(g, uid),
@@ -395,7 +404,7 @@ fn blank_option(kind: OptionKind) -> OptionObs {
 
 fn option_obs(g: &Game, item: &ChoiceItem) -> OptionObs {
     match item {
-        ChoiceItem::Card(c) => OptionObs { card: Some(card_obs(g, *c)), ..blank_option(OptionKind::Card) },
+        ChoiceItem::Card(c) => OptionObs { card: Some(option_card(g, *c)), ..blank_option(OptionKind::Card) },
         // The cards of a reward are shown once it is opened.
         ChoiceItem::CardPack(cards) => OptionObs { amount: cards.len() as i32, ..blank_option(OptionKind::CardPack) },
         ChoiceItem::Relic(r) => OptionObs { relic: Some(*r), ..blank_option(OptionKind::Relic) },
@@ -411,7 +420,7 @@ fn option_obs(g: &Game, item: &ChoiceItem) -> OptionObs {
         ChoiceItem::ShopEntry { entry, cost, affordable } => {
             let base = OptionObs { cost: *cost, affordable: *affordable, ..blank_option(OptionKind::ShopRemoval) };
             match entry {
-                ShopEntryInfo::Card { card, on_sale, .. } => OptionObs { kind: OptionKind::ShopCard, card: Some(card_obs(g, *card)), on_sale: *on_sale, ..base },
+                ShopEntryInfo::Card { card, on_sale, .. } => OptionObs { kind: OptionKind::ShopCard, card: Some(option_card(g, *card)), on_sale: *on_sale, ..base },
                 ShopEntryInfo::Relic(r) => OptionObs { kind: OptionKind::ShopRelic, relic: Some(*r), ..base },
                 ShopEntryInfo::Potion(p) => OptionObs { kind: OptionKind::ShopPotion, potion: Some(*p), ..base },
                 ShopEntryInfo::CardRemoval => base,
@@ -434,7 +443,7 @@ fn choice_obs(sim: &Sim) -> Option<ChoiceObs> {
     let mut options: Vec<OptionObs> = (0..n)
         .map(|i| match (req.items.get(i), req.cards.get(i)) {
             (Some(item), _) => option_obs(g, item),
-            (None, Some(c)) => OptionObs { card: Some(card_obs(g, *c)), ..blank_option(OptionKind::Card) },
+            (None, Some(c)) => OptionObs { card: Some(option_card(g, *c)), ..blank_option(OptionKind::Card) },
             (None, None) => blank_option(OptionKind::Index),
         })
         .collect();

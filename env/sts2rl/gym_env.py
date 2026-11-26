@@ -9,7 +9,7 @@ import numpy as np
 from gymnasium import spaces
 
 from sts2rl import rewards, scenarios
-from sts2rl.config import ascension_range, character_names
+from sts2rl.config import ascension_range, character_names, flag, positive_int
 from sts2rl.guard import ReopenGuard
 from sts2rl.sim import CHARACTERS, Sts2Sim, layout
 
@@ -67,9 +67,9 @@ class Sts2Env(gym.Env):
             scenario = scenarios.starter_vs_act_encounters(characters=self.characters, ascension=self.ascension[0])
         self.scenario = scenario
         self.reward_fn = config.get("reward_fn", rewards.sparse)
-        self.max_steps: int = config.get("max_steps", 10_000)
-        self.auto_single_action: bool = config.get("auto_single_action", True)
-        self.guard = ReopenGuard() if config.get("guard_reopen", False) else None
+        self.max_steps: int = positive_int(config.get("max_steps", 10_000), "max_steps")
+        self.auto_single_action: bool = flag(config.get("auto_single_action", True), "auto_single_action")
+        self.guard = ReopenGuard() if flag(config.get("guard_reopen", False), "guard_reopen") else None
         self._needs_events = bool(getattr(self.reward_fn, "needs_events", False))
 
         self.observation_space = observation_space()
