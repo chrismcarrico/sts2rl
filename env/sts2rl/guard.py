@@ -77,9 +77,25 @@ class ReopenGuard:
 
     def step(self, sim: Sts2Sim, player: int, index: int) -> None:
         """Takes `player`'s action `index`, updating the bookkeeping."""
+        self._track(sim, player, lambda: sim.action_of_index(index, player), lambda: sim.step_index(index, player))
+
+    def step_action(self, sim: Sts2Sim, player: int, action) -> None:
+        """Takes `player`'s `action` (one of `sim.legal_actions(player)`), updating the bookkeeping."""
+        self._track(sim, player, lambda: action, lambda: sim.step(action, player))
+
+    @staticmethod
+    def _idle(sim: Sts2Sim) -> bool:
+        """No room screen is up: not a choice, or one in combat (cheap; no observation)."""
+        return sim.context != "Choice" or sim.stats()["in_combat"]
+
+    def _track(self, sim: Sts2Sim, player: int, action_of, take) -> None:
+        if self._room.get(player) is None and self._idle(sim):
+            # Neither on a room screen nor in a selection opened from one: nothing to track.
+            take()
+            return
         kb, keys_b, basis_b = self._look(sim, player)
-        action = sim.action_of_index(index, player)
-        sim.step_index(index, player)
+        action = action_of()
+        take()
         kn, _, basis_n = self._look(sim, player)
         if kb in ROOM_SCREENS:
             if kn is not None and kn not in ROOM_SCREENS:

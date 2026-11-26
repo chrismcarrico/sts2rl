@@ -339,3 +339,129 @@ fn spectrum_shift_offers_multiplayer_only_cards_in_co_op_only() {
     assert!(mp_only(&spectrum_shift_cards(2)) > 0, "co-op: multiplayer-only colorless cards are in the pool");
     assert_eq!(mp_only(&spectrum_shift_cards(1)), 0, "single player: they are not");
 }
+
+// ---- round 5
+
+/// A run on the map after Neow: two players (Silent first) or single-player Silent.
+fn silent_run_on_map(seed: &str, coop: bool) -> Sim {
+    sts2::init();
+    let mut sim = if coop { Sim::new_coop_run(seed, &[CharacterId::Silent, CharacterId::Ironclad], 0) } else { Sim::new_run(seed, CharacterId::Silent, 0) };
+    while sim.context() != Context::Map {
+        let who = sim.default_actor();
+        let a = sim.legal_actions_for(who)[0];
+        sim.step_as(who, a);
+    }
+    sim
+}
+
+fn constrained(cards: &[CardId], mp: sts2::core::types::MpConstraint) -> usize {
+    cards.iter().filter(|c| c.def().mp == mp).count()
+}
+
+/// Every card stocked by `n` freshly made shops of player 0.
+fn shop_cards(coop: bool, n: usize) -> Vec<CardId> {
+    let mut sim = silent_run_on_map("SHOPMP", coop);
+    let mut out = Vec::new();
+    for _ in 0..n {
+        sim.with_cx(|cx| sts2::core::run::shop::create_inventory(cx, P0));
+        let shop = sim.g.run().shops[0].as_ref().unwrap();
+        out.extend(shop.character_cards.iter().chain(shop.colorless_cards.iter()).filter_map(|e| e.card).map(|c| sim.g.card(c).id));
+    }
+    out
+}
+
+#[test]
+fn shops_follow_the_player_count() {
+    use sts2::core::types::MpConstraint::*;
+    let co = shop_cards(true, 60);
+    assert!(constrained(&co, MultiplayerOnly) > 0, "co-op shops stock multiplayer-only cards");
+    assert_eq!(constrained(&co, SingleplayerOnly), 0);
+    let sp = shop_cards(false, 60);
+    assert_eq!(constrained(&sp, MultiplayerOnly), 0);
+    assert!(constrained(&sp, SingleplayerOnly) > 0, "single-player shops stock Well-Laid Plans");
+}
+
+/// Every card of `n` Scroll Boxes bundle rolls for player 0.
+fn scroll_box_cards(coop: bool, n: usize) -> Vec<CardId> {
+    let mut sim = silent_run_on_map("SCROLLMP", coop);
+    let mut out = Vec::new();
+    for _ in 0..n {
+        let mut bundles = Vec::new();
+        sim.with_cx(|cx| {
+            bundles = sts2_content_relics::scroll_boxes::generate_random_bundles(cx, P0)?;
+            Ok(())
+        });
+        out.extend(bundles.into_iter().flatten());
+    }
+    out
+}
+
+#[test]
+fn scroll_boxes_follow_the_player_count() {
+    use sts2::core::types::MpConstraint::*;
+    let co = scroll_box_cards(true, 150);
+    assert!(constrained(&co, MultiplayerOnly) > 0, "co-op bundles can hold Flanking");
+    assert_eq!(constrained(&co, SingleplayerOnly), 0, "co-op bundles never hold Well-Laid Plans");
+    let sp = scroll_box_cards(false, 150);
+    assert_eq!(constrained(&sp, MultiplayerOnly), 0);
+    assert!(constrained(&sp, SingleplayerOnly) > 0);
+}
+
+/// The extra Power Lasting Candy adds to `n` encounter card rewards of player 0.
+fn lasting_candy_powers(coop: bool, n: usize) -> Vec<CardId> {
+    use sts2::core::prelude::CardCreationOptions;
+    use sts2::core::run::rewards::create_for_reward;
+    let mut sim = silent_run_on_map("CANDYMP", coop);
+    let mut out = Vec::new();
+    sim.with_cx(|cx| {
+        let r = sts2::core::cmd::relic::obtain(cx, P0, RelicId::LastingCandy)?;
+        cx.relic_mut(r).unwrap().state[sts2_content_relics::lasting_candy::COMBATS_SEEN] = 2;
+        Ok(())
+    });
+    for _ in 0..n {
+        let mut cards = Vec::new();
+        sim.with_cx(|cx| {
+            let options = CardCreationOptions::for_room(cx.g, P0, sts2::core::types::RoomType::Monster);
+            cards = create_for_reward(cx, P0, 3, &options)?;
+            Ok(())
+        });
+        assert_eq!(cards.len(), 4, "Lasting Candy adds a card");
+        out.push(sim.g.card(cards[3]).id);
+    }
+    out
+}
+
+#[test]
+fn lasting_candy_follows_the_player_count() {
+    use sts2::core::types::MpConstraint::*;
+    // Sneaky is rare: enough rewards to see one.
+    let co = lasting_candy_powers(true, 2000);
+    assert!(constrained(&co, MultiplayerOnly) > 0, "co-op: Sneaky can be added");
+    assert_eq!(constrained(&co, SingleplayerOnly), 0, "co-op: Well-Laid Plans cannot");
+    let sp = lasting_candy_powers(false, 2000);
+    assert_eq!(constrained(&sp, MultiplayerOnly), 0);
+    assert!(constrained(&sp, SingleplayerOnly) > 0);
+}
+
+/// A summon after the fight is over (a turn-start effect killed the last enemy before Summon Next
+/// Turn's hook ran: seen in a 4-player fuzz run) summons nothing.
+#[test]
+fn a_summon_after_the_fight_ended_does_nothing() {
+    sts2::init();
+    let mut a = SandboxSpec::new("OSTY", CharacterId::Necrobinder);
+    a.deck = Some(vec![(CardId::StrikeNecrobinder, 0); 5]);
+    let b = SandboxSpec::new("OSTY", CharacterId::Ironclad);
+    let mut sim = Sim::sandbox_coop(&[a, b]);
+    sim.start_combat(SandboxCombat::Monsters(vec![MonsterId::OneHpMonster]));
+    sim.with_cx(|cx| sts2::core::cmd::osty::summon(cx, P0, Dec::from_i32(5), None).map(|_| ()));
+    let osty = sim.g.osty_of(P0).expect("Osty");
+    assert!(sim.g.is_alive(osty));
+    play(&mut sim, P0, CardId::StrikeNecrobinder);
+    assert!(sim.g.combat.as_deref().is_some_and(|c| c.ended), "{:?}", sim.context());
+    let mut got = Dec::from_i32(-1);
+    sim.with_cx(|cx| {
+        got = sts2::core::cmd::osty::summon(cx, P0, Dec::from_i32(5), None)?;
+        Ok(())
+    });
+    assert_eq!(got, Dec::ZERO);
+}

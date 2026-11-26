@@ -111,6 +111,9 @@ pub fn incoming_damage(g: &Game) -> i32 {
 /// Total damage the enemies intend to deal this turn, as it would land on `target`.
 pub fn incoming_damage_on(g: &Game, target: CreatureId) -> i32 {
     let Some(c) = g.combat.as_deref() else { return 0 };
+    if !g.is_alive(target) {
+        return 0;
+    }
     c.enemies
         .iter()
         .filter(|e| g.is_alive(**e) && g.creature(**e).is_monster())

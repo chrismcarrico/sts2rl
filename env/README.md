@@ -61,10 +61,13 @@ obs, reward, terminated, truncated, info = env.step(action)
 ```
 
 Config keys: `mode`, `characters`, `ascension`, `scenario`, `reward_fn`, `max_steps`,
-`auto_single_action`, `guard_reopen` (see the class docstring). `guard_reopen` (off by default)
+`auto_single_action`, `guard_reopen` (see the class docstring); any other key, a `reward_fn`
+that is not callable or a `scenario` that is neither a dict nor a function raises `ValueError` at
+construction. `guard_reopen` (off by default)
 masks a room-screen option (card removal, Smith, a card reward, ...) once the agent has opened it
 and backed out with nothing changed, until it leaves the screen: it breaks open/back-out loops
-without changing the game (`sts2rl.guard`).
+without changing the game (`sts2rl.guard`). `auto_single_action` looks at the game's legal
+actions, so the one option the guard leaves on a screen is still the agent's to take.
 
 **Actions.** One `Discrete(388)` over a fixed layout (`sts2rl.layout()["actions"]`): end turn,
 play hand card `i` at target `t`, use / discard potion in slot `i`, select option `i`, confirm,

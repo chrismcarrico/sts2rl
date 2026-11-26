@@ -51,3 +51,23 @@ def flag(value, what: str) -> bool:
     if not isinstance(value, (bool, np.bool_)):
         raise ValueError(f"{what}: True or False, not {value!r}")
     return bool(value)
+
+
+def known_keys(config: dict, allowed, what: str) -> None:
+    """Rejects keys the environment does not read (a misspelled key would be silently ignored)."""
+    unknown = sorted(str(k) for k in config if k not in allowed)
+    if unknown:
+        raise ValueError(f"{what}: unknown config keys {unknown}; known: {sorted(allowed)}")
+
+
+def reward_function(value):
+    if not callable(value):
+        raise ValueError(f"reward_fn: a function of a `rewards.StepInfo`, not {value!r}")
+    return value
+
+
+def scenario_spec(value):
+    """A dict, or a function of a numpy generator returning one (or None)."""
+    if value is not None and not isinstance(value, dict) and not callable(value):
+        raise ValueError(f"scenario: a dict or a function returning one, not {value!r}")
+    return value

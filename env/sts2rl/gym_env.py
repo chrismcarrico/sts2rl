@@ -9,11 +9,12 @@ import numpy as np
 from gymnasium import spaces
 
 from sts2rl import rewards, scenarios
-from sts2rl.config import ascension_range, character_names, flag, positive_int
+from sts2rl.config import ascension_range, character_names, flag, known_keys, positive_int, reward_function, scenario_spec
 from sts2rl.guard import ReopenGuard
 from sts2rl.sim import CHARACTERS, Sts2Sim, layout
 
 _LAYOUT = layout()
+CONFIG_KEYS = frozenset({"mode", "characters", "ascension", "scenario", "reward_fn", "max_steps", "auto_single_action", "guard_reopen"})
 
 
 def observation_space() -> spaces.Dict:
@@ -35,7 +36,7 @@ def observation_space() -> spaces.Dict:
 class Sts2Env(gym.Env):
     """Slay the Spire 2 as a single-agent environment.
 
-    Config (a dict, as RLlib's `env_config`; all optional):
+    Config (a dict, as RLlib's `env_config`; all optional; another key raises `ValueError`):
 
     - `mode`: `"run"` (default; an episode is a whole run) or `"combat"` (one fight).
     - `characters`: names to sample from each episode (default: all five).
@@ -57,16 +58,17 @@ class Sts2Env(gym.Env):
 
     def __init__(self, config: Optional[dict] = None):
         config = dict(config or {})
+        known_keys(config, CONFIG_KEYS, "Sts2Env")
         self.mode: str = config.get("mode", "run")
         if self.mode not in ("run", "combat"):
             raise ValueError(f"mode is 'run' or 'combat', not {self.mode!r}")
         self.characters = character_names(config.get("characters", CHARACTERS), "characters")
         self.ascension = ascension_range(config.get("ascension", 0))
-        scenario = config.get("scenario")
+        scenario = scenario_spec(config.get("scenario"))
         if scenario is None and self.mode == "combat":
             scenario = scenarios.starter_vs_act_encounters(characters=self.characters, ascension=self.ascension[0])
         self.scenario = scenario
-        self.reward_fn = config.get("reward_fn", rewards.sparse)
+        self.reward_fn = reward_function(config.get("reward_fn", rewards.sparse))
         self.max_steps: int = positive_int(config.get("max_steps", 10_000), "max_steps")
         self.auto_single_action: bool = flag(config.get("auto_single_action", True), "auto_single_action")
         self.guard = ReopenGuard() if flag(config.get("guard_reopen", False), "guard_reopen") else None
@@ -118,11 +120,17 @@ class Sts2Env(gym.Env):
         """Takes the decisions that are not decisions: a single legal action, or (a state the
         action layout cannot express, which its caps make all but unreachable) none numbered."""
         while not self.sim.done:
-            legal = self.guard.legal(self.sim, 0) if self.guard is not None else self.sim.legal_action_indices()
+            # The game's own legal actions, not the guard's: an option the guard narrowed the
+            # screen down to is still the agent's to take.
+            legal = self.sim.legal_action_indices()
             if len(legal) == 1 and self.auto_single_action:
                 self._take(legal[0])
             elif not legal:
-                self.sim.step(self.sim.legal_actions()[0])
+                action = self.sim.legal_actions()[0]
+                if self.guard is not None:
+                    self.guard.step_action(self.sim, 0, action)
+                else:
+                    self.sim.step(action)
             else:
                 return
 

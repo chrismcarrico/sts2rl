@@ -170,7 +170,8 @@ hooks! { impl Hooks<RelicRef> for LastingCandy {
         // NOTE(core relics-run#2): in C# `creationOptions` is the object `Hook.ModifyCardRewardCreationOptions`
         // already mutated (Dingy Rug's `WithCardPools`), so with Dingy Rug the candidates include colorless
         // Powers; the engine hands this hook the unmodified options.
-        let possible = options.possible_cards();
+        // MP: `GetPossibleCards(player)`: the pool follows the player count.
+        let possible = options.possible_cards_for(cx.g);
         let mut enumerable: Vec<CardId> = possible.iter().copied().filter(|c| c.def().ty == CardType::Power && !offered.contains(c)).collect();
         if enumerable.is_empty() {
             enumerable = possible.iter().copied().filter(|c| c.def().ty == CardType::Power).collect();

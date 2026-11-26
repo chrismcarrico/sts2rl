@@ -29,6 +29,12 @@ pub fn add_pet(cx: &mut Cx, p: PlayerId, monster: MonsterId) -> R<CreatureId> {
 
 /// `OstyCmd.Summon(ctx, summoner, amount, source)`: returns the amount actually summoned.
 pub fn summon(cx: &mut Cx, p: PlayerId, amount: Dec, source: Option<ModelRef>) -> R<Dec> {
+    // NOTE(port): a turn-start effect can end the fight before Summon Next Turn's own turn-start
+    // hook runs. The pets are cleared by then (a living Osty is left among the allies), so a summon
+    // into the finished fight would trip the revive assert; it summons nothing instead.
+    if !hook::in_progress(cx.g) {
+        return Ok(Dec::ZERO);
+    }
     let amount = hook::modify_summon_amount(cx.g, amount, source);
     if amount == Dec::ZERO {
         return Ok(Dec::ZERO);

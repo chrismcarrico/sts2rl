@@ -350,8 +350,9 @@ pub fn card_obs(g: &Game, uid: CardUid) -> CardObs {
         cost: card::cost(g, uid),
         costs_x: c.cost.costs_x,
         star_cost: card::star_cost_with_modifiers(g, uid),
-        // Keywords given for this turn only (Hand Trick's Sly, Well-Laid Plans' Retain) count.
-        keywords: (c.keywords
+        // In-combat keywords (Hex's Ethereal), plus those given for this turn only (Hand Trick's Sly,
+        // Well-Laid Plans' Retain).
+        keywords: (card::keywords(g, uid)
             | if c.single_turn_sly { Keywords::SLY } else { Keywords::empty() }
             | if c.single_turn_retain { Keywords::RETAIN } else { Keywords::empty() })
         .bits(),

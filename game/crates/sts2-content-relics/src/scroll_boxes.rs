@@ -133,8 +133,9 @@ pub fn generate_random_bundles(cx: &mut Cx, player: PlayerId) -> R<Vec<Vec<CardI
     hook::modify_card_reward_creation_options(cx, player, &mut options)?;
     let mut options2 = CardCreationOptions::for_non_combat_with_uniform_odds(vec![card_pool], CardFilter::Rarity(CardRarity::Uncommon)).with_flags(CardCreationFlags::NO_RARITY_MODIFICATION);
     hook::modify_card_reward_creation_options(cx, player, &mut options2)?;
-    let source: Vec<CardId> = options.possible_cards();
-    let source2: Vec<CardId> = options2.possible_cards();
+    // MP: `GetPossibleCards(player)`: the pool follows the player count.
+    let source: Vec<CardId> = options.possible_cards_for(cx.g);
+    let source2: Vec<CardId> = options2.possible_cards_for(cx.g);
     let mut list: Vec<Vec<CardId>> = Vec::new();
     let mut used_card_ids: Vec<CardId> = Vec::new();
     for _ in 0..2 {

@@ -45,6 +45,9 @@ The original's code for these is not in the decompiled headers kept with the por
 | Decimillipede segments | Their HP bounds are scaled like monster HP (base class not preserved). |
 | Per-player event instances | One event state at a time: Foul Potion notifies the event in progress only (FakeMerchant is never allowed in co-op anyway). |
 | A few relics | PaelsWing (the choosing player of a card-reward alternative), ScrollBoxes (Neow eligibility uses the event's player), ArchaicTooth (offer preview text), Imbued / turn-number checks (shared turn number). |
+| Shop cards | `MerchantCardEntry.Populate` is not preserved: the character and colorless rows draw from the pool for the player count (multiplayer-only cards in co-op, Well-Laid Plans only in single player), like every other `GetUnlockedCards(.., CardMultiplayerConstraint)` caller. |
+| Beacon of Hope | Not checked against the C# (not preserved): each teammate gains half the block, rounded down (5 block gives 2). |
+| Potions outside combat | Not checked against the C# (not preserved): a potion that can target a teammate (healing ones) can be thrown at them on the map too. |
 
 ## Possible next steps
 

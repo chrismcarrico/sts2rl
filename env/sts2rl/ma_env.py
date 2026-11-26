@@ -19,13 +19,14 @@ from gymnasium import spaces
 from ray.rllib.env.multi_agent_env import MultiAgentEnv
 
 from sts2rl import rewards
-from sts2rl.config import ascension_range, character_names, flag, positive_int
+from sts2rl.config import ascension_range, character_names, flag, known_keys, positive_int, reward_function, scenario_spec
 from sts2rl.guard import ReopenGuard
 from sts2rl.gym_env import observation_space
 from sts2rl.sim import CHARACTERS, Sts2Sim, layout
 
 _LAYOUT = layout()
 SCHEDULES = ("round_robin", "sequential", "random")
+CONFIG_KEYS = frozenset({"players", "party", "characters", "ascension", "mode", "scenario", "reward_fn", "schedule", "max_steps", "auto_single_action", "guard_reopen"})
 
 
 def agent_id(player: int) -> str:
@@ -33,7 +34,7 @@ def agent_id(player: int) -> str:
 
 
 class Sts2MultiAgentEnv(MultiAgentEnv):
-    """Config (a dict, as RLlib's `env_config`; all optional):
+    """Config (a dict, as RLlib's `env_config`; all optional; another key raises `ValueError`):
 
     - `players`: party size, 2 to 4 (default 2).
     - `party`: a fixed list of character names, one per player (sets `players`); otherwise each
@@ -56,6 +57,7 @@ class Sts2MultiAgentEnv(MultiAgentEnv):
     def __init__(self, config: Optional[dict] = None):
         super().__init__()
         config = dict(config or {})
+        known_keys(config, CONFIG_KEYS, "Sts2MultiAgentEnv")
         party = config.get("party")
         self.party: Optional[tuple] = character_names(party, "party") if party is not None else None
         if "players" in config:
@@ -70,10 +72,10 @@ class Sts2MultiAgentEnv(MultiAgentEnv):
         self.mode: str = config.get("mode", "run")
         if self.mode not in ("run", "combat"):
             raise ValueError(f"mode is 'run' or 'combat', not {self.mode!r}")
-        self.scenario = config.get("scenario")
+        self.scenario = scenario_spec(config.get("scenario"))
         if self.mode == "combat" and self.scenario is None:
             self.scenario = {"encounter": "NibbitsWeak"}
-        self.reward_fn = config.get("reward_fn", rewards.sparse)
+        self.reward_fn = reward_function(config.get("reward_fn", rewards.sparse))
         self._needs_events = bool(getattr(self.reward_fn, "needs_events", False))
         self.schedule: str = config.get("schedule", "round_robin")
         if self.schedule not in SCHEDULES:
@@ -170,13 +172,19 @@ class Sts2MultiAgentEnv(MultiAgentEnv):
                 self._current = None
                 return
             p = self._pick(acting)
-            legal = self.guard.legal(self.sim, p) if self.guard is not None else self.sim.legal_action_indices(p)
+            # The game's own legal actions, not the guard's: an option the guard narrowed the
+            # screen down to is still the agent's to take.
+            legal = self.sim.legal_action_indices(p)
             if len(legal) == 1 and self.auto_single_action:
                 self._take(p, legal[0])
                 self._last = p
             elif not legal:
                 # A state the action layout cannot express (its caps make this all but unreachable).
-                self.sim.step(self.sim.legal_actions(p)[0], p)
+                action = self.sim.legal_actions(p)[0]
+                if self.guard is not None:
+                    self.guard.step_action(self.sim, p, action)
+                else:
+                    self.sim.step(action, p)
                 self._last = p
             else:
                 self._current = p

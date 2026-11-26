@@ -233,3 +233,47 @@ fn option_cards_and_single_turn_keywords() {
     assert!(choice.options.iter().all(|op| op.card.as_ref().is_none_or(|c| !c.playable)), "options are not playable");
     assert!(o.hand.iter().all(|c| !c.playable));
 }
+
+/// A Hexed card in combat is Ethereal, and the observation shows it.
+#[test]
+fn in_combat_keywords_are_observed() {
+    use sts2::core::prelude::{Dec, PowerCmd};
+    use sts2::core::state::PlayerId;
+    use sts2::core::types::Keywords;
+    sts2::init();
+    let mut spec = SandboxSpec::new("HEX", CharacterId::Silent);
+    spec.relics = Some(vec![]);
+    let mut sim = Sim::sandbox_coop(&[spec]);
+    sim.start_combat(SandboxCombat::Monsters(vec![MonsterId::BigDummy]));
+    let p = PlayerId(0);
+    let enemy = sim.g.combat.as_deref().unwrap().enemies[0];
+    sim.with_cx(|cx| PowerCmd::apply(cx, PowerId::HexPower, p.creature(), Dec::from_i32(1), Some(enemy), None).map(|_| ()));
+    let o = observe_for(&sim, p);
+    assert!(!o.hand.is_empty());
+    for c in &o.hand {
+        assert!(sts2::core::card::has_keyword(&sim.g, sts2::core::state::CardUid(c.uid), Keywords::ETHEREAL));
+        assert!(Keywords::from_bits_truncate(c.keywords).contains(Keywords::ETHEREAL), "a Hexed card is observed as Ethereal");
+    }
+}
+
+/// A dead player has no incoming damage.
+#[test]
+fn a_dead_player_has_no_incoming_damage() {
+    use sts2::core::state::PlayerId;
+    sts2::init();
+    let specs = [SandboxSpec::new("DEAD", CharacterId::Ironclad), SandboxSpec::new("DEAD", CharacterId::Silent)];
+    let mut sim = Sim::sandbox_coop(&specs);
+    sim.start_combat(SandboxCombat::Encounter(EncounterId::NibbitsWeak));
+    for _ in 0..3 {
+        if sts2::core::view::incoming_damage_on(&sim.g, PlayerId(1).creature()) > 0 {
+            break;
+        }
+        sim.step_as(PlayerId(0), Action::EndTurn);
+        sim.step_as(PlayerId(1), Action::EndTurn);
+    }
+    assert!(sts2::core::view::incoming_damage_on(&sim.g, PlayerId(1).creature()) > 0, "an attack intent");
+    sim.with_cx(|cx| sts2::core::prelude::CreatureCmd::kill(cx, PlayerId(1).creature(), true));
+    assert!(sim.g.is_dead(PlayerId(1).creature()));
+    assert_eq!(observe_for(&sim, PlayerId(1)).global.incoming_damage, 0);
+    assert!(observe_for(&sim, PlayerId(0)).global.incoming_damage > 0);
+}

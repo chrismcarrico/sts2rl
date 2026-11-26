@@ -373,3 +373,59 @@ def test_env_config_values_are_checked():
     for bad in (2.5, True, 0):
         with pytest.raises(ValueError):
             Sts2MultiAgentEnv({"players": bad})
+
+
+def test_unknown_config_keys_and_bad_callables_are_rejected():
+    from sts2rl import Sts2Env
+    from sts2rl.ma_env import Sts2MultiAgentEnv
+
+    for bad in ({"ascention": 3}, {"reward_fn": "sparse"}, {"reward_fn": None}, {"scenario": "NibbitsWeak"}, {"scenario": 3}):
+        with pytest.raises(ValueError):
+            Sts2Env(bad)
+        with pytest.raises(ValueError):
+            Sts2MultiAgentEnv({"players": 2, **bad})
+    with pytest.raises(ValueError):
+        Sts2MultiAgentEnv({"players": 2, "schedul": "random"})
+    Sts2Env({"mode": "combat", "scenario": lambda rng: {"encounter": "NibbitsWeak"}})
+    Sts2MultiAgentEnv({"players": 2, "mode": "combat", "scenario": {"encounter": "NibbitsWeak"}, "schedule": "random"})
+
+
+def _is_smith(op):
+    rest = op.get("rest")
+    return op["kind"] == "Rest" and ("Smith" in rest if isinstance(rest, (dict, str)) else False)
+
+
+def test_guard_never_auto_takes_an_option_it_narrowed_the_screen_to():
+    from sts2rl import Select, Skip, Sts2Env
+
+    for seed in range(20):
+        sim = Sts2Sim().reset(seed=f"SM{seed}", character="Ironclad")
+        at_rest = lambda o: bool(o["choice"] and o["choice"]["kind"] == "RestSite" and len(o["choice"]["options"]) == 2 and any(_is_smith(op) for op in o["choice"]["options"]))
+        if not _play_to(sim, at_rest, pick=_shop_pick, limit=6000):
+            continue
+        env = Sts2Env({"guard_reopen": True})
+        env.sim = sim
+        env.guard.reset()
+        smith = next(i for i, op in enumerate(sim.observation()["choice"]["options"]) if _is_smith(op))
+        env._take(sim.index_of_action(Select(smith)))
+        env._take(sim.index_of_action(Skip()))
+        env._advance()
+        assert sim.observation()["choice"]["kind"] == "RestSite", "Heal is left to the agent"
+        assert env._observe()["action_mask"].sum() == 1, "Smith is masked"
+        return
+    pytest.skip("no Heal/Smith rest site reached")
+
+
+def test_guard_builds_no_observation_outside_room_screens():
+    from sts2rl.guard import ReopenGuard
+
+    sim = Sts2Sim().reset(seed="GP", mode="combat", scenario={"encounter": "NibbitsWeak"})
+    guard = ReopenGuard()
+    calls = []
+    real = sim.observation
+    sim.observation = lambda *a, **k: calls.append(1) or real(*a, **k)
+    for _ in range(30):
+        if sim.done or not sim.legal_action_indices(0):
+            break
+        guard.step(sim, 0, sim.legal_action_indices(0)[0])
+    assert not calls, "combat steps build no observation"

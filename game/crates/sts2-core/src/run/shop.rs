@@ -130,7 +130,9 @@ fn populate_card_entry(cx: &mut Cx, who: PlayerId, colorless: bool, i: usize) ->
     let taken: Vec<CardId> =
         shop(cx.g, who).character_cards.iter().chain(shop(cx.g, who).colorless_cards.iter()).filter_map(|e| e.card).map(|c| cx.card(c).id).collect();
     let pool_id = if colorless { CardPoolId::ColorlessCardPool } else { cx.players[who.idx()].character.def().card_pool.expect("card pool") };
-    let pool = crate::dotnet::linq::except(&factory::unlocked_cards(pool_id), &taken);
+    // MP-APPROX: `MerchantCardEntry.Populate` isn't kept; the pool follows the player count like every
+    // other `GetUnlockedCards(.., CardMultiplayerConstraint)` caller.
+    let pool = crate::dotnet::linq::except(&factory::unlocked_cards_for(cx.g, pool_id), &taken);
     let (kind, on_sale) = {
         let e = if colorless { &shop(cx.g, who).colorless_cards[i] } else { &shop(cx.g, who).character_cards[i] };
         (e.kind, e.on_sale)
