@@ -16,7 +16,8 @@ use pythonize::pythonize;
 use sts2::core::api::SandboxSpawn;
 use sts2::*;
 use sts2_agent::encode::{self, Encoded};
-use sts2_agent::{actions, observe};
+use sts2::core::state::PlayerId;
+use sts2_agent::{actions, observe_for};
 
 type Triple = (String, Option<i64>, Option<i64>);
 
@@ -71,14 +72,25 @@ struct Sim {
 impl Sim {
     fn wrap(mut sim: sts2::Sim) -> Sim {
         sim.log_enabled = false;
+        // What run setup logged (Neow's heal, ...) is not part of any step.
+        sim.drain_events();
         Sim { sim, enc: Encoded::new() }
     }
 
-    fn take(&mut self, a: Action) -> PyResult<()> {
-        if !self.sim.legal_actions().contains(&a) {
-            return Err(err(format!("illegal action {a:?} in {:?}", self.sim.context())));
+    /// `player`, or the player the game is waiting on.
+    fn who(&self, player: Option<u8>) -> PyResult<PlayerId> {
+        match player {
+            Some(p) if (p as usize) < self.sim.players() => Ok(PlayerId(p)),
+            Some(p) => Err(err(format!("no player {p} (the game has {})", self.sim.players()))),
+            None => Ok(self.sim.default_actor()),
         }
-        self.sim.step(a);
+    }
+
+    fn take(&mut self, who: PlayerId, a: Action) -> PyResult<()> {
+        if !self.sim.legal_actions_for(who).contains(&a) {
+            return Err(err(format!("illegal action {a:?} for player {} in {:?}", who.0, self.sim.context())));
+        }
+        self.sim.step_as(who, a);
         Ok(())
     }
 }
@@ -94,6 +106,53 @@ impl Sim {
             return Err(err("ascension is 0..=10"));
         }
         Ok(Sim::wrap(sts2::Sim::new_run(seed, by_name!(CharacterId, character)?, ascension)))
+    }
+
+    /// A new co-op run with one player per character (2 to 4), stopped at its first decision.
+    #[staticmethod]
+    #[pyo3(signature = (seed, characters, ascension=0))]
+    fn new_coop_run(seed: &str, characters: Vec<String>, ascension: u8) -> PyResult<Sim> {
+        sts2::init();
+        if ascension > 10 {
+            return Err(err("ascension is 0..=10"));
+        }
+        if characters.is_empty() || characters.len() > sts2::core::state::MAX_PLAYERS {
+            return Err(err("1 to 4 characters"));
+        }
+        let chars: Vec<CharacterId> = characters.iter().map(|c| by_name!(CharacterId, c.as_str())).collect::<PyResult<_>>()?;
+        Ok(Sim::wrap(sts2::Sim::new_coop_run(seed, &chars, ascension)))
+    }
+
+    /// A co-op game without a run, for single fights: one player per character, each with their
+    /// character's own deck, relics and potions. Follow with `start_combat`.
+    #[staticmethod]
+    #[pyo3(signature = (seed, characters, ascension=0, act=0, floor=1))]
+    fn sandbox_coop(seed: &str, characters: Vec<String>, ascension: u8, act: i32, floor: i32) -> PyResult<Sim> {
+        sts2::init();
+        if characters.is_empty() || characters.len() > sts2::core::state::MAX_PLAYERS {
+            return Err(err("1 to 4 characters"));
+        }
+        let specs: Vec<SandboxSpec> = characters
+            .iter()
+            .map(|c| {
+                let mut spec = SandboxSpec::new(seed, by_name!(CharacterId, c.as_str())?);
+                spec.ascension = ascension;
+                spec.act_index = act;
+                spec.total_floor = floor;
+                Ok(spec)
+            })
+            .collect::<PyResult<_>>()?;
+        Ok(Sim::wrap(sts2::Sim::sandbox_coop(&specs)))
+    }
+
+    /// The number of players.
+    fn players(&self) -> usize {
+        self.sim.players()
+    }
+
+    /// The players the game is waiting on, in slot order.
+    fn acting_players(&self) -> Vec<usize> {
+        self.sim.acting_players().into_iter().map(|p| p.idx()).collect()
     }
 
     /// A game without a run, for single fights: follow with `start_combat`. `deck` is a list of
@@ -142,7 +201,13 @@ impl Sim {
             return Err(err("start_combat is for sandbox games"));
         }
         let combat = match (encounter, monsters) {
-            (Some(e), None) => SandboxCombat::Encounter(by_name!(EncounterId, e)?),
+            (Some(e), None) => {
+                let id = by_name!(EncounterId, e)?;
+                if id == EncounterId::BattlewornDummyEventEncounter {
+                    return Err(err("BattlewornDummyEventEncounter needs its event's setting; fight monsters=[\"BattleFriendV1\"] (or V2, V3) instead"));
+                }
+                SandboxCombat::Encounter(id)
+            }
             (None, Some(m)) => {
                 let ids: Vec<MonsterId> = m.iter().map(|n| by_name!(MonsterId, n.as_str())).collect::<PyResult<_>>()?;
                 match layout {
@@ -189,18 +254,25 @@ impl Sim {
         }
     }
 
-    fn legal_actions(&mut self) -> Vec<Triple> {
-        self.sim.legal_actions().iter().map(|a| to_triple(*a)).collect()
+    /// The legal actions of `player` (default: the player the game is waiting on).
+    #[pyo3(signature = (player=None))]
+    fn legal_actions(&mut self, player: Option<u8>) -> PyResult<Vec<Triple>> {
+        let who = self.who(player)?;
+        Ok(self.sim.legal_actions_for(who).iter().map(|a| to_triple(*a)).collect())
     }
 
-    fn step(&mut self, action: Triple) -> PyResult<()> {
+    #[pyo3(signature = (action, player=None))]
+    fn step(&mut self, action: Triple, player: Option<u8>) -> PyResult<()> {
         let a = from_triple(&action)?;
-        self.take(a)
+        let who = self.who(player)?;
+        self.take(who, a)
     }
 
-    /// The visible game as nested dicts and lists (`sts2_agent::obs::Observation`).
-    fn observe<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
-        pythonize(py, &observe(&self.sim)).map_err(|e| err(e.to_string()))
+    /// The game as `player` sees it, as nested dicts and lists (`sts2_agent::obs::Observation`).
+    #[pyo3(signature = (player=None))]
+    fn observe<'py>(&self, py: Python<'py>, player: Option<u8>) -> PyResult<Bound<'py, PyAny>> {
+        let who = self.who(player)?;
+        pythonize(py, &observe_for(&self.sim, who)).map_err(|e| err(e.to_string()))
     }
 
     /// The complete game state, hidden information included (draw order, RNG, unrevealed rewards).
@@ -210,38 +282,51 @@ impl Sim {
 
     // ---- the numbered-action and tensor form
 
-    /// The legal actions' numbers in the fixed layout (`layout()["actions"]`).
-    fn legal_action_indices(&mut self) -> Vec<usize> {
-        let legal: Vec<Action> = self.sim.legal_actions().to_vec();
-        legal.into_iter().filter_map(|a| actions::encode(&self.sim.g, a)).collect()
+    /// The numbers of `player`'s legal actions in the fixed layout (`layout()["actions"]`); targets
+    /// are numbered relative to that player.
+    #[pyo3(signature = (player=None))]
+    fn legal_action_indices(&mut self, player: Option<u8>) -> PyResult<Vec<usize>> {
+        let who = self.who(player)?;
+        let legal: Vec<Action> = self.sim.legal_actions_for(who).to_vec();
+        Ok(legal.into_iter().filter_map(|a| actions::encode(&self.sim.g, who, a)).collect())
     }
 
-    /// An `int8` array of the action space's size: 1 for legal actions.
-    fn action_mask<'py>(&mut self, py: Python<'py>) -> Bound<'py, PyArray1<i8>> {
+    /// An `int8` array of the action space's size: 1 for `player`'s legal actions.
+    #[pyo3(signature = (player=None))]
+    fn action_mask<'py>(&mut self, py: Python<'py>, player: Option<u8>) -> PyResult<Bound<'py, PyArray1<i8>>> {
+        let who = self.who(player)?;
         let mut mask = vec![0u8; actions::N];
-        actions::mask(&mut self.sim, &mut mask);
-        PyArray1::from_iter(py, mask.into_iter().map(|m| m as i8))
+        actions::mask(&mut self.sim, who, &mut mask);
+        Ok(PyArray1::from_iter(py, mask.into_iter().map(|m| m as i8)))
     }
 
-    fn step_index(&mut self, index: usize) -> PyResult<()> {
-        let a = actions::decode(&mut self.sim, index).ok_or_else(|| err(format!("action {index} is not legal in {:?}", self.sim.context())))?;
-        self.sim.step(a);
+    #[pyo3(signature = (index, player=None))]
+    fn step_index(&mut self, index: usize, player: Option<u8>) -> PyResult<()> {
+        let who = self.who(player)?;
+        let a = actions::decode(&mut self.sim, who, index).ok_or_else(|| err(format!("action {index} is not legal for player {} in {:?}", who.0, self.sim.context())))?;
+        self.sim.step_as(who, a);
         Ok(())
     }
 
-    fn action_of_index(&mut self, index: usize) -> Option<Triple> {
-        actions::decode(&mut self.sim, index).map(to_triple)
+    #[pyo3(signature = (index, player=None))]
+    fn action_of_index(&mut self, index: usize, player: Option<u8>) -> PyResult<Option<Triple>> {
+        let who = self.who(player)?;
+        Ok(actions::decode(&mut self.sim, who, index).map(to_triple))
     }
 
-    fn index_of_action(&self, action: Triple) -> PyResult<Option<usize>> {
-        Ok(actions::encode(&self.sim.g, from_triple(&action)?))
+    #[pyo3(signature = (action, player=None))]
+    fn index_of_action(&self, action: Triple, player: Option<u8>) -> PyResult<Option<usize>> {
+        let who = self.who(player)?;
+        Ok(actions::encode(&self.sim.g, who, from_triple(&action)?))
     }
 
-    /// The observation as arrays: for every group `g` of `layout()["groups"]`, `"{g}_ids"`
+    /// `player`'s observation as arrays: for every group `g` of `layout()["groups"]`, `"{g}_ids"`
     /// (`int32`, rows x id columns) and `"{g}_feats"` (`float32`, rows x features); `"counts"`
     /// (`int32`, rows in use per group). Returns `(arrays, overflow)`.
-    fn encode<'py>(&mut self, py: Python<'py>) -> PyResult<(Bound<'py, PyDict>, u32)> {
-        encode::encode(&observe(&self.sim), &mut self.enc);
+    #[pyo3(signature = (player=None))]
+    fn encode<'py>(&mut self, py: Python<'py>, player: Option<u8>) -> PyResult<(Bound<'py, PyDict>, u32)> {
+        let who = self.who(player)?;
+        encode::encode(&observe_for(&self.sim, who), &mut self.enc);
         let out = PyDict::new(py);
         let groups = encode::layout();
         for (g, a) in groups.iter().zip(&self.enc.groups) {
@@ -255,17 +340,22 @@ impl Sim {
     // ---- bookkeeping
 
     /// Cheap numbers for reward shaping.
-    fn stats<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+    /// `player`'s numbers (default: the player the game is waiting on); `team_hp` sums every player.
+    #[pyo3(signature = (player=None))]
+    fn stats<'py>(&self, py: Python<'py>, player: Option<u8>) -> PyResult<Bound<'py, PyDict>> {
+        let who = self.who(player)?;
         let g = &self.sim.g;
         let d = PyDict::new(py);
-        let p = g.creature(CreatureId::PLAYER);
+        let p = g.creature(who.creature());
+        d.set_item("player", who.0)?;
         d.set_item("floor", g.total_floor)?;
         d.set_item("act", g.act_index)?;
         d.set_item("hp", p.hp)?;
         d.set_item("max_hp", p.max_hp)?;
-        d.set_item("gold", g.player.gold)?;
-        d.set_item("deck", g.player.deck.len())?;
-        d.set_item("relics", g.player.relics.len())?;
+        d.set_item("team_hp", g.player_ids().map(|q| g.creature(q.creature()).hp).sum::<i32>())?;
+        d.set_item("gold", g.player(who).gold)?;
+        d.set_item("deck", g.player(who).deck.len())?;
+        d.set_item("relics", g.player(who).relics.len())?;
         let combat = g.combat.as_deref().filter(|c| !c.ended);
         d.set_item("in_combat", combat.is_some())?;
         d.set_item("enemy_hp", combat.map_or(0, |c| c.enemies.iter().filter(|e| g.is_alive(**e)).map(|e| g.creature(*e).hp).sum::<i32>()))?;
@@ -345,6 +435,7 @@ fn layout(py: Python<'_>) -> PyResult<Bound<'_, PyDict>> {
     a.set_item("segments", actions::SEGMENTS.to_vec())?;
     a.set_item("max_hand", actions::MAX_HAND)?;
     a.set_item("max_targets", actions::MAX_TARGETS)?;
+    a.set_item("max_teammates", actions::MAX_TEAMMATES)?;
     a.set_item("max_potions", actions::MAX_POTIONS)?;
     a.set_item("max_options", actions::MAX_OPTIONS)?;
     a.set_item("map_cols", actions::MAP_COLS)?;

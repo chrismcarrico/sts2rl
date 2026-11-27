@@ -33,7 +33,7 @@ fn fresh(seed: &str, ch: CharacterId, asc: u8) -> Game {
 
 /// The 12 run streams in `RunRngType` order, then Rewards, Shops, Transformations.
 fn counters(g: &Game) -> Vec<i64> {
-    g.rngs.iter().chain(g.player_rngs.iter()).map(|r| r.counter() as i64).collect()
+    g.rngs.iter().chain(g.players[0].rngs.iter()).map(|r| r.counter() as i64).collect()
 }
 fn ints(v: &Value) -> Vec<i64> {
     v.as_array().unwrap().iter().map(|x| x.as_i64().unwrap()).collect()
@@ -81,9 +81,9 @@ fn run_setup_matches_oracle() {
             assert_eq!(Some(events[e["ancient"].as_u64().unwrap() as usize].as_str()), a.ancient.map(|x| x.slug()), "ancient: {here}");
         }
         assert_eq!(bag_full_golden(&relics, &g["blobs"][c["shared_bag"].as_u64().unwrap() as usize]), bag_full(&run.shared_bag), "shared relic grab bag: {ctx}");
-        assert_eq!(bag_full_golden(&relics, &g["blobs"][c["player_bag"].as_u64().unwrap() as usize]), bag_full(&run.player_bag), "player relic grab bag: {ctx}");
+        assert_eq!(bag_full_golden(&relics, &g["blobs"][c["player_bag"].as_u64().unwrap() as usize]), bag_full(&game.players[0].relic_bag), "player relic grab bag: {ctx}");
         assert_eq!(c["started_with_neow"].as_bool().unwrap(), run.started_with_neow, "started with neow: {ctx}");
-        assert_eq!(c["max_potions"].as_u64().unwrap() as usize, game.player.potions.len(), "max potion count: {ctx}");
+        assert_eq!(c["max_potions"].as_u64().unwrap() as usize, game.players[0].potions.len(), "max potion count: {ctx}");
         assert_eq!(ints(&c["counters"]), counters(&game), "rng counters after setup: {ctx}");
     }
 }
@@ -98,7 +98,7 @@ fn event_rngs_match_oracle() {
         let game = fresh(seed, CharacterId::Ironclad, 0);
         for (slug, exp) in events.iter().zip(e["rngs"].as_array().unwrap()) {
             let id = EventId::from_slug(slug).unwrap_or_else(|| panic!("unknown event {slug}"));
-            let s = run::event_seed(&game, id);
+            let s = run::event_seed(&game, PlayerId::P0, id);
             assert_eq!(exp[0].as_i64().unwrap(), s as i64, "event rng seed: seed={seed} event={slug}");
             assert_eq!(exp[1].as_i64().unwrap(), Rng::new(s).next_int(1_000_000) as i64, "first roll: seed={seed} event={slug}");
         }
@@ -149,21 +149,21 @@ fn potion_rolls_match_oracle() {
         ran += 1;
         let mut g = fresh(seed, ch, asc);
         let got: Vec<Option<PotionId>> =
-            (0..30).map(|_| run::with_rng(&mut g, RngSel::Player(PStream::Rewards), |g, r| relic_bag::create_random_potion_out_of_combat(g, r, &[]))).collect();
+            (0..30).map(|_| run::with_rng(&mut g, RngSel::Player(PlayerId::P0, PStream::Rewards), |g, r| relic_bag::create_random_potion_out_of_combat(g, PlayerId::P0, r, &[]))).collect();
         assert_eq!(names(&potions_t, &e["rewards"]), slugs(&got), "CreateRandomPotionOutOfCombat (rewards rng): {ctx}");
         for (n, exp) in e["shops"].as_array().unwrap().iter().enumerate() {
-            let got = run::with_rng(&mut g, RngSel::Player(PStream::Shops), |g, r| relic_bag::create_random_potions(relic_bag::potion_options(g, &[]), 3, r));
+            let got = run::with_rng(&mut g, RngSel::Player(PlayerId::P0, PStream::Shops), |g, r| relic_bag::create_random_potions(relic_bag::potion_options(g, PlayerId::P0, &[]), 3, r));
             assert_eq!(names(&potions_t, exp), slugs(&got), "CreateRandomPotionsOutOfCombat(3) #{n} (shops rng): {ctx}");
         }
         let got: Vec<Option<PotionId>> = (0..20)
-            .map(|_| run::with_rng(&mut g, RngSel::Run(Stream::CombatPotionGeneration), |g, r| relic_bag::create_random_potion_in_combat(g, r, &[])))
+            .map(|_| run::with_rng(&mut g, RngSel::Run(Stream::CombatPotionGeneration), |g, r| relic_bag::create_random_potion_in_combat(g, PlayerId::P0, r, &[])))
             .collect();
         assert_eq!(names(&potions_t, &e["combat"]), slugs(&got), "CreateRandomPotionInCombat: {ctx}");
         let blacklist: Vec<PotionId> = names(&potions_t, &e["blacklist"]).iter().map(|s| PotionId::from_slug(s).unwrap()).collect();
-        let every_third: Vec<PotionId> = relic_bag::potion_options(&g, &[]).into_iter().step_by(3).collect();
+        let every_third: Vec<PotionId> = relic_bag::potion_options(&g, PlayerId::P0, &[]).into_iter().step_by(3).collect();
         assert_eq!(blacklist, every_third, "GetPotionOptions order (every third option): {ctx}");
         let got: Vec<Option<PotionId>> =
-            (0..10).map(|_| run::with_rng(&mut g, RngSel::Run(Stream::Niche), |g, r| relic_bag::create_random_potion_out_of_combat(g, r, &blacklist))).collect();
+            (0..10).map(|_| run::with_rng(&mut g, RngSel::Run(Stream::Niche), |g, r| relic_bag::create_random_potion_out_of_combat(g, PlayerId::P0, r, &blacklist))).collect();
         assert_eq!(names(&potions_t, &e["blacklisted"]), slugs(&got), "CreateRandomPotionOutOfCombat with a blacklist: {ctx}");
         assert_eq!(ints(&e["counters"]), counters(&g), "rng counters: {ctx}");
     }

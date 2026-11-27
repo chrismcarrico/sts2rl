@@ -109,8 +109,8 @@ pub struct VoidFormPower;
 
 /// `ShouldSkip(card)`
 fn should_skip(g: &Game, me: PowerRef, card: CardUid) -> bool {
-    // `card.Owner.Creature != Owner`
-    if g.player_creature() != me.owner {
+    // MP: `bool flag = card.Owner.Creature != Owner;`
+    if g.owner_creature(card) != me.owner {
         return true;
     }
     if !matches!(g.card(card).pile, PileType::Hand | PileType::Play) {
@@ -146,7 +146,8 @@ hooks! { impl Hooks<PowerRef> for VoidFormPower {
         Some(Dec::ZERO)
     }
     fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
-        if cx.player_creature() == me.owner && !play.is_auto_play && play.is_last_in_series() {
+        // MP: `cardPlay.Card.Owner.Creature == Owner && !cardPlay.IsAutoPlay && cardPlay.IsLastInSeries`
+        if cx.owner_creature(play.card) == me.owner && !play.is_auto_play && play.is_last_in_series() {
             cx.power_mut(me).data[CARDS_PLAYED_THIS_TURN] += 1;
         }
         Ok(())

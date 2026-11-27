@@ -26,10 +26,11 @@ pub struct ScreamingFlagon;
 
 hooks! { impl Hooks<RelicRef> for ScreamingFlagon {
     fn before_side_turn_end(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if participants.contains(&cx.player_creature()) && cx.combat().hand.is_empty() {
+        // MP: `PileType.Hand.GetPile(Owner)`
+        if participants.contains(&cx.owner_creature(_me)) && cx.pc(cx.owner(_me)).hand.is_empty() {
             let targets = cx.hittable_enemies();
             let damage = cx.relic_var(RelicId::ScreamingFlagon, Var::Damage);
-            CreatureCmd::damage(cx, &targets, damage, ValueProp::UNPOWERED, Some(cx.player_creature()), None)?;
+            CreatureCmd::damage(cx, &targets, damage, ValueProp::UNPOWERED, Some(cx.owner_creature(_me)), None)?;
         }
         Ok(())
     }

@@ -24,7 +24,7 @@ pub struct ChosenCheese;
 hooks! { impl Hooks<RelicRef> for ChosenCheese {
     fn after_combat_end(&self, cx: &mut Cx, _me: RelicRef, _room: &RoomInfo) -> R {
         let max_hp = cx.relic_var(RelicId::ChosenCheese, Var::MaxHp);
-        CreatureCmd::gain_max_hp(cx, cx.player_creature(), max_hp)
+        CreatureCmd::gain_max_hp(cx, cx.owner_creature(_me), max_hp)
     }
 }}
 

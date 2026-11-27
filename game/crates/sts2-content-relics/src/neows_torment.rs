@@ -25,7 +25,7 @@ impl Hooks<RelicRef> for NeowsTorment {}
 
 impl RelicBehavior for NeowsTorment {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        let card = run::create_card(cx.g, CardId::NeowsFury);
+        let card = run::create_card(cx.g, cx.owner(_me), CardId::NeowsFury);
         CardPileCmd::add_to(cx, card, PileType::Deck)?;
         Ok(())
     }

@@ -50,7 +50,7 @@ impl EnchantmentBehavior for Corrupted {
 
     fn on_play(&self, cx: &mut Cx, card: CardUid, _play: &CardPlay) -> R {
         // `CreatureCmd.Damage(ctx, target, amount, props, Card)`: the dealer is the card's owner.
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(card);
         CreatureCmd::damage_one(cx, owner, DAMAGE_AMOUNT, ValueProp::UNBLOCKABLE | ValueProp::UNPOWERED | ValueProp::MOVE, Some(owner), Some(card))?;
         Ok(())
     }

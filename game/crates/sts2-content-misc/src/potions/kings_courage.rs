@@ -27,10 +27,11 @@ impl Hooks<PotionRef> for KingsCourage {}
 
 impl PotionBehavior for KingsCourage {
     fn on_use(&self, cx: &mut Cx, me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
-        let _target = target.expect("target");
-        // `target.Player` is the single player.
+        let target = target.expect("target");
+        // MP: `ForgeCmd.Forge(..., target.Player, this)`: the player the potion is thrown at forges.
+        let who = cx.player_of(target).expect("target.Player");
         let amount = Dec::from_i32(cx.potion_var(PotionId::KingsCourage, Var::Forge).trunc_i32());
-        ForgeCmd::forge(cx, amount, Some(ModelRef::Potion(me)))?;
+        ForgeCmd::forge(cx, who, amount, Some(ModelRef::Potion(me)))?;
         Ok(())
     }
 }

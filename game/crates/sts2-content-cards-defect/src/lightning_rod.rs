@@ -42,7 +42,7 @@ impl Hooks<CardUid> for LightningRod {}
 
 impl CardBehavior for LightningRod {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(me);
         CreatureCmd::gain_block_var(cx, owner, me, Var::Block, Some(play))?;
         PowerCmd::apply(cx, PowerId::LightningRodPower, owner, cx.card(me).var(Var::LightningRodPower), Some(owner), Some(me))?;
         Ok(())

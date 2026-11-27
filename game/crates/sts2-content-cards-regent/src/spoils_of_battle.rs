@@ -39,7 +39,7 @@ impl Hooks<CardUid> for SpoilsOfBattle {}
 impl CardBehavior for SpoilsOfBattle {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         forge_var(cx, me)?;
-        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        CardPileCmd::draw(cx, cx.owner(me), cx.card(me).var(Var::Cards), false)?;
         Ok(())
     }
 }

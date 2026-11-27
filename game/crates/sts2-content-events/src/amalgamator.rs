@@ -81,9 +81,10 @@ fn is_valid(g: &Game, tag: Tags, c: CardUid) -> bool {
 
 /// `CombineStrikes` / `CombineDefends`
 fn combine(cx: &mut Cx, tag: Tags, result: CardId, page: &str) -> R {
-    let cards = CardSelectCmd::from_deck_for_removal(cx, Prefs::remove(2), Some(&|g: &Game, c: CardUid| is_valid(g, tag, c)))?;
+    let me = event::owner(cx.g);
+    let cards = CardSelectCmd::from_deck_for_removal(cx, me, Prefs::remove(2), Some(&|g: &Game, c: CardUid| is_valid(g, tag, c)))?;
     CardPileCmd::remove_from_deck(cx, &cards)?;
-    let card = run::create_card(cx.g, result);
+    let card = run::create_card(cx.g, me, result);
     CardPileCmd::add_to(cx, card, PileType::Deck)?;
     event::finish(cx, page)
 }
@@ -96,16 +97,20 @@ impl EventBehavior for Amalgamator {
     }
 
     fn is_allowed(&self, g: &Game) -> bool {
-        let deck = &g.player.deck;
-        deck.iter().filter(|c| is_valid(g, Tags::STRIKE, **c)).count() >= 2 && deck.iter().filter(|c| is_valid(g, Tags::DEFEND, **c)).count() >= 2
+        // MP: `runState.Players.All(p => ...)`
+        g.player_ids().all(|p| {
+            let deck = &g.player(p).deck;
+            deck.iter().filter(|c| is_valid(g, Tags::STRIKE, **c)).count() >= 2 && deck.iter().filter(|c| is_valid(g, Tags::DEFEND, **c)).count() >= 2
+        })
     }
 
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         let options = [
             EventOption::new(event::option_key(EventId::Amalgamator, "INITIAL", "COMBINE_STRIKES")),
             EventOption::new(event::option_key(EventId::Amalgamator, "INITIAL", "COMBINE_DEFENDS")),
         ];
-        match event::choose_option(cx, "AMALGAMATOR.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, me, "AMALGAMATOR.pages.INITIAL.description", &options)? {
             0 => combine(cx, Tags::STRIKE, CardId::UltimateStrike, "AMALGAMATOR.pages.COMBINE_STRIKES.description"),
             _ => combine(cx, Tags::DEFEND, CardId::UltimateDefend, "AMALGAMATOR.pages.COMBINE_DEFENDS.description"),
         }

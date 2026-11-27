@@ -37,8 +37,8 @@ impl Hooks<CardUid> for Friendship {}
 
 impl CardBehavior for Friendship {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        PowerCmd::apply(cx, PowerId::StrengthPower, cx.player_creature(), -cx.card(me).var(Var::StrengthPower), Some(cx.player_creature()), Some(me))?;
-        PowerCmd::apply(cx, PowerId::FriendshipPower, cx.player_creature(), cx.card(me).var(Var::Energy), Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::StrengthPower, cx.owner_creature(me), -cx.card(me).var(Var::StrengthPower), Some(cx.owner_creature(me)), Some(me))?;
+        PowerCmd::apply(cx, PowerId::FriendshipPower, cx.owner_creature(me), cx.card(me).var(Var::Energy), Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

@@ -48,14 +48,22 @@ pub struct Fiddle;
 // DROPPED(AfterPreventingDraw): Flash only.
 
 hooks! { impl Hooks<RelicRef> for Fiddle {
-    fn modify_hand_draw_late(&self, g: &Game, _me: RelicRef, count: Dec) -> Dec {
+    fn modify_hand_draw_late(&self, g: &Game, me: RelicRef, player: PlayerId, count: Dec) -> Dec {
+        // MP: `if (player != Owner) return count;`
+        if player != g.owner(me) {
+            return count;
+        }
         count + Dec::from_i32(g.relic_var(RelicId::Fiddle, Var::Cards).trunc_i32())
     }
-    fn should_draw(&self, g: &Game, _me: RelicRef, from_hand_draw: bool) -> bool {
+    fn should_draw(&self, g: &Game, me: RelicRef, player: PlayerId, from_hand_draw: bool) -> bool {
         if from_hand_draw {
             return true;
         }
-        if g.creature(g.player_creature()).side != g.combat().side {
+        // MP: `if (player != Owner) return true;`
+        if player != g.owner(me) {
+            return true;
+        }
+        if g.creature(player.creature()).side != g.combat().side {
             return true;
         }
         false

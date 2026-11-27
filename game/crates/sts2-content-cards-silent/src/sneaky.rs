@@ -34,8 +34,8 @@ impl Hooks<CardUid> for Sneaky {}
 
 impl CardBehavior for Sneaky {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        // Multiplayer only (`MultiplayerConstraint`); ported literally.
-        let p = cx.player_creature();
+        // Multiplayer only (`MultiplayerConstraint`).
+        let p = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::SneakyPower, p, cx.card(me).var(Var::SneakyPower), Some(p), Some(me))?;
         Ok(())
     }

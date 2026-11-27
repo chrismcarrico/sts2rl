@@ -26,9 +26,13 @@ use sts2_core::prelude::*;
 pub struct TheAbacus;
 
 hooks! { impl Hooks<RelicRef> for TheAbacus {
-    fn after_shuffle(&self, cx: &mut Cx, _me: RelicRef) -> R {
+    fn after_shuffle(&self, cx: &mut Cx, _me: RelicRef, player: PlayerId) -> R {
+        // MP: `if (shuffler == Owner) { ... }`
+        if player != cx.owner(_me) {
+            return Ok(());
+        }
         let block = cx.relic_var(RelicId::TheAbacus, Var::Block);
-        CreatureCmd::gain_block(cx, cx.player_creature(), block, ValueProp::UNPOWERED, None)?;
+        CreatureCmd::gain_block(cx, cx.owner_creature(_me), block, ValueProp::UNPOWERED, None)?;
         Ok(())
     }
 }}

@@ -37,11 +37,11 @@ impl Hooks<CardUid> for Reboot {}
 
 impl CardBehavior for Reboot {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        for item in cx.combat().hand.clone() {
+        for item in cx.pc(cx.owner(me)).hand.clone() {
             CardPileCmd::add_to(cx, item, PileType::Draw)?;
         }
-        CardPileCmd::shuffle(cx)?;
-        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        CardPileCmd::shuffle(cx, cx.owner(me))?;
+        CardPileCmd::draw(cx, cx.owner(me), cx.card(me).var(Var::Cards), false)?;
         Ok(())
     }
 }

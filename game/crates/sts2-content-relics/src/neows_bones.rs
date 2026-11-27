@@ -93,12 +93,12 @@ impl Hooks<RelicRef> for NeowsBones {}
 impl RelicBehavior for NeowsBones {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         let mut list = get_valid_relics(cx.g);
-        cx.player_rng(PStream::Rewards).shuffle(&mut list);
+        cx.g.player_rng(cx.g.owner(_me), PStream::Rewards).shuffle(&mut list);
         let n = cx.relic_var(RelicId::NeowsBones, Var::Relics).trunc_i32().max(0) as usize;
         let rewards: Vec<Reward> = list.into_iter().take(n).map(Reward::relic).collect();
         // `new RewardsSet(Owner).WithCustomRewards(rewards).WithSkippingDisallowed().Offer()`
-        rewards::offer_custom_unskippable(cx, rewards)?;
+        rewards::offer_custom_unskippable(cx, cx.owner(_me), rewards)?;
         let curses = cx.relic_var(RelicId::NeowsBones, Var::Curses).trunc_i32();
-        add_random_curses(cx, curses)
+        add_random_curses(cx, cx.owner(_me), curses)
     }
 }

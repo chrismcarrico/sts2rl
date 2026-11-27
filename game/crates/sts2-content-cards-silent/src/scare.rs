@@ -36,7 +36,7 @@ impl Hooks<CardUid> for Scare {}
 impl CardBehavior for Scare {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         for enemy in cx.hittable_enemies() {
-            PowerCmd::apply(cx, PowerId::WeakPower, enemy, Dec::from_i32(1), Some(cx.player_creature()), Some(me))?;
+            PowerCmd::apply(cx, PowerId::WeakPower, enemy, Dec::from_i32(1), Some(cx.owner_creature(me)), Some(me))?;
         }
         Ok(())
     }

@@ -60,8 +60,8 @@ use sts2_core::prelude::*;
 pub struct GraveOfTheForgotten;
 
 /// `HasEnchantableCards(player)`
-fn has_enchantable_cards(g: &Game) -> bool {
-    g.player.deck.iter().any(|c| CardCmd::can_enchant(g, EnchantmentId::SoulsPower, *c))
+fn has_enchantable_cards(g: &Game, p: PlayerId) -> bool {
+    g.player(p).deck.iter().any(|c| CardCmd::can_enchant(g, EnchantmentId::SoulsPower, *c))
 }
 
 impl EventBehavior for GraveOfTheForgotten {
@@ -73,21 +73,23 @@ impl EventBehavior for GraveOfTheForgotten {
     }
 
     fn is_allowed(&self, g: &Game) -> bool {
-        has_enchantable_cards(g)
+        // MP: `runState.Players.All(HasEnchantableCards)`
+        g.player_ids().all(|p| has_enchantable_cards(g, p))
     }
 
     fn run(&self, cx: &mut Cx) -> R {
-        let event_option = if !has_enchantable_cards(cx.g) {
+        let me = event::owner(cx.g);
+        let event_option = if !has_enchantable_cards(cx.g, event::owner(cx.g)) {
             EventOption::locked("GRAVE_OF_THE_FORGOTTEN.pages.INITIAL.options.CONFRONT_LOCKED")
         } else {
             EventOption::new("GRAVE_OF_THE_FORGOTTEN.pages.INITIAL.options.CONFRONT")
         };
         let options = [event_option, EventOption::new("GRAVE_OF_THE_FORGOTTEN.pages.INITIAL.options.ACCEPT")];
-        match event::choose_option(cx, "GRAVE_OF_THE_FORGOTTEN.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, me, "GRAVE_OF_THE_FORGOTTEN.pages.INITIAL.description", &options)? {
             0 => {
                 // Confront
-                CardPileCmd::add_curse_to_deck(cx, CardId::Decay)?;
-                let card_model = CardSelectCmd::from_deck_for_enchantment(cx, EnchantmentId::SoulsPower, None, Prefs::enchant(1))?.first().copied();
+                CardPileCmd::add_curse_to_deck(cx, me, CardId::Decay)?;
+                let card_model = CardSelectCmd::from_deck_for_enchantment(cx, me, EnchantmentId::SoulsPower, None, Prefs::enchant(1))?.first().copied();
                 if let Some(c) = card_model {
                     CardCmd::enchant(cx.g, EnchantmentId::SoulsPower, c, dec!(1));
                 }
@@ -95,7 +97,7 @@ impl EventBehavior for GraveOfTheForgotten {
             }
             _ => {
                 // Accept
-                RelicCmd::obtain(cx, RelicId::ForgottenSoul)?;
+                RelicCmd::obtain(cx, me, RelicId::ForgottenSoul)?;
                 event::finish(cx, "GRAVE_OF_THE_FORGOTTEN.pages.ACCEPT.description")
             }
         }

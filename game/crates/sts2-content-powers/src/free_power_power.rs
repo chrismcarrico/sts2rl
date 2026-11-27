@@ -68,7 +68,8 @@ pub struct FreePowerPower;
 
 hooks! { impl Hooks<PowerRef> for FreePowerPower {
     fn try_modify_energy_cost_in_combat_late(&self, g: &Game, me: PowerRef, card: CardUid, _original_cost: Dec) -> Option<Dec> {
-        if g.player_creature() != me.owner {
+        // MP: `if (card.Owner.Creature != Owner)`
+        if g.owner_creature(card) != me.owner {
             return None;
         }
         if g.card(card).ty() != CardType::Power {
@@ -81,7 +82,8 @@ hooks! { impl Hooks<PowerRef> for FreePowerPower {
     }
 
     fn before_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
-        if cx.player_creature() == me.owner && cx.card(play.card).ty() == CardType::Power && matches!(cx.card(play.card).pile, PileType::Hand | PileType::Play) {
+        // MP: `cardPlay.Card.Owner.Creature == Owner && cardPlay.Card.Type == CardType.Power`
+        if cx.owner_creature(play.card) == me.owner && cx.card(play.card).ty() == CardType::Power && matches!(cx.card(play.card).pile, PileType::Hand | PileType::Play) {
             PowerCmd::decrement(cx, me)?;
         }
         Ok(())

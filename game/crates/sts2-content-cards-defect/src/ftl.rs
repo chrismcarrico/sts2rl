@@ -53,7 +53,9 @@ impl Hooks<CardUid> for Ftl {}
 
 /// `CanDrawCard`
 fn can_draw_card(g: &Game, me: CardUid) -> bool {
-    let num = g.card_plays_finished().filter(|(e, _)| e.happened_this_turn(g)).count() as i32;
+    // MP: `e.CardPlay.Card.Owner == Owner`
+    let owner = g.owner(me);
+    let num = g.card_plays_finished().filter(|(e, p)| e.happened_this_turn(g) && g.card(p.card).owner == owner).count() as i32;
     num < g.card(me).var_int(Var::PlayMax)
 }
 
@@ -62,7 +64,7 @@ impl CardBehavior for Ftl {
         let target = play.target.expect("cardPlay.Target");
         DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
         if can_draw_card(cx.g, me) {
-            CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+            CardPileCmd::draw(cx, cx.owner(me), cx.card(me).var(Var::Cards), false)?;
         }
         Ok(())
     }

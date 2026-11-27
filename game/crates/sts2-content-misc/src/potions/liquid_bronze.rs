@@ -30,7 +30,7 @@ impl PotionBehavior for LiquidBronze {
         // PotionModel.AssertValidForTargetedPotion(target)
         let target = target.expect("target");
         let amount = cx.potion_var(PotionId::LiquidBronze, Var::ThornsPower);
-        PowerCmd::apply(cx, PowerId::ThornsPower, target, amount, Some(cx.player_creature()), None)?;
+        PowerCmd::apply(cx, PowerId::ThornsPower, target, amount, Some(cx.owner_creature(_me)), None)?;
         Ok(())
     }
 }

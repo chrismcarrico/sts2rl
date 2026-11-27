@@ -77,8 +77,10 @@ pub fn heal_internal(g: &mut Game, c: CreatureId, amount: Dec) {
     let was_dead = g.is_dead(c);
     let hp = g.creature(c).hp;
     set_current_hp_internal(g, c, Dec::from_i32(hp) + amount);
-    if was_dead && !g.is_dead(c) && g.creature(c).is_player {
-        g.player.active_for_hooks = true;
+    if was_dead && !g.is_dead(c) {
+        if let Some(p) = g.creature(c).player {
+            g.player_mut(p).active_for_hooks = true;
+        }
     }
 }
 
@@ -111,7 +113,7 @@ pub fn damage(cx: &mut Cx, targets: &[CreatureId], amount: Dec, props: ValueProp
         hook::after_modifying_damage_amount(cx, card_source, &mods)?;
         hook::before_damage_received(cx, original, modified, props, dealer, card_source)?;
         // A pet's hits are absorbed by its owner's block.
-        let block_owner = if cx.creature(original).is_pet { CreatureId::PLAYER } else { original };
+        let block_owner = cx.pet_owner_creature(original).unwrap_or(original);
         let blocked = damage_block_internal(cx.g, block_owner, modified, props);
         let (mut unblocked, mods) = hook::modify_hp_lost(cx.g, original, (modified - blocked).max(Dec::ZERO), props, dealer, card_source, HpLossPhase::BeforeOsty);
         hook::after_modifying_hp_lost_before_osty(cx, &mods)?;
@@ -196,7 +198,8 @@ pub fn kill_all(cx: &mut Cx, creatures: &[CreatureId], force: bool) -> R {
     for &c in creatures {
         kill_without_checking_win_condition(cx, c, force, 0)?;
     }
-    if has_player && cx.is_dead(CreatureId::PLAYER) {
+    // The fight (and the run) is lost once every player is dead.
+    if has_player && combat::all_players_dead(cx.g) {
         if hook::in_progress(cx.g) {
             combat::lose_combat(cx.g);
         }
@@ -224,8 +227,10 @@ fn kill_without_checking_win_condition(cx: &mut Cx, creature: CreatureId, force:
         Ok(()) => {
             cx.log(LogEvent::CreatureDied { creature });
             // `Died` event: PlayerCombatState.OnPetDied
-            if cx.creature(creature).is_pet && in_combat && hook::should_creature_be_removed_from_combat_after_death(cx.g, creature) {
-                cx.combat_mut().pets.retain(|p| *p != creature);
+            if let Some(owner) = cx.creature(creature).pet_owner.filter(|_| in_combat) {
+                if hook::should_creature_be_removed_from_combat_after_death(cx.g, creature) {
+                    cx.pc_mut(owner).pets.retain(|p| *p != creature);
+                }
             }
             let should_remove = in_combat && hook::should_creature_be_removed_from_combat_after_death(cx.g, creature);
             hook::after_death(cx, creature, false)?;
@@ -248,17 +253,17 @@ fn kill_without_checking_win_condition(cx: &mut Cx, creature: CreatureId, force:
                 if is_primary && !teammates.is_empty() && teammates.iter().all(|&t| hook::is_secondary_enemy(cx.g, t)) {
                     kill_all(cx, &teammates, false)?;
                 }
-            } else if is_player {
+            } else if let Some(p) = cx.creature(creature).player {
                 if let Some(c) = cx.combat.as_deref_mut() {
-                    c.orbs.clear();
-                    c.orb_capacity = 0;
+                    c.pcs[p.idx()].orbs.clear();
+                    c.pcs[p.idx()].orb_capacity = 0;
                 }
-                if let Some(osty) = cx.osty() {
+                if let Some(osty) = cx.osty_of(p) {
                     if cx.is_alive(osty) {
                         kill(cx, osty, force)?;
                     }
                 }
-                cx.player.active_for_hooks = false;
+                cx.player_mut(p).active_for_hooks = false;
             }
         }
         Err(preventer) => {

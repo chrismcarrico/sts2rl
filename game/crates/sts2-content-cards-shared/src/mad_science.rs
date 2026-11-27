@@ -315,7 +315,7 @@ impl CardBehavior for MadScience {
             execute_attack(cx, me, play.target.expect("cardPlay.Target"), rider)?;
         } else if ty == TYPE_SKILL {
             // ExecuteSkill
-            let p = cx.player_creature();
+            let p = cx.owner_creature(me);
             CreatureCmd::gain_block_var(cx, p, me, Var::Block, Some(play))?;
         } else if ty == TYPE_POWER {
             execute_power(cx, me, rider)?;
@@ -357,7 +357,7 @@ fn execute_power(cx: &mut Cx, me: CardUid, rider: i32) -> R {
 
 /// `ExecuteRider(rider, target, choiceContext)`
 fn execute_rider(cx: &mut Cx, me: CardUid, rider: i32, target: Option<CreatureId>) -> R {
-    let owner = cx.player_creature();
+    let owner = cx.owner_creature(me);
     match rider {
         RIDER_SAPPING => {
             let target = target.expect("target");
@@ -372,16 +372,16 @@ fn execute_rider(cx: &mut Cx, me: CardUid, rider: i32, target: Option<CreatureId
         }
         RIDER_ENERGIZED => {
             let a = Dec::from_i32(cx.card(me).var_int(Var::EnergizedEnergy));
-            PlayerCmd::gain_energy(cx, a)?;
+            PlayerCmd::gain_energy(cx, cx.owner(me), a)?;
         }
         RIDER_WISDOM => {
             let a = Dec::from_i32(cx.card(me).var_int(Var::WisdomCards));
-            CardPileCmd::draw(cx, a, false)?;
+            CardPileCmd::draw(cx, cx.owner(me), a, false)?;
         }
         RIDER_CHAOS => {
-            let pool = CardFactory::character_cards(cx.g);
+            let pool = CardFactory::character_cards(cx.g, cx.owner(me));
             let card_model =
-                CardFactory::get_distinct_for_combat(cx.g, &pool, 1, Stream::CombatCardGeneration).first().copied().expect("Sequence contains no elements");
+                CardFactory::get_distinct_for_combat(cx.g, cx.owner(me), &pool, 1, Stream::CombatCardGeneration).first().copied().expect("Sequence contains no elements");
             cx.card_mut(card_model).set_to_free_this_turn();
             // `CardPileCmd.Add`, not `AddGeneratedCardToCombat`, as in C#.
             CardPileCmd::add_to(cx, card_model, PileType::Hand)?;

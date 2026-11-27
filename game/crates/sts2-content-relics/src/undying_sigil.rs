@@ -48,10 +48,10 @@ hooks! { impl Hooks<RelicRef> for UndyingSigil {
         if !props.is_powered_attack() {
             return Dec::ONE;
         }
-        if target != Some(g.player_creature()) {
+        if target != Some(g.owner_creature(_me)) {
             return Dec::ONE;
         }
-        if dealer == g.player_creature() {
+        if dealer == g.owner_creature(_me) {
             return Dec::ONE;
         }
         if g.creature(dealer).hp > g.power_amount(dealer, PowerId::DoomPower) {

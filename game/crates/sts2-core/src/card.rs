@@ -85,7 +85,7 @@ pub fn cost(g: &Game, card: CardUid) -> i32 {
 /// `CardEnergyCost.GetAmountToSpend()`
 pub fn amount_to_spend(g: &Game, card: CardUid) -> i32 {
     if g.card(card).cost.costs_x {
-        return g.combat.as_deref().map_or(0, |c| c.energy);
+        return g.combat.as_deref().map_or(0, |c| c.pcs[g.card(card).owner.idx()].energy);
     }
     cost(g, card).max(0)
 }
@@ -235,7 +235,7 @@ impl CardInst {
 pub fn star_cost_with_modifiers(g: &Game, card: CardUid) -> i32 {
     let c = g.card(card);
     if c.def().star_x {
-        return g.combat.as_deref().map_or(0, |cb| cb.stars);
+        return g.combat.as_deref().map_or(0, |cb| cb.pcs[g.card(card).owner.idx()].stars);
     }
     if c.pile.is_combat_pile() && g.in_combat() {
         return hook::modify_star_cost(g, card, Dec::from_i32(c.current_star_cost())).trunc_i32();
@@ -299,18 +299,18 @@ bitflags::bitflags! {
 
 /// `PlayerCombatState.HasEnoughResourcesFor`
 pub fn resource_shortfall(g: &Game, card: CardUid) -> Unplayable {
-    let cb = g.combat();
+    let pc = g.pc(g.card(card).owner);
     let mut energy_needed = cost(g, card).max(0);
     let mut stars_needed = star_cost_with_modifiers(g, card).max(0);
-    if energy_needed > cb.energy && g.card(card).pile.is_combat_pile() && hook::should_pay_excess_energy_cost_with_stars(g) {
-        stars_needed += (energy_needed - cb.energy) * 2;
-        energy_needed = cb.energy;
+    if energy_needed > pc.energy && g.card(card).pile.is_combat_pile() && hook::should_pay_excess_energy_cost_with_stars(g) {
+        stars_needed += (energy_needed - pc.energy) * 2;
+        energy_needed = pc.energy;
     }
     let mut r = Unplayable::empty();
-    if energy_needed > cb.energy {
+    if energy_needed > pc.energy {
         r |= Unplayable::ENERGY_COST_TOO_HIGH;
     }
-    if stars_needed > cb.stars {
+    if stars_needed > pc.stars {
         r |= Unplayable::STAR_COST_TOO_HIGH;
     }
     r
@@ -326,8 +326,7 @@ pub fn unplayable_reason(g: &Game, card: CardUid) -> Unplayable {
         reason |= Unplayable::HAS_UNPLAYABLE_KEYWORD;
     }
     reason |= resource_shortfall(g, card);
-    if target_type(g, card) == TargetType::AnyAlly {
-        // Single player: there is never another living player.
+    if target_type(g, card) == TargetType::AnyAlly && living_teammates(g, g.card(card).owner).is_empty() {
         reason |= Unplayable::NO_LIVING_ALLIES;
     }
     if hook::should_play(g, card, AutoPlayType::None).is_err() {
@@ -372,7 +371,8 @@ pub fn can_play_targeting(g: &Game, card: CardUid, target: Option<CreatureId>) -
 
 /// `CardModel.SpendResources()`: returns `(energySpent, starsSpent)`.
 pub fn spend_resources(cx: &mut Cx, card: CardUid) -> R<(i32, i32)> {
-    let energy = cx.combat().energy;
+    let owner = cx.card(card).owner;
+    let energy = cx.pc(owner).energy;
     let mut energy_to_spend = amount_to_spend(cx.g, card);
     let mut stars_to_spend = star_cost_with_modifiers(cx.g, card).max(0);
     if energy_to_spend > energy && hook::should_pay_excess_energy_cost_with_stars(cx.g) {
@@ -384,15 +384,15 @@ pub fn spend_resources(cx: &mut Cx, card: CardUid) -> R<(i32, i32)> {
         cx.card_mut(card).cost.captured_x = energy_to_spend;
     }
     if energy_to_spend > 0 {
-        cx.history_add(Some(CreatureId::PLAYER), HistoryKind::EnergySpent { amount: energy_to_spend });
-        combat::lose_energy(cx, Dec::from_i32(energy_to_spend.max(0)));
+        cx.history_add(Some(owner.creature()), HistoryKind::EnergySpent { amount: energy_to_spend });
+        combat::lose_energy(cx, owner, Dec::from_i32(energy_to_spend.max(0)));
     }
     hook::after_energy_spent(cx, card, energy_to_spend)?;
     // SpendStars
     cx.card_mut(card).last_stars_spent = stars_to_spend;
     if stars_to_spend > 0 {
-        combat::lose_stars(cx, Dec::from_i32(stars_to_spend));
-        hook::after_stars_spent(cx, stars_to_spend)?;
+        combat::lose_stars(cx, owner, Dec::from_i32(stars_to_spend));
+        hook::after_stars_spent(cx, owner, stars_to_spend)?;
     }
     Ok((energy_to_spend, stars_to_spend))
 }
@@ -435,7 +435,7 @@ pub fn on_play_wrapper(cx: &mut Cx, card: CardUid, target: Option<CreatureId>, i
     // GeneratePlayCount
     let (play_count, mods) = hook::modify_card_play_count(cx.g, card, enchanted_replay_count(cx.g, card) + 1, target);
     hook::after_modifying_card_play_count(cx, card, &mods)?;
-    if cx.is_dead(CreatureId::PLAYER) {
+    if cx.is_dead(cx.card(card).owner.creature()) {
         return Ok(());
     }
     let id = cx.card(card).id;
@@ -459,7 +459,8 @@ pub fn on_play_wrapper(cx: &mut Cx, card: CardUid, target: Option<CreatureId>, i
             }
         }
     }
-    combat::check_for_empty_hand(cx)?;
+    let owner = cx.card(card).owner;
+    combat::check_for_empty_hand(cx, owner)?;
     let c = cx.card_mut(card);
     c.cost.after_card_played_cleanup();
     c.temp_star_costs.retain(|t| !t.clears_when_played);
@@ -472,35 +473,36 @@ pub fn on_play_wrapper(cx: &mut Cx, card: CardUid, target: Option<CreatureId>, i
 /// (the owner died mid-play).
 fn play_loop(cx: &mut Cx, card: CardUid, target: Option<CreatureId>, is_auto_play: bool, resources: ResourceInfo, result_pile: PileType, play_count: i32) -> R<bool> {
     let id = cx.card(card).id;
+    let oc = cx.card(card).owner.creature();
     for i in 0..play_count {
         cx.card_mut(card).current_play_index = i;
         let serial = cx.combat().next_play_serial;
         cx.combat_mut().next_play_serial += 1;
         let play = CardPlay { card, target, result_pile, resources, is_auto_play, play_index: i, play_count, serial };
         hook::before_card_played(cx, &play)?;
-        cx.history_add(Some(CreatureId::PLAYER), HistoryKind::CardPlayStarted { play });
+        cx.history_add(Some(oc), HistoryKind::CardPlayStarted { play });
         crate::coverage::hit(crate::coverage::Kind::Card, id as usize);
         card_b(id).on_play(cx, card, &play)?;
-        if cx.is_dead(CreatureId::PLAYER) {
+        if cx.is_dead(oc) {
             return Ok(false);
         }
         if let Some(e) = cx.card(card).enchant.as_ref().map(|e| e.id) {
             enchantment_b(e).on_play(cx, card, &play)?;
-            if cx.is_dead(CreatureId::PLAYER) {
+            if cx.is_dead(oc) {
                 return Ok(false);
             }
         }
         if let Some(a) = cx.card(card).afflict.as_ref().map(|a| a.id) {
             affliction_b(a).on_play(cx, card, target)?;
-            if cx.is_dead(CreatureId::PLAYER) {
+            if cx.is_dead(oc) {
                 return Ok(false);
             }
         }
         let was_ethereal = has_keyword(cx.g, card, Keywords::ETHEREAL);
-        cx.history_add(Some(CreatureId::PLAYER), HistoryKind::CardPlayFinished { play, was_ethereal });
+        cx.history_add(Some(oc), HistoryKind::CardPlayFinished { play, was_ethereal });
         if hook::in_progress(cx.g) {
             hook::after_card_played(cx, &play)?;
-            if cx.is_dead(CreatureId::PLAYER) {
+            if cx.is_dead(oc) {
                 return Ok(false);
             }
         }
@@ -600,4 +602,10 @@ pub fn create_dupe(g: &mut Game, card: CardUid) -> CardUid {
     c.is_dupe = true;
     c.remove_keyword(Keywords::EXHAUST);
     new
+}
+
+/// The other living players of `p`'s combat (`AnyAlly` targets: `CombatState.PlayerCreatures`
+/// minus the owner, alive).
+pub fn living_teammates(g: &Game, p: PlayerId) -> Vec<CreatureId> {
+    g.player_ids().filter(|&q| q != p && g.is_alive(q.creature()) && g.creature(q.creature()).in_combat).map(PlayerId::creature).collect()
 }

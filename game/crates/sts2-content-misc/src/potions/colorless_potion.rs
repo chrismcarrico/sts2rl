@@ -30,9 +30,9 @@ impl Hooks<PotionRef> for ColorlessPotion {}
 
 impl PotionBehavior for ColorlessPotion {
     fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
-        let pool = CardFactory::unlocked_cards(CardPoolId::ColorlessCardPool);
-        let cards = CardFactory::get_distinct_for_combat(cx.g, &pool, 3, Stream::CombatCardGeneration);
-        let card_model = CardSelectCmd::from_choose_a_card_screen(cx, &cards, true)?;
+        let pool = CardFactory::unlocked_cards_for(cx.g, CardPoolId::ColorlessCardPool);
+        let cards = CardFactory::get_distinct_for_combat(cx.g, cx.owner(_me), &pool, 3, Stream::CombatCardGeneration);
+        let card_model = CardSelectCmd::from_choose_a_card_screen(cx, cx.owner(_me), &cards, true)?;
         if let Some(card_model) = card_model {
             cx.card_mut(card_model).set_to_free_this_turn();
             CardPileCmd::add_generated_card_to_combat(cx, card_model, PileType::Hand, true, CardPilePosition::Bottom)?;

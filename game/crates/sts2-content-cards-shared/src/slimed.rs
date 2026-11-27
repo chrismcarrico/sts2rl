@@ -33,7 +33,7 @@ impl Hooks<CardUid> for Slimed {}
 
 impl CardBehavior for Slimed {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        CardPileCmd::draw(cx, cx.owner(me), cx.card(me).var(Var::Cards), false)?;
         Ok(())
     }
 }

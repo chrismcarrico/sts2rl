@@ -30,7 +30,7 @@ impl Hooks<CardUid> for Subroutine {}
 
 impl CardBehavior for Subroutine {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::SubroutinePower, owner, Dec::ONE, Some(owner), Some(me))?;
         Ok(())
     }

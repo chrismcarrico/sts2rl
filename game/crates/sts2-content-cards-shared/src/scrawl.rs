@@ -30,9 +30,9 @@ pub struct Scrawl;
 impl Hooks<CardUid> for Scrawl {}
 
 impl CardBehavior for Scrawl {
-    fn on_play(&self, cx: &mut Cx, _me: CardUid, _play: &CardPlay) -> R {
-        let num = crate::helpers_cards_shared::free_hand_slots(cx.g);
-        CardPileCmd::draw(cx, Dec::from_i32(num), false)?;
+    fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        let num = crate::helpers_cards_shared::free_hand_slots(cx.g, me);
+        CardPileCmd::draw(cx, cx.owner(me), Dec::from_i32(num), false)?;
         Ok(())
     }
 }

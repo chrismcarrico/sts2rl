@@ -36,11 +36,11 @@ impl Hooks<CardUid> for Quasar {}
 
 impl CardBehavior for Quasar {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let cards = CardFactory::get_distinct_for_combat(cx.g, &CardFactory::unlocked_cards(CardPoolId::ColorlessCardPool), 3, Stream::CombatCardGeneration);
+        let cards = CardFactory::get_distinct_for_combat(cx.g, cx.owner(me), &CardFactory::unlocked_cards_for(cx.g, CardPoolId::ColorlessCardPool), 3, Stream::CombatCardGeneration);
         if cx.card(me).is_upgraded() {
             CardCmd::upgrade_many(cx.g, &cards);
         }
-        let card_model = CardSelectCmd::from_choose_a_card_screen(cx, &cards, true)?;
+        let card_model = CardSelectCmd::from_choose_a_card_screen(cx, cx.owner(me), &cards, true)?;
         if let Some(card_model) = card_model {
             CardPileCmd::add_generated_card_to_combat(cx, card_model, PileType::Hand, true, CardPilePosition::Bottom)?;
         }

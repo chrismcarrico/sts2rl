@@ -42,7 +42,7 @@ impl Hooks<CardUid> for FocusedStrike {}
 impl CardBehavior for FocusedStrike {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(me);
         DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
         PowerCmd::apply(cx, PowerId::FocusedStrikePower, owner, cx.card(me).var(Var::FocusPower), Some(owner), Some(me))?;
         Ok(())

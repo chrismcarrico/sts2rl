@@ -35,7 +35,7 @@ impl CardBehavior for Cascade {
         if cx.card(me).is_upgraded() {
             num += 1;
         }
-        CardPileCmd::auto_play_from_draw_pile(cx, num, CardPilePosition::Top, false)?;
+        CardPileCmd::auto_play_from_draw_pile(cx, cx.owner(me), num, CardPilePosition::Top, false)?;
         Ok(())
     }
 }

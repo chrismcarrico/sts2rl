@@ -36,7 +36,7 @@ impl Hooks<CardUid> for Shame {}
 
 impl CardBehavior for Shame {
     fn on_turn_end_in_hand(&self, cx: &mut Cx, me: CardUid) -> R {
-        let p = cx.player_creature();
+        let p = cx.owner_creature(me);
         let already_has_frail = cx.has_power(p, PowerId::FrailPower);
         let amount = cx.card(me).var(Var::Frail);
         let power_model = PowerCmd::apply(cx, PowerId::FrailPower, p, amount, None, Some(me))?;

@@ -59,6 +59,6 @@ impl RelicBehavior for Cauldron {
         for _ in 0..n {
             list.push(Reward::random_potion());
         }
-        rewards::offer_custom(cx, list)
+        rewards::offer_custom(cx, cx.owner(_me), list)
     }
 }

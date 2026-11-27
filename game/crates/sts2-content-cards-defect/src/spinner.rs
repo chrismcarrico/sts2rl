@@ -36,9 +36,9 @@ impl Hooks<CardUid> for Spinner {}
 
 impl CardBehavior for Spinner {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(me);
         if cx.card(me).is_upgraded() {
-            OrbCmd::channel(cx, OrbId::GlassOrb)?;
+            OrbCmd::channel(cx, cx.owner(me), OrbId::GlassOrb)?;
         }
         PowerCmd::apply(cx, PowerId::SpinnerPower, owner, cx.card(me).var(Var::SpinnerPower), Some(owner), Some(me))?;
         Ok(())

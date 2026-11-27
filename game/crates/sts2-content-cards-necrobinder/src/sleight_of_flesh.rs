@@ -31,7 +31,7 @@ impl Hooks<CardUid> for SleightOfFlesh {}
 
 impl CardBehavior for SleightOfFlesh {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        PowerCmd::apply(cx, PowerId::SleightOfFleshPower, cx.player_creature(), cx.card(me).var(Var::SleightOfFleshPower), Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::SleightOfFleshPower, cx.owner_creature(me), cx.card(me).var(Var::SleightOfFleshPower), Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

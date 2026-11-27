@@ -6,9 +6,9 @@ use crate::gen::*;
 use crate::state::*;
 use crate::types::*;
 
-/// `PaperPhrog.ModifyVulnerableMultiplier`
-pub fn paper_phrog_vulnerable(target: CreatureId, amount: Dec, props: ValueProp) -> Dec {
-    if target == CreatureId::PLAYER {
+/// `PaperPhrog.ModifyVulnerableMultiplier`; `owner` is the relic owner's creature.
+pub fn paper_phrog_vulnerable(owner: CreatureId, target: CreatureId, amount: Dec, props: ValueProp) -> Dec {
+    if target == owner {
         return amount;
     }
     if !props.is_powered_attack() {
@@ -50,9 +50,9 @@ pub fn debilitate_weak(power: PowerRef, amount: Dec, props: ValueProp, dealer: O
     amount - (Dec::ONE - amount)
 }
 
-/// `PaperKrane.ModifyWeakMultiplier`
-pub fn paper_krane_weak(target: Option<CreatureId>, amount: Dec, props: ValueProp) -> Dec {
-    if target != Some(CreatureId::PLAYER) {
+/// `PaperKrane.ModifyWeakMultiplier`; `owner` is the relic owner's creature.
+pub fn paper_krane_weak(owner: CreatureId, target: Option<CreatureId>, amount: Dec, props: ValueProp) -> Dec {
+    if target != Some(owner) {
         return amount;
     }
     if !props.is_powered_attack() {
@@ -65,8 +65,8 @@ pub fn paper_krane_weak(target: Option<CreatureId>, amount: Dec, props: ValuePro
 pub fn vulnerable_multiplier(g: &Game, base: Dec, target: CreatureId, props: ValueProp, dealer: Option<CreatureId>) -> Dec {
     let mut num = base;
     if let Some(d) = dealer {
-        if g.creature(d).is_player && g.has_relic(RelicId::PaperPhrog) {
-            num = paper_phrog_vulnerable(target, num, props);
+        if g.creature(d).player.is_some_and(|p| g.has_relic_of(p, RelicId::PaperPhrog)) {
+            num = paper_phrog_vulnerable(d, target, num, props);
         }
         if let Some(p) = g.get_power(d, PowerId::CrueltyPower) {
             num = cruelty_vulnerable(g, p, target, num, props);
@@ -82,8 +82,8 @@ pub fn vulnerable_multiplier(g: &Game, base: Dec, target: CreatureId, props: Val
 pub fn weak_multiplier(g: &Game, base: Dec, target: Option<CreatureId>, props: ValueProp, dealer: CreatureId) -> Dec {
     let mut num = base;
     if let Some(t) = target {
-        if g.creature(t).is_player && g.has_relic(RelicId::PaperKrane) {
-            num = paper_krane_weak(target, num, props);
+        if g.creature(t).player.is_some_and(|p| g.has_relic_of(p, RelicId::PaperKrane)) {
+            num = paper_krane_weak(t, target, num, props);
         }
     }
     if let Some(p) = g.get_power(dealer, PowerId::DebilitatePower) {

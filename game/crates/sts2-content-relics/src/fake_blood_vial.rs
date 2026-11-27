@@ -25,10 +25,11 @@ use sts2_core::prelude::*;
 pub struct FakeBloodVial;
 
 hooks! { impl Hooks<RelicRef> for FakeBloodVial {
-    fn after_player_turn_start_late(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        if cx.combat().turn_number <= 1 {
+    fn after_player_turn_start_late(&self, cx: &mut Cx, _me: RelicRef, player: PlayerId) -> R {
+        // MP: `if (player == Owner && Owner.PlayerCombatState.TurnNumber <= 1)`
+        if player == cx.owner(_me) && cx.combat().turn_number <= 1 {
             let heal = cx.relic_var(RelicId::FakeBloodVial, Var::Heal).trunc_i32();
-            CreatureCmd::heal(cx, cx.player_creature(), Dec::from_i32(heal))?;
+            CreatureCmd::heal(cx, cx.owner_creature(_me), Dec::from_i32(heal))?;
         }
         Ok(())
     }

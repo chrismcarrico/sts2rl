@@ -52,7 +52,8 @@ hooks! { impl Hooks<PowerRef> for TankPower {
 
 impl PowerBehavior for TankPower {
     fn after_applied(&self, cx: &mut Cx, me: PowerRef, _applier: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
-        // Other players only exist in multiplayer; in single player this loop never applies anything.
+        // MP: `foreach (Creature item in CombatState.GetTeammatesOf(Owner)) if (item.IsAlive && item.IsPlayer && item != Owner)`
+        // (in single player this loop never applies anything).
         for item in cx.teammates_of(me.owner) {
             if cx.is_alive(item) && cx.creature(item).is_player && item != me.owner {
                 let amount = Dec::from_i32(cx.power(me).amount);

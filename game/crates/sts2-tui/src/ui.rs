@@ -149,13 +149,13 @@ impl Nav {
 pub fn popup_things(sim: &Sim, kind: &PopupKind) -> Vec<Thing> {
     let g = &sim.g;
     match kind {
-        PopupKind::Deck => g.player.deck.iter().map(|c| Thing::Card(*c)).collect(),
-        PopupKind::Relics => g.player.relics.iter().map(|r| Thing::Relic(r.id)).collect(),
-        PopupKind::Potions => g.player.potions.iter().flatten().map(|p| Thing::Potion(p.id)).collect(),
+        PopupKind::Deck => g.players[0].deck.iter().map(|c| Thing::Card(*c)).collect(),
+        PopupKind::Relics => g.players[0].relics.iter().map(|r| Thing::Relic(r.id)).collect(),
+        PopupKind::Potions => g.players[0].potions.iter().flatten().map(|p| Thing::Potion(p.id)).collect(),
         PopupKind::Pile(p) => match (g.combat.as_deref(), p) {
-            (Some(_), PileType::Draw) => view::sorted_draw_pile(g).into_iter().map(Thing::Card).collect(),
-            (Some(c), PileType::Discard) => c.discard.iter().map(|c| Thing::Card(*c)).collect(),
-            (Some(c), PileType::Exhaust) => c.exhaust.iter().map(|c| Thing::Card(*c)).collect(),
+            (Some(_), PileType::Draw) => view::sorted_draw_pile(g, PlayerId::P0).into_iter().map(Thing::Card).collect(),
+            (Some(c), PileType::Discard) => c.pcs[0].discard.iter().map(|c| Thing::Card(*c)).collect(),
+            (Some(c), PileType::Exhaust) => c.pcs[0].exhaust.iter().map(|c| Thing::Card(*c)).collect(),
             _ => Vec::new(),
         },
         _ => Vec::new(),

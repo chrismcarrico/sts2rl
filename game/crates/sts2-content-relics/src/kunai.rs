@@ -117,7 +117,7 @@ const ATTACKS_PLAYED_THIS_TURN: usize = 0;
 
 hooks! { impl Hooks<RelicRef> for Kunai {
     fn before_side_turn_start(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if !participants.contains(&cx.player_creature()) {
+        if !participants.contains(&cx.owner_creature(me)) {
             return Ok(());
         }
         cx.relic_mut(me).unwrap().state[ATTACKS_PLAYED_THIS_TURN] = 0;
@@ -125,11 +125,12 @@ hooks! { impl Hooks<RelicRef> for Kunai {
     }
 
     fn after_card_played(&self, cx: &mut Cx, me: RelicRef, play: &CardPlay) -> R {
-        if hook::in_progress(cx.g) && cx.card(play.card).ty() == CardType::Attack {
+        // MP: `if (cardPlay.Card.Owner == Owner && ...)`
+        if cx.card(play.card).owner == cx.owner(me) && hook::in_progress(cx.g) && cx.card(play.card).ty() == CardType::Attack {
             cx.relic_mut(me).unwrap().state[ATTACKS_PLAYED_THIS_TURN] += 1;
             let int_value = cx.relic_var(RelicId::Kunai, Var::Cards).trunc_i32();
             if cx.relic(me).unwrap().state[ATTACKS_PLAYED_THIS_TURN] % int_value == 0 {
-                let owner = cx.player_creature();
+                let owner = cx.owner_creature(me);
                 let amount = cx.relic_var(RelicId::Kunai, Var::DexterityPower);
                 PowerCmd::apply(cx, PowerId::DexterityPower, owner, amount, Some(owner), None)?;
             }

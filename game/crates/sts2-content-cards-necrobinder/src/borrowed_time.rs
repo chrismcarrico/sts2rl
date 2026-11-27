@@ -38,8 +38,8 @@ impl Hooks<CardUid> for BorrowedTime {}
 
 impl CardBehavior for BorrowedTime {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        PlayerCmd::gain_energy(cx, cx.card(me).var(Var::Energy))?;
-        PowerCmd::apply(cx, PowerId::BorrowedTimePower, cx.player_creature(), cx.card(me).var(Var::ExtraCost), Some(cx.player_creature()), Some(me))?;
+        PlayerCmd::gain_energy(cx, cx.owner(me), cx.card(me).var(Var::Energy))?;
+        PowerCmd::apply(cx, PowerId::BorrowedTimePower, cx.owner_creature(me), cx.card(me).var(Var::ExtraCost), Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

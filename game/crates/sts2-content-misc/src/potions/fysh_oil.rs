@@ -38,7 +38,7 @@ impl PotionBehavior for FyshOil {
     fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
         // PotionModel.AssertValidForTargetedPotion(target)
         let target = target.expect("target");
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(_me);
         PowerCmd::apply(cx, PowerId::StrengthPower, target, cx.potion_var(PotionId::FyshOil, Var::StrengthPower), Some(owner), None)?;
         PowerCmd::apply(cx, PowerId::DexterityPower, target, cx.potion_var(PotionId::FyshOil, Var::DexterityPower), Some(owner), None)?;
         Ok(())

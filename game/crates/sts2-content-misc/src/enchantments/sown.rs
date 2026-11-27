@@ -31,7 +31,7 @@ impl EnchantmentBehavior for Sown {
         // `Status == EnchantmentStatus.Normal`
         if !enchantment(cx.g, card).disabled {
             let amount = enchantment(cx.g, card).amount;
-            PlayerCmd::gain_energy(cx, Dec::from_i32(amount))?;
+            PlayerCmd::gain_energy(cx, cx.owner(card), Dec::from_i32(amount))?;
             enchantment_mut(cx.g, card).disabled = true;
         }
         Ok(())

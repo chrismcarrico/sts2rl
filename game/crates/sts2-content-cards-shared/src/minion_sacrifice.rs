@@ -33,7 +33,7 @@ impl Hooks<CardUid> for MinionSacrifice {}
 
 impl CardBehavior for MinionSacrifice {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        let p = cx.player_creature();
+        let p = cx.owner_creature(me);
         CreatureCmd::gain_block_var(cx, p, me, Var::Block, Some(play))?;
         Ok(())
     }

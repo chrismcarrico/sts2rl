@@ -32,15 +32,15 @@ fn new_run(seed: &str) -> Sim {
 }
 
 fn give(sim: &mut Sim, id: RelicId) {
-    sim.with_cx(|cx| RelicCmd::obtain(cx, id).map(|_| ()));
+    sim.with_cx(|cx| RelicCmd::obtain(cx, PlayerId::P0, id).map(|_| ()));
 }
 
 fn relic_state(sim: &Sim, id: RelicId) -> [i32; 6] {
-    sim.g.player.relics.iter().find(|r| r.id == id).expect("relic").state
+    sim.g.players[0].relics.iter().find(|r| r.id == id).expect("relic").state
 }
 
 fn set_relic_state(sim: &mut Sim, id: RelicId, slot: usize, v: i32) {
-    sim.g.player.relics.iter_mut().find(|r| r.id == id).expect("relic").state[slot] = v;
+    sim.g.players[0].relics.iter_mut().find(|r| r.id == id).expect("relic").state[slot] = v;
 }
 
 /// Turns every reachable map point into `ty` and travels to the first one.
@@ -87,7 +87,7 @@ fn obtain_from_treasure(sim: &mut Sim, relic: RelicId) {
     assert_eq!(sim.context(), Context::Choice(SelectKind::Treasure));
     assert_eq!(items(sim), vec![ChoiceItem::Relic(relic)]);
     sim.step(Action::Select { idx: 0 });
-    assert!(sim.g.has_relic(relic));
+    assert!(sim.g.has_relic_of(PlayerId::P0, relic));
 }
 
 /// Wins the current combat: everything but one enemy is killed outright, the last one is left
@@ -108,7 +108,7 @@ fn win_combat(sim: &mut Sim) {
         }
         let acts = sim.legal_actions().to_vec();
         let attack = acts.iter().copied().find(|a| match a {
-            Action::PlayCard { hand, target: Some(_) } => sim.g.card(sim.g.combat().hand[*hand as usize]).ty() == CardType::Attack,
+            Action::PlayCard { hand, target: Some(_) } => sim.g.card(sim.g.combat().pcs[0].hand[*hand as usize]).ty() == CardType::Attack,
             _ => false,
         });
         sim.step(attack.unwrap_or(Action::EndTurn));
@@ -156,22 +156,22 @@ fn shop_entries(sim: &Sim) -> Vec<(ShopEntryInfo, i32)> {
 
 /// Unmodified prices of the open shop, in display order.
 fn shop_base_costs(sim: &Sim) -> Vec<i32> {
-    let s = sim.g.run().shop.as_ref().expect("shop");
+    let s = sim.g.run().shops[0].as_ref().expect("shop");
     let mut out: Vec<i32> = Vec::new();
     out.extend(s.character_cards.iter().chain(s.colorless_cards.iter()).filter(|e| e.card.is_some()).map(|e| e.cost));
     out.extend(s.relics.iter().filter(|e| e.0.is_some()).map(|e| e.1));
     out.extend(s.potions.iter().filter(|e| e.0.is_some()).map(|e| e.1));
-    out.push(shop::removal_cost(&sim.g));
+    out.push(shop::removal_cost(&sim.g, PlayerId::P0));
     out
 }
 
 fn deck_count(sim: &Sim, f: impl Fn(&CardInst) -> bool) -> usize {
-    sim.g.player.deck.iter().filter(|c| f(sim.g.card(**c))).count()
+    sim.g.players[0].deck.iter().filter(|c| f(sim.g.card(**c))).count()
 }
 
 fn combat_cards(sim: &Sim) -> Vec<CardUid> {
     let c = sim.g.combat();
-    ALL_PILES.iter().flat_map(|p| c.pile(*p).iter().copied()).collect()
+    ALL_PILES.iter().flat_map(|p| c.pcs[0].pile(*p).iter().copied()).collect()
 }
 
 fn sandbox(seed: &str, deck: &[(CardId, u8)], relics: &[RelicId], potions: &[PotionId]) -> Sim {
@@ -238,7 +238,7 @@ fn girya_gives_strength_per_lift_and_offers_lift_up_to_three_times() {
     set_relic_state(&mut sim, RelicId::Girya, 0, 2);
     fight(&mut sim, &[DUMMY]);
     assert_eq!(power_of(&sim, PowerId::StrengthPower), 2);
-    assert_eq!(relic_b(RelicId::Girya).display_amount(&sim.g, sim.g.get_relic(RelicId::Girya).unwrap()), Some(2));
+    assert_eq!(relic_b(RelicId::Girya).display_amount(&sim.g, sim.g.get_relic_of(PlayerId::P0, RelicId::Girya).unwrap()), Some(2));
 
     let mut sim = game("RR-GIRYA0", CharacterId::Ironclad, &FIVE_DEF, &[RelicId::Girya]);
     fight(&mut sim, &[DUMMY]);
@@ -266,7 +266,7 @@ fn belt_buckle_gives_two_dexterity_while_no_potions_are_held() {
     fight(&mut sim, &[DUMMY]);
     assert_eq!(power_of(&sim, PowerId::DexterityPower), 2);
     // Procuring a potion removes it, using the potion restores it.
-    sim.with_cx(|cx| PotionCmd::try_to_procure(cx, PotionId::BlockPotion).map(|_| ()));
+    sim.with_cx(|cx| PotionCmd::try_to_procure(cx, PlayerId::P0, PotionId::BlockPotion).map(|_| ()));
     assert_eq!(power_of(&sim, PowerId::DexterityPower), 0);
     use_first_potion(&mut sim);
     assert_eq!(power_of(&sim, PowerId::DexterityPower), 2);
@@ -291,20 +291,20 @@ fn burning_sticks_copies_the_first_exhausted_skill_each_combat() {
     let mut sim = game("RR-STICKS", CharacterId::Ironclad, &[(STRIKE, 0), (DEF, 1), (DEF, 0), (DEF, 0), (DEF, 0)], &[RelicId::BurningSticks]);
     fight(&mut sim, &[DUMMY]);
     // An attack does not trigger it.
-    let strike = sim.g.combat().hand[hand_index(&sim, STRIKE) as usize];
+    let strike = sim.g.combat().pcs[0].hand[hand_index(&sim, STRIKE) as usize];
     sim.with_cx(|cx| CardCmd::exhaust(cx, strike, false));
-    assert_eq!(sim.g.combat().hand.len(), 4);
+    assert_eq!(sim.g.combat().pcs[0].hand.len(), 4);
     assert_eq!(relic_state(&sim, RelicId::BurningSticks)[0], 0);
     // The first Skill does: an identical copy (upgrade included) goes to the hand.
-    let upgraded = *sim.g.combat().hand.iter().find(|c| sim.g.card(**c).is_upgraded()).unwrap();
+    let upgraded = *sim.g.combat().pcs[0].hand.iter().find(|c| sim.g.card(**c).is_upgraded()).unwrap();
     sim.with_cx(|cx| CardCmd::exhaust(cx, upgraded, false));
-    assert_eq!(sim.g.combat().hand.len(), 4);
-    assert_eq!(sim.g.combat().hand.iter().filter(|c| sim.g.card(**c).is_upgraded()).count(), 1);
+    assert_eq!(sim.g.combat().pcs[0].hand.len(), 4);
+    assert_eq!(sim.g.combat().pcs[0].hand.iter().filter(|c| sim.g.card(**c).is_upgraded()).count(), 1);
     assert_eq!(relic_state(&sim, RelicId::BurningSticks)[0], 1);
     // Only once per combat.
-    let next = sim.g.combat().hand[0];
+    let next = sim.g.combat().pcs[0].hand[0];
     sim.with_cx(|cx| CardCmd::exhaust(cx, next, false));
-    assert_eq!(sim.g.combat().hand.len(), 3);
+    assert_eq!(sim.g.combat().pcs[0].hand.len(), 3);
 }
 
 #[test]
@@ -316,10 +316,10 @@ fn ghost_seed_makes_basic_strikes_and_defends_ethereal() {
         assert_eq!(card::has_keyword(&sim.g, c, Keywords::ETHEREAL), expect, "{:?}", sim.g.card(c).id);
     }
     // Deck copies are untouched.
-    assert!(sim.g.player.deck.iter().all(|c| !sim.g.card(*c).keywords.contains(Keywords::ETHEREAL)));
+    assert!(sim.g.players[0].deck.iter().all(|c| !sim.g.card(*c).keywords.contains(Keywords::ETHEREAL)));
     // A card entering combat later is affected too.
-    sim.with_cx(|cx| CardPileCmd::add_to_combat_and_preview(cx, STRIKE, PileType::Hand, 1, true, CardPilePosition::Bottom).map(|_| ()));
-    let last = *sim.g.combat().hand.last().unwrap();
+    sim.with_cx(|cx| CardPileCmd::add_to_combat_and_preview(cx, PlayerId::P0, STRIKE, PileType::Hand, 1, true, CardPilePosition::Bottom).map(|_| ()));
+    let last = *sim.g.combat().pcs[0].hand.last().unwrap();
     assert!(card::has_keyword(&sim.g, last, Keywords::ETHEREAL));
 }
 
@@ -360,7 +360,7 @@ fn reptile_trinket_gives_three_temporary_strength_per_potion_used() {
 fn stone_calendar_deals_52_to_all_enemies_at_the_end_of_turn_seven() {
     let mut sim = game("RR-CAL", CharacterId::Ironclad, &FIVE_DEF, &[RelicId::StoneCalendar]);
     fight(&mut sim, &[DUMMY, DUMMY]);
-    let me = sim.g.get_relic(RelicId::StoneCalendar).unwrap();
+    let me = sim.g.get_relic_of(PlayerId::P0, RelicId::StoneCalendar).unwrap();
     assert_eq!(relic_b(RelicId::StoneCalendar).display_amount(&sim.g, me), Some(1));
     // Unpowered: neither Strength nor Vulnerable changes the 52.
     apply_power(&mut sim, P, PowerId::StrengthPower, 5);
@@ -398,7 +398,7 @@ fn stone_cracker_upgrades_two_draw_pile_cards_at_combat_start() {
 fn venerable_tea_set_gives_two_energy_in_the_combat_after_a_rest_site() {
     let mut sim = game("RR-TEA", CharacterId::Ironclad, &FIVE_DEF, &[RelicId::VenerableTeaSet]);
     fight(&mut sim, &[DUMMY]);
-    assert_eq!(sim.g.combat().energy, 3);
+    assert_eq!(sim.g.combat().pcs[0].energy, 3);
 
     let mut sim = new_run("RR-TEA2");
     give(&mut sim, RelicId::VenerableTeaSet);
@@ -407,11 +407,11 @@ fn venerable_tea_set_gives_two_energy_in_the_combat_after_a_rest_site() {
     select_rest(&mut sim, RestOption::Heal);
     assert_eq!(sim.context(), Context::Map);
     go(&mut sim, MapPointType::Monster);
-    assert_eq!(sim.g.combat().energy, 5);
+    assert_eq!(sim.g.combat().pcs[0].energy, 5);
     assert_eq!(relic_state(&sim, RelicId::VenerableTeaSet)[0], 0);
     // Only on the first turn.
     end_turns(&mut sim, 1);
-    assert_eq!(sim.g.combat().energy, 3);
+    assert_eq!(sim.g.combat().pcs[0].energy, 3);
 }
 
 #[test]
@@ -482,40 +482,40 @@ fn lees_waffle_gives_seven_max_hp_and_heals_to_full() {
 #[test]
 fn old_coin_gives_300_gold() {
     let mut sim = sandbox("RR-COIN", &FIVE_DEF, &[], &[]);
-    let before = sim.g.player.gold;
+    let before = sim.g.players[0].gold;
     give(&mut sim, RelicId::OldCoin);
-    assert_eq!(sim.g.player.gold, before + 300);
+    assert_eq!(sim.g.players[0].gold, before + 300);
 }
 
 #[test]
 fn bowler_hat_multiplies_gold_gained_by_one_and_a_quarter() {
     let mut sim = sandbox("RR-HAT", &FIVE_DEF, &[RelicId::BowlerHat], &[]);
-    let before = sim.g.player.gold;
+    let before = sim.g.players[0].gold;
     // 10 * 1.25 = 12.5, truncated when added.
-    sim.with_cx(|cx| PlayerCmd::gain_gold(cx, dec!(10)));
-    assert_eq!(sim.g.player.gold, before + 12);
+    sim.with_cx(|cx| PlayerCmd::gain_gold(cx, PlayerId::P0, dec!(10)));
+    assert_eq!(sim.g.players[0].gold, before + 12);
     give(&mut sim, RelicId::OldCoin);
-    assert_eq!(sim.g.player.gold, before + 12 + 375);
+    assert_eq!(sim.g.players[0].gold, before + 12 + 375);
 }
 
 #[test]
 fn dragon_fruit_gives_one_max_hp_whenever_gold_is_gained() {
     let mut sim = sandbox("RR-DRAGON", &FIVE_DEF, &[RelicId::DragonFruit], &[]);
     let before = sim.g.creatures[0].max_hp;
-    sim.with_cx(|cx| PlayerCmd::gain_gold(cx, dec!(10)));
-    sim.with_cx(|cx| PlayerCmd::gain_gold(cx, dec!(1)));
+    sim.with_cx(|cx| PlayerCmd::gain_gold(cx, PlayerId::P0, dec!(10)));
+    sim.with_cx(|cx| PlayerCmd::gain_gold(cx, PlayerId::P0, dec!(1)));
     assert_eq!(sim.g.creatures[0].max_hp, before + 2);
     // Gaining nothing is not a gain.
-    sim.with_cx(|cx| PlayerCmd::gain_gold(cx, Dec::ZERO));
+    sim.with_cx(|cx| PlayerCmd::gain_gold(cx, PlayerId::P0, Dec::ZERO));
     assert_eq!(sim.g.creatures[0].max_hp, before + 2);
 }
 
 #[test]
 fn potion_belt_adds_two_potion_slots() {
     let mut sim = sandbox("RR-PBELT", &FIVE_DEF, &[], &[]);
-    let before = sim.g.player.potions.len();
+    let before = sim.g.players[0].potions.len();
     give(&mut sim, RelicId::PotionBelt);
-    assert_eq!(sim.g.player.potions.len(), before + 2);
+    assert_eq!(sim.g.players[0].potions.len(), before + 2);
 }
 
 fn paint_deck() -> Vec<(CardId, u8)> {
@@ -555,9 +555,9 @@ fn cauldron_offers_five_potions() {
     let its = items(&sim);
     assert_eq!(its.len(), 5);
     assert!(its.iter().all(|i| matches!(i, ChoiceItem::Potion(_))));
-    let before = sim.g.player.potions.iter().flatten().count();
+    let before = sim.g.players[0].potions.iter().flatten().count();
     sim.step(Action::Select { idx: 0 });
-    assert_eq!(sim.g.player.potions.iter().flatten().count(), before + 1);
+    assert_eq!(sim.g.players[0].potions.iter().flatten().count(), before + 1);
     assert_eq!(items(&sim).len(), 4);
 }
 
@@ -575,11 +575,11 @@ fn orrery_offers_five_card_rewards_of_three() {
         assert!(pack.iter().all(|c| sim.g.card(*c).def().pool == pool));
     }
     // Taking a card from the first pack.
-    let deck = sim.g.player.deck.len();
+    let deck = sim.g.players[0].deck.len();
     sim.step(Action::Select { idx: 0 });
     assert_eq!(sim.context(), Context::Choice(SelectKind::CardReward));
     sim.step(Action::Select { idx: 0 });
-    assert_eq!(sim.g.player.deck.len(), deck + 1);
+    assert_eq!(sim.g.players[0].deck.len(), deck + 1);
     assert_eq!(packs(&sim).len(), 4);
 }
 
@@ -592,11 +592,11 @@ fn dollys_mirror_duplicates_a_chosen_deck_card() {
     assert_eq!((req.min, req.max), (1, 1));
     assert_eq!(req.cards.len(), deck_count(&sim, |c| c.ty() != CardType::Quest));
     let picked = sim.g.card(req.cards[3]).id;
-    let (deck, copies) = (sim.g.player.deck.len(), deck_count(&sim, |c| c.id == picked));
+    let (deck, copies) = (sim.g.players[0].deck.len(), deck_count(&sim, |c| c.id == picked));
     sim.step(Action::Select { idx: 3 });
-    assert_eq!(sim.g.player.deck.len(), deck + 1);
+    assert_eq!(sim.g.players[0].deck.len(), deck + 1);
     assert_eq!(deck_count(&sim, |c| c.id == picked), copies + 1);
-    assert_eq!(sim.g.card(*sim.g.player.deck.last().unwrap()).id, picked);
+    assert_eq!(sim.g.card(*sim.g.players[0].deck.last().unwrap()).id, picked);
     assert_eq!(sim.context(), Context::Map);
 }
 
@@ -618,7 +618,7 @@ fn enchant_from_treasure(seed: &str, relic: RelicId, n: u16) -> (Sim, u16, u16) 
 }
 
 fn enchanted(sim: &Sim, id: EnchantmentId) -> Vec<i32> {
-    sim.g.player.deck.iter().filter_map(|c| sim.g.card(*c).enchant.as_ref()).filter(|e| e.id == id).map(|e| e.amount).collect()
+    sim.g.players[0].deck.iter().filter_map(|c| sim.g.card(*c).enchant.as_ref()).filter(|e| e.id == id).map(|e| e.amount).collect()
 }
 
 #[test]
@@ -712,10 +712,10 @@ fn white_beast_statue_forces_a_potion_reward_after_every_combat() {
     for seed in ["RR-BEAST1", "RR-BEAST2", "RR-BEAST3", "RR-BEAST4", "RR-BEAST5"] {
         let mut sim = new_run(seed);
         give(&mut sim, RelicId::WhiteBeastStatue);
-        assert!(hook::should_force_potion_reward(&sim.g, RoomType::Monster));
-        assert!(hook::should_force_potion_reward(&sim.g, RoomType::Elite));
-        assert!(hook::should_force_potion_reward(&sim.g, RoomType::Boss));
-        assert!(!hook::should_force_potion_reward(&sim.g, RoomType::Treasure));
+        assert!(hook::should_force_potion_reward(&sim.g, PlayerId::P0, RoomType::Monster));
+        assert!(hook::should_force_potion_reward(&sim.g, PlayerId::P0, RoomType::Elite));
+        assert!(hook::should_force_potion_reward(&sim.g, PlayerId::P0, RoomType::Boss));
+        assert!(!hook::should_force_potion_reward(&sim.g, PlayerId::P0, RoomType::Treasure));
         win_room(&mut sim, MapPointType::Monster);
         assert_eq!(items(&sim).iter().filter(|i| matches!(i, ChoiceItem::Potion(_))).count(), 1, "{seed}");
     }
@@ -725,7 +725,7 @@ fn white_beast_statue_forces_a_potion_reward_after_every_combat() {
 fn lasting_candy_adds_a_power_card_to_every_second_combat_reward() {
     let mut sim = new_run("RR-CANDY");
     give(&mut sim, RelicId::LastingCandy);
-    let me = sim.g.get_relic(RelicId::LastingCandy).unwrap();
+    let me = sim.g.get_relic_of(PlayerId::P0, RelicId::LastingCandy).unwrap();
     win_room(&mut sim, MapPointType::Monster);
     assert_eq!(relic_state(&sim, RelicId::LastingCandy)[0], 1);
     assert_eq!(relic_b(RelicId::LastingCandy).display_amount(&sim.g, me), Some(1));
@@ -784,7 +784,7 @@ fn egg_rewards(seed: &str, egg: RelicId, ty: CardType) {
         let id = sim.g.card(pack[pos]).id;
         select_where(&mut sim, |it| matches!(it, ChoiceItem::CardPack(_)));
         sim.step(Action::Select { idx: pos as u16 });
-        let last = *sim.g.player.deck.last().unwrap();
+        let last = *sim.g.players[0].deck.last().unwrap();
         assert_eq!(sim.g.card(last).id, id);
         assert_eq!(sim.g.card(last).upgrade, 1);
         return;
@@ -795,13 +795,13 @@ fn egg_rewards(seed: &str, egg: RelicId, ty: CardType) {
 /// Adds a fresh copy of `id` to the deck through the normal command and returns its upgrade level.
 fn add_to_deck(sim: &mut Sim, id: CardId, upgrades: u8) -> u8 {
     sim.with_cx(|cx| {
-        let c = run::create_card(cx.g, id);
+        let c = run::create_card(cx.g, PlayerId::P0, id);
         for _ in 0..upgrades {
             CardCmd::upgrade(cx.g, c);
         }
         CardPileCmd::add_to(cx, c, PileType::Deck).map(|_| ())
     });
-    let last = *sim.g.player.deck.last().unwrap();
+    let last = *sim.g.players[0].deck.last().unwrap();
     assert_eq!(sim.g.card(last).id, id);
     sim.g.card(last).upgrade
 }
@@ -842,7 +842,7 @@ fn eggs_upgrade_merchant_cards_of_their_type() {
     let mut sim = new_run("RR-EGGSHOP");
     give(&mut sim, RelicId::MoltenEgg);
     give(&mut sim, RelicId::ToxicEgg);
-    sim.g.player.gold = 999;
+    sim.g.players[0].gold = 999;
     go(&mut sim, MapPointType::Shop);
     assert_eq!(sim.context(), Context::Choice(SelectKind::Shop));
     let cards: Vec<CardUid> = shop_entries(&sim)
@@ -861,7 +861,7 @@ fn eggs_upgrade_merchant_cards_of_their_type() {
     // Buying the first card (an Attack) adds the upgraded card.
     let id = sim.g.card(cards[0]).id;
     sim.step(Action::Select { idx: 0 });
-    let last = *sim.g.player.deck.last().unwrap();
+    let last = *sim.g.players[0].deck.last().unwrap();
     assert_eq!((sim.g.card(last).id, sim.g.card(last).upgrade), (id, 1));
 }
 
@@ -885,11 +885,11 @@ fn dingy_rug_adds_the_colorless_pool_to_card_rewards() {
     let modify = |sim: &mut Sim, o: CardCreationOptions| {
         sim.with_cx(|cx| {
             let mut o = o;
-            hook::modify_card_reward_creation_options(cx, &mut o)?;
+            hook::modify_card_reward_creation_options(cx, PlayerId::P0, &mut o)?;
             Ok(o)
         })
     };
-    let base = CardCreationOptions::for_room(&sim.g, RoomType::Monster);
+    let base = CardCreationOptions::for_room(&sim.g, PlayerId::P0, RoomType::Monster);
     // A card reward: colorless is appended, the filter is kept.
     let o = modify(&mut sim, base.clone().with_flags(CardCreationFlags::IS_CARD_REWARD));
     assert_eq!(o.card_pools, vec![ironclad, CardPoolId::ColorlessCardPool]);
@@ -963,7 +963,7 @@ fn shop_with(seed: &str, relics: &[RelicId]) -> Sim {
     for r in relics {
         give(&mut sim, *r);
     }
-    sim.g.player.gold = 5000;
+    sim.g.players[0].gold = 5000;
     go(&mut sim, MapPointType::Shop);
     assert_eq!(sim.context(), Context::Choice(SelectKind::Shop));
     sim
@@ -992,10 +992,10 @@ fn the_courier_discounts_twenty_percent_and_restocks_purchases() {
     assert_eq!(entries.last().unwrap(), &(ShopEntryInfo::CardRemoval, 60));
     // Buying a card restocks its slot with a different card that is not on sale.
     let ShopEntryInfo::Card { card: bought, .. } = entries[0].0 else { panic!("not a card") };
-    let (gold, deck) = (sim.g.player.gold, sim.g.player.deck.len());
+    let (gold, deck) = (sim.g.players[0].gold, sim.g.players[0].deck.len());
     sim.step(Action::Select { idx: 0 });
-    assert_eq!(sim.g.player.gold, gold - entries[0].1);
-    assert_eq!(sim.g.player.deck.len(), deck + 1);
+    assert_eq!(sim.g.players[0].gold, gold - entries[0].1);
+    assert_eq!(sim.g.players[0].deck.len(), deck + 1);
     let after = shop_entries(&sim);
     assert_eq!(after.len(), 14);
     let ShopEntryInfo::Card { card: restocked, on_sale, .. } = after[0].0 else { panic!("not a card") };
@@ -1029,10 +1029,10 @@ fn eternal_feather_heals_three_per_five_deck_cards_at_rest_sites() {
     let mut sim = new_run("RR-FEATHER");
     give(&mut sim, RelicId::EternalFeather);
     sim.g.creatures[0].hp = 1;
-    while sim.g.player.deck.len() < 14 {
-        run::add_starting_card(&mut sim.g, STRIKE);
+    while sim.g.players[0].deck.len() < 14 {
+        run::add_starting_card(&mut sim.g, PlayerId::P0, STRIKE);
     }
-    let n = sim.g.player.deck.len() as i32;
+    let n = sim.g.players[0].deck.len() as i32;
     assert!((14..20).contains(&n) || n / 5 >= 2);
     go(&mut sim, MapPointType::RestSite);
     assert_eq!(sim.context(), Context::Choice(SelectKind::RestSite));
@@ -1046,7 +1046,7 @@ fn regal_pillow_adds_fifteen_to_the_rest_site_heal() {
     sim.g.creatures[0].hp = 1;
     let max = sim.g.creatures[0].max_hp;
     go(&mut sim, MapPointType::RestSite);
-    assert_eq!(rest::heal_amount(&sim.g), Dec::from_i32(max) * dec!(0.3) + dec!(15));
+    assert_eq!(rest::heal_amount(&sim.g, PlayerId::P0), Dec::from_i32(max) * dec!(0.3) + dec!(15));
     select_rest(&mut sim, RestOption::Heal);
     // 30% of max HP (truncated together with the bonus) + 15.
     assert_eq!(player_hp(&sim), 1 + (max * 3 + 150) / 10);
@@ -1086,13 +1086,13 @@ fn shovel_adds_dig_which_gives_a_relic() {
     // Make the dug relic one without a pickup choice.
     let mut sim = new_run("RR-SHOVEL");
     give(&mut sim, RelicId::Shovel);
-    sim.g.run_mut().player_bag.deques =
+    sim.g.players[0].relic_bag.deques =
         vec![(RelicRarity::Common, vec![RelicId::Strawberry]), (RelicRarity::Uncommon, vec![RelicId::Pear]), (RelicRarity::Rare, vec![RelicId::Mango])];
-    let relics = sim.g.player.relics.len();
+    let relics = sim.g.players[0].relics.len();
     go(&mut sim, MapPointType::RestSite);
     select_rest(&mut sim, RestOption::Dig);
-    assert_eq!(sim.g.player.relics.len(), relics + 1);
-    assert!(matches!(sim.g.player.relics.last().unwrap().id, RelicId::Strawberry | RelicId::Pear | RelicId::Mango));
+    assert_eq!(sim.g.players[0].relics.len(), relics + 1);
+    assert!(matches!(sim.g.players[0].relics.last().unwrap().id, RelicId::Strawberry | RelicId::Pear | RelicId::Mango));
     assert_eq!(sim.context(), Context::Map);
 }
 

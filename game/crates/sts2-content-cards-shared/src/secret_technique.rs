@@ -35,7 +35,7 @@ impl Hooks<CardUid> for SecretTechnique {}
 impl CardBehavior for SecretTechnique {
     fn on_play(&self, cx: &mut Cx, _me: CardUid, _play: &CardPlay) -> R {
         let filter = |g: &Game, c: CardUid| g.card(c).ty() == CardType::Skill;
-        let card_model = CardSelectCmd::from_combat_pile(cx, PileType::Draw, Prefs::source(1), Some(&filter))?.first().copied();
+        let card_model = CardSelectCmd::from_combat_pile(cx, cx.owner(_me), PileType::Draw, Prefs::source(1), Some(&filter))?.first().copied();
         if let Some(c) = card_model {
             CardPileCmd::add_to(cx, c, PileType::Hand)?;
         }

@@ -39,9 +39,9 @@ pub struct CrimsonMantlePower;
 pub const SELF_DAMAGE: usize = 0;
 
 hooks! { impl Hooks<PowerRef> for CrimsonMantlePower {
-    fn after_player_turn_start(&self, cx: &mut Cx, me: PowerRef) -> R {
-        // player == Owner.Player
-        if cx.creature(me.owner).is_player {
+    fn after_player_turn_start(&self, cx: &mut Cx, me: PowerRef, player: PlayerId) -> R {
+        // MP: `if (player == Owner.Player)`
+        if cx.owner_of(me) == Some(player) {
             let def = PowerId::CrimsonMantlePower.def().vars.iter().find(|v| v.key == Var::SelfDamage).expect("SelfDamage");
             let self_damage = def.base + Dec::from_i32(cx.power(me).data[SELF_DAMAGE]);
             CreatureCmd::damage_one(cx, me.owner, self_damage, def.props, Some(me.owner), None)?;

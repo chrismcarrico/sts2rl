@@ -36,12 +36,14 @@ pub struct LegionOfBone;
 
 impl Hooks<CardUid> for LegionOfBone {}
 
-// Multiplayer only (`MultiplayerConstraint`); ported literally since it is cheap.
+// Multiplayer only (`MultiplayerConstraint`).
 impl CardBehavior for LegionOfBone {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        // MP: `CombatState.PlayerCreatures.Where(c => c.IsAlive)`; each living player summons its own Osty
         let creatures: Vec<CreatureId> = cx.player_creatures().into_iter().filter(|&c| cx.is_alive(c)).collect();
-        for _item in creatures {
-            OstyCmd::summon(cx, cx.card(me).var(Var::Summon), Some(ModelRef::Card(me)))?;
+        for item in creatures {
+            let player = cx.player_of(item).expect("item.Player");
+            OstyCmd::summon(cx, player, cx.card(me).var(Var::Summon), Some(ModelRef::Card(me)))?;
         }
         Ok(())
     }

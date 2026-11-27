@@ -50,10 +50,10 @@ pub struct FlakCannon;
 impl Hooks<CardUid> for FlakCannon {}
 
 /// `GetStatuses(owner)`
-fn get_statuses(g: &Game) -> Vec<CardUid> {
+fn get_statuses(g: &Game, owner: PlayerId) -> Vec<CardUid> {
     let mut out = Vec::new();
     for pile in ALL_PILES {
-        for &c in g.combat().pile(pile) {
+        for &c in g.pc(owner).pile(pile) {
             if g.card(c).ty() == CardType::Status && g.card(c).pile != PileType::Exhaust {
                 out.push(c);
             }
@@ -64,7 +64,7 @@ fn get_statuses(g: &Game) -> Vec<CardUid> {
 
 impl CardBehavior for FlakCannon {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        let list = get_statuses(cx.g);
+        let list = get_statuses(cx.g, cx.owner(me));
         let status_count = vars::calculate_int(cx.g, me, Var::CalculatedHits, play.target);
         for item in list {
             CardCmd::exhaust(cx, item, false)?;
@@ -74,6 +74,6 @@ impl CardBehavior for FlakCannon {
     }
 
     fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
-        Dec::from_i32(get_statuses(g).len() as i32)
+        Dec::from_i32(get_statuses(g, g.owner(_me)).len() as i32)
     }
 }

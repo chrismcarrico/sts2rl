@@ -7,7 +7,7 @@ fn ironclad(seed: &str) -> Sim {
 
 fn hand_index(sim: &Sim, id: CardId) -> u8 {
     let c = sim.g.combat();
-    c.hand.iter().position(|u| sim.g.card(*u).id == id).unwrap_or_else(|| panic!("{id:?} not in hand")) as u8
+    c.pcs[0].hand.iter().position(|u| sim.g.card(*u).id == id).unwrap_or_else(|| panic!("{id:?} not in hand")) as u8
 }
 
 #[test]
@@ -16,9 +16,9 @@ fn opening_state() {
     sim.start_combat(SandboxCombat::Encounter(EncounterId::NibbitsWeak));
     assert_eq!(sim.context(), Context::CombatPlay);
     let c = sim.g.combat();
-    assert_eq!(c.hand.len(), 5);
-    assert_eq!(c.draw.len(), 5);
-    assert_eq!(c.energy, 3);
+    assert_eq!(c.pcs[0].hand.len(), 5);
+    assert_eq!(c.pcs[0].draw.len(), 5);
+    assert_eq!(c.pcs[0].energy, 3);
     assert_eq!(c.enemies.len(), 1);
     let e = sim.g.creature(c.enemies[0]);
     assert!((42..=46).contains(&e.hp), "nibbit hp {}", e.hp);
@@ -38,7 +38,7 @@ fn bash_strike_defend_and_enemy_turn() {
         })
         .find(|s| {
             let c = s.g.combat();
-            let ids: Vec<CardId> = c.hand.iter().map(|u| s.g.card(*u).id).collect();
+            let ids: Vec<CardId> = c.pcs[0].hand.iter().map(|u| s.g.card(*u).id).collect();
             ids.contains(&CardId::Bash) && ids.contains(&CardId::StrikeIronclad) && ids.contains(&CardId::DefendIronclad)
         })
         .expect("a suitable seed");
@@ -49,12 +49,12 @@ fn bash_strike_defend_and_enemy_turn() {
     sim.step(Action::PlayCard { hand: i, target: Some(enemy) });
     assert_eq!(sim.g.creature(enemy).hp, hp0 - 8);
     assert_eq!(sim.g.power_amount(enemy, PowerId::VulnerablePower), 2);
-    assert_eq!(sim.g.combat().energy, 1);
+    assert_eq!(sim.g.combat().pcs[0].energy, 1);
 
     let i = hand_index(&sim, CardId::StrikeIronclad);
     sim.step(Action::PlayCard { hand: i, target: Some(enemy) });
     assert_eq!(sim.g.creature(enemy).hp, hp0 - 8 - 9, "6 damage * 1.5 vulnerable");
-    assert_eq!(sim.g.combat().energy, 0);
+    assert_eq!(sim.g.combat().pcs[0].energy, 0);
     // No energy left: only EndTurn is legal.
     assert_eq!(sim.legal_actions(), &[Action::EndTurn]);
 
@@ -66,10 +66,10 @@ fn bash_strike_defend_and_enemy_turn() {
     let c = sim.g.combat();
     assert_eq!(c.round, 2);
     assert_eq!(c.turn_number, 2);
-    assert_eq!(c.hand.len(), 5);
-    assert_eq!(c.energy, 3);
-    assert_eq!(c.discard.len(), 5);
-    assert_eq!(c.draw.len(), 0);
+    assert_eq!(c.pcs[0].hand.len(), 5);
+    assert_eq!(c.pcs[0].energy, 3);
+    assert_eq!(c.pcs[0].discard.len(), 5);
+    assert_eq!(c.pcs[0].draw.len(), 0);
 }
 
 #[test]
@@ -80,7 +80,7 @@ fn defend_blocks_and_block_expires() {
             s.start_combat(SandboxCombat::Encounter(EncounterId::NibbitsWeak));
             s
         })
-        .find(|s| s.g.combat().hand.iter().filter(|u| s.g.card(**u).id == CardId::DefendIronclad).count() >= 2)
+        .find(|s| s.g.combat().pcs[0].hand.iter().filter(|u| s.g.card(**u).id == CardId::DefendIronclad).count() >= 2)
         .expect("a suitable seed");
     for _ in 0..2 {
         let i = hand_index(&sim, CardId::DefendIronclad);

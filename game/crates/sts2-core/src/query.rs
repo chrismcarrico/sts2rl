@@ -30,7 +30,9 @@ impl Game {
         self.creature(c).is_dead()
     }
 
-    /// `Owner.Creature` in single player.
+    /// The first player's creature. A placeholder from the single-player port: the multiplayer
+    /// form is the owner of the model that runs (`owner_creature(me)`).
+    #[deprecated(note = "MP: use owner_creature(me) / the relevant player's creature")]
     #[inline]
     pub fn player_creature(&self) -> CreatureId {
         CreatureId::PLAYER
@@ -66,9 +68,9 @@ impl Game {
     pub fn hittable_enemies(&self) -> Vec<CreatureId> {
         self.combat().enemies.iter().copied().filter(|&e| self.is_hittable(e)).collect()
     }
-    /// `CombatState.PlayerCreatures`
+    /// `CombatState.PlayerCreatures`: every player's creature, in slot order.
     pub fn player_creatures(&self) -> Vec<CreatureId> {
-        vec![CreatureId::PLAYER]
+        self.player_ids().map(PlayerId::creature).collect()
     }
     /// `CombatState.ContainsCreature`
     pub fn contains_creature(&self, c: CreatureId) -> bool {
@@ -81,16 +83,22 @@ impl Game {
     pub fn monster_mut(&mut self, c: CreatureId) -> &mut MonsterInst {
         self.creature_mut(c).monster.as_mut().expect("creature is not a monster")
     }
-    /// `Player.Osty`
+    /// The first player's Osty.
+    #[deprecated(note = "MP: use osty_of(player)")]
     pub fn osty(&self) -> Option<CreatureId> {
-        let c = self.combat.as_deref()?;
-        c.pets.iter().copied().find(|&p| self.creature(p).monster_id() == Some(MonsterId::Osty))
+        self.osty_of(PlayerId::P0)
     }
+    #[deprecated(note = "MP: use is_osty_alive_of(player)")]
     pub fn is_osty_alive(&self) -> bool {
-        self.osty().is_some_and(|o| self.is_alive(o))
+        self.is_osty_alive_of(PlayerId::P0)
     }
+    #[deprecated(note = "MP: use !is_osty_alive_of(player)")]
     pub fn is_osty_missing(&self) -> bool {
-        !self.is_osty_alive()
+        !self.is_osty_alive_of(PlayerId::P0)
+    }
+    /// `Player.IsOstyAlive`
+    pub fn is_osty_alive_of(&self, p: PlayerId) -> bool {
+        self.osty_of(p).is_some_and(|o| self.is_alive(o))
     }
 
     // ---- powers
@@ -125,13 +133,23 @@ impl Game {
 
     // ---- relics / potions
 
-    /// `Player.GetRelic<T>()`
+    /// The first player's `GetRelic<T>()`.
+    #[deprecated(note = "MP: use get_relic_of(player, id)")]
     pub fn get_relic(&self, id: RelicId) -> Option<RelicRef> {
-        self.player.relics.iter().find(|r| r.id == id).map(|r| r.uid)
+        self.get_relic_of(PlayerId::P0, id)
     }
+    #[deprecated(note = "MP: use has_relic_of(player, id)")]
     #[inline]
     pub fn has_relic(&self, id: RelicId) -> bool {
-        self.get_relic(id).is_some()
+        self.get_relic_of(PlayerId::P0, id).is_some()
+    }
+    /// `Player.GetRelic<T>()`
+    pub fn get_relic_of(&self, p: PlayerId, id: RelicId) -> Option<RelicRef> {
+        self.player(p).relics.iter().find(|r| r.id == id).map(|r| r.uid)
+    }
+    #[inline]
+    pub fn has_relic_of(&self, p: PlayerId, id: RelicId) -> bool {
+        self.get_relic_of(p, id).is_some()
     }
     pub fn relic_var(&self, id: RelicId, key: Var) -> Dec {
         id.def().vars.iter().find(|v| v.key == key).unwrap_or_else(|| panic!("relic {id:?} has no var {key:?}")).base
@@ -187,23 +205,126 @@ impl Game {
             return true;
         }
         match dealer {
-            Some(d) => self.creature(owner).is_player && self.combat().pets.contains(&d),
+            Some(d) => self.creature(owner).player.is_some_and(|p| self.combat().pcs[p.idx()].pets.contains(&d)),
             None => false,
         }
     }
 
-    /// `PlayerCombatState.AllCards` as a snapshot (hand, draw, discard, exhaust, play); empty outside combat.
+    /// The first player's `PlayerCombatState.AllCards`.
+    #[deprecated(note = "MP: use combat_cards_of(player)")]
     pub fn all_combat_cards(&self) -> Vec<CardUid> {
-        let Some(cb) = self.combat.as_deref() else { return Vec::new() };
-        ALL_PILES.iter().flat_map(|p| cb.pile(*p).iter().copied()).collect()
+        self.combat_cards_of(PlayerId::P0)
     }
 
-    /// `creature.PetOwner?.Creature`: the player's creature for a pet, else `None`.
+    /// `creature.PetOwner?.Creature`: the owning player's creature for a pet, else `None`.
     pub fn pet_owner_creature(&self, creature: CreatureId) -> Option<CreatureId> {
-        if self.creature(creature).is_pet {
-            Some(self.player_creature())
-        } else {
-            None
+        self.creature(creature).pet_owner.map(PlayerId::creature)
+    }
+}
+
+// ------------------------------------------------------------------ players and ownership
+
+/// A model handle whose owning player can be looked up (`AbstractModel.Owner`).
+pub trait Owned: Copy {
+    fn model_ref(self) -> ModelRef;
+}
+impl Owned for ModelRef {
+    fn model_ref(self) -> ModelRef {
+        self
+    }
+}
+impl Owned for PowerRef {
+    fn model_ref(self) -> ModelRef {
+        ModelRef::Power(self)
+    }
+}
+impl Owned for RelicRef {
+    fn model_ref(self) -> ModelRef {
+        ModelRef::Relic(self)
+    }
+}
+impl Owned for PotionRef {
+    fn model_ref(self) -> ModelRef {
+        ModelRef::Potion(self)
+    }
+}
+impl Owned for OrbRef {
+    fn model_ref(self) -> ModelRef {
+        ModelRef::Orb(self)
+    }
+}
+impl Owned for CardUid {
+    fn model_ref(self) -> ModelRef {
+        ModelRef::Card(self)
+    }
+}
+
+impl Game {
+    #[inline]
+    pub fn player(&self, p: PlayerId) -> &Player {
+        &self.players[p.idx()]
+    }
+    #[inline]
+    pub fn player_mut(&mut self, p: PlayerId) -> &mut Player {
+        &mut self.players[p.idx()]
+    }
+    /// The player's `PlayerCombatState`.
+    #[inline]
+    pub fn pc(&self, p: PlayerId) -> &PlayerCombat {
+        &self.combat().pcs[p.idx()]
+    }
+    #[inline]
+    pub fn pc_mut(&mut self, p: PlayerId) -> &mut PlayerCombat {
+        &mut self.combat_mut().pcs[p.idx()]
+    }
+    /// Every player, in slot order (`RunState.Players`).
+    pub fn player_ids(&self) -> impl Iterator<Item = PlayerId> + use<> {
+        (0..self.players.len() as u8).map(PlayerId)
+    }
+    #[inline]
+    pub fn is_multiplayer(&self) -> bool {
+        self.players.len() > 1
+    }
+    /// `Creature.Player`: the player this creature is.
+    #[inline]
+    pub fn player_of(&self, c: CreatureId) -> Option<PlayerId> {
+        self.creature(c).player
+    }
+    /// The player a creature acts for: itself if it is a player, its owner if it is a pet
+    /// (`Creature.Player ?? Creature.PetOwner`).
+    #[inline]
+    pub fn controller_of(&self, c: CreatureId) -> Option<PlayerId> {
+        let cr = self.creature(c);
+        cr.player.or(cr.pet_owner)
+    }
+    /// `AbstractModel.Owner` as a player: the holder of a relic, potion, orb or card, the player
+    /// (or pet owner) a power sits on, the owner of a pet. `None` for monsters and their powers.
+    pub fn owner_of(&self, m: impl Owned) -> Option<PlayerId> {
+        match m.model_ref() {
+            ModelRef::Power(p) => self.controller_of(p.owner),
+            ModelRef::Monster(c) => self.creature(c).pet_owner,
+            ModelRef::Relic(r) => self.relic_owner(r),
+            ModelRef::Potion(p) => self.potion_owner(p),
+            ModelRef::Orb(o) => self.orb_owner(o),
+            ModelRef::Card(c) | ModelRef::Affliction(c) | ModelRef::Enchantment(c) => Some(self.card(c).owner),
         }
+    }
+    /// `AbstractModel.Owner` of a model that belongs to a player (panics for monsters and their powers).
+    pub fn owner(&self, m: impl Owned) -> PlayerId {
+        self.owner_of(m).expect("model without an owning player")
+    }
+    /// `Owner.Creature` of a model that belongs to a player.
+    pub fn owner_creature(&self, m: impl Owned) -> CreatureId {
+        self.owner_of(m).expect("model without an owning player").creature()
+    }
+    /// `Player.Osty`
+    pub fn osty_of(&self, p: PlayerId) -> Option<CreatureId> {
+        let c = self.combat.as_deref()?;
+        c.pcs[p.idx()].pets.iter().copied().find(|&pet| self.creature(pet).monster_id() == Some(MonsterId::Osty))
+    }
+    /// `PlayerCombatState.AllCards` of player `p` (hand, draw, discard, exhaust, play); empty outside combat.
+    pub fn combat_cards_of(&self, p: PlayerId) -> Vec<CardUid> {
+        let Some(cb) = self.combat.as_deref() else { return Vec::new() };
+        ALL_PILES.iter().flat_map(|pile| cb.pcs[p.idx()].pile(*pile).iter().copied()).collect()
     }
 }

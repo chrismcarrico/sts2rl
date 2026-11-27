@@ -226,10 +226,11 @@ fn hatch_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
 
 /// `Hatch()`
 fn hatch(cx: &mut Cx, me: CreatureId) -> R {
-    // `ScaleHpForMultiplayer` is the identity for one player.
     let (min, max) = (cx.asc(HATCHLING_MIN_HP), cx.asc(HATCHLING_MAX_HP));
     let amount = cx.rng(Stream::Niche).next_int_range(min, max);
-    CreatureCmd::set_max_and_current_hp(cx, me, Dec::from_i32(amount))
+    // MP: `ScaleHpForMultiplayer(roll, CombatState.Encounter, Players.Count, Players[0].RunState.CurrentActIndex)`
+    let amount = crate::helpers_monsters_misc::scale_hp(cx.g, Dec::from_i32(amount));
+    CreatureCmd::set_max_and_current_hp(cx, me, amount)
 }
 
 fn nibble_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {

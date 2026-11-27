@@ -97,12 +97,12 @@ pub const TURNS_SEEN: usize = 0;
 
 hooks! { impl Hooks<RelicRef> for FakeHappyFlower {
     fn after_side_turn_start(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if participants.contains(&cx.player_creature()) {
+        if participants.contains(&cx.owner_creature(me)) {
             let turns = cx.relic_var(RelicId::FakeHappyFlower, Var::Turns).trunc_i32();
             let seen = (cx.relic(me).expect("relic").state[TURNS_SEEN] + 1) % turns;
             cx.relic_mut(me).expect("relic").state[TURNS_SEEN] = seen;
             if seen == 0 {
-                PlayerCmd::gain_energy(cx, cx.relic_var(RelicId::FakeHappyFlower, Var::Energy))?;
+                PlayerCmd::gain_energy(cx, cx.owner(me), cx.relic_var(RelicId::FakeHappyFlower, Var::Energy))?;
             }
         }
         Ok(())

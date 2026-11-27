@@ -62,5 +62,5 @@ hooks! { impl Hooks<PowerRef> for GuardedPower {
     }
 }}
 
-// `AfterApplied` only fills the "Applier" string var with the applier's player name: presentation, dropped.
+// MP-OK: `AfterApplied` only fills the `Applier` StringVar (`GetPlayerName(.., Applier.Player.NetId)`): presentation.
 impl PowerBehavior for GuardedPower {}

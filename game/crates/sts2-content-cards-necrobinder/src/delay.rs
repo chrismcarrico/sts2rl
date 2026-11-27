@@ -39,9 +39,9 @@ impl Hooks<CardUid> for Delay {}
 
 impl CardBehavior for Delay {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        CreatureCmd::gain_block_var(cx, cx.owner_creature(me), me, Var::Block, Some(play))?;
         let energy = Dec::from_i32(cx.card(me).var_int(Var::Energy));
-        PowerCmd::apply(cx, PowerId::EnergyNextTurnPower, cx.player_creature(), energy, Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::EnergyNextTurnPower, cx.owner_creature(me), energy, Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

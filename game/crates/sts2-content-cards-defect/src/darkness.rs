@@ -40,12 +40,12 @@ impl Hooks<CardUid> for Darkness {}
 
 impl CardBehavior for Darkness {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        OrbCmd::channel(cx, OrbId::DarkOrb)?;
+        OrbCmd::channel(cx, cx.owner(me), OrbId::DarkOrb)?;
         let trigger_count = if !cx.card(me).is_upgraded() { 1 } else { 2 };
         // LAZY: `Orbs.Where(orb => orb is DarkOrb)` is enumerated over the live queue while the passives run.
         let mut idx = 0;
-        while idx < cx.combat().orbs.len() {
-            let (orb, id) = (cx.combat().orbs[idx].uid, cx.combat().orbs[idx].id);
+        while idx < cx.pc(cx.owner(me)).orbs.len() {
+            let (orb, id) = (cx.pc(cx.owner(me)).orbs[idx].uid, cx.pc(cx.owner(me)).orbs[idx].id);
             if id == OrbId::DarkOrb {
                 for _ in 0..trigger_count {
                     OrbCmd::passive(cx, orb, None)?;

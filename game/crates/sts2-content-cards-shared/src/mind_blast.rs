@@ -38,8 +38,8 @@ pub struct MindBlast;
 impl Hooks<CardUid> for MindBlast {}
 
 impl CardBehavior for MindBlast {
-    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
-        Dec::from_i32(g.combat().draw.len() as i32)
+    fn calc_multiplier(&self, g: &Game, me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        Dec::from_i32(g.pc(g.owner(me)).draw.len() as i32)
     }
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");

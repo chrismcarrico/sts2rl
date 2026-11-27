@@ -32,7 +32,7 @@ impl Hooks<CardUid> for DefendIronclad {}
 
 impl CardBehavior for DefendIronclad {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        CreatureCmd::gain_block_var(cx, cx.owner_creature(me), me, Var::Block, Some(play))?;
         Ok(())
     }
 }

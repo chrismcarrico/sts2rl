@@ -38,13 +38,13 @@ pub struct Knockdown;
 
 impl Hooks<CardUid> for Knockdown {}
 
-// Multiplayer only (`MultiplayerConstraint`): cannot appear in single player; ported literally.
+// Multiplayer only (`MultiplayerConstraint`): `KnockdownPower` on the enemy.
 impl CardBehavior for Knockdown {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
         crate::helpers_cards_shared::attack_target(cx, me, play)?;
         let amount = cx.card(me).var(Var::KnockdownPower);
-        PowerCmd::apply(cx, PowerId::KnockdownPower, target, amount, Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::KnockdownPower, target, amount, Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

@@ -25,7 +25,7 @@ impl Hooks<PotionRef> for TouchOfInsanity {}
 impl PotionBehavior for TouchOfInsanity {
     fn on_use(&self, cx: &mut Cx, me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
         let filter = |g: &Game, c: CardUid| card::costs_energy_or_stars(g, c, false) || card::costs_energy_or_stars(g, c, true);
-        let selected = CardSelectCmd::from_hand(cx, Prefs::source(1), Some(&filter), ModelRef::Potion(me))?.first().copied();
+        let selected = CardSelectCmd::from_hand(cx, cx.owner(me), Prefs::source(1), Some(&filter), ModelRef::Potion(me))?.first().copied();
         if let Some(c) = selected {
             cx.card_mut(c).set_to_free_this_combat();
         }

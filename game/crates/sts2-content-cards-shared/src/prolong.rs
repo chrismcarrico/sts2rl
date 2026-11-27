@@ -32,7 +32,7 @@ impl Hooks<CardUid> for Prolong {}
 
 impl CardBehavior for Prolong {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let creature = cx.player_creature();
+        let creature = cx.owner_creature(me);
         let block = Dec::from_i32(cx.creature(creature).block);
         PowerCmd::apply(cx, PowerId::BlockNextTurnPower, creature, block, Some(creature), Some(me))?;
         Ok(())

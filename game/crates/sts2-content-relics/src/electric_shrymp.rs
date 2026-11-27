@@ -30,7 +30,7 @@ impl Hooks<RelicRef> for ElectricShrymp {}
 
 impl RelicBehavior for ElectricShrymp {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        let list = CardSelectCmd::from_deck_for_enchantment(cx, EnchantmentId::Imbued, None, Prefs::enchant(1))?;
+        let list = CardSelectCmd::from_deck_for_enchantment(cx, cx.owner(_me), EnchantmentId::Imbued, None, Prefs::enchant(1))?;
         for item in list {
             CardCmd::enchant(cx.g, EnchantmentId::Imbued, item, Dec::ONE);
         }

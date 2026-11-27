@@ -41,8 +41,8 @@ impl Hooks<CardUid> for LegSweep {}
 impl CardBehavior for LegSweep {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
-        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
-        PowerCmd::apply(cx, PowerId::WeakPower, target, cx.card(me).var(Var::WeakPower), Some(cx.player_creature()), Some(me))?;
+        CreatureCmd::gain_block_var(cx, cx.owner_creature(me), me, Var::Block, Some(play))?;
+        PowerCmd::apply(cx, PowerId::WeakPower, target, cx.card(me).var(Var::WeakPower), Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

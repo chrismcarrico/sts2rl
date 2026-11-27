@@ -33,7 +33,7 @@ impl Hooks<CardUid> for Shadowmeld {}
 
 impl CardBehavior for Shadowmeld {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let p = cx.player_creature();
+        let p = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::ShadowmeldPower, p, cx.card(me).var(Var::Power), Some(p), Some(me))?;
         Ok(())
     }

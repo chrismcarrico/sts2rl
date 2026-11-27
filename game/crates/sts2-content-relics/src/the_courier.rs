@@ -31,11 +31,16 @@ use sts2_core::prelude::*;
 pub struct TheCourier;
 
 hooks! { impl Hooks<RelicRef> for TheCourier {
-    fn modify_merchant_price(&self, g: &Game, _me: RelicRef, _entry: &ShopEntryInfo, cost: Dec) -> Dec {
+    fn modify_merchant_price(&self, g: &Game, me: RelicRef, player: PlayerId, _entry: &ShopEntryInfo, cost: Dec) -> Dec {
+        // MP: `if (player != Owner) return ...;`
+        if player != g.owner(me) {
+            return cost;
+        }
         cost * (Dec::ONE - g.relic_var(RelicId::TheCourier, Var::Discount) / dec!(100))
     }
-    fn should_refill_merchant_entry(&self, _g: &Game, _me: RelicRef, _entry: &ShopEntryInfo) -> bool {
-        true
+    fn should_refill_merchant_entry(&self, g: &Game, me: RelicRef, player: PlayerId, _entry: &ShopEntryInfo) -> bool {
+        // MP: `return player == Owner;`
+        player == g.owner(me)
     }
 }}
 

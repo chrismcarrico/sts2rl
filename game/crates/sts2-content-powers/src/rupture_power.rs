@@ -63,7 +63,8 @@ pub struct RupturePower;
 
 hooks! { impl Hooks<PowerRef> for RupturePower {
     fn before_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
-        if cx.player_creature() != me.owner {
+        // MP: `if (cardPlay.Card.Owner.Creature != Owner)`
+        if cx.owner_creature(play.card) != me.owner {
             return Ok(());
         }
         if cx.combat().side != cx.creature(me.owner).side {
@@ -90,7 +91,8 @@ hooks! { impl Hooks<PowerRef> for RupturePower {
     }
 
     fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
-        if cx.player_creature() == me.owner {
+        // MP: `cardPlay.Card.Owner.Creature == Owner && playedCards.Remove(..)`
+        if cx.owner_creature(play.card) == me.owner {
             if let Some(i) = cx.power(me).cards.iter().position(|(k, _)| *k == play.card) {
                 let (_, value) = cx.power_mut(me).cards.remove(i);
                 PowerCmd::apply(cx, PowerId::StrengthPower, me.owner, Dec::from_i32(value), Some(me.owner), None)?;

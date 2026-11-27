@@ -28,9 +28,9 @@ pub struct Sai;
 
 hooks! { impl Hooks<RelicRef> for Sai {
     fn after_side_turn_start(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if participants.contains(&cx.player_creature()) {
+        if participants.contains(&cx.owner_creature(_me)) {
             let amount = cx.relic_var(RelicId::Sai, Var::Block);
-            CreatureCmd::gain_block(cx, cx.player_creature(), amount, var_props(RelicId::Sai, Var::Block), None)?;
+            CreatureCmd::gain_block(cx, cx.owner_creature(_me), amount, var_props(RelicId::Sai, Var::Block), None)?;
         }
         Ok(())
     }

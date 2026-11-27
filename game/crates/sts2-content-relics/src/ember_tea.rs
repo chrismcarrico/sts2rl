@@ -66,7 +66,7 @@ hooks! { impl Hooks<RelicRef> for EmberTea {
     fn after_room_entered(&self, cx: &mut Cx, me: RelicRef, room: &RoomInfo) -> R {
         if combats_left(cx.g, me) > 0 && room.is_combat {
             let strength = cx.relic_var(RelicId::EmberTea, Var::StrengthPower);
-            PowerCmd::apply(cx, PowerId::StrengthPower, cx.player_creature(), strength, None, None)?;
+            PowerCmd::apply(cx, PowerId::StrengthPower, cx.owner_creature(me), strength, None, None)?;
             cx.relic_mut(me).expect("relic").state[COMBATS_USED] += 1;
         }
         Ok(())

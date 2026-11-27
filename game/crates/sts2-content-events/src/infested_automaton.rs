@@ -49,7 +49,8 @@ pub struct InfestedAutomaton;
 
 /// The shared tail of `Study` / `TouchCore`: create one reward card and add it to the deck.
 fn add_one(cx: &mut Cx, options: CardCreationOptions) -> R {
-    let card_model = rewards::create_for_reward(cx, 1, &options)?.first().copied();
+    let me = event::owner(cx.g);
+    let card_model = rewards::create_for_reward(cx, me, 1, &options)?.first().copied();
     if let Some(c) = card_model {
         CardPileCmd::add_to(cx, c, PileType::Deck)?;
     }
@@ -58,12 +59,13 @@ fn add_one(cx: &mut Cx, options: CardCreationOptions) -> R {
 
 impl EventBehavior for InfestedAutomaton {
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         let options = [
             EventOption::new("INFESTED_AUTOMATON.pages.INITIAL.options.STUDY"),
             EventOption::new("INFESTED_AUTOMATON.pages.INITIAL.options.TOUCH_CORE"),
         ];
-        let pool = cx.player.character.def().card_pool.expect("character has a card pool");
-        match event::choose_option(cx, "INFESTED_AUTOMATON.pages.INITIAL.description", &options)? {
+        let pool = cx.player(me).character.def().card_pool.expect("character has a card pool");
+        match event::choose_option(cx, me, "INFESTED_AUTOMATON.pages.INITIAL.description", &options)? {
             0 => {
                 // Study
                 let options = CardCreationOptions::for_non_combat_with_default_odds(vec![pool], CardFilter::Type(CardType::Power));

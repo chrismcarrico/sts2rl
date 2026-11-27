@@ -26,11 +26,12 @@ use sts2_core::prelude::*;
 pub struct ForegoneConclusionPower;
 
 hooks! { impl Hooks<PowerRef> for ForegoneConclusionPower {
-    fn before_hand_draw(&self, cx: &mut Cx, me: PowerRef) -> R {
-        if cx.creature(me.owner).is_player {
-            CardPileCmd::shuffle_if_necessary(cx)?;
+    fn before_hand_draw(&self, cx: &mut Cx, me: PowerRef, player: PlayerId) -> R {
+        // MP: `if (player == Owner.Player)`
+        if cx.player_of(me.owner) == Some(player) {
+            CardPileCmd::shuffle_if_necessary(cx, player)?;
             let amount = cx.power(me).amount;
-            let sel = CardSelectCmd::from_combat_pile(cx, PileType::Draw, Prefs::source(amount), None)?;
+            let sel = CardSelectCmd::from_combat_pile(cx, player, PileType::Draw, Prefs::source(amount), None)?;
             CardPileCmd::add_many(cx, &sel, PileType::Hand, CardPilePosition::Bottom, None)?;
             PowerCmd::remove(cx, me)?;
         }

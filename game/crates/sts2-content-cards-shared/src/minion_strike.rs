@@ -45,7 +45,7 @@ impl Hooks<CardUid> for MinionStrike {}
 impl CardBehavior for MinionStrike {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         crate::helpers_cards_shared::attack_target(cx, me, play)?;
-        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        CardPileCmd::draw(cx, cx.owner(me), cx.card(me).var(Var::Cards), false)?;
         Ok(())
     }
 }

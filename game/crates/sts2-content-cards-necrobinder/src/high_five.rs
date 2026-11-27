@@ -44,16 +44,16 @@ pub struct HighFive;
 impl Hooks<CardUid> for HighFive {}
 
 impl CardBehavior for HighFive {
-    fn is_playable(&self, g: &Game, _me: CardUid) -> bool {
-        !g.is_osty_missing()
+    fn is_playable(&self, g: &Game, me: CardUid) -> bool {
+        g.is_osty_alive_of(g.owner(me))
     }
 
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        if !cx.g.is_osty_missing() {
-            let osty = cx.osty().expect("Owner.Osty");
+        if cx.is_osty_alive_of(cx.owner(me)) {
+            let osty = cx.osty_of(cx.owner(me)).expect("Owner.Osty");
             DamageCmd::attack(cx.card(me).var(Var::OstyDamage)).from_osty(osty, me).targeting_all_opponents(cx.g).execute(cx)?;
             let enemies = cx.hittable_enemies();
-            PowerCmd::apply_all(cx, PowerId::VulnerablePower, &enemies, cx.card(me).var(Var::VulnerablePower), Some(cx.player_creature()), Some(me))?;
+            PowerCmd::apply_all(cx, PowerId::VulnerablePower, &enemies, cx.card(me).var(Var::VulnerablePower), Some(cx.owner_creature(me)), Some(me))?;
         }
         Ok(())
     }

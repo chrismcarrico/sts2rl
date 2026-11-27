@@ -25,7 +25,7 @@ impl Hooks<RelicRef> for FakeLeesWaffle {}
 
 impl RelicBehavior for FakeLeesWaffle {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(_me);
         let amount = Dec::from_i32(cx.creature(owner).max_hp) * (cx.relic_var(RelicId::FakeLeesWaffle, Var::Heal) / dec!(100));
         CreatureCmd::heal(cx, owner, amount)
     }

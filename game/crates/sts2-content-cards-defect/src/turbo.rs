@@ -39,8 +39,8 @@ impl Hooks<CardUid> for Turbo {}
 impl CardBehavior for Turbo {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         let energy = Dec::from_i32(cx.card(me).var_int(Var::Energy));
-        PlayerCmd::gain_energy(cx, energy)?;
-        let card = combat::create_card(cx.g, CardId::Void);
+        PlayerCmd::gain_energy(cx, cx.owner(me), energy)?;
+        let card = combat::create_card(cx.g, cx.owner(me), CardId::Void);
         CardPileCmd::add_generated_card_to_combat(cx, card, PileType::Discard, true, CardPilePosition::Bottom)?;
         Ok(())
     }

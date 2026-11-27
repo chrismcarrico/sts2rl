@@ -213,7 +213,7 @@ impl CardBehavior for SpoilsMap {
 /// room's chest is opened; returns the gold given.
 pub fn on_quest_complete(cx: &mut Cx, me: CardUid) -> R<i32> {
     let (gold, gold_int) = (cx.card(me).var(Var::Gold), cx.card(me).var_int(Var::Gold));
-    PlayerCmd::gain_gold(cx, gold)?;
+    PlayerCmd::gain_gold(cx, cx.owner(me), gold)?;
     // DROPPED: `PlayerCmd.CompleteQuest(this)` (run-history bookkeeping only).
     CardPileCmd::remove_from_deck(cx, &[me])?;
     Ok(gold_int)

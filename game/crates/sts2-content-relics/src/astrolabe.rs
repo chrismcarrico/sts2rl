@@ -31,7 +31,7 @@ impl Hooks<RelicRef> for Astrolabe {}
 impl RelicBehavior for Astrolabe {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         let count = cx.relic_var(RelicId::Astrolabe, Var::Cards).trunc_i32();
-        let list = CardSelectCmd::from_deck_for_transformation(cx, Prefs::transform(count))?;
+        let list = CardSelectCmd::from_deck_for_transformation(cx, cx.owner(_me), Prefs::transform(count))?;
         for item in list {
             let card = run::with_rng(cx.g, RngSel::Run(Stream::Niche), |g, r| CardFactory::create_random_card_for_transform(g, item, false, r));
             CardCmd::upgrade(cx.g, card);

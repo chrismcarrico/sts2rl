@@ -97,12 +97,16 @@ pub const CARDS_PLAYED: usize = 0;
 // DROPPED: IsActivating / DoActivateVisuals: display only.
 
 hooks! { impl Hooks<RelicRef> for IronClub {
-    fn after_card_played(&self, cx: &mut Cx, me: RelicRef, _play: &CardPlay) -> R {
+    fn after_card_played(&self, cx: &mut Cx, me: RelicRef, play: &CardPlay) -> R {
+        // MP: `if (cardPlay.Card.Owner == Owner)`
+        if cx.card(play.card).owner != cx.owner(me) {
+            return Ok(());
+        }
         cx.relic_mut(me).expect("relic").state[CARDS_PLAYED] += 1;
         let played = cx.relic(me).expect("relic").state[CARDS_PLAYED];
         let cards = cx.relic_var(RelicId::IronClub, Var::Cards).trunc_i32();
         if hook::in_progress(cx.g) && played % cards == 0 {
-            CardPileCmd::draw(cx, Dec::ONE, false)?;
+            CardPileCmd::draw(cx, cx.owner(me), Dec::ONE, false)?;
         }
         Ok(())
     }

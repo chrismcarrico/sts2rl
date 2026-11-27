@@ -113,6 +113,21 @@ pub trait PowerBehavior: Hooks<PowerRef> {
     fn display_amount(&self, g: &Game, me: PowerRef) -> i32 {
         g.power(me).amount
     }
+    /// `ShouldScaleInMultiplayer`
+    fn should_scale_in_multiplayer(&self) -> bool {
+        false
+    }
+    /// `GetScaledAmountForMultiplayer(combatState, applier, amount, target, cardSource)`, consulted
+    /// with more than one player in the fight.
+    // MP-APPROX: the base `PowerModel` body is not preserved; taken as `amount * players` for a
+    // power that scales and `amount` otherwise.
+    fn scaled_amount_for_multiplayer(&self, g: &Game, applier: Option<CreatureId>, amount: Dec, target: CreatureId, card_source: Option<CardUid>) -> Dec {
+        if self.should_scale_in_multiplayer() {
+            amount * Dec::from_i32(g.players.len() as i32)
+        } else {
+            amount
+        }
+    }
 }
 
 #[allow(unused_variables)]
@@ -187,6 +202,11 @@ pub trait EventBehavior: Sync + 'static {
     /// created (HP rolled) as the room is entered.
     fn combat_layout_encounter(&self) -> Option<EncounterId> {
         None
+    }
+    /// `IsShared`: one instance of the event for the whole party (run for player 0) instead of
+    /// one per player.
+    fn is_shared(&self) -> bool {
+        false
     }
     /// `FakeMerchant.FoulPotionThrown(potion)`: a Foul Potion was thrown during this event.
     fn foul_potion_thrown(&self, cx: &mut Cx) -> R {

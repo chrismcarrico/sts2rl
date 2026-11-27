@@ -89,42 +89,44 @@ impl EventBehavior for TeaMaster {
 
     fn is_allowed(&self, g: &Game) -> bool {
         if g.act_index < 2 {
-            return g.player.gold >= 150;
+            // MP: `runState.Players.All(p => p.Gold >= 150)`
+            return g.player_ids().all(|p| g.player(p).gold >= 150);
         }
         false
     }
 
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         let mut list = Vec::new();
-        if Dec::from_i32(cx.player.gold) >= event::var(cx.g, "BoneTeaCost") {
+        if Dec::from_i32(cx.player(me).gold) >= event::var(cx.g, "BoneTeaCost") {
             list.push(EventOption::new("TEA_MASTER.pages.INITIAL.options.BONE_TEA"));
         } else {
             list.push(EventOption::locked("TEA_MASTER.pages.INITIAL.options.BONE_TEA_LOCKED"));
         }
-        if Dec::from_i32(cx.player.gold) >= event::var(cx.g, "EmberTeaCost") {
+        if Dec::from_i32(cx.player(me).gold) >= event::var(cx.g, "EmberTeaCost") {
             list.push(EventOption::new("TEA_MASTER.pages.INITIAL.options.EMBER_TEA"));
         } else {
             list.push(EventOption::locked("TEA_MASTER.pages.INITIAL.options.EMBER_TEA_LOCKED"));
         }
         list.push(EventOption::new("TEA_MASTER.pages.INITIAL.options.TEA_OF_DISCOURTESY"));
-        match event::choose_option(cx, "TEA_MASTER.pages.INITIAL.description", &list)? {
+        match event::choose_option(cx, me, "TEA_MASTER.pages.INITIAL.description", &list)? {
             0 => {
                 // BoneTea
                 let cost = event::var(cx.g, "BoneTeaCost");
-                PlayerCmd::lose_gold(cx, cost)?;
-                RelicCmd::obtain(cx, RelicId::BoneTea)?;
+                PlayerCmd::lose_gold(cx, me, cost)?;
+                RelicCmd::obtain(cx, me, RelicId::BoneTea)?;
                 event::finish(cx, "TEA_MASTER.pages.DONE.description")
             }
             1 => {
                 // EmberTea
                 let cost = event::var(cx.g, "EmberTeaCost");
-                PlayerCmd::lose_gold(cx, cost)?;
-                RelicCmd::obtain(cx, RelicId::EmberTea)?;
+                PlayerCmd::lose_gold(cx, me, cost)?;
+                RelicCmd::obtain(cx, me, RelicId::EmberTea)?;
                 event::finish(cx, "TEA_MASTER.pages.DONE.description")
             }
             _ => {
                 // TeaOfDiscourtesy
-                RelicCmd::obtain(cx, RelicId::TeaOfDiscourtesy)?;
+                RelicCmd::obtain(cx, me, RelicId::TeaOfDiscourtesy)?;
                 event::finish(cx, "TEA_MASTER.pages.TEA_OF_DISCOURTESY.description")
             }
         }

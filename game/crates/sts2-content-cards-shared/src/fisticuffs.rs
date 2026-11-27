@@ -37,7 +37,7 @@ impl CardBehavior for Fisticuffs {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let attack_command = crate::helpers_cards_shared::attack_target(cx, me, play)?;
         let sum: i32 = attack_command.all_results().map(|r| r.total_damage() + r.overkill_damage).sum();
-        let p = cx.player_creature();
+        let p = cx.owner_creature(me);
         CreatureCmd::gain_block(cx, p, Dec::from_i32(sum), ValueProp::MOVE, Some(play))?;
         Ok(())
     }

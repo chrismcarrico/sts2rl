@@ -33,7 +33,7 @@ impl Hooks<CardUid> for Accelerant {}
 
 impl CardBehavior for Accelerant {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let p = cx.player_creature();
+        let p = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::AccelerantPower, p, cx.card(me).var(Var::Accelerant), Some(p), Some(me))?;
         Ok(())
     }

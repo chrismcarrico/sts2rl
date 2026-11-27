@@ -30,7 +30,7 @@ impl PotionBehavior for LuckyTonic {
         // PotionModel.AssertValidForTargetedPotion(target)
         let target = target.expect("target");
         let amount = cx.potion_var(PotionId::LuckyTonic, Var::BufferPower);
-        PowerCmd::apply(cx, PowerId::BufferPower, target, amount, Some(cx.player_creature()), None)?;
+        PowerCmd::apply(cx, PowerId::BufferPower, target, amount, Some(cx.owner_creature(_me)), None)?;
         Ok(())
     }
 }

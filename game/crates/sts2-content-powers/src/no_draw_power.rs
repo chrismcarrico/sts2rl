@@ -37,12 +37,12 @@ use sts2_core::prelude::*;
 pub struct NoDrawPower;
 
 hooks! { impl Hooks<PowerRef> for NoDrawPower {
-    fn should_draw(&self, g: &Game, me: PowerRef, from_hand_draw: bool) -> bool {
+    fn should_draw(&self, g: &Game, me: PowerRef, player: PlayerId, from_hand_draw: bool) -> bool {
         if from_hand_draw {
             return true;
         }
-        // player != Owner.Player
-        if !g.creature(me.owner).is_player {
+        // MP: `if (player != Owner.Player) return true;`
+        if g.player_of(me.owner) != Some(player) {
             return true;
         }
         false

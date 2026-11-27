@@ -51,21 +51,22 @@ impl EventBehavior for DrowningBeacon {
     }
 
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         let options = [
             EventOption::new("DROWNING_BEACON.pages.INITIAL.options.BOTTLE"),
             EventOption::new("DROWNING_BEACON.pages.INITIAL.options.CLIMB"),
         ];
-        match event::choose_option(cx, "DROWNING_BEACON.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, me, "DROWNING_BEACON.pages.INITIAL.description", &options)? {
             0 => {
                 // BottleOption
-                rewards::offer_custom(cx, vec![Reward::potion(PotionId::GlowwaterPotion)])?;
+                rewards::offer_custom(cx, me, vec![Reward::potion(PotionId::GlowwaterPotion)])?;
                 event::finish(cx, "DROWNING_BEACON.pages.BOTTLE.description")
             }
             _ => {
                 // ClimbOption
                 let hp_loss = event::var(cx.g, "HpLoss");
-                CreatureCmd::lose_max_hp(cx, cx.player_creature(), hp_loss, false)?;
-                RelicCmd::obtain(cx, RelicId::FresnelLens)?;
+                CreatureCmd::lose_max_hp(cx, me.creature(), hp_loss, false)?;
+                RelicCmd::obtain(cx, me, RelicId::FresnelLens)?;
                 event::finish(cx, "DROWNING_BEACON.pages.CLIMB.description")
             }
         }

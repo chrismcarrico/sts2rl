@@ -30,12 +30,16 @@ use sts2_core::prelude::*;
 pub struct FestivePopper;
 
 hooks! { impl Hooks<RelicRef> for FestivePopper {
-    fn after_player_turn_start(&self, cx: &mut Cx, _me: RelicRef) -> R {
+    fn after_player_turn_start(&self, cx: &mut Cx, _me: RelicRef, player: PlayerId) -> R {
+        // MP: `if (player == Owner)`
+        if player != cx.owner(_me) {
+            return Ok(());
+        }
         if cx.combat().turn_number == 1 {
             // `CreatureCmd.Damage(ctx, targets, DynamicVars.Damage, Owner.Creature)`: the var's value and props (Unpowered).
             let targets = cx.hittable_enemies();
             let damage = cx.relic_var(RelicId::FestivePopper, Var::Damage);
-            CreatureCmd::damage(cx, &targets, damage, ValueProp::UNPOWERED, Some(cx.player_creature()), None)?;
+            CreatureCmd::damage(cx, &targets, damage, ValueProp::UNPOWERED, Some(cx.owner_creature(_me)), None)?;
         }
         Ok(())
     }

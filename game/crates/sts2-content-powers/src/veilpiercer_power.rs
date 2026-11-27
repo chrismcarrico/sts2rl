@@ -74,8 +74,8 @@ fn in_hand_or_play(g: &Game, card: CardUid) -> bool {
 
 hooks! { impl Hooks<PowerRef> for VeilpiercerPower {
     fn try_modify_energy_cost_in_combat_late(&self, g: &Game, me: PowerRef, card: CardUid, _original_cost: Dec) -> Option<Dec> {
-        // card.Owner.Creature != Owner
-        if g.player_creature() != me.owner {
+        // MP: `if (card.Owner.Creature != Owner) return false;`
+        if g.owner_creature(card) != me.owner {
             return None;
         }
         if !card::has_keyword(g, card, Keywords::ETHEREAL) {
@@ -88,7 +88,8 @@ hooks! { impl Hooks<PowerRef> for VeilpiercerPower {
     }
 
     fn before_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
-        if cx.player_creature() == me.owner && card::has_keyword(cx.g, play.card, Keywords::ETHEREAL) && in_hand_or_play(cx.g, play.card) {
+        // MP: `cardPlay.Card.Owner.Creature == Owner && ...`
+        if cx.owner_creature(play.card) == me.owner && card::has_keyword(cx.g, play.card, Keywords::ETHEREAL) && in_hand_or_play(cx.g, play.card) {
             PowerCmd::decrement(cx, me)?;
         }
         Ok(())

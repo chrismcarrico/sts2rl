@@ -43,14 +43,15 @@ pub struct AromaOfChaos;
 
 impl EventBehavior for AromaOfChaos {
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         let options = [
             EventOption::new("AROMA_OF_CHAOS.pages.INITIAL.options.LET_GO"),
             EventOption::new("AROMA_OF_CHAOS.pages.INITIAL.options.MAINTAIN_CONTROL"),
         ];
-        match event::choose_option(cx, "AROMA_OF_CHAOS.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, me, "AROMA_OF_CHAOS.pages.INITIAL.description", &options)? {
             0 => {
                 // LetGo
-                let card_model = CardSelectCmd::from_deck_for_transformation(cx, Prefs::transform(1))?.first().copied();
+                let card_model = CardSelectCmd::from_deck_for_transformation(cx, me, Prefs::transform(1))?.first().copied();
                 if let Some(c) = card_model {
                     CardCmd::transform_to_random(cx, c, RngSel::Event)?;
                 }
@@ -58,12 +59,12 @@ impl EventBehavior for AromaOfChaos {
             }
             _ => {
                 // MaintainControl
-                let card_model = CardSelectCmd::from_deck_for_upgrade(cx, Prefs::upgrade(1))?.first().copied();
+                let card_model = CardSelectCmd::from_deck_for_upgrade(cx, me, Prefs::upgrade(1))?.first().copied();
                 if let Some(c) = card_model {
                     CardCmd::upgrade(cx.g, c);
                 }
                 // locString.Add("AromaPrinciple", new LocString("characters", "<CHARACTER>.aromaPrinciple"))
-                let aroma_principle = format!("@characters:{}.aromaPrinciple", cx.player.character.slug());
+                let aroma_principle = format!("@characters:{}.aromaPrinciple", cx.player(me).character.slug());
                 event::set_str_var(cx.g, "AromaPrinciple", aroma_principle);
                 event::finish(cx, "AROMA_OF_CHAOS.pages.MAINTAIN_CONTROL.description")
             }

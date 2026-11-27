@@ -43,7 +43,7 @@ impl CardBehavior for Resonance {
         let int_value = cx.card(me).var_int(Var::StrengthPower);
         apply_self(cx, me, PowerId::StrengthPower, Dec::from_i32(int_value))?;
         for hittable_enemy in cx.hittable_enemies() {
-            PowerCmd::apply(cx, PowerId::StrengthPower, hittable_enemy, Dec::from_i32(-1), Some(cx.player_creature()), Some(me))?;
+            PowerCmd::apply(cx, PowerId::StrengthPower, hittable_enemy, Dec::from_i32(-1), Some(cx.owner_creature(me)), Some(me))?;
         }
         Ok(())
     }

@@ -10,9 +10,13 @@
 //! | `Confirm`, `Skip` | 1 each | |
 //! | `Travel` | `MAP_COLS` | column of the map point |
 //!
-//! `target` is 0 for "no target" (or the player, for a potion drunk by its owner) and `1 + i` for
-//! the enemy at position `i` of the combat's enemy list (`Observation::enemies`).
+//! `target` is 0 for "no target" (or the acting player, for a potion drunk by its owner), `1 + i`
+//! for the enemy at position `i` of the combat's enemy list (`Observation::enemies`), and
+//! `1 + MAX_TARGETS + j` for teammate `j` in the acting player's relative order
+//! (`Observation::teammates`: the players after them in slot order, then those before).
 //! `Action::Deselect` has no number: undoing a pick is not something a policy needs.
+//!
+//! Numbers are relative to the acting player: [`encode`], [`mask`] and [`decode`] take it.
 
 use sts2::*;
 
@@ -25,8 +29,10 @@ pub const MAX_POTIONS: usize = 10;
 /// also bounds the deck size whose every card can be picked.
 pub const MAX_OPTIONS: usize = 128;
 pub const MAP_COLS: usize = sts2::core::map::MAP_WIDTH;
+/// Other players a card or potion can target (a party is at most four).
+pub const MAX_TEAMMATES: usize = 3;
 
-const PER_SOURCE: usize = 1 + MAX_TARGETS;
+const PER_SOURCE: usize = 1 + MAX_TARGETS + MAX_TEAMMATES;
 pub const END_TURN: usize = 0;
 pub const PLAY_CARD: usize = END_TURN + 1;
 pub const USE_POTION: usize = PLAY_CARD + MAX_HAND * PER_SOURCE;
@@ -50,23 +56,35 @@ pub const SEGMENTS: [(&str, usize, usize); 8] = [
     ("travel", TRAVEL, MAP_COLS),
 ];
 
-fn target_code(g: &Game, target: Option<CreatureId>) -> Option<usize> {
+/// The other players of the game in `who`'s relative order: the players after `who` in slot
+/// order, then those before.
+pub fn teammates(g: &Game, who: PlayerId) -> Vec<PlayerId> {
+    let n = g.players.len();
+    (1..n).map(|k| PlayerId(((who.idx() + k) % n) as u8)).collect()
+}
+
+fn target_code(g: &Game, who: PlayerId, target: Option<CreatureId>) -> Option<usize> {
     match target {
-        None | Some(CreatureId::PLAYER) => Some(0),
+        None => Some(0),
+        Some(t) if t == who.creature() => Some(0),
         Some(t) => {
+            if let Some(p) = g.player_of(t) {
+                let j = teammates(g, who).iter().position(|q| *q == p)?;
+                return (j < MAX_TEAMMATES).then_some(1 + MAX_TARGETS + j);
+            }
             let i = g.combat.as_deref()?.enemies.iter().position(|e| *e == t)?;
             (i < MAX_TARGETS).then_some(1 + i)
         }
     }
 }
 
-/// The number of `a` in the current state, or `None` if it has none (`Deselect`, or an index
-/// beyond the layout's caps).
-pub fn encode(g: &Game, a: Action) -> Option<usize> {
+/// The number of player `who`'s action `a` in the current state, or `None` if it has none
+/// (`Deselect`, or an index beyond the layout's caps).
+pub fn encode(g: &Game, who: PlayerId, a: Action) -> Option<usize> {
     match a {
         Action::EndTurn => Some(END_TURN),
-        Action::PlayCard { hand, target } => ((hand as usize) < MAX_HAND).then(|| target_code(g, target)).flatten().map(|t| PLAY_CARD + hand as usize * PER_SOURCE + t),
-        Action::UsePotion { slot, target } => ((slot as usize) < MAX_POTIONS).then(|| target_code(g, target)).flatten().map(|t| USE_POTION + slot as usize * PER_SOURCE + t),
+        Action::PlayCard { hand, target } => ((hand as usize) < MAX_HAND).then(|| target_code(g, who, target)).flatten().map(|t| PLAY_CARD + hand as usize * PER_SOURCE + t),
+        Action::UsePotion { slot, target } => ((slot as usize) < MAX_POTIONS).then(|| target_code(g, who, target)).flatten().map(|t| USE_POTION + slot as usize * PER_SOURCE + t),
         Action::DiscardPotion { slot } => ((slot as usize) < MAX_POTIONS).then_some(DISCARD_POTION + slot as usize),
         Action::Select { idx } => ((idx as usize) < MAX_OPTIONS).then_some(SELECT + idx as usize),
         Action::Confirm => Some(CONFIRM),
@@ -76,15 +94,16 @@ pub fn encode(g: &Game, a: Action) -> Option<usize> {
     }
 }
 
-/// Writes 1 for every legal action's number into `mask` (length [`N`]), 0 elsewhere. Returns how
-/// many legal actions other than `Deselect` have no number (0 unless a cap is exceeded).
-pub fn mask(sim: &mut Sim, mask: &mut [u8]) -> usize {
+/// Writes 1 for the number of every legal action of player `who` into `mask` (length [`N`]), 0
+/// elsewhere. Returns how many legal actions other than `Deselect` have no number (0 unless a cap
+/// is exceeded).
+pub fn mask(sim: &mut Sim, who: PlayerId, mask: &mut [u8]) -> usize {
     assert_eq!(mask.len(), N);
     mask.fill(0);
-    let legal: Vec<Action> = sim.legal_actions().to_vec();
+    let legal: Vec<Action> = sim.legal_actions_for(who).to_vec();
     let mut dropped = 0;
     for a in legal {
-        match encode(&sim.g, a) {
+        match encode(&sim.g, who, a) {
             Some(i) => mask[i] = 1,
             None if matches!(a, Action::Deselect { .. }) => {}
             None => dropped += 1,
@@ -93,8 +112,8 @@ pub fn mask(sim: &mut Sim, mask: &mut [u8]) -> usize {
     dropped
 }
 
-/// The legal action with number `index`, if there is one.
-pub fn decode(sim: &mut Sim, index: usize) -> Option<Action> {
-    let legal: Vec<Action> = sim.legal_actions().to_vec();
-    legal.into_iter().find(|a| encode(&sim.g, *a) == Some(index))
+/// Player `who`'s legal action with number `index`, if there is one.
+pub fn decode(sim: &mut Sim, who: PlayerId, index: usize) -> Option<Action> {
+    let legal: Vec<Action> = sim.legal_actions_for(who).to_vec();
+    legal.into_iter().find(|a| encode(&sim.g, who, *a) == Some(index))
 }

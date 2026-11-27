@@ -77,7 +77,7 @@ hooks! { impl Hooks<RelicRef> for BeatingRemnant {
         if !hook::in_progress(g) {
             return amount;
         }
-        if target != g.player_creature() {
+        if target != g.owner_creature(me) {
             return amount;
         }
         let received = Dec::from_i32(g.relic(me).unwrap().state[DAMAGE_RECEIVED_THIS_TURN]);
@@ -90,7 +90,7 @@ hooks! { impl Hooks<RelicRef> for BeatingRemnant {
         if !hook::in_progress(cx.g) {
             return Ok(());
         }
-        if target != cx.player_creature() {
+        if target != cx.owner_creature(me) {
             return Ok(());
         }
         cx.relic_mut(me).unwrap().state[DAMAGE_RECEIVED_THIS_TURN] += result.unblocked_damage;
@@ -98,7 +98,7 @@ hooks! { impl Hooks<RelicRef> for BeatingRemnant {
     }
 
     fn before_side_turn_start(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if !participants.contains(&cx.player_creature()) {
+        if !participants.contains(&cx.owner_creature(me)) {
             return Ok(());
         }
         cx.relic_mut(me).unwrap().state[DAMAGE_RECEIVED_THIS_TURN] = 0;

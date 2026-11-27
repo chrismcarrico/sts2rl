@@ -136,6 +136,7 @@ impl Hooks<CreatureId> for Fabricator {}
 
 /// `CanFabricate`
 fn can_fabricate(g: &Game, me: CreatureId) -> bool {
+    // MP-OK: `GetTeammatesOf(Creature)` is the enemy side (the monster's teammates), not players.
     g.teammates_of(me).iter().filter(|c| g.is_alive(**c)).count() < 4
 }
 fn cannot_fabricate(g: &Game, me: CreatureId) -> bool {

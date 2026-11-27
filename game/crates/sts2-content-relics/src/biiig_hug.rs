@@ -34,8 +34,12 @@ use sts2_core::prelude::*;
 pub struct BiiigHug;
 
 hooks! { impl Hooks<RelicRef> for BiiigHug {
-    fn after_shuffle(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        let soot = combat::create_card(cx.g, CardId::Soot);
+    fn after_shuffle(&self, cx: &mut Cx, _me: RelicRef, player: PlayerId) -> R {
+        // MP: `if (shuffler == Owner)`
+        if player != cx.owner(_me) {
+            return Ok(());
+        }
+        let soot = combat::create_card(cx.g, cx.owner(_me), CardId::Soot);
         CardPileCmd::add_generated_card_to_combat(cx, soot, PileType::Draw, true, CardPilePosition::Random)?;
         Ok(())
     }
@@ -44,7 +48,7 @@ hooks! { impl Hooks<RelicRef> for BiiigHug {
 impl RelicBehavior for BiiigHug {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         let count = cx.relic_var(RelicId::BiiigHug, Var::Cards).trunc_i32();
-        let cards = CardSelectCmd::from_deck_for_removal(cx, Prefs::remove(count), None)?;
+        let cards = CardSelectCmd::from_deck_for_removal(cx, cx.owner(_me), Prefs::remove(count), None)?;
         CardPileCmd::remove_from_deck(cx, &cards)?;
         Ok(())
     }

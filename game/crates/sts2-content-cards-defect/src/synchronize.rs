@@ -40,7 +40,7 @@ impl Hooks<CardUid> for Synchronize {}
 
 impl CardBehavior for Synchronize {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(me);
         let amount = vars::calculate(cx.g, me, Var::CalculatedFocus, play.target);
         PowerCmd::apply(cx, PowerId::SynchronizePower, owner, amount, Some(owner), Some(me))?;
         Ok(())
@@ -49,7 +49,7 @@ impl CardBehavior for Synchronize {
     fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
         // `Orbs.GroupBy(orb => orb.Id).Count()`
         let mut kinds: Vec<OrbId> = Vec::new();
-        for o in &g.combat().orbs {
+        for o in &g.pc(g.owner(_me)).orbs {
             if !kinds.contains(&o.id) {
                 kinds.push(o.id);
             }

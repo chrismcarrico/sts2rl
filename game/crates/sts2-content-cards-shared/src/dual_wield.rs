@@ -44,7 +44,7 @@ impl Hooks<CardUid> for DualWield {}
 impl CardBehavior for DualWield {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         let filter = |g: &Game, c: CardUid| matches!(g.card(c).ty(), CardType::Attack | CardType::Power);
-        let selection = CardSelectCmd::from_hand(cx, Prefs::source(1), Some(&filter), ModelRef::Card(me))?.first().copied();
+        let selection = CardSelectCmd::from_hand(cx, cx.owner(me), Prefs::source(1), Some(&filter), ModelRef::Card(me))?.first().copied();
         if let Some(selection) = selection {
             let mut i = 0;
             while i < cx.card(me).var_int(Var::Cards) {

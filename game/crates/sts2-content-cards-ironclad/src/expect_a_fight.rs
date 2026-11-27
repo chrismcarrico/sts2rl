@@ -41,12 +41,12 @@ impl Hooks<CardUid> for ExpectAFight {}
 impl CardBehavior for ExpectAFight {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let energy = vars::calculate(cx.g, me, Var::CalculatedEnergy, play.target);
-        PlayerCmd::gain_energy(cx, energy)?;
-        PowerCmd::apply(cx, PowerId::NoEnergyGainPower, cx.player_creature(), Dec::ONE, Some(cx.player_creature()), Some(me))?;
+        PlayerCmd::gain_energy(cx, cx.owner(me), energy)?;
+        PowerCmd::apply(cx, PowerId::NoEnergyGainPower, cx.owner_creature(me), Dec::ONE, Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 
     fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
-        Dec::from_i32(g.combat().hand.iter().filter(|c| g.card(**c).ty() == CardType::Attack).count() as i32)
+        Dec::from_i32(g.pc(g.owner(_me)).hand.iter().filter(|c| g.card(**c).ty() == CardType::Attack).count() as i32)
     }
 }

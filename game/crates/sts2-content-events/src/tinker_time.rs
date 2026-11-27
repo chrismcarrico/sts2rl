@@ -217,8 +217,9 @@ impl EventBehavior for TinkerTime {
     }
 
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         let options = [EventOption::new("TINKER_TIME.pages.INITIAL.options.CHOOSE_CARD_TYPE")];
-        event::choose_option(cx, "TINKER_TIME.pages.INITIAL.description", &options)?;
+        event::choose_option(cx, me, "TINKER_TIME.pages.INITIAL.description", &options)?;
 
         // ChooseCardType: `collection.TakeRandom(2, Rng)`
         let types = vec![
@@ -228,7 +229,7 @@ impl EventBehavior for TinkerTime {
         ];
         let types = event::with_rng(cx, |r| r.take_random(types, 2));
         let options: Vec<EventOption> = types.iter().map(|(_, key)| EventOption::new(*key)).collect();
-        let pick = event::choose_option(cx, "TINKER_TIME.pages.CHOOSE_CARD_TYPE.description", &options)?;
+        let pick = event::choose_option(cx, me, "TINKER_TIME.pages.CHOOSE_CARD_TYPE.description", &options)?;
         // Attack / Skill / Power: `ChosenCardType = ..`
         let chosen_card_type = types[pick].0;
 
@@ -242,10 +243,10 @@ impl EventBehavior for TinkerTime {
         // `.TakeRandom(2, Rng).ToList()`
         let riders = event::with_rng(cx, |r| r.take_random(riders.to_vec(), 2));
         let options = [EventOption::new(rider_loc_key(riders[0])), EventOption::new(rider_loc_key(riders[1]))];
-        let pick = event::choose_option(cx, "TINKER_TIME.pages.CHOOSE_RIDER.description", &options)?;
+        let pick = event::choose_option(cx, me, "TINKER_TIME.pages.CHOOSE_RIDER.description", &options)?;
 
         // RiderChosen(riders[pick])
-        let mad_science = run::create_card(cx.g, CardId::MadScience);
+        let mad_science = run::create_card(cx.g, me, CardId::MadScience);
         cx.card_mut(mad_science).state[TINKER_TIME_TYPE] = chosen_card_type as i32;
         cx.card_mut(mad_science).state[TINKER_TIME_RIDER] = riders[pick] as i32;
         CardPileCmd::add_to(cx, mad_science, PileType::Deck)?;

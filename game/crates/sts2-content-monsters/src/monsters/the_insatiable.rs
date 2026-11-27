@@ -210,13 +210,15 @@ fn liquify_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
         cx.power_mut(sandpit).target = Some(target);
         PowerCmd::apply_instance(cx, sandpit, me, dec!(4), Some(me), None)?;
     }
-    for _target2 in targets {
-        // `target2.Player ?? target2.PetOwner`: the player.
+    for &target2 in targets {
+        // MP: `Player player = target2.Player ?? target2.PetOwner`
+        let player = cx.controller_of(target2).expect("a move target is a player or a pet");
         for i in 0..(LIQUIFY_STATUS_DRAW_COUNT + LIQUIFY_STATUS_DISCARD_COUNT) {
-            let card = combat::create_card(cx.g, CardId::FranticEscape);
+            let card = combat::create_card(cx.g, player, CardId::FranticEscape);
             let new_pile_type = if i < LIQUIFY_STATUS_DRAW_COUNT { PileType::Draw } else { PileType::Discard };
             CardPileCmd::add_generated_card_to_combat(cx, card, new_pile_type, false, CardPilePosition::Random)?;
         }
+        // MP-OK: `if (LocalContext.IsMe(player)) PreviewCardPileAdd(...)`: preview only.
     }
     cx.monster_mut(me).state[HAS_LIQUIFIED] = 1;
     Ok(())

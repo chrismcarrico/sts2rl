@@ -50,7 +50,7 @@ hooks! { impl Hooks<PowerRef> for TagTeamPower {
             return play_count;
         }
         // `card.Owner.Creature == Applier`
-        if Some(g.player_creature()) == g.power(me).applier {
+        if Some(g.owner_creature(card)) == g.power(me).applier {
             return play_count;
         }
         let target_type = card::target_type(g, card);

@@ -32,7 +32,7 @@ impl Hooks<CardUid> for Loop {}
 
 impl CardBehavior for Loop {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::LoopPower, owner, cx.card(me).var(Var::Loop), Some(owner), Some(me))?;
         Ok(())
     }

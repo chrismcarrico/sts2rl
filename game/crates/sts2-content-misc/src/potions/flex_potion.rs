@@ -31,7 +31,7 @@ impl PotionBehavior for FlexPotion {
         // PotionModel.AssertValidForTargetedPotion(target)
         let target = target.expect("target");
         let amount = cx.potion_var(PotionId::FlexPotion, Var::StrengthPower);
-        PowerCmd::apply(cx, PowerId::FlexPotionPower, target, amount, Some(cx.player_creature()), None)?;
+        PowerCmd::apply(cx, PowerId::FlexPotionPower, target, amount, Some(cx.owner_creature(_me)), None)?;
         Ok(())
     }
 }

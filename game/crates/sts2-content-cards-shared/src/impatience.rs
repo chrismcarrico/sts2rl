@@ -34,8 +34,8 @@ impl Hooks<CardUid> for Impatience {}
 
 impl CardBehavior for Impatience {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        if !cx.combat().hand.iter().any(|&c| cx.card(c).ty() == CardType::Attack) {
-            CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        if !cx.pc(cx.owner(me)).hand.iter().any(|&c| cx.card(c).ty() == CardType::Attack) {
+            CardPileCmd::draw(cx, cx.owner(me), cx.card(me).var(Var::Cards), false)?;
         }
         Ok(())
     }

@@ -26,10 +26,11 @@ pub struct LostWisp;
 
 hooks! { impl Hooks<RelicRef> for LostWisp {
     fn after_card_played(&self, cx: &mut Cx, _me: RelicRef, play: &CardPlay) -> R {
-        if hook::in_progress(cx.g) && cx.card(play.card).ty() == CardType::Power {
+        // MP: `cardPlay.Card.Owner == Owner && ...`
+        if cx.card(play.card).owner == cx.owner(_me) && hook::in_progress(cx.g) && cx.card(play.card).ty() == CardType::Power {
             let targets = cx.hittable_enemies();
             let damage = cx.relic_var(RelicId::LostWisp, Var::Damage);
-            CreatureCmd::damage(cx, &targets, damage, ValueProp::UNPOWERED, Some(cx.player_creature()), None)?;
+            CreatureCmd::damage(cx, &targets, damage, ValueProp::UNPOWERED, Some(cx.owner_creature(_me)), None)?;
         }
         Ok(())
     }

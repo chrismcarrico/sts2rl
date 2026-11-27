@@ -66,10 +66,10 @@ const SHOULD_TRIGGER: usize = 0;
 
 hooks! { impl Hooks<RelicRef> for Orichalcum {
     fn before_side_turn_end_very_early(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if !participants.contains(&cx.player_creature()) {
+        if !participants.contains(&cx.owner_creature(me)) {
             return Ok(());
         }
-        if cx.creature(cx.player_creature()).block > 0 {
+        if cx.creature(cx.owner_creature(me)).block > 0 {
             return Ok(());
         }
         cx.relic_mut(me).unwrap().state[SHOULD_TRIGGER] = 1;
@@ -80,13 +80,13 @@ hooks! { impl Hooks<RelicRef> for Orichalcum {
         if cx.relic(me).unwrap().state[SHOULD_TRIGGER] != 0 {
             cx.relic_mut(me).unwrap().state[SHOULD_TRIGGER] = 0;
             let block = cx.relic_var(RelicId::Orichalcum, Var::Block);
-            CreatureCmd::gain_block(cx, cx.player_creature(), block, ValueProp::UNPOWERED, None)?;
+            CreatureCmd::gain_block(cx, cx.owner_creature(me), block, ValueProp::UNPOWERED, None)?;
         }
         Ok(())
     }
 
     fn before_side_turn_start(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if !participants.contains(&cx.player_creature()) {
+        if !participants.contains(&cx.owner_creature(me)) {
             return Ok(());
         }
         cx.relic_mut(me).unwrap().state[SHOULD_TRIGGER] = 0;

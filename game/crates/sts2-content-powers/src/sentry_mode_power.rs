@@ -29,11 +29,11 @@ use sts2_core::prelude::*;
 pub struct SentryModePower;
 
 hooks! { impl Hooks<PowerRef> for SentryModePower {
-    fn before_hand_draw(&self, cx: &mut Cx, me: PowerRef) -> R {
-        // player == Owner.Player
-        if cx.creature(me.owner).is_player {
+    fn before_hand_draw(&self, cx: &mut Cx, me: PowerRef, player: PlayerId) -> R {
+        // MP: `if (player == Owner.Player)`
+        if cx.player_of(me.owner) == Some(player) {
             for _ in 0..cx.power(me).amount {
-                let card = combat::create_card(cx.g, CardId::SweepingGaze);
+                let card = combat::create_card(cx.g, player, CardId::SweepingGaze);
                 CardPileCmd::add_generated_card_to_combat(cx, card, PileType::Hand, true, CardPilePosition::Bottom)?;
             }
         }

@@ -30,12 +30,14 @@ use sts2_core::prelude::*;
 pub struct Toolbox;
 
 hooks! { impl Hooks<RelicRef> for Toolbox {
-    fn before_hand_draw(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        if cx.combat().turn_number == 1 {
-            let pool = CardFactory::unlocked_cards(CardPoolId::ColorlessCardPool);
+    fn before_hand_draw(&self, cx: &mut Cx, _me: RelicRef, player: PlayerId) -> R {
+        // MP: `if (player == Owner && TurnNumber == 1)`
+        if player == cx.owner(_me) && cx.combat().turn_number == 1 {
+            // MP: `GetUnlockedCards(.., RunState.CardMultiplayerConstraint)`.
+            let pool = CardFactory::unlocked_cards_for(cx.g, CardPoolId::ColorlessCardPool);
             let count = cx.relic_var(RelicId::Toolbox, Var::Cards).trunc_i32() as usize;
-            let cards = CardFactory::get_distinct_for_combat(cx.g, &pool, count, Stream::CombatCardGeneration);
-            let card_model = CardSelectCmd::from_choose_a_card_screen(cx, &cards, false)?;
+            let cards = CardFactory::get_distinct_for_combat(cx.g, cx.owner(_me), &pool, count, Stream::CombatCardGeneration);
+            let card_model = CardSelectCmd::from_choose_a_card_screen(cx, cx.owner(_me), &cards, false)?;
             if let Some(c) = card_model {
                 CardPileCmd::add_generated_card_to_combat(cx, c, PileType::Hand, true, CardPilePosition::Bottom)?;
             }

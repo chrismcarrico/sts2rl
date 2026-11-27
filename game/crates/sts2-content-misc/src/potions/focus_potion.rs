@@ -27,7 +27,7 @@ impl Hooks<PotionRef> for FocusPotion {}
 impl PotionBehavior for FocusPotion {
     fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
         let amount = cx.potion_var(PotionId::FocusPotion, Var::FocusPower);
-        PowerCmd::apply(cx, PowerId::FocusPower, cx.player_creature(), amount, Some(cx.player_creature()), None)?;
+        PowerCmd::apply(cx, PowerId::FocusPower, cx.owner_creature(_me), amount, Some(cx.owner_creature(_me)), None)?;
         Ok(())
     }
 }

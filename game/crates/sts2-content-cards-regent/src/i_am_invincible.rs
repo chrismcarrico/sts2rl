@@ -40,9 +40,13 @@ use sts2_core::prelude::*;
 pub struct IAmInvincible;
 
 hooks! { impl Hooks<CardUid> for IAmInvincible {
-    fn after_auto_post_play_phase_entered(&self, cx: &mut Cx, me: CardUid) -> R {
-        if cx.combat().draw.first() == Some(&me) {
-            CardPileCmd::auto_play_from_draw_pile(cx, 1, CardPilePosition::Top, false)?;
+    fn after_auto_post_play_phase_entered(&self, cx: &mut Cx, me: CardUid, player: PlayerId) -> R {
+        // MP: `if (player == Owner)`
+        if player != cx.owner(me) {
+            return Ok(());
+        }
+        if cx.pc(cx.owner(me)).draw.first() == Some(&me) {
+            CardPileCmd::auto_play_from_draw_pile(cx, cx.owner(me), 1, CardPilePosition::Top, false)?;
         }
         Ok(())
     }
@@ -50,7 +54,7 @@ hooks! { impl Hooks<CardUid> for IAmInvincible {
 
 impl CardBehavior for IAmInvincible {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        CreatureCmd::gain_block_var(cx, cx.owner_creature(me), me, Var::Block, Some(play))?;
         Ok(())
     }
 }

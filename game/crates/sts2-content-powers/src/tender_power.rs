@@ -59,9 +59,9 @@ pub struct TenderPower;
 pub const CARDS_PLAYED_THIS_TURN: usize = 0;
 
 hooks! { impl Hooks<PowerRef> for TenderPower {
-    fn after_card_played(&self, cx: &mut Cx, me: PowerRef, _play: &CardPlay) -> R {
-        // `cardPlay.Card.Owner == Owner.Player`
-        if cx.creature(me.owner).is_player {
+    fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        // MP: `if (cardPlay.Card.Owner == Owner.Player)`
+        if cx.player_of(me.owner) == Some(cx.card(play.card).owner) {
             cx.power_mut(me).data[CARDS_PLAYED_THIS_TURN] += 1;
             let applier = cx.power(me).applier;
             PowerCmd::apply(cx, PowerId::StrengthPower, me.owner, dec!(-1), applier, None)?;

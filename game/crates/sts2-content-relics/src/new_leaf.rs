@@ -30,7 +30,7 @@ impl Hooks<RelicRef> for NewLeaf {}
 impl RelicBehavior for NewLeaf {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         let n = cx.relic_var(RelicId::NewLeaf, Var::Cards).trunc_i32();
-        let list = CardSelectCmd::from_deck_for_transformation(cx, Prefs::transform(n))?;
+        let list = CardSelectCmd::from_deck_for_transformation(cx, cx.owner(_me), Prefs::transform(n))?;
         for item in list {
             CardCmd::transform_to_random(cx, item, RngSel::Run(Stream::Niche))?;
         }

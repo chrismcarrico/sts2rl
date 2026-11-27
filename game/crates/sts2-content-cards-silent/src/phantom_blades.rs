@@ -37,7 +37,7 @@ impl Hooks<CardUid> for PhantomBlades {}
 
 impl CardBehavior for PhantomBlades {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let p = cx.player_creature();
+        let p = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::PhantomBladesPower, p, cx.card(me).var(Var::PhantomBladesPower), Some(p), Some(me))?;
         Ok(())
     }

@@ -159,16 +159,17 @@ pub fn stocked_entries(g: &Game) -> Vec<(usize, RelicId, i32)> {
 /// an `EventRoom`, not a `MerchantRoom`: `Cost` is not passed through `Hook.ModifyMerchantPrice` and the
 /// entry is never restocked (`ClearAfterPurchase`).
 fn try_purchase(cx: &mut Cx, slot: usize, relic: RelicId, cost: i32) -> R<bool> {
+    let me = event::owner(cx.g);
     // `!EnoughGold && !ignoreCost`
-    if cost > cx.player.gold {
+    if cost > cx.player(me).gold {
         return Ok(false);
     }
     // MerchantRelicEntry.OnTryPurchase
-    PlayerCmd::lose_gold(cx, Dec::from_i32(cost))?;
-    RelicCmd::obtain(cx, relic)?;
+    PlayerCmd::lose_gold(cx, me, Dec::from_i32(cost))?;
+    RelicCmd::obtain(cx, me, relic)?;
     // ClearAfterPurchase
     event::state_mut(cx.g).state[slot] = 0;
-    hook::after_item_purchased(cx, &ShopEntryInfo::Relic(relic), cost)?;
+    hook::after_item_purchased(cx, me, &ShopEntryInfo::Relic(relic), cost)?;
     Ok(true)
 }
 
@@ -190,8 +191,14 @@ impl FakeMerchant {
     /// his rug and every relic still in stock. The caller must return right after this.
     pub fn foul_potion_thrown(cx: &mut Cx) -> R {
         event::state_mut(cx.g).state[STARTED_FIGHT] = 1;
+        // MP-OK: `LocalContext.IsMine(this) && Node is NFakeMerchant`: the merchant node's animation only.
+        // MP-APPROX: `foreach (Player player in Owner.RunState.Players)` over every player's event
+        // MP-APPROX: (`EventSynchronizer.GetEventForPlayer(player)`): unreachable with more than one player
+        // (`IsAllowed` is false when `Players.Count > 1`), and a `Reward` carries no player; the owner's
+        // event and rewards only.
         let mut list = vec![Reward::relic(RelicId::FakeMerchantsRug)];
-        // `relicEntry.IsStocked || Players.Count > 1`
+        // MP-OK: `relicEntry.IsStocked || Owner.RunState.Players.Count > 1`: always one player here
+        // (see `is_allowed`), so the stocked entries.
         for (_, relic, _) in stocked_entries(cx.g) {
             list.push(Reward::relic(relic));
         }
@@ -200,7 +207,12 @@ impl FakeMerchant {
 }
 
 // DROPPED: `Dialogue` (merchant talk lines), `LayoutType`, `GameInfoOptions`, the `NFakeMerchant` node.
+// MP: `IsShared => true`: one event for the party; its logic runs for the owner.
 impl EventBehavior for FakeMerchant {
+    // MP: `IsShared => true`.
+    fn is_shared(&self) -> bool {
+        true
+    }
     /// The Foul Potion is thrown from the belt while the merchant's screen is open
     /// (`FoulPotion.OnUse` -> `FoulPotionThrown`); the screen then gives way to the fight.
     fn foul_potion_thrown(&self, cx: &mut Cx) -> R {
@@ -211,17 +223,23 @@ impl EventBehavior for FakeMerchant {
         if g.act_index < 1 {
             return false;
         }
-        g.player.gold >= 100 || g.player.potions.iter().flatten().any(|p| p.id == PotionId::FoulPotion)
+        // MP: `if (runState.Players.Count > 1) return false;`
+        if g.players.len() > 1 {
+            return false;
+        }
+        // MP: `runState.Players.All(player => player.Gold >= 100 || player.Potions.Any(potion is FoulPotion))`
+        g.player_ids().all(|pl| g.player(pl).gold >= 100 || g.player(pl).potions.iter().flatten().any(|p| p.id == PotionId::FoulPotion))
     }
 
     fn before_event_started(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         // `_inventoryRelics.ToList().UnstableShuffle(Rng).Take(6)`
         let mut list = INVENTORY_RELICS.to_vec();
         event::with_rng(cx, |r| r.shuffle(&mut list));
         for (i, item) in list.into_iter().take(INVENTORY_SIZE).enumerate() {
             // `new MerchantRelicEntry(relic, Owner)` -> `SetModel` -> `CalcCost()`:
             // `(int)Math.Round((float)Model.MerchantCost * PlayerRng.Shops.NextFloat(0.85f, 1.15f))`
-            let roll = cx.player_rng(PStream::Shops).next_float_range(0.85, 1.15);
+            let roll = cx.player_rng(me, PStream::Shops).next_float_range(0.85, 1.15);
             let cost = round_half_even((shop::relic_merchant_cost(item) as f32 * roll) as f64) as i32;
             event::state_mut(cx.g).state[i] = pack(item, cost);
         }
@@ -233,13 +251,15 @@ impl EventBehavior for FakeMerchant {
     /// Potion at the merchant, which the C# allows while the inventory is closed
     /// (`FoulPotion.PassesCustomUsabilityCheck`).
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         flush_enter_hooks(cx)?;
         loop {
             let list = stocked_entries(cx.g);
-            let gold = cx.player.gold;
+            let gold = cx.player(me).gold;
             let items: Vec<ChoiceItem> =
                 list.iter().map(|(_, relic, cost)| ChoiceItem::ShopEntry { entry: ShopEntryInfo::Relic(*relic), cost: *cost, affordable: *cost <= gold }).collect();
             let req = ChoiceRequest {
+                player: me,
                 kind: SelectKind::Shop,
                 cards: Vec::new(),
                 option_count: items.len() as u16,

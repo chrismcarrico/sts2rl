@@ -52,10 +52,18 @@ use sts2_core::prelude::*;
 pub struct PrismaticGem;
 
 hooks! { impl Hooks<RelicRef> for PrismaticGem {
-    fn modify_max_energy(&self, g: &Game, _me: RelicRef, amount: Dec) -> Dec {
+    fn modify_max_energy(&self, g: &Game, me: RelicRef, player: PlayerId, amount: Dec) -> Dec {
+        // MP: `if (player != Owner) return amount;`
+        if player != g.owner(me) {
+            return amount;
+        }
         amount + Dec::from_i32(g.relic_var(RelicId::PrismaticGem, Var::Energy).trunc_i32())
     }
-    fn modify_card_reward_creation_options(&self, _cx: &mut Cx, _me: RelicRef, options: &mut CardCreationOptions) -> R {
+    fn modify_card_reward_creation_options(&self, cx: &mut Cx, me: RelicRef, player: PlayerId, options: &mut CardCreationOptions) -> R {
+        // MP: `if (Owner != player) return options;`
+        if cx.owner(me) != player {
+            return Ok(());
+        }
         if options.flags.contains(CardCreationFlags::NO_CARD_POOL_MODIFICATIONS) {
             return Ok(());
         }

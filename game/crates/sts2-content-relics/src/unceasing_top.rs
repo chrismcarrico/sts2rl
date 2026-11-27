@@ -38,9 +38,10 @@ fn is_valid_phase(phase: TurnPhase) -> bool {
 }
 
 hooks! { impl Hooks<RelicRef> for UnceasingTop {
-    fn after_hand_emptied(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        if is_valid_phase(cx.combat().phase) {
-            CardPileCmd::draw_one(cx)?;
+    fn after_hand_emptied(&self, cx: &mut Cx, _me: RelicRef, player: PlayerId) -> R {
+        // MP: `if (player == Owner && IsValidPhase(player.PlayerCombatState.Phase))`
+        if player == cx.owner(_me) && is_valid_phase(cx.combat().phase) {
+            CardPileCmd::draw_one(cx, player)?;
         }
         Ok(())
     }

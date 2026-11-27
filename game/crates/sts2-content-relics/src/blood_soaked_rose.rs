@@ -40,14 +40,18 @@ use sts2_core::prelude::*;
 pub struct BloodSoakedRose;
 
 hooks! { impl Hooks<RelicRef> for BloodSoakedRose {
-    fn modify_max_energy(&self, g: &Game, _me: RelicRef, amount: Dec) -> Dec {
+    fn modify_max_energy(&self, g: &Game, me: RelicRef, player: PlayerId, amount: Dec) -> Dec {
+        // MP: `if (player != Owner) return amount;`
+        if player != g.owner(me) {
+            return amount;
+        }
         amount + g.relic_var(RelicId::BloodSoakedRose, Var::Energy)
     }
 }}
 
 impl RelicBehavior for BloodSoakedRose {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        CardPileCmd::add_curse_to_deck(cx, CardId::Enthralled)?;
+        CardPileCmd::add_curse_to_deck(cx, cx.owner(_me), CardId::Enthralled)?;
         Ok(())
     }
 }

@@ -41,9 +41,9 @@ impl Hooks<CardUid> for CloakAndDagger {}
 
 impl CardBehavior for CloakAndDagger {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        CreatureCmd::gain_block_var(cx, cx.owner_creature(me), me, Var::Block, Some(play))?;
         for _ in 0..cx.card(me).var_int(Var::Cards) {
-            shared::shiv::create_one_in_hand(cx)?;
+            shared::shiv::create_one_in_hand(cx, cx.owner(me))?;
         }
         Ok(())
     }

@@ -27,7 +27,7 @@ impl Hooks<PotionRef> for PotionOfCapacity {}
 impl PotionBehavior for PotionOfCapacity {
     fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
         let amount = cx.potion_var(PotionId::PotionOfCapacity, Var::Repeat).trunc_i32();
-        OrbCmd::add_slots(cx, amount)?;
+        OrbCmd::add_slots(cx, cx.owner(_me), amount)?;
         Ok(())
     }
 }

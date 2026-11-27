@@ -48,7 +48,7 @@ impl Hooks<CardUid> for Soul {}
 // see `port/core_requests/cards-shared.md` (`static-card-factories`).
 impl CardBehavior for Soul {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        CardPileCmd::draw(cx, cx.owner(me), cx.card(me).var(Var::Cards), false)?;
         Ok(())
     }
 }

@@ -37,10 +37,10 @@ impl Hooks<CardUid> for HandTrick {}
 
 impl CardBehavior for HandTrick {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        CreatureCmd::gain_block_var(cx, cx.owner_creature(me), me, Var::Block, Some(play))?;
 
         let filter = |g: &Game, c: CardUid| g.card(c).ty() == CardType::Skill && !card::is_sly_this_turn(g, c);
-        let sel = CardSelectCmd::from_hand(cx, Prefs::source(1), Some(&filter), ModelRef::Card(me))?;
+        let sel = CardSelectCmd::from_hand(cx, cx.owner(me), Prefs::source(1), Some(&filter), ModelRef::Card(me))?;
         if let Some(&c) = sel.first() {
             CardCmd::apply_single_turn_sly(cx.g, c);
         }

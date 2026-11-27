@@ -79,16 +79,16 @@ pub struct SwordSagePower;
 
 /// `Owner.Player?.PlayerCombatState?.AllCards ?? Array.Empty<CardModel>()`
 fn all_cards(g: &Game, owner: CreatureId) -> Vec<CardUid> {
-    if !g.creature(owner).is_player {
-        return Vec::new();
+    match g.player_of(owner) {
+        Some(p) => g.combat_cards_of(p),
+        None => Vec::new(),
     }
-    g.all_combat_cards()
 }
 
 /// `TryAddReplays(card, amount)`
 fn try_add_replays(g: &mut Game, me: PowerRef, card: CardUid, amount: i32) -> bool {
-    // `card.Owner != Owner.Player`
-    if !g.creature(me.owner).is_player {
+    // MP: `if (card.Owner != Owner.Player) return false;`
+    if Some(g.card(card).owner) != g.player_of(me.owner) {
         return false;
     }
     if g.card(card).id != CardId::SovereignBlade {
@@ -103,6 +103,7 @@ hooks! { impl Hooks<PowerRef> for SwordSagePower {
         if cx.power(power).id != PowerId::SwordSagePower {
             return Ok(());
         }
+        // MP: `if (power.Owner != Owner) return;`
         if power.owner != me.owner {
             return Ok(());
         }

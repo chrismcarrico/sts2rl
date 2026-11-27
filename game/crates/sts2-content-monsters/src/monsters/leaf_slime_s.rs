@@ -43,6 +43,8 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_misc::add_to_combat_and_preview_targets;
+
 use sts2_core::monster::attack;
 
 pub struct LeafSlimeS;
@@ -72,7 +74,8 @@ fn tackle_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
     attack(cx, me, cx.asc(TACKLE_DAMAGE))
 }
 
-fn goop_move(cx: &mut Cx, _me: CreatureId, _targets: &[CreatureId]) -> R {
-    CardPileCmd::add_to_combat_and_preview(cx, CardId::Slimed, PileType::Discard, GOOP_AMOUNT, false, CardPilePosition::Bottom)?;
+fn goop_move(cx: &mut Cx, _me: CreatureId, targets: &[CreatureId]) -> R {
+    // MP: `AddToCombatAndPreview<..>(targets, ...)`: every targeted player gets the cards.
+    add_to_combat_and_preview_targets(cx, targets, CardId::Slimed, PileType::Discard, GOOP_AMOUNT)?;
     Ok(())
 }

@@ -49,7 +49,7 @@ impl Hooks<CardUid> for FranticEscape {}
 
 impl CardBehavior for FranticEscape {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let player = cx.player_creature();
+        let player = cx.owner_creature(me);
         // GetSandpitEnemy()
         let sandpit_enemy = cx.enemies().into_iter().find(|&c| cx.has_power(c, PowerId::SandpitPower));
         let sandpit_power = sandpit_enemy

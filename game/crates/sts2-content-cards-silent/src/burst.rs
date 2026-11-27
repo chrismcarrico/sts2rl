@@ -32,7 +32,7 @@ impl Hooks<CardUid> for Burst {}
 
 impl CardBehavior for Burst {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let p = cx.player_creature();
+        let p = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::BurstPower, p, cx.card(me).var(Var::Skills), Some(p), Some(me))?;
         Ok(())
     }

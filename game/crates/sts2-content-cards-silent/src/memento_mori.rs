@@ -45,8 +45,10 @@ impl CardBehavior for MementoMori {
     }
 
     /// Cards discarded this turn (`CardDiscardedEntry`).
-    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
-        let n = g.history().iter().filter(|e| matches!(e.kind, HistoryKind::CardDiscarded { .. }) && e.happened_this_turn(g)).count();
+    fn calc_multiplier(&self, g: &Game, me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        // MP: `e.Card.Owner == card.Owner`
+        let owner = g.owner(me);
+        let n = g.history().iter().filter(|e| matches!(e.kind, HistoryKind::CardDiscarded { card } if g.card(card).owner == owner) && e.happened_this_turn(g)).count();
         Dec::from_i32(n as i32)
     }
 

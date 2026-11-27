@@ -41,7 +41,7 @@ impl Hooks<CardUid> for WraithForm {}
 
 impl CardBehavior for WraithForm {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let p = cx.player_creature();
+        let p = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::IntangiblePower, p, cx.card(me).var(Var::IntangiblePower), Some(p), Some(me))?;
         PowerCmd::apply(cx, PowerId::WraithFormPower, p, cx.card(me).var(Var::WraithFormPower), Some(p), Some(me))?;
         Ok(())

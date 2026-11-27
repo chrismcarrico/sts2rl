@@ -51,7 +51,7 @@ impl CardBehavior for Feed {
         let attack_command = DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
         if should_trigger_fatal && attack_command.all_results().any(|r| r.was_target_killed) {
             let max_hp = Dec::from_i32(cx.card(me).var_int(Var::MaxHp));
-            CreatureCmd::gain_max_hp(cx, cx.player_creature(), max_hp)?;
+            CreatureCmd::gain_max_hp(cx, cx.owner_creature(me), max_hp)?;
         }
         Ok(())
     }

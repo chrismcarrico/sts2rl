@@ -37,7 +37,7 @@ fn filter(g: &Game, c: CardUid) -> bool {
 
 impl RelicBehavior for DollysMirror {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        let sel = CardSelectCmd::from_deck_generic(cx, Prefs::source(1), Some(&filter), None)?;
+        let sel = CardSelectCmd::from_deck_generic(cx, cx.owner(_me), Prefs::source(1), Some(&filter), None)?;
         if let Some(&card_model) = sel.first() {
             let card = run::clone_card(cx.g, card_model);
             CardPileCmd::add_to(cx, card, PileType::Deck)?;

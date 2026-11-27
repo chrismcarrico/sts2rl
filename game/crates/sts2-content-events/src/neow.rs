@@ -314,6 +314,7 @@ const CURSE: [RelicId; 8] = [
 
 impl EventBehavior for Neow {
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         // GenerateInitialOptions
         let mut list: Vec<RelicId> = CURSE.to_vec();
         list.retain(|r| relic_b(*r).is_allowed_at_neow(cx.g));
@@ -353,7 +354,7 @@ impl EventBehavior for Neow {
         let mut list3: Vec<RelicId> = list2.into_iter().take(2).collect();
         list3.push(curse);
         let options: Vec<EventOption> = list3.iter().map(|r| event::relic_option(EventId::Neow, *r, "INITIAL")).collect();
-        event::choose_ancient_relic(cx, &options)?;
+        event::choose_ancient_relic(cx, me, &options)?;
         Ok(())
     }
 }

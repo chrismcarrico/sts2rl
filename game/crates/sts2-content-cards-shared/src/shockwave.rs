@@ -45,7 +45,7 @@ impl Hooks<CardUid> for Shockwave {}
 impl CardBehavior for Shockwave {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         let amount = Dec::from_i32(cx.card(me).var_int(Var::Power));
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(me);
         for enemy in cx.hittable_enemies() {
             PowerCmd::apply(cx, PowerId::WeakPower, enemy, amount, Some(owner), Some(me))?;
             PowerCmd::apply(cx, PowerId::VulnerablePower, enemy, amount, Some(owner), Some(me))?;

@@ -52,7 +52,7 @@ impl CardBehavior for Jackpot {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         crate::helpers_cards_shared::attack_target(cx, me, play)?;
         // `energyCost.Canonical == 0 && !energyCost.CostsX`
-        let pool: Vec<CardId> = CardFactory::character_cards(cx.g)
+        let pool: Vec<CardId> = CardFactory::character_cards(cx.g, cx.owner(me))
             .into_iter()
             .filter(|c| {
                 let d = c.def();
@@ -60,7 +60,7 @@ impl CardBehavior for Jackpot {
             })
             .collect();
         let count = cx.card(me).var_int(Var::Cards).max(0) as usize;
-        let for_combat = CardFactory::get_for_combat(cx.g, &pool, count, Stream::CombatCardGeneration);
+        let for_combat = CardFactory::get_for_combat(cx.g, cx.owner(me), &pool, count, Stream::CombatCardGeneration);
         for item in for_combat {
             if cx.card(me).is_upgraded() {
                 CardCmd::upgrade(cx.g, item);

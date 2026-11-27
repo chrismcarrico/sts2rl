@@ -27,10 +27,11 @@ use crate::helpers_relics_event_b::var_props;
 pub struct RoyalPoison;
 
 hooks! { impl Hooks<RelicRef> for RoyalPoison {
-    fn after_player_turn_start(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        if cx.combat().turn_number <= 1 {
+    fn after_player_turn_start(&self, cx: &mut Cx, _me: RelicRef, player: PlayerId) -> R {
+        // MP: `if (player == Owner && Owner.PlayerCombatState.TurnNumber <= 1)`
+        if player == cx.owner(_me) && cx.combat().turn_number <= 1 {
             let amount = cx.relic_var(RelicId::RoyalPoison, Var::Damage);
-            CreatureCmd::damage_one(cx, cx.player_creature(), amount, var_props(RelicId::RoyalPoison, Var::Damage), None, None)?;
+            CreatureCmd::damage_one(cx, cx.owner_creature(_me), amount, var_props(RelicId::RoyalPoison, Var::Damage), None, None)?;
         }
         Ok(())
     }

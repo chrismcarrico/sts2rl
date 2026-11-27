@@ -152,7 +152,8 @@ fn current_hp_loss(number_of_hold_ons: i32) -> i32 {
 
 /// `GetNewRandomCard()`
 fn get_new_random_card(cx: &mut Cx, random_card_to_lose: &mut Option<CardUid>, skipped_removals: &mut Vec<CardUid>) {
-    let deck: Vec<CardUid> = cx.player.deck.clone();
+    let me = event::owner(cx.g);
+    let deck: Vec<CardUid> = cx.player(me).deck.clone();
     let mut list: Vec<CardUid> = match *random_card_to_lose {
         None => deck.iter().copied().filter(|c| cx.card(*c).rarity() != CardRarity::Basic).collect(),
         Some(prev) => {
@@ -202,12 +203,14 @@ impl EventBehavior for SlipperyBridge {
 
     fn is_allowed(&self, g: &Game) -> bool {
         if run::total_floor_of(g) > 6 {
-            return g.player.deck.iter().any(|c| card::is_removable(g, *c));
+            // MP: `runState.Players.All(p => p.Deck.Cards.Any(c => c.IsRemovable))`
+            return g.player_ids().all(|p| g.player(p).deck.iter().any(|c| card::is_removable(g, *c)));
         }
         false
     }
 
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         let mut number_of_hold_ons = 0;
         let mut random_card_to_lose: Option<CardUid> = None;
         let mut skipped_removals: Vec<CardUid> = Vec::new();
@@ -217,7 +220,7 @@ impl EventBehavior for SlipperyBridge {
         let mut hold_on_key = "SLIPPERY_BRIDGE.pages.INITIAL.options.HOLD_ON_0".to_string();
         loop {
             let options = [EventOption::new("SLIPPERY_BRIDGE.pages.INITIAL.options.OVERCOME"), EventOption::new(hold_on_key.clone())];
-            if event::choose_option(cx, &page, &options)? == 0 {
+            if event::choose_option(cx, me, &page, &options)? == 0 {
                 // Overcome
                 let card = random_card_to_lose.expect("RandomCardToLose");
                 CardPileCmd::remove_from_deck(cx, &[card])?;
@@ -233,7 +236,7 @@ impl EventBehavior for SlipperyBridge {
             hold_on_key = format!("SLIPPERY_BRIDGE.pages.HOLD_ON_{hold_on_suffix}.options.HOLD_ON_{hold_on_suffix2}");
             page = format!("SLIPPERY_BRIDGE.pages.HOLD_ON_{hold_on_suffix}.description");
             // The run is over once the damage has killed the player: no further page is shown.
-            if cx.is_dead(CreatureId::PLAYER) {
+            if cx.is_dead(me.creature()) {
                 return Ok(());
             }
         }

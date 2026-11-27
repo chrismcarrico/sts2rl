@@ -37,7 +37,7 @@ pub struct Brimstone;
 
 hooks! { impl Hooks<RelicRef> for Brimstone {
     fn after_side_turn_start(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(_me);
         if participants.contains(&owner) {
             let self_strength = cx.relic_var(RelicId::Brimstone, Var::SelfStrength);
             PowerCmd::apply(cx, PowerId::StrengthPower, owner, self_strength, Some(owner), None)?;

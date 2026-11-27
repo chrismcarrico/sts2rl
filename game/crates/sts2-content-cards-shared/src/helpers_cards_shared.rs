@@ -15,7 +15,7 @@ pub fn attack_target(cx: &mut Cx, me: CardUid, play: &CardPlay) -> R<DamageCmd::
 
 /// `CreatureCmd.Damage(ctx, Owner.Creature, amount, props, this)`: the dealer is the card's owner.
 pub fn damage_self(cx: &mut Cx, me: CardUid, amount: Dec, props: ValueProp) -> R {
-    let p = cx.player_creature();
+    let p = cx.owner_creature(me);
     CreatureCmd::damage_one(cx, p, amount, props, Some(p), Some(me))?;
     Ok(())
 }
@@ -30,6 +30,6 @@ pub fn damage_self_var(cx: &mut Cx, me: CardUid, key: Var) -> R {
 }
 
 /// `CardPile.MaxCardsInHand - PileType.Hand.GetPile(Owner).Cards.Count`
-pub fn free_hand_slots(g: &Game) -> i32 {
-    MAX_CARDS_IN_HAND as i32 - g.combat().hand.len() as i32
+pub fn free_hand_slots(g: &Game, me: CardUid) -> i32 {
+    MAX_CARDS_IN_HAND as i32 - g.pc(g.owner(me)).hand.len() as i32
 }

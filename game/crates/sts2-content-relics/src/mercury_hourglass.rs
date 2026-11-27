@@ -25,11 +25,15 @@ use sts2_core::prelude::*;
 pub struct MercuryHourglass;
 
 hooks! { impl Hooks<RelicRef> for MercuryHourglass {
-    fn after_player_turn_start(&self, cx: &mut Cx, _me: RelicRef) -> R {
+    fn after_player_turn_start(&self, cx: &mut Cx, _me: RelicRef, player: PlayerId) -> R {
+        // MP: `if (player == Owner) { ... }`
+        if player != cx.owner(_me) {
+            return Ok(());
+        }
         // `CreatureCmd.Damage(ctx, targets, DynamicVars.Damage, Owner.Creature)`: the var's value and props (Unpowered).
         let targets = cx.hittable_enemies();
         let damage = cx.relic_var(RelicId::MercuryHourglass, Var::Damage);
-        CreatureCmd::damage(cx, &targets, damage, ValueProp::UNPOWERED, Some(cx.player_creature()), None)?;
+        CreatureCmd::damage(cx, &targets, damage, ValueProp::UNPOWERED, Some(cx.owner_creature(_me)), None)?;
         Ok(())
     }
 }}

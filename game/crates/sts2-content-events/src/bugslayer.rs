@@ -41,7 +41,8 @@ pub struct Bugslayer;
 
 /// `AddAndPreview<T>(loc)`
 fn add_and_preview(cx: &mut Cx, id: CardId, page: &str) -> R {
-    let card = run::create_card(cx.g, id);
+    let me = event::owner(cx.g);
+    let card = run::create_card(cx.g, me, id);
     CardPileCmd::add_to(cx, card, PileType::Deck)?;
     event::finish(cx, page)
 }
@@ -54,11 +55,12 @@ impl EventBehavior for Bugslayer {
     }
 
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         let options = [
             EventOption::new("BUGSLAYER.pages.INITIAL.options.EXTERMINATION"),
             EventOption::new("BUGSLAYER.pages.INITIAL.options.SQUASH"),
         ];
-        match event::choose_option(cx, "BUGSLAYER.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, me, "BUGSLAYER.pages.INITIAL.description", &options)? {
             0 => add_and_preview(cx, CardId::Exterminate, "BUGSLAYER.pages.EXTERMINATION.description"),
             _ => add_and_preview(cx, CardId::Squash, "BUGSLAYER.pages.SQUASH.description"),
         }

@@ -53,9 +53,9 @@ impl Hooks<CardUid> for BigBang {}
 
 impl CardBehavior for BigBang {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
-        PlayerCmd::gain_stars(cx, cx.card(me).var(Var::Stars))?;
-        PlayerCmd::gain_energy(cx, Dec::from_i32(cx.card(me).var_int(Var::Energy)))?;
+        CardPileCmd::draw(cx, cx.owner(me), cx.card(me).var(Var::Cards), false)?;
+        PlayerCmd::gain_stars(cx, cx.owner(me), cx.card(me).var(Var::Stars))?;
+        PlayerCmd::gain_energy(cx, cx.owner(me), Dec::from_i32(cx.card(me).var_int(Var::Energy)))?;
         forge_var(cx, me)
     }
 }

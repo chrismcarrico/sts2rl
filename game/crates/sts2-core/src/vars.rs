@@ -30,7 +30,7 @@ pub fn preview_damage(g: &Game, card: CardUid, key: Var, target: Option<Creature
     let base = if matches!(def.kind, VarKind::CalculatedDamage) { calculate(g, card, key, target) } else { c.var(key) };
     let in_play = matches!(c.pile, PileType::Hand | PileType::Play) && g.in_combat();
     if in_play {
-        let dealer = if def.from_osty || def.kind == VarKind::OstyDamage { g.osty() } else { Some(CreatureId::PLAYER) };
+        let dealer = if def.from_osty || def.kind == VarKind::OstyDamage { g.osty_of(c.owner) } else { Some(c.owner.creature()) };
         let mode = if target.is_none() { CardPreviewMode::MultiCreatureTargeting } else { CardPreviewMode::Normal };
         hook::modify_damage(g, target, dealer, base, def.props, Some(card), DamageHooks::ALL, mode).0.max(Dec::ZERO)
     } else {
@@ -51,7 +51,7 @@ pub fn preview_block(g: &Game, card: CardUid, key: Var) -> Dec {
     let base = if matches!(def.kind, VarKind::CalculatedBlock) { calculate(g, card, key, None) } else { c.var(key) };
     let in_play = matches!(c.pile, PileType::Hand | PileType::Play) && g.in_combat();
     if in_play {
-        hook::modify_block(g, CreatureId::PLAYER, base, def.props, Some(card), None).0
+        hook::modify_block(g, c.owner.creature(), base, def.props, Some(card), None).0
     } else {
         let mut num = base;
         if let Some(e) = &c.enchant {

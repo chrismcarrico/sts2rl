@@ -36,7 +36,7 @@ impl Hooks<CardUid> for Fusion {}
 
 impl CardBehavior for Fusion {
     fn on_play(&self, cx: &mut Cx, _me: CardUid, _play: &CardPlay) -> R {
-        OrbCmd::channel(cx, OrbId::PlasmaOrb)?;
+        OrbCmd::channel(cx, cx.owner(_me), OrbId::PlasmaOrb)?;
         Ok(())
     }
 }

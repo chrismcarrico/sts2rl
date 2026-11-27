@@ -100,6 +100,10 @@ hooks! { impl Hooks<RelicRef> for MusicBox {
         if st[CARD_BEING_PLAYED] != 0 {
             return Ok(());
         }
+        // MP: `if (cardPlay.Card.Owner != Owner) return;`
+        if cx.card(play.card).owner != cx.owner(me) {
+            return Ok(());
+        }
         if st[WAS_USED_THIS_TURN] != 0 {
             return Ok(());
         }
@@ -121,7 +125,7 @@ hooks! { impl Hooks<RelicRef> for MusicBox {
         Ok(())
     }
     fn before_side_turn_start(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if !participants.contains(&cx.player_creature()) {
+        if !participants.contains(&cx.owner_creature(me)) {
             return Ok(());
         }
         cx.relic_mut(me).expect("relic").state[WAS_USED_THIS_TURN] = 0;

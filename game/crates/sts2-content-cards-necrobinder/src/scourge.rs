@@ -40,8 +40,8 @@ impl Hooks<CardUid> for Scourge {}
 impl CardBehavior for Scourge {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
-        PowerCmd::apply(cx, PowerId::DoomPower, target, cx.card(me).var(Var::DoomPower), Some(cx.player_creature()), Some(me))?;
-        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        PowerCmd::apply(cx, PowerId::DoomPower, target, cx.card(me).var(Var::DoomPower), Some(cx.owner_creature(me)), Some(me))?;
+        CardPileCmd::draw(cx, cx.owner(me), cx.card(me).var(Var::Cards), false)?;
         Ok(())
     }
 }

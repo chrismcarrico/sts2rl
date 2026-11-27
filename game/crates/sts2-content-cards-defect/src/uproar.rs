@@ -48,11 +48,11 @@ impl CardBehavior for Uproar {
         let target = play.target.expect("cardPlay.Target");
         DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).with_hit_count(2).targeting(cx.g, target).execute(cx)?;
         let mut list: Vec<CardUid> =
-            cx.combat().draw.iter().copied().filter(|&c| cx.card(c).ty() == CardType::Attack && !card::has_keyword(cx.g, c, Keywords::UNPLAYABLE)).collect();
+            cx.pc(cx.owner(me)).draw.iter().copied().filter(|&c| cx.card(c).ty() == CardType::Attack && !card::has_keyword(cx.g, c, Keywords::UNPLAYABLE)).collect();
         CardPileCmd::stable_shuffle_cards(cx.g, &mut list, Stream::Shuffle);
         let mut card_model = list.first().copied();
         if card_model.is_none() {
-            let mut list: Vec<CardUid> = cx.combat().draw.iter().copied().filter(|&c| cx.card(c).ty() == CardType::Attack).collect();
+            let mut list: Vec<CardUid> = cx.pc(cx.owner(me)).draw.iter().copied().filter(|&c| cx.card(c).ty() == CardType::Attack).collect();
             CardPileCmd::stable_shuffle_cards(cx.g, &mut list, Stream::Shuffle);
             card_model = list.first().copied();
         }

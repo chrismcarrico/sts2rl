@@ -26,6 +26,9 @@ pub struct AttackCommand {
     single_target: Option<CreatureId>,
     multi_targeted: bool,
     allow_duplicates: bool,
+    /// Set by `FromCard`: `attacker` is a stand-in for the card owner's creature until `Execute`
+    /// resolves it (the builder has no access to the game).
+    attacker_is_card_owner: bool,
     pub attacker: Option<CreatureId>,
     /// `ModelSource`
     pub model_source: Option<ModelRef>,
@@ -50,6 +53,7 @@ pub fn attack(damage_per_hit: Dec) -> AttackCommand {
         single_target: None,
         multi_targeted: false,
         allow_duplicates: true,
+        attacker_is_card_owner: false,
         attacker: None,
         model_source: None,
         target_side: CombatSide::None,
@@ -74,6 +78,8 @@ pub fn attack_calculated(card: CardUid, key: Var) -> AttackCommand {
 /// history entry is recorded (only `Execute` records one).
 pub fn create_context(cx: &mut Cx, card_source: CardUid) -> R<AttackCommand> {
     let mut context = attack(Dec::ZERO).from_card(card_source).targeting_all_opponents(cx.g);
+    // The attacker is the card's owner (listeners such as Vigor compare it).
+    context.resolve_attacker(cx.g);
     context.assign_serial(cx);
     hook::before_attack(cx, &context)?;
     Ok(context)
@@ -90,6 +96,16 @@ impl AttackCommand {
     pub fn add_hit(&mut self, results: Vec<DamageResult>) {
         self.increment_hits_internal();
         self.results.push(results);
+    }
+
+    /// Replaces `FromCard`'s stand-in attacker by the card owner's creature.
+    fn resolve_attacker(&mut self, g: &Game) {
+        if self.attacker_is_card_owner {
+            if let Some(ModelRef::Card(c)) = self.model_source {
+                self.attacker = Some(g.card(c).owner.creature());
+            }
+            self.attacker_is_card_owner = false;
+        }
     }
 
     /// See the `serial` field: 0 until the command has been announced with `Hook.BeforeAttack`.
@@ -126,7 +142,10 @@ impl AttackCommand {
     /// `FromCard(card)`: the attacker is the card's owner.
     pub fn from_card(mut self, card: CardUid) -> Self {
         assert!(self.attacker.is_none(), "Attacker has already been set.");
+        // A player creature: right for the side-based targeting below; the creature itself is
+        // resolved in `execute`.
         self.attacker = Some(CreatureId::PLAYER);
+        self.attacker_is_card_owner = true;
         self.model_source = Some(ModelRef::Card(card));
         self.source = SourceType::Card;
         self
@@ -210,6 +229,7 @@ impl AttackCommand {
 
     /// `Execute(choiceContext)`
     pub fn execute(mut self, cx: &mut Cx) -> R<AttackCommand> {
+        self.resolve_attacker(cx.g);
         let attacker = self.attacker.expect("No attacker set.");
         if hook::is_over_or_ending(cx.g) {
             return Ok(self);

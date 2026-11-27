@@ -65,12 +65,16 @@ pub fn segment_after_added_to_room(cx: &mut Cx, me: CreatureId) -> R {
     if max_hp % dec!(2) == dec!(1) {
         max_hp += Dec::ONE;
     }
-    // `ScaleHpForMultiplayer` is the identity for one player.
+    // MP-APPROX: `ScaleHpForMultiplayer` (the base `DecimillipedeSegment` C# is not in a header):
+    // taken as scaling the bounds the HP wraps between (`MaxInitialHp` / `MinInitialHp`), which the
+    // spawn HP was scaled from.
+    let hi = crate::helpers_monsters_misc::scale_hp(cx.g, Dec::from_i32(cx.asc(def.max_hp)));
+    let lo = crate::helpers_monsters_misc::scale_hp(cx.g, Dec::from_i32(cx.asc(def.min_hp)));
     let others: Vec<CreatureId> = cx.teammates_of(me).into_iter().filter(|&c| c != me).collect();
     while others.iter().any(|&c| Dec::from_i32(cx.creature(c).max_hp) == max_hp) {
         max_hp += dec!(2);
-        if max_hp > Dec::from_i32(cx.asc(def.max_hp)) {
-            max_hp = Dec::from_i32(cx.asc(def.min_hp));
+        if max_hp > hi {
+            max_hp = lo;
         }
     }
     CreatureCmd::set_max_and_current_hp(cx, me, max_hp)?;

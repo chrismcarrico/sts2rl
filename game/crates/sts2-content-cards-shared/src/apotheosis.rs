@@ -41,7 +41,7 @@ impl Hooks<CardUid> for Apotheosis {}
 
 impl CardBehavior for Apotheosis {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        for all_card in cx.g.all_combat_cards() {
+        for all_card in cx.g.combat_cards_of(cx.owner(me)) {
             if all_card != me && cx.card(all_card).is_upgradable() {
                 CardCmd::upgrade(cx.g, all_card);
             }

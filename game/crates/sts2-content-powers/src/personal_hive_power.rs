@@ -40,11 +40,18 @@ pub struct PersonalHivePower;
 hooks! { impl Hooks<PowerRef> for PersonalHivePower {
     fn after_damage_received(&self, cx: &mut Cx, me: PowerRef, target: CreatureId, _result: &DamageResult, props: ValueProp, dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
         if target == me.owner && dealer.is_some() && props.is_powered_attack() {
-            // `if (dealer.Monster is Osty) dealer = dealer.PetOwner.Creature;` then `dealer.Player`:
-            // in single player the card is always created for the player.
+            // MP: `if (dealer.Monster is Osty) dealer = dealer.PetOwner.Creature;` then `dealer.Player`:
+            // the Dazed go to the attacking player (Osty's owner for Osty).
+            let mut dealer = dealer.expect("dealer");
+            if cx.creature(dealer).monster_id() == Some(MonsterId::Osty) {
+                dealer = cx.creature(dealer).pet_owner.expect("Osty has an owner").creature();
+            }
+            // `dealer.Player` (null for a monster or another pet, where C# would fail): the port
+            // takes the dealer's controlling player, as the one-player port did.
+            let Some(player) = cx.controller_of(dealer) else { return Ok(()) };
             let mut i = 0;
             while i < cx.power(me).amount {
-                let card = combat::create_card(cx.g, CardId::Dazed);
+                let card = combat::create_card(cx.g, player, CardId::Dazed);
                 CardPileCmd::add_generated_card_to_combat(cx, card, PileType::Draw, false, CardPilePosition::Random)?;
                 i += 1;
             }

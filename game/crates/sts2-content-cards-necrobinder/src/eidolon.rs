@@ -61,14 +61,14 @@ impl Hooks<CardUid> for Eidolon {}
 
 impl CardBehavior for Eidolon {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let list: Vec<CardUid> = cx.combat().hand.clone();
+        let list: Vec<CardUid> = cx.pc(cx.owner(me)).hand.clone();
         let mut exhausted_count = 0;
         for item in list {
             CardCmd::exhaust(cx, item, false)?;
             exhausted_count += 1;
         }
         if exhausted_count >= INTANGIBLE_THRESHOLD {
-            PowerCmd::apply(cx, PowerId::IntangiblePower, cx.player_creature(), Dec::ONE, Some(cx.player_creature()), Some(me))?;
+            PowerCmd::apply(cx, PowerId::IntangiblePower, cx.owner_creature(me), Dec::ONE, Some(cx.owner_creature(me)), Some(me))?;
         }
         Ok(())
     }

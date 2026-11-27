@@ -29,7 +29,7 @@ pub struct Vajra;
 
 hooks! { impl Hooks<RelicRef> for Vajra {
     fn after_room_entered(&self, cx: &mut Cx, _me: RelicRef, room: &RoomInfo) -> R {
-        helpers::apply_power_on_combat_room(cx, room, RelicId::Vajra, PowerId::StrengthPower, Var::StrengthPower)
+        helpers::apply_power_on_combat_room(cx, _me, room, RelicId::Vajra, PowerId::StrengthPower, Var::StrengthPower)
     }
 }}
 

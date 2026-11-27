@@ -141,44 +141,52 @@ const USED_THIS_COMBAT: usize = 0;
 const WAS_NOT_PART_OF_LAST_PLAYER_TURN: usize = 1;
 
 // DROPPED(BeforeCardPlayed): only sets `Status`.
+// MP-OK: its `cardPlay.Card.Owner != Owner` filter only guards that `Status` change.
 
 /// `AnyCardsPlayedThisTurn()`
-fn any_cards_played_this_turn(g: &Game) -> bool {
-    if g.combat.is_some() && g.combat().turn_number == 1 && g.has_relic(RelicId::WhisperingEarring) {
+fn any_cards_played_this_turn(g: &Game, me: RelicRef) -> bool {
+    // MP: `Owner.PlayerCombatState.TurnNumber == 1 && Owner.Relics.Any(r => r is WhisperingEarring)`
+    if g.combat.is_some() && g.combat().turn_number == 1 && g.has_relic_of(g.owner(me), RelicId::WhisperingEarring) {
         return true;
     }
-    let owner = g.player_creature();
+    let owner = g.owner_creature(me);
     g.card_plays_finished().any(|(e, play)| e.actor == Some(owner) && e.happened_this_turn(g) && !play.is_auto_play)
 }
 
 hooks! { impl Hooks<RelicRef> for PaelsEye {
     fn after_side_turn_start(&self, cx: &mut Cx, me: RelicRef, side: CombatSide, participants: &[CreatureId]) -> R {
-        if side != cx.creature(cx.player_creature()).side {
+        if side != cx.creature(cx.owner_creature(me)).side {
             return Ok(());
         }
         if cx.relic(me).unwrap().state[USED_THIS_COMBAT] != 0 {
             return Ok(());
         }
-        let part = participants.contains(&cx.player_creature());
+        let part = participants.contains(&cx.owner_creature(me));
         cx.relic_mut(me).unwrap().state[WAS_NOT_PART_OF_LAST_PLAYER_TURN] = (!part) as i32;
         Ok(())
     }
-    fn should_take_extra_turn(&self, g: &Game, me: RelicRef) -> bool {
+    fn should_take_extra_turn(&self, g: &Game, me: RelicRef, player: PlayerId) -> bool {
         let st = g.relic(me).unwrap().state;
-        st[USED_THIS_COMBAT] == 0 && !any_cards_played_this_turn(g) && st[WAS_NOT_PART_OF_LAST_PLAYER_TURN] == 0
+        // MP: `return player == Owner;` when the conditions hold
+        st[USED_THIS_COMBAT] == 0 && !any_cards_played_this_turn(g, me) && st[WAS_NOT_PART_OF_LAST_PLAYER_TURN] == 0 && player == g.owner(me)
     }
     fn before_side_turn_end_early(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
         let st = cx.relic(me).unwrap().state;
-        if !participants.contains(&cx.player_creature()) || st[USED_THIS_COMBAT] != 0 || any_cards_played_this_turn(cx.g) || st[WAS_NOT_PART_OF_LAST_PLAYER_TURN] != 0 {
+        if !participants.contains(&cx.owner_creature(me)) || st[USED_THIS_COMBAT] != 0 || any_cards_played_this_turn(cx.g, me) || st[WAS_NOT_PART_OF_LAST_PLAYER_TURN] != 0 {
             return Ok(());
         }
-        let hand: Vec<CardUid> = cx.combat().hand.clone();
+        // MP: `CardPile.GetCards(Owner, PileType.Hand)`
+        let hand: Vec<CardUid> = cx.pc(cx.owner(me)).hand.clone();
         for item in hand {
             CardCmd::exhaust(cx, item, false)?;
         }
         Ok(())
     }
-    fn after_taking_extra_turn(&self, cx: &mut Cx, me: RelicRef) -> R {
+    fn after_taking_extra_turn(&self, cx: &mut Cx, me: RelicRef, player: PlayerId) -> R {
+        // MP: `if (player != Owner) return;`
+        if player != cx.owner(me) {
+            return Ok(());
+        }
         cx.relic_mut(me).unwrap().state[USED_THIS_COMBAT] = 1;
         Ok(())
     }
@@ -192,6 +200,8 @@ impl RelicBehavior for PaelsEye {
     fn after_obtained(&self, cx: &mut Cx, me: RelicRef) -> R {
         // `CombatManager.Instance.IsPartOfPlayerTurn(Owner)`: a combat exists and it is the player side's turn
         // (the only player is always among the players taking an extra turn).
+        // MP-APPROX: the engine gives an extra turn to every player at once (no per-player extra-turn
+        // set), so every player is part of each player turn.
         let part = cx.combat.as_deref().is_some_and(|c| c.side == CombatSide::Player);
         cx.relic_mut(me).unwrap().state[WAS_NOT_PART_OF_LAST_PLAYER_TURN] = (!part) as i32;
         Ok(())

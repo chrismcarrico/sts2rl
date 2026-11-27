@@ -28,10 +28,11 @@ pub struct OrangeDough;
 
 hooks! { impl Hooks<RelicRef> for OrangeDough {
     fn after_side_turn_start(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if participants.contains(&cx.player_creature()) && cx.combat().turn_number <= 1 {
+        if participants.contains(&cx.owner_creature(_me)) && cx.combat().turn_number <= 1 {
             let n = cx.relic_var(RelicId::OrangeDough, Var::Cards).trunc_i32().max(0) as usize;
-            let pool = CardFactory::unlocked_cards(CardPoolId::ColorlessCardPool);
-            let cards = CardFactory::get_distinct_for_combat(cx.g, &pool, n, Stream::CombatCardGeneration);
+            // MP: `GetUnlockedCards(.., CardMultiplayerConstraint)`: multiplayer-only cards in co-op.
+            let pool = CardFactory::unlocked_cards_for(cx.g, CardPoolId::ColorlessCardPool);
+            let cards = CardFactory::get_distinct_for_combat(cx.g, cx.owner(_me), &pool, n, Stream::CombatCardGeneration);
             CardPileCmd::add_generated_cards_to_combat(cx, &cards, PileType::Hand, true, CardPilePosition::Bottom)?;
         }
         Ok(())

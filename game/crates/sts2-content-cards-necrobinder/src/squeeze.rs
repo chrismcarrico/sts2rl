@@ -45,8 +45,8 @@ impl Hooks<CardUid> for Squeeze {}
 impl CardBehavior for Squeeze {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
-        if !cx.g.is_osty_missing() {
-            let osty = cx.osty().expect("Owner.Osty");
+        if cx.is_osty_alive_of(cx.owner(me)) {
+            let osty = cx.osty_of(cx.owner(me)).expect("Owner.Osty");
             DamageCmd::attack_calculated(me, Var::CalculatedDamage).from_osty(osty, me).targeting(cx.g, target).execute(cx)?;
         }
         Ok(())
@@ -55,7 +55,7 @@ impl CardBehavior for Squeeze {
     fn calc_multiplier(&self, g: &Game, me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
         // `PlayerCombatState.AllCards`: every card in the five combat piles.
         let c = g.combat();
-        let n = ALL_PILES.iter().flat_map(|p| c.pile(*p).iter()).filter(|u| g.card(**u).tags().contains(Tags::OSTY_ATTACK) && **u != me).count();
+        let n = ALL_PILES.iter().flat_map(|p| c.pcs[g.owner(me).idx()].pile(*p).iter()).filter(|u| g.card(**u).tags().contains(Tags::OSTY_ATTACK) && **u != me).count();
         Dec::from_i32(n as i32)
     }
 }

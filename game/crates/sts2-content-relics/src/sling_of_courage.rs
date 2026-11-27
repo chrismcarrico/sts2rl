@@ -29,7 +29,7 @@ hooks! { impl Hooks<RelicRef> for SlingOfCourage {
     fn after_room_entered(&self, cx: &mut Cx, _me: RelicRef, room: &RoomInfo) -> R {
         if room.room_type == RoomType::Elite {
             let amount = cx.relic_var(RelicId::SlingOfCourage, Var::StrengthPower);
-            PowerCmd::apply(cx, PowerId::StrengthPower, cx.player_creature(), amount, Some(cx.player_creature()), None)?;
+            PowerCmd::apply(cx, PowerId::StrengthPower, cx.owner_creature(_me), amount, Some(cx.owner_creature(_me)), None)?;
         }
         Ok(())
     }

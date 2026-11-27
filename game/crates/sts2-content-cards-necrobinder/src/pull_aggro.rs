@@ -39,8 +39,8 @@ impl Hooks<CardUid> for PullAggro {}
 
 impl CardBehavior for PullAggro {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        OstyCmd::summon(cx, cx.card(me).var(Var::Summon), Some(ModelRef::Card(me)))?;
-        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        OstyCmd::summon(cx, cx.owner(me), cx.card(me).var(Var::Summon), Some(ModelRef::Card(me)))?;
+        CreatureCmd::gain_block_var(cx, cx.owner_creature(me), me, Var::Block, Some(play))?;
         Ok(())
     }
 }

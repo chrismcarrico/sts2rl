@@ -53,9 +53,9 @@ impl CardBehavior for Dirge {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         let x_value = card::resolve_energy_x_value(cx.g, me);
         for _ in 0..x_value {
-            OstyCmd::summon(cx, cx.card(me).var(Var::Summon), Some(ModelRef::Card(me)))?;
+            OstyCmd::summon(cx, cx.owner(me), cx.card(me).var(Var::Summon), Some(ModelRef::Card(me)))?;
         }
-        let list = shared::soul::create(cx.g, x_value);
+        let list = shared::soul::create(cx.g, cx.owner(me), x_value);
         if cx.card(me).is_upgraded() {
             for &item in &list {
                 CardCmd::upgrade(cx.g, item);

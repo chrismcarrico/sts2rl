@@ -36,13 +36,13 @@ pub struct Stack;
 impl Hooks<CardUid> for Stack {}
 
 impl CardBehavior for Stack {
-    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
-        Dec::from_i32(g.combat().discard.len() as i32)
+    fn calc_multiplier(&self, g: &Game, me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        Dec::from_i32(g.pc(g.owner(me)).discard.len() as i32)
     }
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let amount = vars::calculate(cx.g, me, Var::CalculatedBlock, play.target);
         let props = cx.card(me).var_def(Var::CalculatedBlock).props;
-        let p = cx.player_creature();
+        let p = cx.owner_creature(me);
         CreatureCmd::gain_block(cx, p, amount, props, Some(play))?;
         Ok(())
     }

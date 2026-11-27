@@ -37,13 +37,13 @@ impl Hooks<CardUid> for Stoke {}
 
 impl CardBehavior for Stoke {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let list = cx.combat().hand.clone();
+        let list = cx.pc(cx.owner(me)).hand.clone();
         let exhaust_count = list.len();
         for item in list {
             CardCmd::exhaust(cx, item, false)?;
         }
-        let pool = CardFactory::character_cards(cx.g);
-        let cards = CardFactory::get_for_combat(cx.g, &pool, exhaust_count, Stream::CombatCardGeneration);
+        let pool = CardFactory::character_cards(cx.g, cx.owner(me));
+        let cards = CardFactory::get_for_combat(cx.g, cx.owner(me), &pool, exhaust_count, Stream::CombatCardGeneration);
         if cx.card(me).is_upgraded() {
             CardCmd::upgrade_many(cx.g, &cards);
         }

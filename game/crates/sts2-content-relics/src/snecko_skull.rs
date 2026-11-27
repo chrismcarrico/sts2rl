@@ -41,7 +41,7 @@ hooks! { impl Hooks<RelicRef> for SneckoSkull {
         if power != PowerId::PoisonPower {
             return Dec::ZERO;
         }
-        if giver != g.player_creature() {
+        if giver != g.owner_creature(_me) {
             return Dec::ZERO;
         }
         g.relic_var(RelicId::SneckoSkull, Var::PoisonPower)

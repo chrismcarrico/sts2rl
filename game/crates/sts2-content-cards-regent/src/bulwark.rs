@@ -41,7 +41,7 @@ impl Hooks<CardUid> for Bulwark {}
 
 impl CardBehavior for Bulwark {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        CreatureCmd::gain_block_var(cx, cx.owner_creature(me), me, Var::Block, Some(play))?;
         forge_var(cx, me)
     }
 }

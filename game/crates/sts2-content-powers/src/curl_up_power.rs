@@ -100,4 +100,11 @@ hooks! { impl Hooks<PowerRef> for CurlUpPower {
     }
 }}
 
-impl PowerBehavior for CurlUpPower {}
+// MP: the `ShouldScaleInMultiplayer` override (listed in "Other overrides") is ported here.
+impl PowerBehavior for CurlUpPower {
+    // MP: `ShouldScaleInMultiplayer => true` (the amount an enemy receives is scaled by the base
+    // `GetScaledAmountForMultiplayer`).
+    fn should_scale_in_multiplayer(&self) -> bool {
+        true
+    }
+}

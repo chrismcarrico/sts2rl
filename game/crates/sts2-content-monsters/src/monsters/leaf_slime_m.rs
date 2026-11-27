@@ -59,6 +59,8 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_misc::add_to_combat_and_preview_targets;
+
 use sts2_core::monster::attack;
 
 pub struct LeafSlimeM;
@@ -85,7 +87,8 @@ fn clump_shot_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
     attack(cx, me, cx.asc(CLUMP_DAMAGE))
 }
 
-fn sticky_shot_move(cx: &mut Cx, _me: CreatureId, _targets: &[CreatureId]) -> R {
-    CardPileCmd::add_to_combat_and_preview(cx, CardId::Slimed, PileType::Discard, STICKY_AMOUNT, false, CardPilePosition::Bottom)?;
+fn sticky_shot_move(cx: &mut Cx, _me: CreatureId, targets: &[CreatureId]) -> R {
+    // MP: `AddToCombatAndPreview<..>(targets, ...)`: every targeted player gets the cards.
+    add_to_combat_and_preview_targets(cx, targets, CardId::Slimed, PileType::Discard, STICKY_AMOUNT)?;
     Ok(())
 }

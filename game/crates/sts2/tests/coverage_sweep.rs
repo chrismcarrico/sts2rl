@@ -810,7 +810,7 @@ fn byrdonis_egg() {
     assert_eq!(sim.context(), Context::Choice(SelectKind::RestSite));
     assert!(items(&sim).contains(&ChoiceItem::RestOption(RestOption::Hatch)));
     select_where(&mut sim, |i| *i == ChoiceItem::RestOption(RestOption::Hatch));
-    assert!(sim.g.has_relic(RelicId::Byrdpip));
+    assert!(sim.g.has_relic_of(PlayerId::P0, RelicId::Byrdpip));
     assert_eq!((deck_count(&sim, CardId::ByrdonisEgg), deck_count(&sim, CardId::ByrdSwoop)), (0, 1));
     // Without an egg the option is not there.
     let mut sim = at_map("SWEEP-EGG", CharacterId::Ironclad);
@@ -1033,7 +1033,7 @@ fn punch_dagger() {
     travel(&mut sim, MapPointType::Treasure);
     assert_eq!(items(&sim), vec![ChoiceItem::Relic(RelicId::PunchDagger)]);
     sel(&mut sim, 0);
-    assert!(sim.g.has_relic(RelicId::PunchDagger));
+    assert!(sim.g.has_relic_of(PlayerId::P0, RelicId::PunchDagger));
     assert_eq!(sim.context(), Context::Choice(SelectKind::DeckForEnchantment));
     let (req, _) = sim.pending_choice().unwrap();
     assert_eq!((req.min, req.max), (1, 1));
@@ -1173,7 +1173,7 @@ fn circlet() {
     travel(&mut sim, MapPointType::Treasure);
     assert_eq!(items(&sim), vec![ChoiceItem::Relic(RelicId::Circlet)]);
     sel(&mut sim, 0);
-    assert!(sim.g.has_relic(RelicId::Circlet));
+    assert!(sim.g.has_relic_of(PlayerId::P0, RelicId::Circlet));
     assert_eq!(RelicId::Circlet.def().pool, Some(RelicPoolId::FallbackRelicPool));
     assert_eq!(before.1, sim.g.creatures[0].max_hp);
     assert_eq!(before.2, sim.g.player.deck.len());
@@ -1212,9 +1212,9 @@ fn paels_legion() {
 fn bone_brew() {
     let mut s = with_potion(CharacterId::Necrobinder, PotionId::BoneBrew, &of(CardId::DefendNecrobinder, 5));
     // The Necrobinder's starting relic is not here, so there is no Osty yet.
-    assert!(s.g.osty().is_none());
+    assert!(s.g.osty_of(PlayerId::P0).is_none());
     drink(&mut s);
-    let o = s.g.osty().expect("Osty");
+    let o = s.g.osty_of(PlayerId::P0).expect("Osty");
     assert_eq!((hp(&s, o), s.g.creature(o).max_hp), (15, 15));
     assert!(s.g.creature(o).is_pet);
     assert!(s.g.player.potions[0].is_none());
@@ -1449,7 +1449,7 @@ fn fake_merchant_fight() {
     sel(&mut sim, 0);
     assert_eq!(sim.g.player.gold, gold + 300);
     select_where(&mut sim, |i| *i == ChoiceItem::Relic(RelicId::FakeMerchantsRug));
-    assert!(sim.g.has_relic(RelicId::FakeMerchantsRug));
+    assert!(sim.g.has_relic_of(PlayerId::P0, RelicId::FakeMerchantsRug));
     assert_eq!((sim.g.player.gold, sim.g.creatures[0].max_hp, sim.g.player.deck.len()), (gold + 300, max_hp, deck), "the rug does nothing");
 }
 

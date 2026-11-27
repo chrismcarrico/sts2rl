@@ -57,7 +57,8 @@ impl RelicBehavior for Kaleidoscope {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         let mut list = Vec::new();
         let reroll_options = CardCreationOptions::for_non_combat_with_default_odds_custom(Vec::new());
-        let own = cx.player.character.def().card_pool;
+        // MP: `Owner` is the relic holder, not the first player
+        let own = cx.player(cx.owner(_me)).character.def().card_pool;
         for _ in 0..cx.relic_var(RelicId::Kaleidoscope, Var::Cards).trunc_i32() {
             let mut list2 = Vec::new();
             let mut pools: Vec<CardPoolId> = CHARACTER_CARD_POOLS.iter().copied().filter(|p| Some(*p) != own).collect();
@@ -65,11 +66,11 @@ impl RelicBehavior for Kaleidoscope {
             for item in pools.into_iter().take(3) {
                 let options = CardCreationOptions::pools(vec![item], CardCreationSource::Other, CardRarityOddsType::RegularEncounter, CardFilter::None)
                     .with_flags(CardCreationFlags::NO_CARD_POOL_MODIFICATIONS);
-                let created = rewards::create_for_reward(cx, 1, &options)?;
+                let created = rewards::create_for_reward(cx, cx.owner(_me), 1, &options)?;
                 list2.push(created[0]);
             }
             list.push(Reward::specific_cards(list2, CardCreationSource::Other, reroll_options.clone()));
         }
-        rewards::offer_custom(cx, list)
+        rewards::offer_custom(cx, cx.owner(_me), list)
     }
 }

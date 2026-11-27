@@ -46,7 +46,7 @@ impl Hooks<CardUid> for ShiningStrike {}
 impl CardBehavior for ShiningStrike {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         attack_target(cx, me, play)?;
-        PlayerCmd::gain_stars(cx, cx.card(me).var(Var::Stars))?;
+        PlayerCmd::gain_stars(cx, cx.owner(me), cx.card(me).var(Var::Stars))?;
         if !card::has_keyword(cx.g, me, Keywords::EXHAUST) && !cx.card(me).exhaust_on_next_play {
             CardPileCmd::add(cx, me, PileType::Draw, CardPilePosition::Top, None)?;
         }

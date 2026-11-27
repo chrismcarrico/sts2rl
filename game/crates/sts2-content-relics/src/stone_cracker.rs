@@ -32,7 +32,8 @@ pub struct StoneCracker;
 hooks! { impl Hooks<RelicRef> for StoneCracker {
     fn after_room_entered(&self, cx: &mut Cx, _me: RelicRef, room: &RoomInfo) -> R {
         if room.is_combat {
-            let mut cards: Vec<CardUid> = cx.combat().draw.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
+            // MP: `PileType.Draw.GetPile(Owner)`
+            let mut cards: Vec<CardUid> = cx.pc(cx.owner(_me)).draw.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
             CardPileCmd::stable_shuffle_cards(cx.g, &mut cards, Stream::CombatCardSelection);
             cards.truncate(cx.relic_var(RelicId::StoneCracker, Var::Cards).trunc_i32().max(0) as usize);
             CardCmd::upgrade_many(cx.g, &cards);

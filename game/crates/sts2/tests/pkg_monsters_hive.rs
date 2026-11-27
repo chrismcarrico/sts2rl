@@ -118,7 +118,7 @@ fn give_block(sim: &mut Sim, c: CreatureId, amount: i32) {
 }
 
 fn energy(sim: &mut Sim, n: i32) {
-    sim.g.combat_mut().energy = n;
+    sim.g.combat_mut().pcs[0].energy = n;
 }
 
 fn count(sim: &Sim, pile: PileType, id: CardId) -> usize {
@@ -611,7 +611,7 @@ fn personal_hive_adds_dazed_to_draw_pile() {
     apply_power(&mut s, e, PowerId::PersonalHivePower, 2);
     play(&mut s, STRIKE, Some(e));
     assert_eq!(count(&s, PileType::Draw, CardId::Dazed), 4);
-    assert_eq!(s.g.combat().draw.len(), 9);
+    assert_eq!(s.g.combat().pcs[0].draw.len(), 9);
     // Not a powered attack: nothing.
     s.with_cx(|cx| CreatureCmd::damage_one(cx, e, Dec::from_i32(3), ValueProp::UNPOWERED, Some(P), None).map(|_| ()));
     assert_eq!(count(&s, PileType::Draw, CardId::Dazed), 4);
@@ -821,7 +821,7 @@ fn tainted(sim: &Sim, c: CardUid) -> Option<i32> {
 
 fn all_combat_cards(sim: &Sim) -> Vec<CardUid> {
     let c = sim.g.combat();
-    c.hand.iter().chain(c.draw.iter()).chain(c.discard.iter()).chain(c.exhaust.iter()).copied().collect()
+    c.pcs[0].hand.iter().chain(c.pcs[0].draw.iter()).chain(c.pcs[0].discard.iter()).chain(c.pcs[0].exhaust.iter()).copied().collect()
 }
 
 #[test]
@@ -847,9 +847,9 @@ fn vital_spark_taints_skills() {
         assert_eq!(power(&s, P, PowerId::TaintedPower), spark);
         // A Skill entering combat later is Tainted too; an Attack is not.
         let (new_skill, new_attack) = s.with_cx(|cx| {
-            let a = sts2::core::combat::create_card(cx.g, DEFEND);
+            let a = sts2::core::combat::create_card(cx.g, PlayerId::P0, DEFEND);
             sts2::core::cmd::card_pile::add_generated_card_to_combat(cx, a, PileType::Hand, true, CardPilePosition::Bottom)?;
-            let b = sts2::core::combat::create_card(cx.g, STRIKE);
+            let b = sts2::core::combat::create_card(cx.g, PlayerId::P0, STRIKE);
             sts2::core::cmd::card_pile::add_generated_card_to_combat(cx, b, PileType::Hand, true, CardPilePosition::Bottom)?;
             Ok((a, b))
         });
@@ -1345,12 +1345,12 @@ fn thieving_hopper_steals_and_escapes() {
         let e = enemy(&s, 0);
         hp_in(&s, e, av(asc, 84, 79), av(asc, 84, 79));
         assert_eq!(power(&s, e, PowerId::EscapeArtistPower), 5);
-        assert_eq!(s.g.player.deck.len(), 10);
+        assert_eq!(s.g.players[0].deck.len(), 10);
         assert_eq!(turn(&mut s), (vec!["THIEVERY_MOVE"], av(asc, 19, 17)));
         // One card left the combat piles and the deck; a Swipe power remembers it.
         let c = s.g.combat();
-        assert_eq!(c.hand.len() + c.draw.len() + c.discard.len(), 9);
-        assert_eq!(s.g.player.deck.len(), 9);
+        assert_eq!(c.pcs[0].hand.len() + c.pcs[0].draw.len() + c.pcs[0].discard.len(), 9);
+        assert_eq!(s.g.players[0].deck.len(), 9);
         let swipe = s.g.get_power(e, PowerId::SwipePower).expect("SwipePower");
         assert_eq!(s.g.power(swipe).amount, 1);
         assert_eq!(s.g.power(swipe).target, Some(P));
@@ -1370,7 +1370,7 @@ fn thieving_hopper_steals_and_escapes() {
         assert_eq!(s.g.combat().escaped, vec![e]);
         assert_eq!(mstate(&s, e, 0), 0);
         assert_eq!(s.context(), Context::CombatOver { victory: true });
-        assert_eq!(s.g.player.deck.len(), 9, "the card is gone");
+        assert_eq!(s.g.players[0].deck.len(), 9, "the card is gone");
     }
 }
 
@@ -1389,7 +1389,7 @@ fn thieving_hopper_prefers_uncommons() {
         let stolen = s.g.power(swipe).card.unwrap();
         // The whole deck was in draw + discard when the hopper struck (the hand is flushed first).
         assert_eq!(s.g.card(stolen).id, CardId::Uppercut, "seed HOPU{i}");
-        assert!(!s.g.player.deck.iter().any(|c| s.g.card(*c).id == CardId::Uppercut));
+        assert!(!s.g.players[0].deck.iter().any(|c| s.g.card(*c).id == CardId::Uppercut));
         found += 1;
     }
     assert_eq!(found, 40);
@@ -1402,13 +1402,13 @@ fn thieving_hopper_steals_nothing_from_an_empty_deck() {
     fight(&mut s, &[MonsterId::ThievingHopper]);
     let e = enemy(&s, 0);
     s.with_cx(|cx| {
-        let c = sts2::core::combat::create_card(cx.g, STRIKE);
+        let c = sts2::core::combat::create_card(cx.g, PlayerId::P0, STRIKE);
         sts2::core::cmd::card_pile::add_generated_card_to_combat(cx, c, PileType::Draw, true, CardPilePosition::Bottom).map(|_| ())
     });
     assert_eq!(turn(&mut s), (vec!["THIEVERY_MOVE"], 17));
     assert!(!s.g.has_power(e, PowerId::SwipePower));
     let c = s.g.combat();
-    assert_eq!(c.hand.len() + c.draw.len() + c.discard.len(), 1);
+    assert_eq!(c.pcs[0].hand.len() + c.pcs[0].draw.len() + c.pcs[0].discard.len(), 1);
 }
 
 #[test]

@@ -32,8 +32,8 @@ impl Hooks<CardUid> for DoubleEnergy {}
 
 impl CardBehavior for DoubleEnergy {
     fn on_play(&self, cx: &mut Cx, _me: CardUid, _play: &CardPlay) -> R {
-        let energy = Dec::from_i32(cx.combat().energy);
-        PlayerCmd::gain_energy(cx, energy)?;
+        let energy = Dec::from_i32(cx.pc(cx.owner(_me)).energy);
+        PlayerCmd::gain_energy(cx, cx.owner(_me), energy)?;
         Ok(())
     }
 }

@@ -118,12 +118,14 @@ pub struct RanwidTheElder;
 
 impl EventBehavior for RanwidTheElder {
     fn before_event_started(&self, cx: &mut Cx) -> R {
-        cx.player.can_remove_potions = false;
+        let me = event::owner(cx.g);
+        cx.player_mut(me).can_remove_potions = false;
         Ok(())
     }
 
     fn on_event_finished(&self, cx: &mut Cx) -> R {
-        cx.player.can_remove_potions = true;
+        let me = event::owner(cx.g);
+        cx.player_mut(me).can_remove_potions = true;
         Ok(())
     }
 
@@ -138,22 +140,26 @@ impl EventBehavior for RanwidTheElder {
         if g.act_index == 0 {
             return false;
         }
-        if valid_relics(g).is_empty() {
+        // MP: `runState.Players.Any(p => !GetValidRelics(p).Any())`
+        if g.player_ids().any(|p| valid_relics(g, p).is_empty()) {
             return false;
         }
-        if g.player.gold < 100 {
+        // MP: `runState.Players.Any(p => p.Gold < 100)`
+        if g.player_ids().any(|p| g.player(p).gold < 100) {
             return false;
         }
-        if potions(g).is_empty() {
+        // MP: `runState.Players.Any(p => !p.Potions.Any())`
+        if g.player_ids().any(|p| potions(g, p).is_empty()) {
             return false;
         }
         true
     }
 
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         // GenerateInitialOptions
         let mut list = Vec::new();
-        let owned = potions(cx.g);
+        let owned = potions(cx.g, event::owner(cx.g));
         let potion = event::with_rng(cx, |r| r.next_item(&owned));
         if let Some((_, id)) = potion {
             event::set_str_var(cx.g, "Potion", id.title());
@@ -162,7 +168,7 @@ impl EventBehavior for RanwidTheElder {
             list.push(EventOption::locked("RANWID_THE_ELDER.pages.INITIAL.options.POTION_LOCKED"));
         }
         list.push(EventOption::new("RANWID_THE_ELDER.pages.INITIAL.options.GOLD"));
-        let tradable = valid_relics(cx.g);
+        let tradable = valid_relics(cx.g, event::owner(cx.g));
         let relic = event::with_rng(cx, |r| r.next_item(&tradable));
         if let Some((_, id)) = relic {
             event::set_str_var(cx.g, "Relic", id.title());
@@ -170,21 +176,21 @@ impl EventBehavior for RanwidTheElder {
         } else {
             list.push(EventOption::locked("RANWID_THE_ELDER.pages.INITIAL.options.RELIC_LOCKED"));
         }
-        match event::choose_option(cx, "RANWID_THE_ELDER.pages.INITIAL.description", &list)? {
+        match event::choose_option(cx, me, "RANWID_THE_ELDER.pages.INITIAL.description", &list)? {
             0 => {
                 // GivePotion
                 let (slot, _) = potion.expect("potion option was not locked");
-                PotionCmd::discard(cx, slot)?;
-                let relic = relic_bag::pull_next_relic_from_front(cx.g);
-                RelicCmd::obtain(cx, relic)?;
+                PotionCmd::discard(cx, me, slot)?;
+                let relic = relic_bag::pull_next_relic_from_front(cx.g, me);
+                RelicCmd::obtain(cx, me, relic)?;
                 event::finish(cx, "RANWID_THE_ELDER.pages.POTION.description")
             }
             1 => {
                 // GiveGold
                 let gold = event::var_int(cx.g, "Gold");
-                PlayerCmd::lose_gold(cx, Dec::from_i32(gold))?;
-                let relic = relic_bag::pull_next_relic_from_front(cx.g);
-                RelicCmd::obtain(cx, relic)?;
+                PlayerCmd::lose_gold(cx, me, Dec::from_i32(gold))?;
+                let relic = relic_bag::pull_next_relic_from_front(cx.g, me);
+                RelicCmd::obtain(cx, me, relic)?;
                 event::finish(cx, "RANWID_THE_ELDER.pages.GOLD.description")
             }
             _ => {
@@ -192,8 +198,8 @@ impl EventBehavior for RanwidTheElder {
                 let (relic, _) = relic.expect("relic option was not locked");
                 RelicCmd::remove(cx, relic)?;
                 for _ in 0..2 {
-                    let relic = relic_bag::pull_next_relic_from_front(cx.g);
-                    RelicCmd::obtain(cx, relic)?;
+                    let relic = relic_bag::pull_next_relic_from_front(cx.g, me);
+                    RelicCmd::obtain(cx, me, relic)?;
                 }
                 event::finish(cx, "RANWID_THE_ELDER.pages.RELIC.description")
             }

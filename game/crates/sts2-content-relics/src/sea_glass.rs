@@ -112,11 +112,11 @@ impl RelicBehavior for SeaGlass {
         let options = CardCreationOptions::for_non_combat_with_uniform_odds(vec![pool], CardFilter::Rarity(CardRarity::Common)).with_flags(flags);
         let options2 = CardCreationOptions::for_non_combat_with_uniform_odds(vec![pool], CardFilter::Rarity(CardRarity::Uncommon)).with_flags(flags);
         let options3 = CardCreationOptions::for_non_combat_with_uniform_odds(vec![pool], CardFilter::Rarity(CardRarity::Rare)).with_flags(flags);
-        let mut list = rewards::create_for_reward(cx, card_count, &options)?;
-        list.extend(rewards::create_for_reward(cx, card_count, &options2)?);
-        list.extend(rewards::create_for_reward(cx, card_count, &options3)?);
+        let mut list = rewards::create_for_reward(cx, cx.owner(me), card_count, &options)?;
+        list.extend(rewards::create_for_reward(cx, cx.owner(me), card_count, &options2)?);
+        list.extend(rewards::create_for_reward(cx, cx.owner(me), card_count, &options3)?);
         let prefs = Prefs::range(Prompt::Source, 0, list.len() as i32);
-        for item in CardSelectCmd::from_simple_grid_for_rewards(cx, &list, prefs)? {
+        for item in CardSelectCmd::from_simple_grid_for_rewards(cx, cx.owner(me), &list, prefs)? {
             CardPileCmd::add_to(cx, item, PileType::Deck)?;
         }
         Ok(())

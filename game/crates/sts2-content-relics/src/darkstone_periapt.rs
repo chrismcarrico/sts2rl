@@ -27,9 +27,10 @@ pub struct DarkstonePeriapt;
 
 hooks! { impl Hooks<RelicRef> for DarkstonePeriapt {
     fn after_card_changed_piles(&self, cx: &mut Cx, _me: RelicRef, card: CardUid, _old_pile: PileType, _cloned_by: Option<ModelRef>) -> R {
-        if cx.card(card).pile == PileType::Deck && cx.card(card).ty() == CardType::Curse {
+        // MP: `card.Owner == Owner`
+        if cx.card(card).pile == PileType::Deck && cx.card(card).owner == cx.owner(_me) && cx.card(card).ty() == CardType::Curse {
             let max_hp = cx.relic_var(RelicId::DarkstonePeriapt, Var::MaxHp);
-            CreatureCmd::gain_max_hp(cx, cx.player_creature(), max_hp)?;
+            CreatureCmd::gain_max_hp(cx, cx.owner_creature(_me), max_hp)?;
         }
         Ok(())
     }

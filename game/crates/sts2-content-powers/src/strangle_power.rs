@@ -50,6 +50,7 @@
 
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
+// MP-OK: `Applier.Player` is compared with the card's owner.
 
 pub struct StranglePower;
 
@@ -57,8 +58,9 @@ pub struct StranglePower;
 
 hooks! { impl Hooks<PowerRef> for StranglePower {
     fn before_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
-        // Applier?.Player == null; cardPlay.Card.Owner != Applier.Player
-        if !cx.power(me).applier.is_some_and(|a| cx.creature(a).is_player) {
+        // MP: `Applier?.Player == null` -> return; `cardPlay.Card.Owner != Applier.Player` -> return.
+        let Some(applier_player) = cx.power(me).applier.and_then(|a| cx.player_of(a)) else { return Ok(()) };
+        if cx.card(play.card).owner != applier_player {
             return Ok(());
         }
         // `Dictionary.Add` throws on a duplicate key.

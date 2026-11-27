@@ -33,7 +33,7 @@ impl Hooks<CardUid> for Reanimate {}
 
 impl CardBehavior for Reanimate {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        OstyCmd::summon(cx, cx.card(me).var(Var::Summon), Some(ModelRef::Card(me)))?;
+        OstyCmd::summon(cx, cx.owner(me), cx.card(me).var(Var::Summon), Some(ModelRef::Card(me)))?;
         Ok(())
     }
 }

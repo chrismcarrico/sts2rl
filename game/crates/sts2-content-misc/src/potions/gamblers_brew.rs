@@ -26,7 +26,7 @@ impl Hooks<PotionRef> for GamblersBrew {}
 
 impl PotionBehavior for GamblersBrew {
     fn on_use(&self, cx: &mut Cx, me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
-        let list = CardSelectCmd::from_hand_for_discard(cx, Prefs::range(Prompt::Source, 0, 999_999_999), None, ModelRef::Potion(me))?;
+        let list = CardSelectCmd::from_hand_for_discard(cx, cx.owner(me), Prefs::range(Prompt::Source, 0, 999_999_999), None, ModelRef::Potion(me))?;
         CardCmd::discard_and_draw(cx, &list, list.len() as i32)
     }
 }

@@ -36,8 +36,8 @@ pub struct BorrowedTimePower;
 
 hooks! { impl Hooks<PowerRef> for BorrowedTimePower {
     fn try_modify_energy_cost_in_combat(&self, g: &Game, me: PowerRef, _card: CardUid, original_cost: Dec) -> Option<Dec> {
-        // card.Owner.Creature != Owner
-        if g.player_creature() != me.owner {
+        // MP: `if (card.Owner.Creature != Owner) return false;`
+        if g.owner_creature(_card) != me.owner {
             return None;
         }
         Some(original_cost + Dec::from_i32(g.power(me).amount))

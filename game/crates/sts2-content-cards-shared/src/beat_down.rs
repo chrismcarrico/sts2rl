@@ -50,7 +50,7 @@ impl Hooks<CardUid> for BeatDown {}
 impl CardBehavior for BeatDown {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         let mut list: Vec<CardUid> = cx
-            .combat()
+            .pc(cx.owner(me))
             .discard
             .iter()
             .copied()

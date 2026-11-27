@@ -37,6 +37,6 @@ impl Hooks<CardUid> for Luminesce {}
 
 impl CardBehavior for Luminesce {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        PlayerCmd::gain_energy(cx, cx.card(me).var(Var::Energy))
+        PlayerCmd::gain_energy(cx, cx.owner(me), cx.card(me).var(Var::Energy))
     }
 }

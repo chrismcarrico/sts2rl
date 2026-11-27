@@ -87,10 +87,10 @@ define_hooks! {
         /// `command` is the attack itself: a listener may prune its results (`SuckPower`), which later
         /// listeners and the caller of `Execute` then see.
         after_attack(command: &mut AttackCommand);
-        after_auto_post_play_phase_entered();
-        after_auto_pre_play_phase_entered_early();
-        after_auto_pre_play_phase_entered();
-        after_auto_pre_play_phase_entered_late();
+        after_auto_post_play_phase_entered(player: PlayerId);
+        after_auto_pre_play_phase_entered_early(player: PlayerId);
+        after_auto_pre_play_phase_entered(player: PlayerId);
+        after_auto_pre_play_phase_entered_late(player: PlayerId);
         after_block_cleared(creature: CreatureId);
         before_block_gained(creature: CreatureId, amount: Dec, props: ValueProp, card_source: Option<CardUid>);
         after_block_gained(creature: CreatureId, amount: Dec, props: ValueProp, card_source: Option<CardUid>);
@@ -101,7 +101,8 @@ define_hooks! {
         after_card_drawn_early(card: CardUid, from_hand_draw: bool);
         after_card_drawn(card: CardUid, from_hand_draw: bool);
         after_card_entered_combat(card: CardUid);
-        after_card_generated_for_combat(card: CardUid, by_player: bool);
+        /// `creator`: the player who generated the card (`null` for a card no player made).
+        after_card_generated_for_combat(card: CardUid, creator: Option<PlayerId>);
         after_card_exhausted(card: CardUid, caused_by_ethereal: bool);
         before_card_auto_played(card: CardUid, target: Option<CreatureId>, ty: AutoPlayType);
         before_card_played(play: &CardPlay);
@@ -121,17 +122,17 @@ define_hooks! {
         before_death(creature: CreatureId);
         after_death(creature: CreatureId, was_removal_prevented: bool);
         after_died_to_doom(creatures: &[CreatureId]);
-        after_energy_reset();
-        after_energy_reset_late();
+        after_energy_reset(player: PlayerId);
+        after_energy_reset_late(player: PlayerId);
         after_energy_spent(card: CardUid, amount: i32);
         before_card_removed(card: CardUid);
-        before_flush();
-        before_flush_late();
-        after_flush(flushed: &[CardUid], retained: &[CardUid]);
-        after_gold_gained();
-        before_hand_draw();
-        before_hand_draw_late();
-        after_hand_emptied();
+        before_flush(player: PlayerId);
+        before_flush_late(player: PlayerId);
+        after_flush(player: PlayerId, flushed: &[CardUid], retained: &[CardUid]);
+        after_gold_gained(player: PlayerId);
+        before_hand_draw(player: PlayerId);
+        before_hand_draw_late(player: PlayerId);
+        after_hand_emptied(player: PlayerId);
         after_modifying_block_amount(modified_amount: Dec, card_source: Option<CardUid>, play: Option<&CardPlay>);
         after_modifying_card_play_count(card: CardUid);
         after_modifying_card_play_result_pile_or_position(card: CardUid, pile: PileType, position: CardPilePosition);
@@ -139,7 +140,7 @@ define_hooks! {
         after_modifying_card_reward_options();
         after_modifying_damage_amount(card_source: Option<CardUid>);
         after_modifying_energy_gain();
-        after_modifying_gold_gained(amount: Dec);
+        after_modifying_gold_gained(player: PlayerId, amount: Dec);
         after_modifying_hand_draw();
         after_preventing_draw();
         after_modifying_hp_lost_before_osty();
@@ -147,7 +148,7 @@ define_hooks! {
         after_modifying_power_amount_received(power: PowerRef);
         after_modifying_power_amount_given(power: PowerRef);
         after_modifying_rewards();
-        after_orb_channeled(orb: OrbRef);
+        after_orb_channeled(player: PlayerId, orb: OrbRef);
         after_orb_evoked(orb: &OrbInst, targets: &[CreatureId]);
         after_osty_revived(osty: CreatureId);
         before_potion_used(potion: PotionRef, potion_id: PotionId, target: Option<CreatureId>);
@@ -158,47 +159,47 @@ define_hooks! {
         after_power_amount_changed(power: PowerRef, amount: Dec, applier: Option<CreatureId>, card_source: Option<CardUid>);
         after_preventing_block_clear(creature: CreatureId);
         after_preventing_death(creature: CreatureId);
-        after_rest_site_heal(is_mimicked: bool);
-        after_rest_site_smith();
+        after_rest_site_heal(player: PlayerId, is_mimicked: bool);
+        after_rest_site_smith(player: PlayerId);
         before_room_entered(room: &RoomInfo);
         after_room_entered(room: &RoomInfo);
-        after_shuffle();
-        after_stars_spent(amount: i32);
-        after_stars_gained(amount: i32);
-        after_forge(amount: Dec, source: Option<ModelRef>);
+        after_shuffle(player: PlayerId);
+        after_stars_spent(player: PlayerId, amount: i32);
+        after_stars_gained(player: PlayerId, amount: i32);
+        after_forge(player: PlayerId, amount: Dec, source: Option<ModelRef>);
         after_summon(amount: Dec);
-        after_taking_extra_turn();
+        after_taking_extra_turn(player: PlayerId);
         before_side_turn_start(side: CombatSide, participants: &[CreatureId]);
         after_side_turn_start(side: CombatSide, participants: &[CreatureId]);
         after_side_turn_start_late(side: CombatSide, participants: &[CreatureId]);
-        after_player_turn_start_early();
-        after_player_turn_start();
-        after_player_turn_start_late();
+        after_player_turn_start_early(player: PlayerId);
+        after_player_turn_start(player: PlayerId);
+        after_player_turn_start_late(player: PlayerId);
         before_side_turn_end_very_early(side: CombatSide, participants: &[CreatureId]);
         before_side_turn_end_early(side: CombatSide, participants: &[CreatureId]);
         before_side_turn_end(side: CombatSide, participants: &[CreatureId]);
         after_side_turn_end(side: CombatSide, participants: &[CreatureId]);
         after_side_turn_end_late(side: CombatSide, participants: &[CreatureId]);
         /// `ModifyShuffleOrder` mutates the draw pile order in place (it is `void` in C#).
-        modify_shuffle_order(is_initial_shuffle: bool);
+        modify_shuffle_order(player: PlayerId, is_initial_shuffle: bool);
         // ---- run-level hooks whose C# forms mutate lists or return models; `modified` reports the C# bool result.
         after_reward_taken(reward: &Reward);
         after_add_to_deck_prevented(card: CardUid);
-        try_modify_rewards(rewards: &mut Vec<Reward>, room: Option<&RoomInfo>, modified: &mut bool);
-        try_modify_rewards_late(rewards: &mut Vec<Reward>, room: Option<&RoomInfo>, modified: &mut bool);
-        modify_card_reward_creation_options(options: &mut CardCreationOptions);
-        modify_card_reward_creation_options_late(options: &mut CardCreationOptions);
-        try_modify_card_reward_options(cards: &mut Vec<CardUid>, options: &CardCreationOptions, modified: &mut bool);
-        try_modify_card_reward_options_late(cards: &mut Vec<CardUid>, options: &CardCreationOptions, modified: &mut bool);
-        try_modify_card_reward_alternatives(reward: &CardReward, alternatives: &mut Vec<CardRewardAlt>, modified: &mut bool);
+        try_modify_rewards(player: PlayerId, rewards: &mut Vec<Reward>, room: Option<&RoomInfo>, modified: &mut bool);
+        try_modify_rewards_late(player: PlayerId, rewards: &mut Vec<Reward>, room: Option<&RoomInfo>, modified: &mut bool);
+        modify_card_reward_creation_options(player: PlayerId, options: &mut CardCreationOptions);
+        modify_card_reward_creation_options_late(player: PlayerId, options: &mut CardCreationOptions);
+        try_modify_card_reward_options(player: PlayerId, cards: &mut Vec<CardUid>, options: &CardCreationOptions, modified: &mut bool);
+        try_modify_card_reward_options_late(player: PlayerId, cards: &mut Vec<CardUid>, options: &CardCreationOptions, modified: &mut bool);
+        try_modify_card_reward_alternatives(player: PlayerId, reward: &CardReward, alternatives: &mut Vec<CardRewardAlt>, modified: &mut bool);
         /// Set `replacement` to substitute the card entering the deck (the new card must be a fresh run card).
         try_modify_card_being_added_to_deck(card: CardUid, replacement: &mut Option<CardUid>);
         try_modify_card_being_added_to_deck_late(card: CardUid, replacement: &mut Option<CardUid>);
-        modify_merchant_card_pool(options: &mut Vec<CardId>);
-        modify_merchant_card_creation_results(cards: &mut Vec<CardUid>);
-        after_item_purchased(entry: &ShopEntryInfo, gold_spent: i32);
-        try_modify_rest_site_options(options: &mut Vec<RestOption>, modified: &mut bool);
-        try_modify_rest_site_heal_rewards(rewards: &mut Vec<Reward>, is_mimicked: bool, modified: &mut bool);
+        modify_merchant_card_pool(player: PlayerId, options: &mut Vec<CardId>);
+        modify_merchant_card_creation_results(player: PlayerId, cards: &mut Vec<CardUid>);
+        after_item_purchased(player: PlayerId, entry: &ShopEntryInfo, gold_spent: i32);
+        try_modify_rest_site_options(player: PlayerId, options: &mut Vec<RestOption>, modified: &mut bool);
+        try_modify_rest_site_heal_rewards(player: PlayerId, rewards: &mut Vec<Reward>, is_mimicked: bool, modified: &mut bool);
         modify_generated_map(act_index: i32);
         modify_generated_map_late(act_index: i32);
         after_map_generated(act_index: i32);
@@ -214,15 +215,15 @@ define_hooks! {
         /// Returns `None` for "no cap" (`decimal.MaxValue`).
         modify_damage_cap(target: Option<CreatureId>, props: ValueProp, dealer: Option<CreatureId>, card_source: Option<CardUid>) -> Option<Dec> = None;
         modify_damage_multiplicative(target: Option<CreatureId>, amount: Dec, props: ValueProp, dealer: Option<CreatureId>, card_source: Option<CardUid>) -> Dec = Dec::ONE;
-        modify_energy_gain(amount: Dec) -> Dec = amount;
-        modify_gold_gained(amount: Dec) -> Dec = amount;
-        modify_hand_draw(count: Dec) -> Dec = count;
-        modify_hand_draw_late(count: Dec) -> Dec = count;
+        modify_energy_gain(player: PlayerId, amount: Dec) -> Dec = amount;
+        modify_gold_gained(player: PlayerId, amount: Dec) -> Dec = amount;
+        modify_hand_draw(player: PlayerId, count: Dec) -> Dec = count;
+        modify_hand_draw_late(player: PlayerId, count: Dec) -> Dec = count;
         modify_hp_lost_before_osty(target: CreatureId, amount: Dec, props: ValueProp, dealer: Option<CreatureId>, card_source: Option<CardUid>) -> Dec = amount;
         modify_hp_lost_before_osty_late(target: CreatureId, amount: Dec, props: ValueProp, dealer: Option<CreatureId>, card_source: Option<CardUid>) -> Dec = amount;
         modify_hp_lost_after_osty(target: CreatureId, amount: Dec, props: ValueProp, dealer: Option<CreatureId>, card_source: Option<CardUid>) -> Dec = amount;
         modify_hp_lost_after_osty_late(target: CreatureId, amount: Dec, props: ValueProp, dealer: Option<CreatureId>, card_source: Option<CardUid>) -> Dec = amount;
-        modify_max_energy(amount: Dec) -> Dec = amount;
+        modify_max_energy(player: PlayerId, amount: Dec) -> Dec = amount;
         modify_orb_value(orb: &OrbInst, value: Dec) -> Dec = value;
         modify_power_amount_given_additive(power: PowerId, giver: CreatureId, amount: Dec, target: Option<CreatureId>, card_source: Option<CardUid>) -> Dec = Dec::ZERO;
         modify_power_amount_given_multiplicative(power: PowerId, giver: CreatureId, amount: Dec, target: Option<CreatureId>, card_source: Option<CardUid>) -> Dec = Dec::ONE;
@@ -245,29 +246,29 @@ define_hooks! {
         should_clear_block(creature: CreatureId) -> bool = true;
         should_die(creature: CreatureId) -> bool = true;
         should_die_late(creature: CreatureId) -> bool = true;
-        should_disable_remaining_rest_site_options() -> bool = true;
-        should_draw(from_hand_draw: bool) -> bool = true;
+        should_disable_remaining_rest_site_options(player: PlayerId) -> bool = true;
+        should_draw(player: PlayerId, from_hand_draw: bool) -> bool = true;
         should_ethereal_trigger(card: CardUid) -> bool = true;
-        should_flush() -> bool = true;
+        should_flush(player: PlayerId) -> bool = true;
         should_gain_stars(amount: Dec) -> bool = true;
-        should_generate_treasure() -> bool = true;
+        should_generate_treasure(player: PlayerId) -> bool = true;
         should_pay_excess_energy_cost_with_stars() -> bool = false;
         should_play(card: CardUid, auto_play_type: AutoPlayType) -> bool = true;
-        should_player_reset_energy() -> bool = true;
+        should_player_reset_energy(player: PlayerId) -> bool = true;
         should_proceed_to_next_map_point() -> bool = true;
-        should_procure_potion(potion: PotionId) -> bool = true;
+        should_procure_potion(player: PlayerId, potion: PotionId) -> bool = true;
         should_power_be_removed_on_death(power: PowerRef) -> bool = true;
         should_allow_merchant_card_removal() -> bool = true;
         should_creature_be_removed_from_combat_after_death(creature: CreatureId) -> bool = true;
         should_stop_combat_from_ending() -> bool = false;
-        should_take_extra_turn() -> bool = false;
-        should_force_potion_reward(room_type: RoomType) -> bool = false;
+        should_take_extra_turn(player: PlayerId) -> bool = false;
+        should_force_potion_reward(player: PlayerId, room_type: RoomType) -> bool = false;
         should_allow_free_travel() -> bool = false;
         modify_card_reward_upgrade_odds(card: CardUid, odds: Dec) -> Dec = odds;
         should_allow_selecting_more_card_rewards() -> bool = false;
         modify_merchant_card_rarity(rarity: CardRarity) -> CardRarity = rarity;
-        modify_merchant_price(entry: &ShopEntryInfo, cost: Dec) -> Dec = cost;
-        should_refill_merchant_entry(entry: &ShopEntryInfo) -> bool = false;
+        modify_merchant_price(player: PlayerId, entry: &ShopEntryInfo, cost: Dec) -> Dec = cost;
+        should_refill_merchant_entry(player: PlayerId, entry: &ShopEntryInfo) -> bool = false;
         modify_next_event(event: EventId) -> EventId = event;
         /// `ModifyUnknownMapPointRoomTypes`: `types` is the allowed set in ascending `RoomType` order.
         modify_unknown_map_point_room_types(types: Vec<RoomType>) -> Vec<RoomType> = types;
@@ -339,20 +340,24 @@ pub fn combat_listeners(g: &Game, hook: HookId, out: &mut Listeners) {
                 }
             }
         } else {
-            if !g.player.active_for_hooks {
+            // Player.IterateHookListeners: the player's relics, potions, orbs and cards.
+            let pid = cr.player.expect("a player creature has a player");
+            let player = g.player(pid);
+            let pc = &c.pcs[pid.idx()];
+            if !player.active_for_hooks {
                 continue;
             }
-            for rel in &g.player.relics {
+            for rel in &player.relics {
                 if !rel.is_melted && r.relic_masks[rel.id as usize].has(hook) {
                     out.push(ModelRef::Relic(rel.uid));
                 }
             }
-            for p in g.player.potions.iter().flatten() {
+            for p in player.potions.iter().flatten() {
                 if r.potion_masks[p.id as usize].has(hook) {
                     out.push(ModelRef::Potion(p.uid));
                 }
             }
-            for o in &c.orbs {
+            for o in &pc.orbs {
                 if r.orb_masks[o.id as usize].has(hook) {
                     out.push(ModelRef::Orb(o.uid));
                 }
@@ -360,7 +365,7 @@ pub fn combat_listeners(g: &Game, hook: HookId, out: &mut Listeners) {
             // Most hooks have no card listeners at all: skip the walk over every pile.
             if g.card_hooks.has(hook) {
                 for pile in ALL_PILES {
-                    for &card in c.pile(pile) {
+                    for &card in pc.pile(pile) {
                         push_card(g, card, hook, out, true);
                     }
                 }
@@ -369,7 +374,7 @@ pub fn combat_listeners(g: &Game, hook: HookId, out: &mut Listeners) {
                 {
                     let n = out.len();
                     for pile in ALL_PILES {
-                        for &card in c.pile(pile) {
+                        for &card in pc.pile(pile) {
                             push_card(g, card, hook, out, true);
                         }
                     }
@@ -380,36 +385,39 @@ pub fn combat_listeners(g: &Game, hook: HookId, out: &mut Listeners) {
     }
 }
 
-/// First stage of `RunState.IterateHookListeners`: deck cards with their enchantments, then
-/// (only when not delegating to a combat) relics and potions.
+/// First stage of `RunState.IterateHookListeners`: per player in slot order, deck cards with their
+/// enchantments, then (only when not delegating to a combat) relics and potions.
+// MP-APPROX: the order across players is taken as player-major.
 pub fn run_listeners(g: &Game, hook: HookId, with_relics_and_potions: bool, out: &mut Listeners) {
-    if !g.player.active_for_hooks {
-        return;
-    }
     let r = reg();
-    if g.card_hooks.has(hook) {
-        for &card in &g.player.deck {
-            push_card(g, card, hook, out, false);
+    for player in &g.players {
+        if !player.active_for_hooks {
+            continue;
         }
-    } else {
-        #[cfg(debug_assertions)]
-        {
-            let n = out.len();
-            for &card in &g.player.deck {
+        if g.card_hooks.has(hook) {
+            for &card in &player.deck {
                 push_card(g, card, hook, out, false);
             }
-            assert!(out.len() == n, "card hook mask missed a deck listener of {hook:?}: {:?}", &out[n..]);
-        }
-    }
-    if with_relics_and_potions {
-        for rel in &g.player.relics {
-            if !rel.is_melted && r.relic_masks[rel.id as usize].has(hook) {
-                out.push(ModelRef::Relic(rel.uid));
+        } else {
+            #[cfg(debug_assertions)]
+            {
+                let n = out.len();
+                for &card in &player.deck {
+                    push_card(g, card, hook, out, false);
+                }
+                assert!(out.len() == n, "card hook mask missed a deck listener of {hook:?}: {:?}", &out[n..]);
             }
         }
-        for p in g.player.potions.iter().flatten() {
-            if r.potion_masks[p.id as usize].has(hook) {
-                out.push(ModelRef::Potion(p.uid));
+        if with_relics_and_potions {
+            for rel in &player.relics {
+                if !rel.is_melted && r.relic_masks[rel.id as usize].has(hook) {
+                    out.push(ModelRef::Relic(rel.uid));
+                }
+            }
+            for p in player.potions.iter().flatten() {
+                if r.potion_masks[p.id as usize].has(hook) {
+                    out.push(ModelRef::Potion(p.uid));
+                }
             }
         }
     }
@@ -427,14 +435,15 @@ pub fn still_listening(g: &Game, m: ModelRef) -> bool {
 #[inline]
 pub fn still_listening_at(g: &Game, m: ModelRef, epoch: u32) -> bool {
     let card_ok = |c: CardUid| !g.card(c).removed && !g.reused_cards.reused_since(c, epoch);
+    let active = |p: PlayerId| g.player(p).active_for_hooks;
     match m {
-        ModelRef::Power(p) => g.creature(p.owner).in_combat && (!g.creature(p.owner).is_player || g.player.active_for_hooks),
+        ModelRef::Power(p) => g.creature(p.owner).in_combat && g.creature(p.owner).player.is_none_or(active),
         ModelRef::Monster(c) => g.creature(c).in_combat,
-        ModelRef::Relic(r) => g.player.relics.iter().any(|x| x.uid == r) && g.player.active_for_hooks,
-        ModelRef::Potion(p) => g.player.potions.iter().flatten().any(|x| x.uid == p) && g.player.active_for_hooks,
-        ModelRef::Orb(o) => g.combat.as_deref().is_some_and(|c| c.orbs.iter().any(|x| x.uid == o)) && g.player.active_for_hooks,
-        ModelRef::Card(c) => card_ok(c) && g.player.active_for_hooks,
-        ModelRef::Affliction(c) => g.card(c).afflict.is_some() && card_ok(c) && g.player.active_for_hooks,
-        ModelRef::Enchantment(c) => g.card(c).enchant.is_some() && card_ok(c) && g.player.active_for_hooks,
+        ModelRef::Relic(r) => g.players.iter().find(|pl| pl.relics.iter().any(|x| x.uid == r)).is_some_and(|pl| pl.active_for_hooks),
+        ModelRef::Potion(p) => g.potion_inst(p).is_some() && active(p.owner()),
+        ModelRef::Orb(o) => g.orb_inst(o).is_some() && active(o.owner()),
+        ModelRef::Card(c) => card_ok(c) && active(g.card(c).owner),
+        ModelRef::Affliction(c) => g.card(c).afflict.is_some() && card_ok(c) && active(g.card(c).owner),
+        ModelRef::Enchantment(c) => g.card(c).enchant.is_some() && card_ok(c) && active(g.card(c).owner),
     }
 }

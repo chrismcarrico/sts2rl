@@ -41,7 +41,8 @@ pub struct BurstPower;
 
 hooks! { impl Hooks<PowerRef> for BurstPower {
     fn modify_card_play_count(&self, g: &Game, me: PowerRef, card: CardUid, _target: Option<CreatureId>, play_count: i32) -> i32 {
-        if g.player_creature() != me.owner {
+        // MP: `if (card.Owner.Creature != Owner)`
+        if g.owner_creature(card) != me.owner {
             return play_count;
         }
         if g.card(card).ty() != CardType::Skill {

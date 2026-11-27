@@ -75,7 +75,11 @@ pub struct DiamondDiadem;
 const CARDS_PLAYED: usize = 0;
 
 hooks! { impl Hooks<RelicRef> for DiamondDiadem {
-    fn after_card_played(&self, cx: &mut Cx, me: RelicRef, _play: &CardPlay) -> R {
+    fn after_card_played(&self, cx: &mut Cx, me: RelicRef, play: &CardPlay) -> R {
+        // MP: `if (cardPlay.Card.Owner != Owner) return;`
+        if cx.card(play.card).owner != cx.owner(me) {
+            return Ok(());
+        }
         if !hook::in_progress(cx.g) {
             return Ok(());
         }
@@ -83,7 +87,7 @@ hooks! { impl Hooks<RelicRef> for DiamondDiadem {
         Ok(())
     }
     fn before_side_turn_end(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(me);
         if participants.contains(&owner) {
             let played = cx.relic(me).expect("relic").state[CARDS_PLAYED];
             if Dec::from_i32(played) <= cx.relic_var(RelicId::DiamondDiadem, Var::CardThreshold) {

@@ -50,24 +50,26 @@ impl EventBehavior for ByrdonisNest {
     }
 
     fn is_allowed(&self, g: &Game) -> bool {
-        !run::has_event_pet(g)
+        // MP: `runState.Players.All(p => !p.HasEventPet())`
+        g.player_ids().all(|p| !run::has_event_pet(g, p))
     }
 
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         let options = [
             EventOption::new("BYRDONIS_NEST.pages.INITIAL.options.EAT"),
             EventOption::new("BYRDONIS_NEST.pages.INITIAL.options.TAKE"),
         ];
-        match event::choose_option(cx, "BYRDONIS_NEST.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, me, "BYRDONIS_NEST.pages.INITIAL.description", &options)? {
             0 => {
                 // Eat
                 let max_hp = event::var(cx.g, "MaxHp");
-                CreatureCmd::gain_max_hp(cx, cx.player_creature(), max_hp)?;
+                CreatureCmd::gain_max_hp(cx, me.creature(), max_hp)?;
                 event::finish(cx, "BYRDONIS_NEST.pages.EAT.description")
             }
             _ => {
                 // Take
-                let card = run::create_card(cx.g, CardId::ByrdonisEgg);
+                let card = run::create_card(cx.g, me, CardId::ByrdonisEgg);
                 CardPileCmd::add_to(cx, card, PileType::Deck)?;
                 event::finish(cx, "BYRDONIS_NEST.pages.TAKE.description")
             }

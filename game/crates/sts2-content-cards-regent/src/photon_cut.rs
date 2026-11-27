@@ -45,8 +45,8 @@ impl Hooks<CardUid> for PhotonCut {}
 impl CardBehavior for PhotonCut {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         attack_target(cx, me, play)?;
-        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
-        let sel = CardSelectCmd::from_hand(cx, Prefs::source(cx.card(me).var_int(Var::PutBack)), None, ModelRef::Card(me))?;
+        CardPileCmd::draw(cx, cx.owner(me), cx.card(me).var(Var::Cards), false)?;
+        let sel = CardSelectCmd::from_hand(cx, cx.owner(me), Prefs::source(cx.card(me).var_int(Var::PutBack)), None, ModelRef::Card(me))?;
         CardPileCmd::add_many(cx, &sel, PileType::Draw, CardPilePosition::Top, None)?;
         Ok(())
     }

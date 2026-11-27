@@ -42,13 +42,13 @@ fn retain_filter(g: &Game, card: CardUid) -> bool {
 pub struct WellLaidPlansPower;
 
 hooks! { impl Hooks<PowerRef> for WellLaidPlansPower {
-    fn before_flush_late(&self, cx: &mut Cx, me: PowerRef) -> R {
-        // player != Owner.Player
-        if !cx.creature(me.owner).is_player || !hook::should_flush(cx.g) {
+    fn before_flush_late(&self, cx: &mut Cx, me: PowerRef, player: PlayerId) -> R {
+        // MP: `if (player != Owner.Player || !Hook.ShouldFlush(player.Creature.CombatState, player)) return;`
+        if cx.owner_of(me) != Some(player) || !hook::should_flush(cx.g, player) {
             return Ok(());
         }
         let amount = cx.power(me).amount;
-        let list = CardSelectCmd::from_hand(cx, Prefs::range(Prompt::Source, 0, amount), Some(&retain_filter), ModelRef::Power(me))?;
+        let list = CardSelectCmd::from_hand(cx, player, Prefs::range(Prompt::Source, 0, amount), Some(&retain_filter), ModelRef::Power(me))?;
         if list.is_empty() {
             return Ok(());
         }

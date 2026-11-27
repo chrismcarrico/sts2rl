@@ -32,7 +32,7 @@ impl Hooks<CardUid> for Countdown {}
 
 impl CardBehavior for Countdown {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        PowerCmd::apply(cx, PowerId::CountdownPower, cx.player_creature(), cx.card(me).var(Var::CountdownPower), Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::CountdownPower, cx.owner_creature(me), cx.card(me).var(Var::CountdownPower), Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

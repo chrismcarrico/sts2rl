@@ -77,7 +77,8 @@ pub enum ChoiceItem {
     RemoveCard,
     Linked,
     CardRewardAlt(crate::run::types::CardRewardAlt),
-    /// A shop entry with its current price.
+    /// A shop entry with its current price; `affordable` is whether it can be bought now (the gold,
+    /// and for a potion a free belt slot).
     ShopEntry { entry: crate::run::shop::ShopEntryInfo, cost: i32, affordable: bool },
     RestOption(crate::run::rest::RestOption),
     /// An event option: its localization key, whether it is locked, the relic it grants if any, and
@@ -198,6 +199,8 @@ pub enum Prompt {
 /// A pending player decision raised from inside effect code.
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub struct ChoiceRequest {
+    /// The player who answers.
+    pub player: PlayerId,
     pub kind: SelectKind,
     /// The option list. For card selections each entry is a card; other kinds use `labels`.
     pub cards: Vec<CardUid>,
@@ -252,9 +255,9 @@ pub enum DebugEdit {
 impl DebugEdit {
     pub fn apply(self, g: &mut Game) {
         match self {
-            DebugEdit::AddGold(n) => g.player.gold = (g.player.gold + n).max(0),
+            DebugEdit::AddGold(n) => g.players[0].gold = (g.players[0].gold + n).max(0),
             DebugEdit::GivePotion(id) => {
-                crate::api::add_potion_silently(g, id);
+                crate::api::add_potion_silently(g, PlayerId::P0, id);
             }
         }
     }
@@ -314,8 +317,9 @@ pub enum LogEvent {
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Deferred {
     /// `Hook.AfterSideTurnStart` + orb turn-start triggers + win check, normally run after `SetupPlayerTurn`.
-    /// Carries `creaturesStartingTurn`, the list `StartTurn` captured at its top.
-    RestOfStartTurn(Vec<CreatureId>),
+    /// Carries `creaturesStartingTurn`, the list `StartTurn` captured at its top, and the first
+    /// player whose `SetupPlayerTurn` had not begun (those run first).
+    RestOfStartTurn(Vec<CreatureId>, u8),
     /// The listeners of `Hook.BeforeFlush` / `BeforeTurnEnd` / `AfterTurnEnd` that follow the one
     /// now running, up to the dispatcher's `Task.WhenAll` (the innermost `Exec::joined` frame).
     RestOfHook,
@@ -541,22 +545,24 @@ impl<'a> Cx<'a> {
                 return Ok(a.picks);
             };
             // A belt action taken while this screen was open: do it, then ask again.
+            // The belt is the chooser's.
+            let who = req.player;
             let was_combat = self.g.run.as_deref().is_some_and(|r| r.phase == crate::run::types::Phase::Combat);
+            let was_alive = self.is_alive(who.creature());
             match belt {
-                BeltAction::Use { slot, target } => crate::potion::use_potion_action(self, slot, target)?,
-                BeltAction::Discard { slot } => crate::potion::discard(self, slot)?,
+                BeltAction::Use { slot, target } => crate::potion::use_potion_action(self, who, slot, target)?,
+                BeltAction::Discard { slot } => crate::potion::discard(self, who, slot)?,
                 BeltAction::Debug(edit) => edit.apply(self.g),
             }
             let now_combat = self.g.run.as_deref().is_some_and(|r| r.phase == crate::run::types::Phase::Combat);
-            if (now_combat && !was_combat) || self.is_dead(CreatureId::PLAYER) {
+            if (now_combat && !was_combat) || (was_alive && self.is_dead(who.creature())) {
                 // The potion changed the room (a fight started) or killed the player: this screen is gone.
                 return Err(Interrupt::Abort);
             }
             // The request was built before the potion took effect; refresh what the potion can change.
-            let gold = self.player.gold;
             for item in req.items.iter_mut() {
-                if let ChoiceItem::ShopEntry { cost, affordable, .. } = item {
-                    *affordable = *cost <= gold;
+                if let ChoiceItem::ShopEntry { entry, cost, affordable } = item {
+                    *affordable = crate::run::shop::can_buy(self.g, who, entry, *cost);
                 }
             }
         }

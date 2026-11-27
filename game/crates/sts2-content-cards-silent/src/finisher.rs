@@ -49,8 +49,10 @@ impl CardBehavior for Finisher {
     }
 
     /// Attacks the owner finished playing this turn.
-    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
-        let n = g.card_plays_finished().filter(|(e, p)| e.happened_this_turn(g) && g.card(p.card).ty() == CardType::Attack).count();
+    fn calc_multiplier(&self, g: &Game, me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        // MP: `e.CardPlay.Card.Owner == card.Owner`
+        let owner = g.owner(me);
+        let n = g.card_plays_finished().filter(|(e, p)| e.happened_this_turn(g) && g.card(p.card).ty() == CardType::Attack && g.card(p.card).owner == owner).count();
         Dec::from_i32(n as i32)
     }
 

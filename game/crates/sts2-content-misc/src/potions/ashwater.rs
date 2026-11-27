@@ -31,7 +31,7 @@ impl Hooks<PotionRef> for Ashwater {}
 impl PotionBehavior for Ashwater {
     fn on_use(&self, cx: &mut Cx, me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
         let source = ModelRef::Potion(me);
-        let sel = CardSelectCmd::from_hand(cx, Prefs::range(Prompt::Source, 0, 999_999_999), None, source)?;
+        let sel = CardSelectCmd::from_hand(cx, cx.owner(me), Prefs::range(Prompt::Source, 0, 999_999_999), None, source)?;
         for item in sel {
             CardCmd::exhaust(cx, item, false)?;
         }

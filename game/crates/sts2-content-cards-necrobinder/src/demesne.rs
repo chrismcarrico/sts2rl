@@ -37,7 +37,7 @@ impl Hooks<CardUid> for Demesne {}
 
 impl CardBehavior for Demesne {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        PowerCmd::apply(cx, PowerId::DemesnePower, cx.player_creature(), cx.card(me).var(Var::Cards), Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::DemesnePower, cx.owner_creature(me), cx.card(me).var(Var::Cards), Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

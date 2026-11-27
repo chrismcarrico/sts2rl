@@ -23,8 +23,8 @@ fn at_map(seed: &str, character: CharacterId) -> Sim {
         let a = sim.legal_actions()[0];
         sim.step(a);
     }
-    sim.g.player.relics.clear();
-    for p in sim.g.player.potions.iter_mut() {
+    sim.g.players[0].relics.clear();
+    for p in sim.g.players[0].potions.iter_mut() {
         *p = None;
     }
     sim
@@ -36,11 +36,11 @@ fn ironclad(seed: &str) -> Sim {
 
 /// Replaces the deck with `cards` (id, upgrade level), in order.
 fn set_deck(sim: &mut Sim, cards: &[(CardId, u8)]) -> Vec<CardUid> {
-    let old = sim.g.player.deck.clone();
+    let old = sim.g.players[0].deck.clone();
     sim.with_cx(|cx| core::cmd::card_pile::remove_from_deck(cx, &old));
     let mut out = Vec::new();
     for &(id, up) in cards {
-        let uid = run::add_starting_card(&mut sim.g, id);
+        let uid = run::add_starting_card(&mut sim.g, PlayerId::P0, id);
         for _ in 0..up {
             core::cmd::card::upgrade(&mut sim.g, uid);
         }
@@ -50,7 +50,7 @@ fn set_deck(sim: &mut Sim, cards: &[(CardId, u8)]) -> Vec<CardUid> {
 }
 
 fn deck_ids(sim: &Sim) -> Vec<CardId> {
-    sim.g.player.deck.iter().map(|c| sim.g.card(*c).id).collect()
+    sim.g.players[0].deck.iter().map(|c| sim.g.card(*c).id).collect()
 }
 
 fn count(sim: &Sim, id: CardId) -> usize {
@@ -58,7 +58,7 @@ fn count(sim: &Sim, id: CardId) -> usize {
 }
 
 fn upgrades(sim: &Sim) -> i32 {
-    sim.g.player.deck.iter().map(|c| sim.g.card(*c).upgrade as i32).sum()
+    sim.g.players[0].deck.iter().map(|c| sim.g.card(*c).upgrade as i32).sum()
 }
 
 fn set_hp(sim: &mut Sim, hp: i32, max_hp: i32) {
@@ -71,11 +71,11 @@ fn hp_of(sim: &Sim) -> (i32, i32) {
 }
 
 fn relic_ids(sim: &Sim) -> Vec<RelicId> {
-    sim.g.player.relics.iter().map(|r| r.id).collect()
+    sim.g.players[0].relics.iter().map(|r| r.id).collect()
 }
 
 fn potion_ids(sim: &Sim) -> Vec<PotionId> {
-    sim.g.player.potions.iter().flatten().map(|p| p.id).collect()
+    sim.g.players[0].potions.iter().flatten().map(|p| p.id).collect()
 }
 
 fn sel(sim: &mut Sim, idx: u16) {
@@ -172,7 +172,7 @@ fn riders_of(t: CardType) -> [(i32, &'static str); 3] {
 /// Plays TinkerTime picking option `a` then `b`; returns (type, rider) written to the card.
 fn tinker(seed: &str, a: u16, b: u16) -> (CardType, i32) {
     let mut sim = ironclad(seed);
-    let deck_before = sim.g.player.deck.len();
+    let deck_before = sim.g.players[0].deck.len();
     sim.debug_enter_event(EventId::TinkerTime);
     assert_eq!(page(&sim), "TINKER_TIME.pages.INITIAL.description");
     assert_eq!(option_keys(&sim), ["TINKER_TIME.pages.INITIAL.options.CHOOSE_CARD_TYPE"]);
@@ -198,8 +198,8 @@ fn tinker(seed: &str, a: u16, b: u16) -> (CardType, i32) {
     assert_eq!(sim.context(), Context::Map);
     // Exactly the two shuffles were drawn from the event's Rng.
     assert_eq!(event_rng(&sim).counter(), rng.counter());
-    assert_eq!(sim.g.player.deck.len(), deck_before + 1);
-    let card = *sim.g.player.deck.last().unwrap();
+    assert_eq!(sim.g.players[0].deck.len(), deck_before + 1);
+    let card = *sim.g.players[0].deck.last().unwrap();
     let inst = sim.g.card(card);
     assert_eq!(inst.id, CardId::MadScience);
     assert_eq!(inst.state[TINKER_TIME_TYPE], chosen as i32);
@@ -259,7 +259,7 @@ fn trial_seed(case: i32) -> Sim {
     for i in 0..200 {
         let seed = format!("TRIAL{i}");
         let g = run::new_run_game(&seed, CharacterId::Ironclad, 0);
-        if Rng::new(run::event_seed(&g, EventId::Trial)).next_int(3) == case {
+        if Rng::new(run::event_seed(&g, PlayerId::P0, EventId::Trial)).next_int(3) == case {
             return ironclad(&seed);
         }
     }
@@ -269,7 +269,7 @@ fn trial_seed(case: i32) -> Sim {
 fn trial_accept(case: i32, name: &str) -> Sim {
     let mut sim = trial_seed(case);
     set_hp(&mut sim, 50, 80);
-    sim.g.player.gold = 100;
+    sim.g.players[0].gold = 100;
     sim.debug_enter_event(EventId::Trial);
     assert_eq!(page(&sim), "TRIAL.pages.INITIAL.description");
     assert_eq!(option_keys(&sim), ["TRIAL.pages.INITIAL.options.ACCEPT", "TRIAL.pages.INITIAL.options.REJECT"]);
@@ -285,14 +285,14 @@ fn trial_accept(case: i32, name: &str) -> Sim {
 fn trial_merchant_guilty_regret_and_two_relics() {
     let mut sim = trial_accept(0, "MERCHANT");
     let mut g = sim.g.clone();
-    let expected = [relic_bag::pull_next_relic_from_front(&mut g), relic_bag::pull_next_relic_from_front(&mut g)];
-    let deck = sim.g.player.deck.len();
+    let expected = [relic_bag::pull_next_relic_from_front(&mut g, PlayerId::P0), relic_bag::pull_next_relic_from_front(&mut g, PlayerId::P0)];
+    let deck = sim.g.players[0].deck.len();
     sel(&mut sim, 0);
     settle(&mut sim);
     assert_eq!(sim.context(), Context::Map);
     assert_eq!(relic_ids(&sim), expected);
     assert_eq!(count(&sim, CardId::Regret), 1);
-    assert!(sim.g.player.deck.len() > deck);
+    assert!(sim.g.players[0].deck.len() > deck);
 }
 
 #[test]
@@ -320,7 +320,7 @@ fn trial_noble_guilty_heals_10() {
     assert_eq!(sim.context(), Context::Map);
     assert_eq!(hp_of(&sim), (60, 80));
     assert_eq!(deck_ids(&sim), deck);
-    assert_eq!(sim.g.player.gold, 100);
+    assert_eq!(sim.g.players[0].gold, 100);
 }
 
 #[test]
@@ -328,7 +328,7 @@ fn trial_noble_innocent_regret_and_300_gold() {
     let mut sim = trial_accept(1, "NOBLE");
     sel(&mut sim, 1);
     assert_eq!(sim.context(), Context::Map);
-    assert_eq!(sim.g.player.gold, 400);
+    assert_eq!(sim.g.players[0].gold, 400);
     assert_eq!(count(&sim, CardId::Regret), 1);
     assert_eq!(hp_of(&sim), (50, 80));
 }
@@ -336,7 +336,7 @@ fn trial_noble_innocent_regret_and_300_gold() {
 #[test]
 fn trial_nondescript_guilty_doubt_and_two_card_rewards() {
     let mut sim = trial_accept(2, "NONDESCRIPT");
-    let deck = sim.g.player.deck.len();
+    let deck = sim.g.players[0].deck.len();
     sel(&mut sim, 0);
     assert_eq!(kind(&sim), SelectKind::Rewards);
     let packs = items(&sim);
@@ -361,14 +361,14 @@ fn trial_nondescript_guilty_doubt_and_two_card_rewards() {
     sim.step(Action::Skip);
     assert_eq!(sim.context(), Context::Map);
     assert_eq!(count(&sim, CardId::Doubt), 1);
-    assert_eq!(sim.g.player.deck.len(), deck + 2);
-    assert_eq!(sim.g.card(*sim.g.player.deck.last().unwrap()).id, want);
+    assert_eq!(sim.g.players[0].deck.len(), deck + 2);
+    assert_eq!(sim.g.card(*sim.g.players[0].deck.last().unwrap()).id, want);
 }
 
 #[test]
 fn trial_nondescript_innocent_doubt_and_two_transforms() {
     let mut sim = trial_accept(2, "NONDESCRIPT");
-    let deck = sim.g.player.deck.clone();
+    let deck = sim.g.players[0].deck.clone();
     sel(&mut sim, 1);
     assert_eq!(kind(&sim), SelectKind::DeckForTransformation);
     let (req, _) = sim.pending_choice().unwrap();
@@ -379,10 +379,10 @@ fn trial_nondescript_innocent_doubt_and_two_transforms() {
     sel(&mut sim, 1);
     assert_eq!(sim.context(), Context::Map);
     assert_eq!(count(&sim, CardId::Doubt), 1);
-    assert_eq!(sim.g.player.deck.len(), deck.len() + 1);
+    assert_eq!(sim.g.players[0].deck.len(), deck.len() + 1);
     // Both picked cards left the deck; the rest are untouched.
-    assert!(picked.iter().all(|c| !sim.g.player.deck.contains(c)));
-    assert_eq!(deck.iter().filter(|c| sim.g.player.deck.contains(c)).count(), deck.len() - 2);
+    assert!(picked.iter().all(|c| !sim.g.players[0].deck.contains(c)));
+    assert_eq!(deck.iter().filter(|c| sim.g.players[0].deck.contains(c)).count(), deck.len() - 2);
     // One draw of the event's Rng per transformed card.
     assert_eq!(event_rng(&sim).counter(), rng_before + 2);
 }
@@ -435,9 +435,9 @@ fn dish(sim: &Sim) -> Option<String> {
 #[test]
 fn endless_conveyor_is_allowed_with_120_gold() {
     let mut sim = ironclad("CONVA");
-    sim.g.player.gold = 119;
+    sim.g.players[0].gold = 119;
     assert!(!allowed(&sim, EventId::EndlessConveyor));
-    sim.g.player.gold = 120;
+    sim.g.players[0].gold = 120;
     assert!(allowed(&sim, EventId::EndlessConveyor));
 }
 
@@ -445,7 +445,7 @@ fn endless_conveyor_is_allowed_with_120_gold() {
 fn endless_conveyor_first_dish_follows_the_weights() {
     for i in 0..12 {
         let mut sim = ironclad(&format!("CONVW{i}"));
-        sim.g.player.gold = 200;
+        sim.g.players[0].gold = 200;
         // Hurt on odd seeds (adds the clam roll); a free potion slot always (adds the condiment).
         let hurt = i % 2 == 1;
         set_hp(&mut sim, if hurt { 40 } else { 80 }, 80);
@@ -456,7 +456,7 @@ fn endless_conveyor_first_dish_follows_the_weights() {
         }
         let total: f32 = list.iter().map(|d| d.1).sum();
         assert_eq!(total, if hurt { 24.0 } else { 18.0 });
-        let roll = Rng::new(run::event_seed(&sim.g, EventId::EndlessConveyor)).next_float(1.0) * total;
+        let roll = Rng::new(run::event_seed(&sim.g, PlayerId::P0, EventId::EndlessConveyor)).next_float(1.0) * total;
         let mut acc = 0f32;
         let mut expected = "";
         for (id, w) in &list {
@@ -481,7 +481,7 @@ fn endless_conveyor_first_dish_follows_the_weights() {
 #[test]
 fn endless_conveyor_observe_chef_upgrades_a_random_card() {
     let mut sim = ironclad("CONVO");
-    sim.g.player.gold = 200;
+    sim.g.players[0].gold = 200;
     let deck = set_deck(&mut sim, &[(CardId::StrikeIronclad, 1), (CardId::DefendIronclad, 0), (CardId::Bash, 0), (CardId::StrikeIronclad, 0)]);
     sim.debug_enter_event(EventId::EndlessConveyor);
     let upgradable: Vec<CardUid> = deck[1..].to_vec();
@@ -492,14 +492,14 @@ fn endless_conveyor_observe_chef_upgrades_a_random_card() {
         let want = if *c == deck[0] || *c == expected { 1 } else { 0 };
         assert_eq!(sim.g.card(*c).upgrade, want);
     }
-    assert_eq!(sim.g.player.gold, 200);
+    assert_eq!(sim.g.players[0].gold, 200);
     assert_eq!(event_rng(&sim).counter(), 2);
 }
 
 #[test]
 fn endless_conveyor_observe_chef_with_nothing_to_upgrade_draws_nothing() {
     let mut sim = ironclad("CONVO2");
-    sim.g.player.gold = 200;
+    sim.g.players[0].gold = 200;
     set_deck(&mut sim, &[(CardId::StrikeIronclad, 1), (CardId::DefendIronclad, 1)]);
     sim.debug_enter_event(EventId::EndlessConveyor);
     sel(&mut sim, 1);
@@ -511,13 +511,13 @@ fn endless_conveyor_observe_chef_with_nothing_to_upgrade_draws_nothing() {
 #[test]
 fn endless_conveyor_grab_is_locked_below_40_gold() {
     let mut sim = ironclad("CONVL");
-    sim.g.player.gold = 39;
+    sim.g.players[0].gold = 39;
     sim.debug_enter_event(EventId::EndlessConveyor);
     assert_eq!(dish(&sim), None);
     assert_eq!(sim.legal_actions().to_vec(), [Action::Select { idx: 1 }]);
     // 45 gold buys one dish (the first is never the free Golden Fysh), then the belt locks.
     let mut sim = ironclad("CONVL");
-    sim.g.player.gold = 45;
+    sim.g.players[0].gold = 45;
     set_hp(&mut sim, 80, 80);
     sim.debug_enter_event(EventId::EndlessConveyor);
     let first = dish(&sim).expect("unlocked");
@@ -527,7 +527,7 @@ fn endless_conveyor_grab_is_locked_below_40_gold() {
         let a = sim.legal_actions()[0];
         sim.step(a);
     }
-    assert_eq!(sim.g.player.gold, 5);
+    assert_eq!(sim.g.players[0].gold, 5);
     assert_eq!(page(&sim), "ENDLESS_CONVEYOR.pages.GRAB_SOMETHING_OFF_THE_BELT.description");
     assert_eq!(
         options(&sim),
@@ -544,10 +544,10 @@ fn endless_conveyor_grab_is_locked_below_40_gold() {
 /// Grabs `grabs` dishes in a row, checking each dish's effect, then leaves. Returns the dishes eaten.
 fn conveyor_playthrough(seed: &str, grabs: usize, hp: i32, fill_potions: bool) -> Vec<String> {
     let mut sim = ironclad(seed);
-    sim.g.player.gold = 2000;
+    sim.g.players[0].gold = 2000;
     set_hp(&mut sim, hp, 80);
     if fill_potions {
-        for p in sim.g.player.potions.iter_mut() {
+        for p in sim.g.players[0].potions.iter_mut() {
             *p = Some(PotionInst { id: PotionId::FirePotion, uid: PotionRef(900), queued: false });
         }
     }
@@ -563,9 +563,9 @@ fn conveyor_playthrough(seed: &str, grabs: usize, hp: i32, fill_potions: bool) -
         if n == 0 {
             assert_ne!(d, "GOLDEN_FYSH");
         }
-        let gold = sim.g.player.gold;
+        let gold = sim.g.players[0].gold;
         let (hp0, max0) = hp_of(&sim);
-        let deck0 = sim.g.player.deck.clone();
+        let deck0 = sim.g.players[0].deck.clone();
         let ups0 = upgrades(&sim);
         let potions0 = potion_ids(&sim);
         let rng0 = event_rng(&sim).counter();
@@ -583,14 +583,14 @@ fn conveyor_playthrough(seed: &str, grabs: usize, hp: i32, fill_potions: bool) -
                 action_draws = 1;
             }
             "FRIED_EEL" => {
-                assert_eq!(sim.g.player.deck.len(), deck0.len() + 1);
-                let c = *sim.g.player.deck.last().unwrap();
+                assert_eq!(sim.g.players[0].deck.len(), deck0.len() + 1);
+                let c = *sim.g.players[0].deck.last().unwrap();
                 assert_eq!(sim.g.card(c).id.def().pool, Some(CardPoolId::ColorlessCardPool));
                 assert_eq!(sim.g.card(c).upgrade, 0);
             }
             "SEAPUNK_SALAD" => {
-                assert_eq!(sim.g.player.deck.len(), deck0.len() + 1);
-                assert_eq!(sim.g.card(*sim.g.player.deck.last().unwrap()).id, CardId::FeedingFrenzy);
+                assert_eq!(sim.g.players[0].deck.len(), deck0.len() + 1);
+                assert_eq!(sim.g.card(*sim.g.players[0].deck.last().unwrap()).id, CardId::FeedingFrenzy);
             }
             "GOLDEN_FYSH" => {}
             "JELLY_LIVER" => {
@@ -599,8 +599,8 @@ fn conveyor_playthrough(seed: &str, grabs: usize, hp: i32, fill_potions: bool) -
                 assert_eq!((req.min, req.max), (1, 1));
                 let picked = req.cards[0];
                 sel(&mut sim, 0);
-                assert!(!sim.g.player.deck.contains(&picked));
-                assert_eq!(sim.g.player.deck.len(), deck0.len());
+                assert!(!sim.g.players[0].deck.contains(&picked));
+                assert_eq!(sim.g.players[0].deck.len(), deck0.len());
                 action_draws = 1;
             }
             "SUSPICIOUS_CONDIMENT" => {
@@ -621,7 +621,7 @@ fn conveyor_playthrough(seed: &str, grabs: usize, hp: i32, fill_potions: bool) -
         }
         assert_eq!(kind(&sim), SelectKind::Event, "after {d}");
         // 40 gold per dish, except the Golden Fysh, which is free and pays 75.
-        assert_eq!(sim.g.player.gold, if d == "GOLDEN_FYSH" { gold + 75 } else { gold - 40 }, "{d}");
+        assert_eq!(sim.g.players[0].gold, if d == "GOLDEN_FYSH" { gold + 75 } else { gold - 40 }, "{d}");
         // The next roll draws once unless it is the fifth.
         let roll_draws = if (n + 2) % 5 == 0 { 0 } else { 1 };
         assert_eq!(event_rng(&sim).counter(), rng0 + action_draws + roll_draws, "{d}");
@@ -679,7 +679,7 @@ fn architect_lines(c: CharacterId) -> usize {
 fn the_architect_dialogue_then_proceed() {
     for c in [CharacterId::Ironclad, CharacterId::Silent, CharacterId::Defect, CharacterId::Necrobinder, CharacterId::Regent] {
         let mut sim = at_map("ARCH", c);
-        let before = (hp_of(&sim), sim.g.player.gold, deck_ids(&sim));
+        let before = (hp_of(&sim), sim.g.players[0].gold, deck_ids(&sim));
         sim.debug_enter_event(EventId::TheArchitect);
         // `Rng.NextItem` on the single valid dialogue still draws.
         assert_eq!(event_rng(&sim).counter(), 1);
@@ -691,7 +691,7 @@ fn the_architect_dialogue_then_proceed() {
         sel(&mut sim, 0);
         assert_eq!(sim.context(), Context::Map);
         // Nothing but talk.
-        assert_eq!((hp_of(&sim), sim.g.player.gold, deck_ids(&sim)), before);
+        assert_eq!((hp_of(&sim), sim.g.players[0].gold, deck_ids(&sim)), before);
         assert_eq!(event_rng(&sim).counter(), 1);
     }
 }
@@ -786,14 +786,14 @@ fn can_throw(sim: &Sim) -> bool {
 /// Enters the event with `gold`; returns the sim and the inventory the C# would build.
 fn fake_merchant(seed: &str, gold: i32, foul_potion: bool) -> (Sim, Vec<(RelicId, i32)>) {
     let mut sim = ironclad(seed);
-    sim.g.player.gold = gold;
+    sim.g.players[0].gold = gold;
     if foul_potion {
-        assert!(add_potion_silently(&mut sim.g, PotionId::FoulPotion));
+        assert!(add_potion_silently(&mut sim.g, PlayerId::P0, PotionId::FoulPotion));
     }
     // `_inventoryRelics.UnstableShuffle(Rng).Take(6)`, each priced `Round(50f * Shops.NextFloat(0.85f, 1.15f))`.
     let mut list = INVENTORY_RELICS.to_vec();
-    Rng::new(run::event_seed(&sim.g, EventId::FakeMerchant)).shuffle(&mut list);
-    let mut shops = sim.g.player_rngs[PStream::Shops as usize].clone();
+    Rng::new(run::event_seed(&sim.g, PlayerId::P0, EventId::FakeMerchant)).shuffle(&mut list);
+    let mut shops = sim.g.players[0].rngs[PStream::Shops as usize].clone();
     let expected: Vec<(RelicId, i32)> = list
         .into_iter()
         .take(6)
@@ -803,24 +803,24 @@ fn fake_merchant(seed: &str, gold: i32, foul_potion: bool) -> (Sim, Vec<(RelicId
         })
         .collect();
     sim.debug_enter_event(EventId::FakeMerchant);
-    assert_eq!(sim.g.player_rngs[PStream::Shops as usize].counter(), shops.counter());
+    assert_eq!(sim.g.players[0].rngs[PStream::Shops as usize].counter(), shops.counter());
     (sim, expected)
 }
 
 #[test]
 fn fake_merchant_is_allowed() {
     let mut sim = ironclad("FAKEA");
-    sim.g.player.gold = 500;
+    sim.g.players[0].gold = 500;
     assert_eq!(sim.g.act_index, 0);
     assert!(!allowed(&sim, EventId::FakeMerchant));
     sim.g.act_index = 1;
     assert!(allowed(&sim, EventId::FakeMerchant));
-    sim.g.player.gold = 100;
+    sim.g.players[0].gold = 100;
     assert!(allowed(&sim, EventId::FakeMerchant));
-    sim.g.player.gold = 99;
+    sim.g.players[0].gold = 99;
     assert!(!allowed(&sim, EventId::FakeMerchant));
     // A Foul Potion is as good as gold.
-    assert!(add_potion_silently(&mut sim.g, PotionId::FoulPotion));
+    assert!(add_potion_silently(&mut sim.g, PlayerId::P0, PotionId::FoulPotion));
     assert!(allowed(&sim, EventId::FakeMerchant));
     sim.g.act_index = 0;
     assert!(!allowed(&sim, EventId::FakeMerchant));
@@ -854,8 +854,8 @@ fn fake_merchant_buying_relics_until_sold_out() {
         let (hp0, max0) = hp_of(&sim);
         sel(&mut sim, 0);
         gold -= cost;
-        assert_eq!(sim.g.player.gold, gold);
-        assert_eq!(sim.g.player.relics.last().unwrap().id, *relic);
+        assert_eq!(sim.g.players[0].gold, gold);
+        assert_eq!(sim.g.players[0].relics.last().unwrap().id, *relic);
         // The fakes that act on pickup do so.
         match relic {
             RelicId::FakeMango => assert_eq!(hp_of(&sim), (hp0 + 3, max0 + 3)),
@@ -874,34 +874,33 @@ fn fake_merchant_buying_relics_until_sold_out() {
 fn fake_merchant_cannot_buy_without_gold_and_can_leave() {
     let (mut sim, expected) = fake_merchant("FAKEP", 10, false);
     assert!(merchant_entries(&sim).iter().all(|e| !e.2));
-    let before = sim.g.clone();
-    sel(&mut sim, 2);
-    // `PurchaseStatus.FailureGold`: nothing happened.
-    assert!(sim.g == before);
+    // `PurchaseStatus.FailureGold` would do nothing: an entry the player cannot afford is not a
+    // legal pick.
+    assert!(!sim.legal_actions().contains(&Action::Select { idx: 2 }));
     assert_eq!(merchant_entries(&sim).iter().map(|e| (e.0, e.1)).collect::<Vec<_>>(), expected);
     sim.step(Action::Skip);
     assert_eq!(sim.context(), Context::Map);
-    assert_eq!(sim.g.player.gold, 10);
+    assert_eq!(sim.g.players[0].gold, 10);
     assert!(relic_ids(&sim).is_empty());
 }
 
 #[test]
 fn fake_merchant_is_an_event_room_for_hooks() {
     let mut sim = ironclad("FAKEH");
-    sim.g.player.gold = 500;
-    let maw = add_relic_silently(&mut sim.g, RelicId::MawBank);
-    add_relic_silently(&mut sim.g, RelicId::TheCourier);
-    add_relic_silently(&mut sim.g, RelicId::MembershipCard);
-    let mut shops = sim.g.player_rngs[PStream::Shops as usize].clone();
+    sim.g.players[0].gold = 500;
+    let maw = add_relic_silently(&mut sim.g, PlayerId::P0, RelicId::MawBank);
+    add_relic_silently(&mut sim.g, PlayerId::P0, RelicId::TheCourier);
+    add_relic_silently(&mut sim.g, PlayerId::P0, RelicId::MembershipCard);
+    let mut shops = sim.g.players[0].rngs[PStream::Shops as usize].clone();
     let first_cost = core::dotnet::round::round_half_even((50f32 * shops.next_float_range(0.85, 1.15)) as f64) as i32;
     sim.debug_enter_event(EventId::FakeMerchant);
     // Maw Bank (12 gold per room) pays on entering the room, before the screen opens.
-    assert_eq!(sim.g.player.gold, 512);
+    assert_eq!(sim.g.players[0].gold, 512);
     let entries = merchant_entries(&sim);
     // Not a MerchantRoom: no `ModifyMerchantPrice` (The Courier, Membership Card) and no restock.
     assert_eq!(entries[0].1, first_cost);
     sel(&mut sim, 0);
-    assert_eq!(sim.g.player.gold, 512 - first_cost);
+    assert_eq!(sim.g.players[0].gold, 512 - first_cost);
     assert_eq!(merchant_entries(&sim).len(), 5);
     // `Hook.AfterItemPurchased` fired: Maw Bank's `HasItemBeenBought`.
     assert_eq!(sim.g.relic(maw).unwrap().state[0], 1);
@@ -959,7 +958,7 @@ fn foul_potion_fight(buy_first: bool) {
     for _ in 0..want.len() {
         sel(&mut sim, 0);
     }
-    assert_eq!(sim.g.player.gold, gold + 300);
+    assert_eq!(sim.g.players[0].gold, gold + 300);
     let mut relics = relic_ids(&sim);
     if buy_first {
         assert_eq!(relics.remove(0), expected[1].0);
@@ -992,7 +991,7 @@ fn fake_merchant_foul_potion_is_on_offer_without_gold() {
     assert_eq!(sim.context(), Context::CombatPlay);
     assert!(potion_ids(&sim).is_empty());
     // The potion's own out-of-combat effects did not run: no merchant-room gold, no damage.
-    assert_eq!(sim.g.player.gold, 0);
+    assert_eq!(sim.g.players[0].gold, 0);
     let e = sim.g.combat().enemies[0];
     assert_eq!(hp(&sim, e), 165);
 }
@@ -1167,9 +1166,9 @@ impl Oracle {
 /// Enters the event and picks `option` (0 uncover the future, 1 payment plan).
 fn sphere(seed: &str, option: u16) -> (Sim, Oracle) {
     let mut sim = ironclad(seed);
-    sim.g.player.gold = 300;
+    sim.g.players[0].gold = 300;
     sim.debug_enter_event(EventId::CrystalSphere);
-    let mut rng = Rng::new(run::event_seed(&sim.g, EventId::CrystalSphere));
+    let mut rng = Rng::new(run::event_seed(&sim.g, PlayerId::P0, EventId::CrystalSphere));
     // `UncoverFutureCost += Rng.NextInt(1, 50)`
     let cost = 50 + rng.next_int_range(1, 50);
     assert!((51..=99).contains(&cost));
@@ -1180,17 +1179,17 @@ fn sphere(seed: &str, option: u16) -> (Sim, Oracle) {
     assert_eq!(option_keys(&sim), ["CRYSTAL_SPHERE.pages.INITIAL.options.UNCOVER_FUTURE", "CRYSTAL_SPHERE.pages.INITIAL.options.PAYMENT_PLAN"]);
     sel(&mut sim, option);
     let mut oracle = if option == 0 {
-        assert_eq!(sim.g.player.gold, 300 - cost);
+        assert_eq!(sim.g.players[0].gold, 300 - cost);
         assert_eq!(count(&sim, CardId::Debt), 0);
         Oracle::new(rng, 3)
     } else {
-        assert_eq!(sim.g.player.gold, 300);
+        assert_eq!(sim.g.players[0].gold, 300);
         assert_eq!(count(&sim, CardId::Debt), 1);
         Oracle::new(rng, 6)
     };
     // Item placement drew exactly what the model drew.
     assert_eq!(event_rng(&sim).counter(), oracle.rng.counter());
-    oracle.rewards_counter = sim.g.player_rngs[PStream::Rewards as usize].counter();
+    oracle.rewards_counter = sim.g.players[0].rngs[PStream::Rewards as usize].counter();
     check_screen(&sim, &oracle);
     (sim, oracle)
 }
@@ -1298,7 +1297,7 @@ fn finish_sphere(sim: &mut Sim, o: &mut Oracle) {
         match o.items[i].0 {
             K::Relic => want.push((3, Want::Relic)),
             K::Potion(r) => {
-                let options: Vec<PotionId> = relic_bag::potion_options(&sim.g, &[]).into_iter().filter(|p| p.def().rarity == r).collect();
+                let options: Vec<PotionId> = relic_bag::potion_options(&sim.g, PlayerId::P0, &[]).into_iter().filter(|p| p.def().rarity == r).collect();
                 want.push((2, Want::Potion(o.rng.next_item(&options).unwrap())));
             }
             K::Card(r) => want.push((5, Want::Cards(r))),
@@ -1314,7 +1313,7 @@ fn finish_sphere(sim: &mut Sim, o: &mut Oracle) {
     assert_eq!(kind(sim), SelectKind::Rewards);
     let got = items(sim);
     assert_eq!(got.len(), want.len(), "{got:?} vs {want:?}");
-    let pool = sim.g.player.character.def().card_pool.unwrap();
+    let pool = sim.g.players[0].character.def().card_pool.unwrap();
     for (g, (idx, w)) in got.iter().zip(&want) {
         assert_eq!(reward_index(g), *idx);
         match (g, w) {
@@ -1332,7 +1331,7 @@ fn finish_sphere(sim: &mut Sim, o: &mut Oracle) {
         }
     }
     // Every reward was rolled with the event's own Rng (`SetRng` / `WithRngOverride`), not the player's.
-    assert_eq!(sim.g.player_rngs[PStream::Rewards as usize].counter(), o.rewards_counter);
+    assert_eq!(sim.g.players[0].rngs[PStream::Rewards as usize].counter(), o.rewards_counter);
     // Populating: one draw per gold pile (`NextInt(amount, amount + 1)`), one rarity roll per relic,
     // a card pick and an upgrade roll for each of a pack's three cards; a given potion draws nothing more.
     let populate: i32 = want
@@ -1346,11 +1345,11 @@ fn finish_sphere(sim: &mut Sim, o: &mut Oracle) {
     assert_eq!(event_rng(sim).counter(), o.rng.counter() + populate);
     // Gold first (it sorts first), and it is exactly the item's amount.
     let gold: i32 = want.iter().map(|w| if let Want::Gold(a) = w.1 { a } else { 0 }).sum();
-    let before = sim.g.player.gold;
+    let before = sim.g.players[0].gold;
     for _ in want.iter().filter(|w| matches!(w.1, Want::Gold(_))) {
         sel(sim, 0);
     }
-    assert_eq!(sim.g.player.gold, before + gold);
+    assert_eq!(sim.g.players[0].gold, before + gold);
     let mut guard = 0;
     while matches!(sim.context(), Context::Choice(_)) {
         let n = items(sim).len();
@@ -1379,11 +1378,11 @@ fn kind_opt(sim: &Sim) -> Option<SelectKind> {
 #[test]
 fn crystal_sphere_is_allowed() {
     let mut sim = ironclad("ORBA");
-    sim.g.player.gold = 100;
+    sim.g.players[0].gold = 100;
     assert!(!allowed(&sim, EventId::CrystalSphere));
     sim.g.act_index = 1;
     assert!(allowed(&sim, EventId::CrystalSphere));
-    sim.g.player.gold = 99;
+    sim.g.players[0].gold = 99;
     assert!(!allowed(&sim, EventId::CrystalSphere));
 }
 
@@ -1468,11 +1467,11 @@ fn crystal_sphere_small_tool_uncovers_single_gold_and_big_gold() {
     assert_eq!(o.revealed, [i]);
     click(&mut sim, &mut o, x + 1, y);
     assert_eq!(o.revealed, [i, j]);
-    let gold = sim.g.player.gold;
+    let gold = sim.g.players[0].gold;
     assert_eq!(kind(&sim), SelectKind::Rewards);
     assert_eq!(items(&sim), [ChoiceItem::Gold(10), ChoiceItem::Gold(30)]);
     finish_sphere(&mut sim, &mut o);
-    assert_eq!(sim.g.player.gold, gold + 40);
+    assert_eq!(sim.g.players[0].gold, gold + 40);
 }
 
 #[test]
@@ -1505,9 +1504,9 @@ fn crystal_sphere_payment_plan_relic_and_curse() {
         click(&mut sim, &mut o, x, y);
         assert_eq!(kind(&sim), SelectKind::Rewards);
         assert!(items(&sim).iter().any(|i| matches!(i, ChoiceItem::Relic(_))));
-        let relics = sim.g.player.relics.len();
+        let relics = sim.g.players[0].relics.len();
         finish_sphere(&mut sim, &mut o);
-        assert_eq!(sim.g.player.relics.len(), relics + 1);
+        assert_eq!(sim.g.players[0].relics.len(), relics + 1);
         done += 1;
     }
     assert!(done >= 10, "{done}");
@@ -1533,7 +1532,7 @@ fn crystal_sphere_is_deterministic() {
 fn crystal_sphere_failed_population_keeps_items_and_subscribes_them_again() {
     use sts2_content_events::crystal_sphere::minigame::{ItemKind, Minigame, Tool};
     let mut sim = ironclad("ORBX");
-    sim.g.player.gold = 300;
+    sim.g.players[0].gold = 300;
     sim.debug_enter_event(EventId::CrystalSphere);
     // A board with fog only over a 4x4 block: the relic fits (one candidate), nothing else does.
     let mut hidden = [[false; 11]; 11];

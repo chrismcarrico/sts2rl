@@ -58,8 +58,8 @@ use sts2_core::prelude::*;
 pub struct EmotionChip;
 
 /// `LostHpInPreviousTurn`
-fn lost_hp_in_previous_turn(g: &Game) -> bool {
-    let owner = g.player_creature();
+fn lost_hp_in_previous_turn(g: &Game, me: RelicRef) -> bool {
+    let owner = g.owner_creature(me);
     g.history().iter().any(|e| match &e.kind {
         HistoryKind::DamageReceived { result, .. } => result.receiver == owner && !result.was_fully_blocked && e.happened_last_player_turn(g),
         _ => false,
@@ -69,14 +69,18 @@ fn lost_hp_in_previous_turn(g: &Game) -> bool {
 // DROPPED(AfterDamageReceived): only sets `Status = RelicStatus.Active` and flashes.
 // DROPPED(AfterCombatEnd): only resets `Status`.
 hooks! { impl Hooks<RelicRef> for EmotionChip {
-    fn after_player_turn_start(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        if !lost_hp_in_previous_turn(cx.g) {
+    fn after_player_turn_start(&self, cx: &mut Cx, _me: RelicRef, player: PlayerId) -> R {
+        // MP: `if (player != Owner) return;`
+        if player != cx.owner(_me) {
+            return Ok(());
+        }
+        if !lost_hp_in_previous_turn(cx.g, _me) {
             return Ok(());
         }
         // `foreach (OrbModel orb in Owner.PlayerCombatState.OrbQueue.Orbs)`: the live queue (passives never change it).
         let mut i = 0;
-        while i < cx.combat().orbs.len() {
-            let orb = cx.combat().orbs[i].uid;
+        while i < cx.pc(player).orbs.len() {
+            let orb = cx.pc(player).orbs[i].uid;
             OrbCmd::passive(cx, orb, None)?;
             i += 1;
         }

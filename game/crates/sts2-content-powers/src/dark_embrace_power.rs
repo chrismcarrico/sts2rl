@@ -53,13 +53,13 @@ const ETHEREAL_COUNT: usize = 0;
 
 hooks! { impl Hooks<PowerRef> for DarkEmbracePower {
     fn after_card_exhausted(&self, cx: &mut Cx, me: PowerRef, _card: CardUid, caused_by_ethereal: bool) -> R {
-        // card.Owner.Creature == Owner
-        if cx.player_creature() == me.owner {
+        // MP: `if (card.Owner.Creature == Owner)`
+        if cx.owner_creature(_card) == me.owner {
             if caused_by_ethereal {
                 cx.power_mut(me).data[ETHEREAL_COUNT] += 1;
             } else {
                 let amount = Dec::from_i32(cx.power(me).amount);
-                CardPileCmd::draw(cx, amount, false)?;
+                CardPileCmd::draw(cx, cx.owner(me), amount, false)?;
             }
         }
         Ok(())
@@ -69,7 +69,7 @@ hooks! { impl Hooks<PowerRef> for DarkEmbracePower {
         if participants.contains(&me.owner) {
             let p = cx.power(me);
             let count = Dec::from_i32(p.amount * p.data[ETHEREAL_COUNT]);
-            CardPileCmd::draw(cx, count, false)?;
+            CardPileCmd::draw(cx, cx.owner(me), count, false)?;
             cx.power_mut(me).data[ETHEREAL_COUNT] = 0;
         }
         Ok(())

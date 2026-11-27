@@ -107,6 +107,10 @@ const THIS_TURN: usize = 1;
 
 hooks! { impl Hooks<RelicRef> for ArtOfWar {
     fn after_card_played(&self, cx: &mut Cx, me: RelicRef, play: &CardPlay) -> R {
+        // MP: `if (Owner != cardPlay.Card.Owner) return;`
+        if cx.owner(me) != cx.card(play.card).owner {
+            return Ok(());
+        }
         if !hook::in_progress(cx.g) {
             return Ok(());
         }
@@ -121,7 +125,7 @@ hooks! { impl Hooks<RelicRef> for ArtOfWar {
     }
 
     fn after_side_turn_end(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if !participants.contains(&cx.player_creature()) {
+        if !participants.contains(&cx.owner_creature(me)) {
             return Ok(());
         }
         let r = cx.relic_mut(me).unwrap();
@@ -130,11 +134,15 @@ hooks! { impl Hooks<RelicRef> for ArtOfWar {
         Ok(())
     }
 
-    fn after_energy_reset(&self, cx: &mut Cx, me: RelicRef) -> R {
+    fn after_energy_reset(&self, cx: &mut Cx, me: RelicRef, player: PlayerId) -> R {
+        // MP: `if (player != Owner) return ...;`
+        if player != cx.owner(me) {
+            return Ok(());
+        }
         if cx.combat().turn_number > 1 {
             if cx.relic(me).unwrap().state[LAST_TURN] == 0 {
                 let energy = cx.relic_var(RelicId::ArtOfWar, Var::Energy);
-                PlayerCmd::gain_energy(cx, energy)?;
+                PlayerCmd::gain_energy(cx, cx.owner(me), energy)?;
             }
             let r = cx.relic_mut(me).unwrap();
             r.state[LAST_TURN] = 0;

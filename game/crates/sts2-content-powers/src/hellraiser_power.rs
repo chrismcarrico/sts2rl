@@ -98,7 +98,8 @@ fn reset_infinite_auto_play_data(g: &mut Game, me: PowerRef) {
 
 hooks! { impl Hooks<PowerRef> for HellraiserPower {
     fn after_card_drawn_early(&self, cx: &mut Cx, me: PowerRef, card: CardUid, _from_hand_draw: bool) -> R {
-        if cx.player_creature() != me.owner || !cx.card(card).tags().contains(Tags::STRIKE) {
+        // MP: `card.Owner.Creature != Owner || !card.Tags.Contains(CardTag.Strike)`
+        if cx.owner_creature(card) != me.owner || !cx.card(card).tags().contains(Tags::STRIKE) {
             return Ok(());
         }
         let mut flag = true;

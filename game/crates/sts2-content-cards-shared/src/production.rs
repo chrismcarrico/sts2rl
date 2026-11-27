@@ -32,6 +32,6 @@ impl Hooks<CardUid> for Production {}
 
 impl CardBehavior for Production {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        PlayerCmd::gain_energy(cx, cx.card(me).var(Var::Energy))
+        PlayerCmd::gain_energy(cx, cx.owner(me), cx.card(me).var(Var::Energy))
     }
 }

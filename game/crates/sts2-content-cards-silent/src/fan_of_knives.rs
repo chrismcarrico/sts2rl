@@ -43,10 +43,10 @@ impl Hooks<CardUid> for FanOfKnives {}
 
 impl CardBehavior for FanOfKnives {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let p = cx.player_creature();
+        let p = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::FanOfKnivesPower, p, Dec::from_i32(1), Some(p), Some(me))?;
         for _ in 0..cx.card(me).var_int(Var::Shivs) {
-            shared::shiv::create_one_in_hand(cx)?;
+            shared::shiv::create_one_in_hand(cx, cx.owner(me))?;
         }
         Ok(())
     }

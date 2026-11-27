@@ -31,12 +31,12 @@ impl Hooks<PotionRef> for EntropicBrew {}
 
 impl PotionBehavior for EntropicBrew {
     fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
-        while PotionCmd::has_open_potion_slots(cx.g) {
+        while PotionCmd::has_open_potion_slots(cx.g, cx.owner(_me)) {
             // `PotionFactory.CreateRandomPotionOutOfCombat(Owner, Rng.CombatPotionGeneration).ToMutable()`:
             // a null pick (no potion of the rolled rarity) throws in C#.
-            let potion = run::with_rng(cx.g, RngSel::Run(Stream::CombatPotionGeneration), |g, r| relic_bag::create_random_potion_out_of_combat(g, r, &[]))
+            let potion = run::with_rng(cx.g, RngSel::Run(Stream::CombatPotionGeneration), |g, r| relic_bag::create_random_potion_out_of_combat(g, g.owner(_me), r, &[]))
                 .expect("CreateRandomPotionOutOfCombat returned null");
-            if !PotionCmd::try_to_procure(cx, potion)? {
+            if !PotionCmd::try_to_procure(cx, cx.owner(_me), potion)? {
                 break;
             }
         }

@@ -35,8 +35,8 @@ impl Hooks<CardUid> for BoostAway {}
 
 impl CardBehavior for BoostAway {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
-        let card = combat::create_card(cx.g, CardId::Dazed);
+        CreatureCmd::gain_block_var(cx, cx.owner_creature(me), me, Var::Block, Some(play))?;
+        let card = combat::create_card(cx.g, cx.owner(me), CardId::Dazed);
         CardPileCmd::add_generated_card_to_combat(cx, card, PileType::Discard, true, CardPilePosition::Bottom)?;
         Ok(())
     }

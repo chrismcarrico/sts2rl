@@ -18,8 +18,8 @@ fn at_map(seed: &str, character: CharacterId) -> Sim {
         let a = sim.legal_actions()[0];
         sim.step(a);
     }
-    sim.g.player.relics.clear();
-    for p in sim.g.player.potions.iter_mut() {
+    sim.g.players[0].relics.clear();
+    for p in sim.g.players[0].potions.iter_mut() {
         *p = None;
     }
     sim
@@ -31,11 +31,11 @@ fn ironclad(seed: &str) -> Sim {
 
 /// Replaces the deck with `cards` (id, upgrade level), in order.
 fn set_deck(sim: &mut Sim, cards: &[(CardId, u8)]) -> Vec<CardUid> {
-    let old = sim.g.player.deck.clone();
+    let old = sim.g.players[0].deck.clone();
     sim.with_cx(|cx| core::cmd::card_pile::remove_from_deck(cx, &old));
     let mut out = Vec::new();
     for &(id, up) in cards {
-        let uid = run::add_starting_card(&mut sim.g, id);
+        let uid = run::add_starting_card(&mut sim.g, PlayerId::P0, id);
         for _ in 0..up {
             core::cmd::card::upgrade(&mut sim.g, uid);
         }
@@ -45,7 +45,7 @@ fn set_deck(sim: &mut Sim, cards: &[(CardId, u8)]) -> Vec<CardUid> {
 }
 
 fn deck_ids(sim: &Sim) -> Vec<CardId> {
-    sim.g.player.deck.iter().map(|c| sim.g.card(*c).id).collect()
+    sim.g.players[0].deck.iter().map(|c| sim.g.card(*c).id).collect()
 }
 
 fn count(sim: &Sim, id: CardId) -> usize {
@@ -62,7 +62,7 @@ fn hp_of(sim: &Sim) -> (i32, i32) {
 }
 
 fn has_relic(sim: &Sim, id: RelicId) -> bool {
-    sim.g.player.relics.iter().any(|r| r.id == id)
+    sim.g.players[0].relics.iter().any(|r| r.id == id)
 }
 
 fn sel(sim: &mut Sim, idx: u16) {
@@ -111,7 +111,7 @@ fn allowed(sim: &Sim, id: EventId) -> bool {
 
 /// The event's own Rng as it is when the event starts.
 fn event_rng(sim: &Sim, id: EventId) -> Rng {
-    Rng::new(run::event_seed(&sim.g, id))
+    Rng::new(run::event_seed(&sim.g, PlayerId::P0, id))
 }
 
 /// `StableShuffle` of deck cards: sort by (model id, upgrade), then shuffle.
@@ -273,7 +273,7 @@ fn aroma_of_chaos_maintain_control_upgrades_one_card() {
     assert_eq!(choice_cards(&sim), [CardId::Bash, CardId::DefendIronclad]);
     sel(&mut sim, 1);
     assert_eq!(sim.context(), Context::Map);
-    let ups: Vec<u8> = sim.g.player.deck.iter().map(|c| sim.g.card(*c).upgrade).collect();
+    let ups: Vec<u8> = sim.g.players[0].deck.iter().map(|c| sim.g.card(*c).upgrade).collect();
     assert_eq!(ups, [1, 0, 1]);
 }
 
@@ -314,13 +314,13 @@ fn battleworn_dummy_setting_1_rewards_a_potion() {
     let e = enemy(&sim, 0);
     assert_eq!(sim.g.monster(e).id, MonsterId::BattleFriendV1);
     assert_eq!(hp(&sim, e), 75);
-    let expected = sim.g.player_rngs[PStream::Rewards as usize].clone().next_item(&relic_bag::potion_options(&sim.g, &[])).unwrap();
+    let expected = sim.g.players[0].rngs[PStream::Rewards as usize].clone().next_item(&relic_bag::potion_options(&sim.g, PlayerId::P0, &[])).unwrap();
     kill_dummy(&mut sim);
     assert_eq!(kind(&sim), SelectKind::Rewards);
     let (req, _) = sim.pending_choice().unwrap();
     assert_eq!(req.items, [ChoiceItem::Potion(expected)]);
     sel(&mut sim, 0);
-    assert_eq!(sim.g.player.potions.iter().flatten().map(|p| p.id).collect::<Vec<_>>(), [expected]);
+    assert_eq!(sim.g.players[0].potions.iter().flatten().map(|p| p.id).collect::<Vec<_>>(), [expected]);
     assert_eq!(sim.context(), Context::Map);
 }
 
@@ -331,10 +331,10 @@ fn battleworn_dummy_setting_2_upgrades_two_random_cards() {
     assert_eq!(sim.g.monster(e).id, MonsterId::BattleFriendV2);
     assert_eq!(hp(&sim, e), 150);
     let mut rng = event_rng(&sim, EventId::BattlewornDummy);
-    let expected: Vec<CardUid> = stable_shuffled(&sim, sim.g.player.deck.clone(), &mut rng).into_iter().take(2).collect();
+    let expected: Vec<CardUid> = stable_shuffled(&sim, sim.g.players[0].deck.clone(), &mut rng).into_iter().take(2).collect();
     kill_dummy(&mut sim);
     assert_eq!(sim.context(), Context::Map);
-    let upgraded: Vec<CardUid> = sim.g.player.deck.iter().copied().filter(|c| sim.g.card(*c).upgrade == 1).collect();
+    let upgraded: Vec<CardUid> = sim.g.players[0].deck.iter().copied().filter(|c| sim.g.card(*c).upgrade == 1).collect();
     assert_eq!(upgraded.len(), 2);
     for c in expected {
         assert!(upgraded.contains(&c));
@@ -347,10 +347,10 @@ fn battleworn_dummy_setting_3_grants_the_next_relic() {
     let e = enemy(&sim, 0);
     assert_eq!(sim.g.monster(e).id, MonsterId::BattleFriendV3);
     assert_eq!(hp(&sim, e), 300);
-    let expected = relic_bag::pull_next_relic_from_front(&mut sim.g.clone());
+    let expected = relic_bag::pull_next_relic_from_front(&mut sim.g.clone(), PlayerId::P0);
     kill_dummy(&mut sim);
     assert_eq!(sim.context(), Context::Map);
-    assert_eq!(sim.g.player.relics.iter().map(|r| r.id).collect::<Vec<_>>(), [expected]);
+    assert_eq!(sim.g.players[0].relics.iter().map(|r| r.id).collect::<Vec<_>>(), [expected]);
 }
 
 #[test]
@@ -362,10 +362,10 @@ fn battleworn_dummy_running_out_of_time_gives_nothing() {
             sim.step(Action::EndTurn);
         }
         assert_eq!(sim.context(), Context::Map);
-        assert!(sim.g.player.relics.is_empty());
-        assert!(sim.g.player.potions.iter().all(|p| p.is_none()));
-        assert!(sim.g.player.deck.iter().all(|c| sim.g.card(*c).upgrade == 0));
-        assert_eq!(sim.g.player.deck.len(), 5);
+        assert!(sim.g.players[0].relics.is_empty());
+        assert!(sim.g.players[0].potions.iter().all(|p| p.is_none()));
+        assert!(sim.g.players[0].deck.iter().all(|c| sim.g.card(*c).upgrade == 0));
+        assert_eq!(sim.g.players[0].deck.len(), 5);
     }
 }
 
@@ -436,12 +436,12 @@ fn brain_leech_rip_costs_5_hp_for_a_colorless_card_reward() {
 fn bugslayer_adds_exterminate_or_squash() {
     for (idx, card) in [(0, CardId::Exterminate), (1, CardId::Squash)] {
         let mut sim = ironclad("BUGS");
-        let n = sim.g.player.deck.len();
+        let n = sim.g.players[0].deck.len();
         sim.debug_enter_event(EventId::Bugslayer);
         assert_eq!(option_keys(&sim), ["BUGSLAYER.pages.INITIAL.options.EXTERMINATION", "BUGSLAYER.pages.INITIAL.options.SQUASH"]);
         sel(&mut sim, idx);
         assert_eq!(sim.context(), Context::Map);
-        assert_eq!(sim.g.player.deck.len(), n + 1);
+        assert_eq!(sim.g.players[0].deck.len(), n + 1);
         assert_eq!(deck_ids(&sim).last(), Some(&card));
     }
 }
@@ -452,13 +452,13 @@ fn bugslayer_adds_exterminate_or_squash() {
 fn byrdonis_nest_is_not_allowed_with_an_event_pet() {
     let mut sim = ironclad("NEST0");
     assert!(allowed(&sim, EventId::ByrdonisNest));
-    run::add_starting_card(&mut sim.g, CardId::ByrdonisEgg);
+    run::add_starting_card(&mut sim.g, PlayerId::P0, CardId::ByrdonisEgg);
     assert!(!allowed(&sim, EventId::ByrdonisNest));
     for relic in [RelicId::Byrdpip, RelicId::PaelsLegion] {
         let mut sim = ironclad("NEST0");
-        add_relic_silently(&mut sim.g, RelicId::Anchor);
+        add_relic_silently(&mut sim.g, PlayerId::P0, RelicId::Anchor);
         assert!(allowed(&sim, EventId::ByrdonisNest));
-        add_relic_silently(&mut sim.g, relic);
+        add_relic_silently(&mut sim.g, PlayerId::P0, relic);
         assert!(!allowed(&sim, EventId::ByrdonisNest));
     }
 }
@@ -478,11 +478,11 @@ fn byrdonis_nest_eat_gains_7_max_hp() {
 fn byrdonis_nest_take_adds_the_egg() {
     let mut sim = ironclad("NEST2");
     set_hp(&mut sim, 30, 80);
-    let n = sim.g.player.deck.len();
+    let n = sim.g.players[0].deck.len();
     sim.debug_enter_event(EventId::ByrdonisNest);
     sel(&mut sim, 1);
     assert_eq!(hp_of(&sim), (30, 80));
-    assert_eq!(sim.g.player.deck.len(), n + 1);
+    assert_eq!(sim.g.players[0].deck.len(), n + 1);
     assert_eq!(deck_ids(&sim).last(), Some(&CardId::ByrdonisEgg));
     assert_eq!(sim.context(), Context::Map);
 }
@@ -493,7 +493,7 @@ fn byrdonis_nest_take_adds_the_egg() {
 fn philosopher_pools(sim: &Sim) -> Vec<CardPoolId> {
     let order =
         [CardPoolId::NecrobinderCardPool, CardPoolId::IroncladCardPool, CardPoolId::RegentCardPool, CardPoolId::SilentCardPool, CardPoolId::DefectCardPool];
-    let own = sim.g.player.character.def().card_pool;
+    let own = sim.g.players[0].character.def().card_pool;
     let mut list: Vec<CardPoolId> = order.into_iter().filter(|p| Some(*p) != own).collect();
     assert_eq!(list.len(), 4);
     let i = event_rng(sim, EventId::ColorfulPhilosophers).next_int(4);
@@ -531,7 +531,7 @@ fn colorful_philosophers_rewards_common_uncommon_and_rare_cards_of_the_colour() 
     for pick in 0..3u16 {
         let mut sim = ironclad("PHIL5");
         let pool = philosopher_pools(&sim)[pick as usize];
-        let n = sim.g.player.deck.len();
+        let n = sim.g.players[0].deck.len();
         sim.debug_enter_event(EventId::ColorfulPhilosophers);
         sel(&mut sim, pick);
         assert_eq!(kind(&sim), SelectKind::Rewards);
@@ -557,7 +557,7 @@ fn colorful_philosophers_rewards_common_uncommon_and_rare_cards_of_the_colour() 
         assert_eq!(sim.pending_choice().unwrap().0.items.len(), 2);
         sim.step(Action::Skip);
         assert_eq!(sim.context(), Context::Map);
-        assert_eq!(sim.g.player.deck.len(), n + 1);
+        assert_eq!(sim.g.players[0].deck.len(), n + 1);
         assert_eq!(deck_ids(&sim).last(), Some(&packs[2][1]));
     }
 }
@@ -576,7 +576,7 @@ fn colossal_flower_is_allowed_with_19_hp() {
 fn flower(seed: &str) -> Sim {
     let mut sim = ironclad(seed);
     set_hp(&mut sim, 50, 80);
-    sim.g.player.gold = 100;
+    sim.g.players[0].gold = 100;
     sim.debug_enter_event(EventId::ColossalFlower);
     assert_eq!(page(&sim), "COLOSSAL_FLOWER.pages.INITIAL.description");
     assert_eq!(
@@ -591,7 +591,7 @@ fn flower(seed: &str) -> Sim {
 fn colossal_flower_extract_first_prize() {
     let mut sim = flower("FLOWER1");
     sel(&mut sim, 0);
-    assert_eq!((sim.g.player.gold, sim.g.creatures[0].hp), (135, 50));
+    assert_eq!((sim.g.players[0].gold, sim.g.creatures[0].hp), (135, 50));
     assert_eq!(sim.context(), Context::Map);
 }
 
@@ -599,14 +599,14 @@ fn colossal_flower_extract_first_prize() {
 fn colossal_flower_reach_once_then_extract() {
     let mut sim = flower("FLOWER2");
     sel(&mut sim, 1);
-    assert_eq!((sim.g.player.gold, sim.g.creatures[0].hp), (100, 45));
+    assert_eq!((sim.g.players[0].gold, sim.g.creatures[0].hp), (100, 45));
     assert_eq!(page(&sim), "COLOSSAL_FLOWER.pages.REACH_DEEPER_1.description");
     assert_eq!(
         option_keys(&sim),
         ["COLOSSAL_FLOWER.pages.REACH_DEEPER_1.options.EXTRACT_CURRENT_PRIZE_2", "COLOSSAL_FLOWER.pages.REACH_DEEPER_1.options.REACH_DEEPER_2"]
     );
     sel(&mut sim, 0);
-    assert_eq!((sim.g.player.gold, sim.g.creatures[0].hp), (175, 45));
+    assert_eq!((sim.g.players[0].gold, sim.g.creatures[0].hp), (175, 45));
     assert_eq!(sim.context(), Context::Map);
 }
 
@@ -615,15 +615,15 @@ fn colossal_flower_reach_twice_then_extract_instead() {
     let mut sim = flower("FLOWER3");
     sel(&mut sim, 1);
     sel(&mut sim, 1);
-    assert_eq!((sim.g.player.gold, sim.g.creatures[0].hp), (100, 39));
+    assert_eq!((sim.g.players[0].gold, sim.g.creatures[0].hp), (100, 39));
     assert_eq!(page(&sim), "COLOSSAL_FLOWER.pages.REACH_DEEPER_2.description");
     assert_eq!(
         option_keys(&sim),
         ["COLOSSAL_FLOWER.pages.REACH_DEEPER_2.options.EXTRACT_INSTEAD", "COLOSSAL_FLOWER.pages.REACH_DEEPER_2.options.POLLINOUS_CORE"]
     );
     sel(&mut sim, 0);
-    assert_eq!((sim.g.player.gold, sim.g.creatures[0].hp), (235, 39));
-    assert!(sim.g.player.relics.is_empty());
+    assert_eq!((sim.g.players[0].gold, sim.g.creatures[0].hp), (235, 39));
+    assert!(sim.g.players[0].relics.is_empty());
     assert_eq!(sim.context(), Context::Map);
 }
 
@@ -633,7 +633,7 @@ fn colossal_flower_pollinous_core_costs_18_hp_in_total() {
     sel(&mut sim, 1);
     sel(&mut sim, 1);
     sel(&mut sim, 1);
-    assert_eq!((sim.g.player.gold, sim.g.creatures[0].hp), (100, 32));
+    assert_eq!((sim.g.players[0].gold, sim.g.creatures[0].hp), (100, 32));
     assert!(has_relic(&sim, RelicId::PollinousCore));
     assert_eq!(sim.context(), Context::Map);
 }
@@ -675,7 +675,7 @@ fn doll_room_random_takes_a_doll_for_free() {
         let dolls = [RelicId::DaughterOfTheWind, RelicId::MrStruggles, RelicId::BingBong];
         let expected = dolls[event_rng(&sim, EventId::DollRoom).next_int(3) as usize];
         sel(&mut sim, 0);
-        assert_eq!(sim.g.player.relics.iter().map(|r| r.id).collect::<Vec<_>>(), [expected]);
+        assert_eq!(sim.g.players[0].relics.iter().map(|r| r.id).collect::<Vec<_>>(), [expected]);
         assert_eq!(sim.g.creatures[0].hp, 50);
         assert_eq!(sim.context(), Context::Map);
         if !seen.contains(&expected) {
@@ -697,7 +697,7 @@ fn doll_room_take_some_time_shows_two_dolls_for_5_hp() {
         let relics: Vec<RelicId> = options(&sim).into_iter().map(|o| o.2.unwrap()).collect();
         assert_eq!(relics, shuffled[..2]);
         sel(&mut sim, pick);
-        assert_eq!(sim.g.player.relics.iter().map(|r| r.id).collect::<Vec<_>>(), [shuffled[pick as usize]]);
+        assert_eq!(sim.g.players[0].relics.iter().map(|r| r.id).collect::<Vec<_>>(), [shuffled[pick as usize]]);
         assert_eq!(sim.g.creatures[0].hp, 45);
         assert_eq!(sim.context(), Context::Map);
     }
@@ -715,7 +715,7 @@ fn doll_room_examine_shows_all_dolls_for_15_hp() {
         let relics: Vec<RelicId> = options(&sim).into_iter().map(|o| o.2.unwrap()).collect();
         assert_eq!(relics, shuffled);
         sel(&mut sim, pick);
-        assert_eq!(sim.g.player.relics.iter().map(|r| r.id).collect::<Vec<_>>(), [shuffled[pick as usize]]);
+        assert_eq!(sim.g.players[0].relics.iter().map(|r| r.id).collect::<Vec<_>>(), [shuffled[pick as usize]]);
         assert_eq!(sim.context(), Context::Map);
     }
 }
@@ -728,7 +728,7 @@ fn doll_room_lethal_examine_ends_the_run() {
     sel(&mut sim, 2);
     assert!(sim.g.lost);
     assert!(sim.pending_choice().is_none());
-    assert!(sim.g.player.relics.is_empty());
+    assert!(sim.g.players[0].relics.is_empty());
 }
 
 // ------------------------------------------------------------------ DoorsOfLightAndDark
@@ -786,7 +786,7 @@ fn drowning_beacon_bottle_offers_glowwater() {
     assert_eq!(kind(&sim), SelectKind::Rewards);
     assert_eq!(sim.pending_choice().unwrap().0.items, [ChoiceItem::Potion(PotionId::GlowwaterPotion)]);
     sel(&mut sim, 0);
-    assert_eq!(sim.g.player.potions.iter().flatten().map(|p| p.id).collect::<Vec<_>>(), [PotionId::GlowwaterPotion]);
+    assert_eq!(sim.g.players[0].potions.iter().flatten().map(|p| p.id).collect::<Vec<_>>(), [PotionId::GlowwaterPotion]);
     assert_eq!(hp_of(&sim), (50, 80));
     assert_eq!(sim.context(), Context::Map);
 }
@@ -903,7 +903,7 @@ fn grave_of_the_forgotten_confront_adds_decay_and_enchants() {
     // Soul's Power removes Exhaust.
     assert!(!sim.g.card(deck[2]).keywords.contains(Keywords::EXHAUST));
     assert!(sim.g.card(deck[1]).keywords.contains(Keywords::EXHAUST));
-    assert!(sim.g.player.relics.is_empty());
+    assert!(sim.g.players[0].relics.is_empty());
 }
 
 #[test]
@@ -925,8 +925,8 @@ fn grave_of_the_forgotten_accept_grants_forgotten_soul() {
     sel(&mut sim, 1);
     assert_eq!(sim.context(), Context::Map);
     assert!(has_relic(&sim, RelicId::ForgottenSoul));
-    assert_eq!(sim.g.player.deck.len(), 2);
-    assert!(sim.g.player.deck.iter().all(|c| sim.g.card(*c).enchant.is_none()));
+    assert_eq!(sim.g.players[0].deck.len(), 2);
+    assert!(sim.g.players[0].deck.iter().all(|c| sim.g.card(*c).enchant.is_none()));
 }
 
 #[test]
@@ -961,7 +961,7 @@ fn hungry_for_mushrooms_grants_the_chosen_mushroom() {
             ]
         );
         sel(&mut sim, idx);
-        assert_eq!(sim.g.player.relics.iter().map(|r| r.id).collect::<Vec<_>>(), [relic]);
+        assert_eq!(sim.g.players[0].relics.iter().map(|r| r.id).collect::<Vec<_>>(), [relic]);
         // The relics' own pickup effects belong to the relic packages.
         assert!(matches!(sim.context(), Context::Map | Context::Choice(_)));
     }
@@ -985,7 +985,7 @@ fn infested_automaton_study_adds_a_power() {
         assert_eq!(d.ty, CardType::Power);
         assert_eq!(d.pool, Some(CardPoolId::IroncladCardPool));
         // No upgrade roll for non-combat rewards.
-        assert_eq!(sim.g.card(*sim.g.player.deck.last().unwrap()).upgrade, 0);
+        assert_eq!(sim.g.card(*sim.g.players[0].deck.last().unwrap()).upgrade, 0);
     }
 }
 
@@ -998,11 +998,11 @@ fn infested_automaton_touch_core_adds_a_zero_cost_card() {
         ("CORE4", CharacterId::Ironclad, CardPoolId::IroncladCardPool),
     ] {
         let mut sim = at_map(seed, character);
-        let n = sim.g.player.deck.len();
+        let n = sim.g.players[0].deck.len();
         sim.debug_enter_event(EventId::InfestedAutomaton);
         sel(&mut sim, 1);
         assert_eq!(sim.context(), Context::Map);
-        assert_eq!(sim.g.player.deck.len(), n + 1);
+        assert_eq!(sim.g.players[0].deck.len(), n + 1);
         let d = deck_ids(&sim).last().unwrap().def();
         assert_eq!(d.cost, 0, "{:?}", d.id);
         assert!(!d.cost_x, "{:?}", d.id);
@@ -1026,7 +1026,7 @@ fn jungle_maze_adventure_solo_quest_costs_18_hp() {
     for seed in ["MAZE1", "MAZE2", "MAZE3"] {
         let mut sim = ironclad(seed);
         set_hp(&mut sim, 50, 80);
-        sim.g.player.gold = 10;
+        sim.g.players[0].gold = 10;
         let (solo, _) = jungle_gold(&sim);
         assert!(solo > Dec::from_i32(135) && solo < Dec::from_i32(165));
         sim.debug_enter_event(EventId::JungleMazeAdventure);
@@ -1035,7 +1035,7 @@ fn jungle_maze_adventure_solo_quest_costs_18_hp() {
         assert_eq!(event::var_int(&sim.g, "SoloHp"), 18);
         sel(&mut sim, 0);
         assert_eq!(sim.g.creatures[0].hp, 32);
-        assert_eq!(sim.g.player.gold, 10 + solo.trunc_i32());
+        assert_eq!(sim.g.players[0].gold, 10 + solo.trunc_i32());
         assert_eq!(sim.context(), Context::Map);
     }
 }
@@ -1045,14 +1045,14 @@ fn jungle_maze_adventure_join_forces_gives_less_gold_for_free() {
     for seed in ["MAZE4", "MAZE5", "MAZE6"] {
         let mut sim = ironclad(seed);
         set_hp(&mut sim, 50, 80);
-        sim.g.player.gold = 10;
+        sim.g.players[0].gold = 10;
         let (_, join) = jungle_gold(&sim);
         assert!(join > Dec::from_i32(35) && join < Dec::from_i32(65));
         sim.debug_enter_event(EventId::JungleMazeAdventure);
         assert_eq!(event::var(&sim.g, "JoinForcesGold"), join);
         sel(&mut sim, 1);
         assert_eq!(sim.g.creatures[0].hp, 50);
-        assert_eq!(sim.g.player.gold, 10 + join.trunc_i32());
+        assert_eq!(sim.g.players[0].gold, 10 + join.trunc_i32());
         assert_eq!(sim.context(), Context::Map);
     }
 }
@@ -1062,7 +1062,7 @@ fn jungle_maze_adventure_join_forces_gives_less_gold_for_free() {
 #[test]
 fn lost_wisp_claim_takes_the_relic_and_a_curse() {
     let mut sim = ironclad("WISP1");
-    sim.g.player.gold = 10;
+    sim.g.players[0].gold = 10;
     let before = deck_ids(&sim);
     sim.debug_enter_event(EventId::LostWisp);
     assert_eq!(option_keys(&sim), ["LOST_WISP.pages.INITIAL.options.CLAIM", "LOST_WISP.pages.INITIAL.options.SEARCH"]);
@@ -1072,7 +1072,7 @@ fn lost_wisp_claim_takes_the_relic_and_a_curse() {
     let mut expected = before;
     expected.push(CardId::Decay);
     assert_eq!(deck_ids(&sim), expected);
-    assert_eq!(sim.g.player.gold, 10);
+    assert_eq!(sim.g.players[0].gold, 10);
 }
 
 #[test]
@@ -1080,17 +1080,17 @@ fn lost_wisp_search_gives_45_to_75_gold() {
     let mut golds = Vec::new();
     for seed in ["WISP2", "WISP3", "WISP4", "WISP5"] {
         let mut sim = ironclad(seed);
-        sim.g.player.gold = 10;
-        let n = sim.g.player.deck.len();
+        sim.g.players[0].gold = 10;
+        let n = sim.g.players[0].deck.len();
         let expected = 60 + event_rng(&sim, EventId::LostWisp).next_int_range(-15, 16);
         assert!((45..=75).contains(&expected));
         sim.debug_enter_event(EventId::LostWisp);
         assert_eq!(event::var_int(&sim.g, "Gold"), expected);
         sel(&mut sim, 1);
         assert_eq!(sim.context(), Context::Map);
-        assert_eq!(sim.g.player.gold, 10 + expected);
-        assert!(sim.g.player.relics.is_empty());
-        assert_eq!(sim.g.player.deck.len(), n);
+        assert_eq!(sim.g.players[0].gold, 10 + expected);
+        assert!(sim.g.players[0].relics.is_empty());
+        assert_eq!(sim.g.players[0].deck.len(), n);
         golds.push(expected);
     }
     assert!(golds.iter().any(|g| *g != golds[0]));
@@ -1101,22 +1101,22 @@ fn lost_wisp_search_gives_45_to_75_gold() {
 #[test]
 fn luminous_choir_is_allowed_with_149_gold_and_relics_left() {
     let mut sim = ironclad("CHOIR0");
-    sim.g.player.gold = 149;
+    sim.g.players[0].gold = 149;
     assert!(allowed(&sim, EventId::LuminousChoir));
-    sim.g.player.gold = 148;
+    sim.g.players[0].gold = 148;
     assert!(!allowed(&sim, EventId::LuminousChoir));
-    sim.g.player.gold = 500;
+    sim.g.players[0].gold = 500;
     assert!(allowed(&sim, EventId::LuminousChoir));
     // A grab bag with only one rarity left still has relics (the pull falls through rarities).
-    let rare: Vec<RelicId> = sim.g.run().player_bag.deques.iter().find(|(r, _)| *r == RelicRarity::Rare).unwrap().1.clone();
+    let rare: Vec<RelicId> = sim.g.players[0].relic_bag.deques.iter().find(|(r, _)| *r == RelicRarity::Rare).unwrap().1.clone();
     assert!(!rare.is_empty());
-    for (r, d) in sim.g.run_mut().player_bag.deques.iter_mut() {
+    for (r, d) in sim.g.players[0].relic_bag.deques.iter_mut() {
         if *r != RelicRarity::Rare {
             d.clear();
         }
     }
     assert!(allowed(&sim, EventId::LuminousChoir));
-    for (_, d) in sim.g.run_mut().player_bag.deques.iter_mut() {
+    for (_, d) in sim.g.players[0].relic_bag.deques.iter_mut() {
         d.clear();
     }
     assert!(!allowed(&sim, EventId::LuminousChoir));
@@ -1129,7 +1129,7 @@ fn choir_cost(sim: &Sim) -> i32 {
 #[test]
 fn luminous_choir_reach_into_the_flesh_removes_two_cards_for_spore_mind() {
     let mut sim = ironclad("CHOIR1");
-    sim.g.player.gold = 300;
+    sim.g.players[0].gold = 300;
     set_deck(&mut sim, &[(CardId::StrikeIronclad, 0), (CardId::DefendIronclad, 0), (CardId::Bash, 0), (CardId::Anger, 0)]);
     sim.debug_enter_event(EventId::LuminousChoir);
     assert_eq!(
@@ -1145,26 +1145,26 @@ fn luminous_choir_reach_into_the_flesh_removes_two_cards_for_spore_mind() {
     pick_card(&mut sim, CardId::StrikeIronclad);
     assert_eq!(sim.context(), Context::Map);
     assert_eq!(deck_ids(&sim), [CardId::DefendIronclad, CardId::Bash, CardId::SporeMind]);
-    assert_eq!(sim.g.player.gold, 300);
-    assert!(sim.g.player.relics.is_empty());
+    assert_eq!(sim.g.players[0].gold, 300);
+    assert!(sim.g.players[0].relics.is_empty());
 }
 
 #[test]
 fn luminous_choir_offer_tribute_buys_the_next_relic() {
     for seed in ["CHOIR2", "CHOIR3", "CHOIR4"] {
         let mut sim = ironclad(seed);
-        sim.g.player.gold = 300;
+        sim.g.players[0].gold = 300;
         let cost = choir_cost(&sim);
         assert!((100..=149).contains(&cost));
-        let expected = relic_bag::pull_next_relic_from_front(&mut sim.g.clone());
-        let n = sim.g.player.deck.len();
+        let expected = relic_bag::pull_next_relic_from_front(&mut sim.g.clone(), PlayerId::P0);
+        let n = sim.g.players[0].deck.len();
         sim.debug_enter_event(EventId::LuminousChoir);
         assert_eq!(event::var_int(&sim.g, "Gold"), cost);
         sel(&mut sim, 1);
-        assert_eq!(sim.g.player.gold, 300 - cost);
-        assert_eq!(sim.g.player.relics.iter().map(|r| r.id).collect::<Vec<_>>(), [expected]);
-        assert_eq!(sim.g.player.deck.len(), n);
-        assert!(!sim.g.run().player_bag.contains(expected));
+        assert_eq!(sim.g.players[0].gold, 300 - cost);
+        assert_eq!(sim.g.players[0].relics.iter().map(|r| r.id).collect::<Vec<_>>(), [expected]);
+        assert_eq!(sim.g.players[0].deck.len(), n);
+        assert!(!sim.g.players[0].relic_bag.contains(expected));
     }
 }
 
@@ -1172,7 +1172,7 @@ fn luminous_choir_offer_tribute_buys_the_next_relic() {
 fn luminous_choir_offer_tribute_is_locked_without_the_gold() {
     let mut sim = ironclad("CHOIR5");
     let cost = choir_cost(&sim);
-    sim.g.player.gold = cost - 1;
+    sim.g.players[0].gold = cost - 1;
     set_deck(&mut sim, &[(CardId::StrikeIronclad, 0), (CardId::DefendIronclad, 0), (CardId::Bash, 0)]);
     sim.debug_enter_event(EventId::LuminousChoir);
     assert_eq!(
@@ -1185,10 +1185,10 @@ fn luminous_choir_offer_tribute_is_locked_without_the_gold() {
     assert_eq!(sim.legal_actions(), [Action::Select { idx: 0 }]);
     // Exactly enough gold unlocks it.
     let mut sim = ironclad("CHOIR5");
-    sim.g.player.gold = cost;
+    sim.g.players[0].gold = cost;
     sim.debug_enter_event(EventId::LuminousChoir);
     assert!(!options(&sim)[1].1);
     sel(&mut sim, 1);
-    assert_eq!(sim.g.player.gold, 0);
-    assert_eq!(sim.g.player.relics.len(), 1);
+    assert_eq!(sim.g.players[0].gold, 0);
+    assert_eq!(sim.g.players[0].relics.len(), 1);
 }

@@ -34,10 +34,10 @@ pub struct SymbioticVirus;
 
 hooks! { impl Hooks<RelicRef> for SymbioticVirus {
     fn after_side_turn_start(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if participants.contains(&cx.player_creature()) && cx.combat().turn_number <= 1 {
+        if participants.contains(&cx.owner_creature(_me)) && cx.combat().turn_number <= 1 {
             let mut i = 0;
             while Dec::from_i32(i) < cx.relic_var(RelicId::SymbioticVirus, Var::Dark) {
-                OrbCmd::channel(cx, OrbId::DarkOrb)?;
+                OrbCmd::channel(cx, cx.owner(_me), OrbId::DarkOrb)?;
                 i += 1;
             }
         }

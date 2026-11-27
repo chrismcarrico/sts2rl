@@ -100,6 +100,7 @@
 
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
+// MP-OK: every player's inventory exists when the room hook fires; the owner's is bought.
 
 pub struct LordsParasol;
 
@@ -109,7 +110,7 @@ hooks! { impl Hooks<RelicRef> for LordsParasol {
             return Ok(());
         }
         // `PurchaseEverything(merchantRoom.GetLocalInventory())`
-        shop::purchase_everything(cx)
+        shop::purchase_everything(cx, cx.owner(_me))
     }
 }}
 

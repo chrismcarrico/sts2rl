@@ -31,7 +31,7 @@ impl PotionBehavior for VulnerablePotion {
         // PotionModel.AssertValidForTargetedPotion(target)
         let target = target.expect("target");
         let amount = cx.potion_var(PotionId::VulnerablePotion, Var::VulnerablePower);
-        PowerCmd::apply(cx, PowerId::VulnerablePower, target, amount, Some(cx.player_creature()), None)?;
+        PowerCmd::apply(cx, PowerId::VulnerablePower, target, amount, Some(cx.owner_creature(_me)), None)?;
         Ok(())
     }
 }

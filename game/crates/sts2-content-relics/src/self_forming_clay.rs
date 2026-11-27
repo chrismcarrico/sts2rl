@@ -27,7 +27,7 @@ pub struct SelfFormingClay;
 
 hooks! { impl Hooks<RelicRef> for SelfFormingClay {
     fn after_damage_received(&self, cx: &mut Cx, _me: RelicRef, target: CreatureId, result: &DamageResult, _props: ValueProp, _dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(_me);
         if hook::in_progress(cx.g) && target == owner && result.unblocked_damage > 0 {
             let block_next_turn = cx.relic_var(RelicId::SelfFormingClay, Var::BlockNextTurn);
             PowerCmd::apply(cx, PowerId::SelfFormingClayPower, owner, block_next_turn, Some(owner), None)?;

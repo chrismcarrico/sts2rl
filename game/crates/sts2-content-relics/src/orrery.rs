@@ -31,11 +31,12 @@ impl Hooks<RelicRef> for Orrery {}
 impl RelicBehavior for Orrery {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         let mut list = Vec::new();
-        let pool = cx.player.character.def().card_pool.expect("card pool");
+        // MP: `Owner.Character.CardPool`
+        let pool = cx.player(cx.owner(_me)).character.def().card_pool.expect("card pool");
         let options = CardCreationOptions::pools(vec![pool], CardCreationSource::Other, CardRarityOddsType::RegularEncounter, CardFilter::None);
         for _ in 0..cx.relic_var(RelicId::Orrery, Var::Cards).trunc_i32() {
             list.push(Reward::cards(options.clone(), 3));
         }
-        rewards::offer_custom(cx, list)
+        rewards::offer_custom(cx, cx.owner(_me), list)
     }
 }

@@ -36,9 +36,9 @@ impl Hooks<CardUid> for Dredge {}
 
 impl CardBehavior for Dredge {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let num = cx.card(me).var_int(Var::Cards).min(MAX_CARDS_IN_HAND as i32 - cx.combat().hand.len() as i32);
+        let num = cx.card(me).var_int(Var::Cards).min(MAX_CARDS_IN_HAND as i32 - cx.pc(cx.owner(me)).hand.len() as i32);
         if num > 0 {
-            let sel = CardSelectCmd::from_combat_pile(cx, PileType::Discard, Prefs::source(num), None)?;
+            let sel = CardSelectCmd::from_combat_pile(cx, cx.owner(me), PileType::Discard, Prefs::source(num), None)?;
             CardPileCmd::add_many(cx, &sel, PileType::Hand, CardPilePosition::Bottom, None)?;
         }
         Ok(())

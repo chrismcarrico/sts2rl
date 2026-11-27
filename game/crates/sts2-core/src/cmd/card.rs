@@ -13,7 +13,8 @@ use crate::types::*;
 
 /// `CardCmd.AutoPlay(ctx, card, target, type, skipXCapture)`
 pub fn auto_play(cx: &mut Cx, c: CardUid, target: Option<CreatureId>, ty: AutoPlayType, skip_x_capture: bool) -> R {
-    if hook::is_over_or_ending(cx.g) || cx.is_dead(CreatureId::PLAYER) {
+    let owner = cx.card(c).owner;
+    if hook::is_over_or_ending(cx.g) || cx.is_dead(owner.creature()) {
         return Ok(());
     }
     if card::has_keyword(cx.g, c, Keywords::UNPLAYABLE) {
@@ -34,12 +35,16 @@ pub fn auto_play(cx: &mut Cx, c: CardUid, target: Option<CreatureId>, ty: AutoPl
         }
     }
     if tt == TargetType::AnyAlly {
-        // No other players in single player: `NextItem` on an empty set draws nothing.
+        if target.is_none() {
+            // `NextItem` over the other living players (none in single player: nothing is drawn).
+            let allies = card::living_teammates(cx.g, owner);
+            target = cx.rng(Stream::CombatTargets).next_item(&allies);
+        }
         if target.is_none() {
             return move_to_result_pile_without_playing(cx, c);
         }
     }
-    let (energy, stars) = (cx.combat().energy, cx.combat().stars);
+    let (energy, stars) = (cx.pc(owner).energy, cx.pc(owner).stars);
     if cx.card(c).cost.costs_x && !skip_x_capture {
         cx.card_mut(c).cost.captured_x = energy;
     }
@@ -90,11 +95,14 @@ pub fn discard_and_draw(cx: &mut Cx, cards: &[CardUid], cards_to_draw: i32) -> R
             sly.push(c);
         }
         card_pile::add_to(cx, c, PileType::Discard)?;
-        cx.history_add(Some(CreatureId::PLAYER), HistoryKind::CardDiscarded { card: c });
+        let oc = cx.card(c).owner.creature();
+        cx.history_add(Some(oc), HistoryKind::CardDiscarded { card: c });
         hook::after_card_discarded(cx, c)?;
     }
     if cards_to_draw > 0 {
-        card_pile::draw(cx, Dec::from_i32(cards_to_draw), false)?;
+        // `cardsToDiscard.First().Owner`
+        let owner = cx.card(cards[0]).owner;
+        card_pile::draw(cx, owner, Dec::from_i32(cards_to_draw), false)?;
     }
     for c in sly {
         auto_play(cx, c, None, AutoPlayType::SlyDiscard, false)?;
@@ -106,7 +114,8 @@ pub fn discard_and_draw(cx: &mut Cx, cards: &[CardUid], cards_to_draw: i32) -> R
 pub fn exhaust(cx: &mut Cx, c: CardUid, caused_by_ethereal: bool) -> R {
     if !hook::is_over_or_ending(cx.g) {
         card_pile::add_to(cx, c, PileType::Exhaust)?;
-        cx.history_add(Some(CreatureId::PLAYER), HistoryKind::CardExhausted { card: c });
+        let oc = cx.card(c).owner.creature();
+        cx.history_add(Some(oc), HistoryKind::CardExhausted { card: c });
         hook::after_card_exhausted(cx, c, caused_by_ethereal)?;
     }
     Ok(())
@@ -199,11 +208,9 @@ pub fn can_afflict(g: &Game, id: AfflictionId, c: CardUid) -> bool {
     b.can_afflict(g, c)
 }
 
-/// `PlayerCombatState.RecalculateCardValues()`
-pub fn recalculate_card_values(g: &mut Game) {
-    let Some(cb) = g.combat.as_deref() else { return };
-    let all: Vec<CardUid> = ALL_PILES.iter().flat_map(|p| cb.pile(*p).iter().copied()).collect();
-    for c in all {
+/// `PlayerCombatState.RecalculateCardValues()` of player `p`.
+pub fn recalculate_card_values(g: &mut Game, p: PlayerId) {
+    for c in g.combat_cards_of(p) {
         if let Some(e) = g.card(c).enchant.as_ref().map(|e| e.id) {
             enchantment_b(e).recalculate_values(g, c);
         }
@@ -230,9 +237,11 @@ pub fn afflict(cx: &mut Cx, id: AfflictionId, c: CardUid, amount: Dec) -> R<bool
         let a = cx.card_mut(c).afflict.as_mut().expect("affliction");
         assert!(a.id == id, "card already has a different affliction");
         a.amount += amount.trunc_i32();
-        recalculate_card_values(cx.g);
+        let owner = cx.card(c).owner;
+        recalculate_card_values(cx.g, owner);
     }
-    cx.history_add(Some(CreatureId::PLAYER), HistoryKind::CardAfflicted { card: c, affliction: id });
+    let oc = cx.card(c).owner.creature();
+    cx.history_add(Some(oc), HistoryKind::CardAfflicted { card: c, affliction: id });
     Ok(true)
 }
 
@@ -252,7 +261,8 @@ pub fn clear_affliction(g: &mut Game, c: CardUid) {
     if let Some(a) = g.card(c).afflict {
         affliction_b(a.id).before_removed(g, c);
         g.card_mut(c).afflict = None;
-        recalculate_card_values(g);
+        let owner = g.card(c).owner;
+        recalculate_card_values(g, owner);
     }
 }
 
@@ -302,7 +312,7 @@ pub fn transform_many(cx: &mut Cx, pairs: &[(CardUid, CardUid)]) -> R<Vec<AddRes
         assert!(card::is_transformable(cx.g, original), "Can't transform {:?} because it's un-transformable.", cx.card(original).id);
         let pile = cx.card(original).pile;
         assert!(pile != PileType::None, "Can't transform a card with no pile.");
-        let index = card_pile::pile_cards(cx.g, pile).iter().position(|c| *c == original).expect("card in its pile");
+        let index = card_pile::pile_cards(cx.g, cx.card(original).owner, pile).iter().position(|c| *c == original).expect("card in its pile");
         card_pile::remove_from_current_pile(cx.g, original);
         data.push((original, pile, index, replacement));
     }
@@ -317,7 +327,8 @@ pub fn transform_many(cx: &mut Cx, pairs: &[(CardUid, CardUid)]) -> R<Vec<AddRes
             card_pile::pile_add_internal(cx.g, replacement, pile, -1);
         } else {
             card_pile::pile_add_internal(cx.g, replacement, pile, index as i32);
-            cx.history_add(Some(CreatureId::PLAYER), HistoryKind::CardGenerated { card: replacement, by_player: true });
+            let oc = cx.card(replacement).owner.creature();
+            cx.history_add(Some(oc), HistoryKind::CardGenerated { card: replacement, by_player: true });
             hook::after_card_entered_combat(cx, replacement)?;
         }
         hook::after_card_changed_piles_in(cx, combat_state, replacement, pile, None)?;
@@ -328,7 +339,8 @@ pub fn transform_many(cx: &mut Cx, pairs: &[(CardUid, CardUid)]) -> R<Vec<AddRes
     }
     for (k, r) in results.iter().enumerate() {
         if r.success && cx.card(r.card).pile.is_combat_pile() {
-            hook::after_card_generated_for_combat(cx, r.card, true)?;
+            let owner = cx.card(r.card).owner;
+            hook::after_card_generated_for_combat(cx, r.card, Some(owner))?;
         }
         card_pile::remove_from_state(cx.g, data[k].0);
     }
@@ -337,7 +349,7 @@ pub fn transform_many(cx: &mut Cx, pairs: &[(CardUid, CardUid)]) -> R<Vec<AddRes
 
 /// `CardCmd.TransformTo<T>(card)`: a new `T` created through the run state replaces `card`.
 pub fn transform_to(cx: &mut Cx, original: CardUid, id: CardId) -> R {
-    let replacement = crate::run::create_card(cx.g, id);
+    let replacement = crate::run::create_card(cx.g, cx.card(original).owner, id);
     transform(cx, original, replacement)?;
     Ok(())
 }

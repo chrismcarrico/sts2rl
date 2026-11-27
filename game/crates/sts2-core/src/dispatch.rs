@@ -144,8 +144,8 @@ macro_rules! call_hook {
             ModelRef::Power(p) => { let id = $g.power(p).id; $crate::registry::power_b(id).$hook($g, p $(, $a)*) }
             ModelRef::Monster(c) => { let id = $g.creature(c).monster.as_ref().expect("monster").id; $crate::registry::monster_b(id).$hook($g, c $(, $a)*) }
             ModelRef::Relic(r) => { let id = $g.relic(r).expect("relic").id; $crate::registry::relic_b(id).$hook($g, r $(, $a)*) }
-            ModelRef::Potion(p) => { let id = $g.player.potions.iter().flatten().find(|x| x.uid == p).expect("potion").id; $crate::registry::potion_b(id).$hook($g, p $(, $a)*) }
-            ModelRef::Orb(o) => { let id = $g.combat().orbs.iter().find(|x| x.uid == o).expect("orb").id; $crate::registry::orb_b(id).$hook($g, o $(, $a)*) }
+            ModelRef::Potion(p) => { let id = $g.potion_inst(p).expect("potion").id; $crate::registry::potion_b(id).$hook($g, p $(, $a)*) }
+            ModelRef::Orb(o) => { let id = $g.orb_inst(o).expect("orb").id; $crate::registry::orb_b(id).$hook($g, o $(, $a)*) }
             ModelRef::Card(c) => { let id = $g.card(c).id; $crate::coverage::passive_card(id); $crate::registry::card_b(id).$hook($g, c $(, $a)*) }
             ModelRef::Affliction(c) => { let id = $g.card(c).afflict.as_ref().expect("affliction").id; $crate::registry::affliction_b(id).$hook($g, c $(, $a)*) }
             ModelRef::Enchantment(c) => { let id = $g.card(c).enchant.as_ref().expect("enchantment").id; $crate::registry::enchantment_b(id).$hook($g, c $(, $a)*) }
@@ -196,7 +196,7 @@ macro_rules! notify_parkable {
 /// the listeners after it, which run before the choice is answered.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum JoinedHook {
-    BeforeFlush,
+    BeforeFlush(PlayerId),
     BeforeTurnEnd(CombatSide, Vec<CreatureId>),
     AfterTurnEnd(CombatSide, Vec<CreatureId>),
 }
@@ -204,8 +204,8 @@ pub enum JoinedHook {
 impl JoinedHook {
     fn hook_id(&self, pass: u8) -> HookId {
         match (self, pass) {
-            (JoinedHook::BeforeFlush, 0) => HookId::before_flush,
-            (JoinedHook::BeforeFlush, _) => HookId::before_flush_late,
+            (JoinedHook::BeforeFlush(_), 0) => HookId::before_flush,
+            (JoinedHook::BeforeFlush(_), _) => HookId::before_flush_late,
             (JoinedHook::BeforeTurnEnd(..), 0) => HookId::before_side_turn_end_very_early,
             (JoinedHook::BeforeTurnEnd(..), 1) => HookId::before_side_turn_end_early,
             (JoinedHook::BeforeTurnEnd(..), _) => HookId::before_side_turn_end,
@@ -216,8 +216,8 @@ impl JoinedHook {
 
     fn call(&self, cx: &mut Cx, pass: u8, l: ModelRef) -> R {
         match (self, pass) {
-            (JoinedHook::BeforeFlush, 0) => call_hook!(cx, l, before_flush()),
-            (JoinedHook::BeforeFlush, _) => call_hook!(cx, l, before_flush_late()),
+            (JoinedHook::BeforeFlush(player), 0) => call_hook!(cx, l, before_flush(*player)),
+            (JoinedHook::BeforeFlush(player), _) => call_hook!(cx, l, before_flush_late(*player)),
             (JoinedHook::BeforeTurnEnd(side, p), 0) => call_hook!(cx, l, before_side_turn_end_very_early(*side, p)),
             (JoinedHook::BeforeTurnEnd(side, p), 1) => call_hook!(cx, l, before_side_turn_end_early(*side, p)),
             (JoinedHook::BeforeTurnEnd(side, p), _) => call_hook!(cx, l, before_side_turn_end(*side, p)),
@@ -394,8 +394,8 @@ pub fn after_card_exhausted(cx: &mut Cx, card: CardUid, caused_by_ethereal: bool
     notify!(cx, G, after_card_exhausted(card, caused_by_ethereal));
     Ok(())
 }
-pub fn after_card_generated_for_combat(cx: &mut Cx, card: CardUid, by_player: bool) -> R {
-    notify!(cx, G, after_card_generated_for_combat(card, by_player));
+pub fn after_card_generated_for_combat(cx: &mut Cx, card: CardUid, creator: Option<PlayerId>) -> R {
+    notify!(cx, G, after_card_generated_for_combat(card, creator));
     Ok(())
 }
 pub fn before_card_played(cx: &mut Cx, play: &CardPlay) -> R {
@@ -456,41 +456,41 @@ pub fn after_death(cx: &mut Cx, creature: CreatureId, was_removal_prevented: boo
     notify_parkable!(cx, RC, after_death(creature, was_removal_prevented));
     Ok(())
 }
-pub fn after_gold_gained(cx: &mut Cx) -> R {
-    notify!(cx, RN, after_gold_gained());
+pub fn after_gold_gained(cx: &mut Cx, player: PlayerId) -> R {
+    notify!(cx, RN, after_gold_gained(player));
     Ok(())
 }
 pub fn after_died_to_doom(cx: &mut Cx, creatures: &[CreatureId]) -> R {
     notify_parkable!(cx, C, after_died_to_doom(creatures));
     Ok(())
 }
-pub fn after_energy_reset(cx: &mut Cx) -> R {
-    notify!(cx, G, after_energy_reset());
-    notify!(cx, G, after_energy_reset_late());
+pub fn after_energy_reset(cx: &mut Cx, player: PlayerId) -> R {
+    notify!(cx, G, after_energy_reset(player));
+    notify!(cx, G, after_energy_reset_late(player));
     Ok(())
 }
 pub fn after_energy_spent(cx: &mut Cx, card: CardUid, amount: i32) -> R {
     notify!(cx, G, after_energy_spent(card, amount));
     Ok(())
 }
-pub fn before_flush(cx: &mut Cx) -> R {
-    joined(cx, &std::rc::Rc::new(JoinedHook::BeforeFlush), 0, 2, None)
+pub fn before_flush(cx: &mut Cx, player: PlayerId) -> R {
+    joined(cx, &std::rc::Rc::new(JoinedHook::BeforeFlush(player)), 0, 2, None)
 }
-pub fn after_flush(cx: &mut Cx, flushed: &[CardUid], retained: &[CardUid]) -> R {
-    notify!(cx, G, after_flush(flushed, retained));
+pub fn after_flush(cx: &mut Cx, player: PlayerId, flushed: &[CardUid], retained: &[CardUid]) -> R {
+    notify!(cx, G, after_flush(player, flushed, retained));
     Ok(())
 }
-pub fn after_forge(cx: &mut Cx, amount: Dec, source: Option<ModelRef>) -> R {
-    notify!(cx, G, after_forge(amount, source));
+pub fn after_forge(cx: &mut Cx, player: PlayerId, amount: Dec, source: Option<ModelRef>) -> R {
+    notify!(cx, G, after_forge(player, amount, source));
     Ok(())
 }
-pub fn before_hand_draw(cx: &mut Cx) -> R {
-    notify!(cx, G, before_hand_draw());
-    notify!(cx, G, before_hand_draw_late());
+pub fn before_hand_draw(cx: &mut Cx, player: PlayerId) -> R {
+    notify!(cx, G, before_hand_draw(player));
+    notify!(cx, G, before_hand_draw_late(player));
     Ok(())
 }
-pub fn after_hand_emptied(cx: &mut Cx) -> R {
-    notify!(cx, G, after_hand_emptied());
+pub fn after_hand_emptied(cx: &mut Cx, player: PlayerId) -> R {
+    notify!(cx, G, after_hand_emptied(player));
     Ok(())
 }
 pub fn after_modifying_block_amount(cx: &mut Cx, modified: Dec, card_source: Option<CardUid>, play: Option<&CardPlay>, mods: &Modifiers) -> R {
@@ -513,8 +513,8 @@ pub fn after_modifying_energy_gain(cx: &mut Cx, mods: &Modifiers) -> R {
     notify_modifiers!(cx, G, mods, after_modifying_energy_gain());
     Ok(())
 }
-pub fn after_modifying_gold_gained(cx: &mut Cx, mods: &Modifiers, amount: Dec) -> R {
-    notify_modifiers!(cx, RC, mods, after_modifying_gold_gained(amount));
+pub fn after_modifying_gold_gained(cx: &mut Cx, player: PlayerId, mods: &Modifiers, amount: Dec) -> R {
+    notify_modifiers!(cx, RC, mods, after_modifying_gold_gained(player, amount));
     Ok(())
 }
 pub fn after_modifying_hand_draw(cx: &mut Cx, mods: &Modifiers) -> R {
@@ -545,8 +545,8 @@ pub fn after_modifying_rewards(cx: &mut Cx, mods: &Modifiers) -> R {
     notify_modifiers!(cx, RN, mods, after_modifying_rewards());
     Ok(())
 }
-pub fn after_orb_channeled(cx: &mut Cx, orb: OrbRef) -> R {
-    notify!(cx, G, after_orb_channeled(orb));
+pub fn after_orb_channeled(cx: &mut Cx, player: PlayerId, orb: OrbRef) -> R {
+    notify!(cx, G, after_orb_channeled(player, orb));
     Ok(())
 }
 pub fn after_orb_evoked(cx: &mut Cx, orb: &OrbInst, targets: &[CreatureId]) -> R {
@@ -557,20 +557,20 @@ pub fn after_osty_revived(cx: &mut Cx, osty: CreatureId) -> R {
     notify!(cx, G, after_osty_revived(osty));
     Ok(())
 }
-pub fn after_player_turn_start(cx: &mut Cx) -> R {
-    notify!(cx, G, after_player_turn_start_early());
-    notify!(cx, G, after_player_turn_start());
-    notify!(cx, G, after_player_turn_start_late());
+pub fn after_player_turn_start(cx: &mut Cx, player: PlayerId) -> R {
+    notify!(cx, G, after_player_turn_start_early(player));
+    notify!(cx, G, after_player_turn_start(player));
+    notify!(cx, G, after_player_turn_start_late(player));
     Ok(())
 }
-pub fn after_auto_post_play_phase_entered(cx: &mut Cx) -> R {
-    notify!(cx, G, after_auto_post_play_phase_entered());
+pub fn after_auto_post_play_phase_entered(cx: &mut Cx, player: PlayerId) -> R {
+    notify!(cx, G, after_auto_post_play_phase_entered(player));
     Ok(())
 }
-pub fn after_auto_pre_play_phase_entered(cx: &mut Cx) -> R {
-    notify!(cx, G, after_auto_pre_play_phase_entered_early());
-    notify!(cx, G, after_auto_pre_play_phase_entered());
-    notify!(cx, G, after_auto_pre_play_phase_entered_late());
+pub fn after_auto_pre_play_phase_entered(cx: &mut Cx, player: PlayerId) -> R {
+    notify!(cx, G, after_auto_pre_play_phase_entered_early(player));
+    notify!(cx, G, after_auto_pre_play_phase_entered(player));
+    notify!(cx, G, after_auto_pre_play_phase_entered_late(player));
     Ok(())
 }
 pub fn after_potion_discarded(cx: &mut Cx, potion: PotionRef, id: PotionId) -> R {
@@ -618,12 +618,12 @@ pub fn after_preventing_draw(cx: &mut Cx, modifier: ModelRef) -> R {
     }
     Ok(())
 }
-pub fn after_rest_site_heal(cx: &mut Cx, is_mimicked: bool) -> R {
-    notify!(cx, RN, after_rest_site_heal(is_mimicked));
+pub fn after_rest_site_heal(cx: &mut Cx, player: PlayerId, is_mimicked: bool) -> R {
+    notify!(cx, RN, after_rest_site_heal(player, is_mimicked));
     Ok(())
 }
-pub fn after_rest_site_smith(cx: &mut Cx) -> R {
-    notify!(cx, RN, after_rest_site_smith());
+pub fn after_rest_site_smith(cx: &mut Cx, player: PlayerId) -> R {
+    notify!(cx, RN, after_rest_site_smith(player));
     Ok(())
 }
 pub fn before_room_entered(cx: &mut Cx, room: &RoomInfo) -> R {
@@ -634,8 +634,8 @@ pub fn after_room_entered(cx: &mut Cx, room: &RoomInfo) -> R {
     notify!(cx, RN, after_room_entered(room));
     Ok(())
 }
-pub fn after_shuffle(cx: &mut Cx) -> R {
-    notify!(cx, G, after_shuffle());
+pub fn after_shuffle(cx: &mut Cx, player: PlayerId) -> R {
+    notify!(cx, G, after_shuffle(player));
     Ok(())
 }
 pub fn before_side_turn_start(cx: &mut Cx, side: CombatSide, participants: &[CreatureId]) -> R {
@@ -647,20 +647,20 @@ pub fn after_side_turn_start(cx: &mut Cx, side: CombatSide, participants: &[Crea
     notify!(cx, G, after_side_turn_start_late(side, participants));
     Ok(())
 }
-pub fn after_stars_gained(cx: &mut Cx, amount: i32) -> R {
-    notify!(cx, G, after_stars_gained(amount));
+pub fn after_stars_gained(cx: &mut Cx, player: PlayerId, amount: i32) -> R {
+    notify!(cx, G, after_stars_gained(player, amount));
     Ok(())
 }
-pub fn after_stars_spent(cx: &mut Cx, amount: i32) -> R {
-    notify!(cx, G, after_stars_spent(amount));
+pub fn after_stars_spent(cx: &mut Cx, player: PlayerId, amount: i32) -> R {
+    notify!(cx, G, after_stars_spent(player, amount));
     Ok(())
 }
 pub fn after_summon(cx: &mut Cx, amount: Dec) -> R {
     notify!(cx, G, after_summon(amount));
     Ok(())
 }
-pub fn after_taking_extra_turn(cx: &mut Cx) -> R {
-    notify!(cx, G, after_taking_extra_turn());
+pub fn after_taking_extra_turn(cx: &mut Cx, player: PlayerId) -> R {
+    notify!(cx, G, after_taking_extra_turn(player));
     Ok(())
 }
 /// `Hook.BeforeTurnEnd`
@@ -673,8 +673,8 @@ pub fn after_turn_end(cx: &mut Cx, side: CombatSide, participants: &[CreatureId]
     joined(cx, &hook, 0, 1, None)?;
     joined(cx, &hook, 1, 2, None)
 }
-pub fn modify_shuffle_order(cx: &mut Cx, is_initial_shuffle: bool) -> R {
-    notify!(cx, G, modify_shuffle_order(is_initial_shuffle));
+pub fn modify_shuffle_order(cx: &mut Cx, player: PlayerId, is_initial_shuffle: bool) -> R {
+    notify!(cx, G, modify_shuffle_order(player, is_initial_shuffle));
     Ok(())
 }
 
@@ -884,12 +884,12 @@ pub fn modify_keywords_in_combat(g: &Game, card: CardUid, keywords: Keywords) ->
     k
 }
 
-pub fn modify_energy_gain(g: &Game, original: Dec) -> (Dec, Modifiers) {
+pub fn modify_energy_gain(g: &Game, player: PlayerId, original: Dec) -> (Dec, Modifiers) {
     let mut num = original;
     let mut mods = Modifiers::new();
     each!(g, G, modify_energy_gain, |l| {
         let before = num;
-        num = call_hook!(g, l, modify_energy_gain(num));
+        num = call_hook!(g, l, modify_energy_gain(player, num));
         if before.trunc_i32() != num.trunc_i32() {
             mods.push(l);
         }
@@ -897,12 +897,12 @@ pub fn modify_energy_gain(g: &Game, original: Dec) -> (Dec, Modifiers) {
     (num, mods)
 }
 
-pub fn modify_gold_gained(g: &Game, amount: Dec) -> (Dec, Modifiers) {
+pub fn modify_gold_gained(g: &Game, player: PlayerId, amount: Dec) -> (Dec, Modifiers) {
     let mut num = amount;
     let mut mods = Modifiers::new();
     each!(g, RC, modify_gold_gained, |l| {
         let before = num;
-        num = call_hook!(g, l, modify_gold_gained(num));
+        num = call_hook!(g, l, modify_gold_gained(player, num));
         if before.trunc_i32() != num.trunc_i32() {
             mods.push(l);
         }
@@ -910,19 +910,19 @@ pub fn modify_gold_gained(g: &Game, amount: Dec) -> (Dec, Modifiers) {
     (num, mods)
 }
 
-pub fn modify_hand_draw(g: &Game, original: Dec) -> (Dec, Modifiers) {
+pub fn modify_hand_draw(g: &Game, player: PlayerId, original: Dec) -> (Dec, Modifiers) {
     let mut num = original;
     let mut mods = Modifiers::new();
     each!(g, G, modify_hand_draw, |l| {
         let before = num;
-        num = call_hook!(g, l, modify_hand_draw(num));
+        num = call_hook!(g, l, modify_hand_draw(player, num));
         if before.trunc_i32() != num.trunc_i32() {
             mods.push(l);
         }
     });
     each!(g, G, modify_hand_draw_late, |l| {
         let before = num;
-        num = call_hook!(g, l, modify_hand_draw_late(num));
+        num = call_hook!(g, l, modify_hand_draw_late(player, num));
         if before.trunc_i32() != num.trunc_i32() {
             mods.push(l);
         }
@@ -965,10 +965,10 @@ pub fn modify_hp_lost(
     (num, mods)
 }
 
-pub fn modify_max_energy(g: &Game, amount: Dec) -> Dec {
+pub fn modify_max_energy(g: &Game, player: PlayerId, amount: Dec) -> Dec {
     let mut num = amount;
     each!(g, G, modify_max_energy, |l| {
-        num = call_hook!(g, l, modify_max_energy(num));
+        num = call_hook!(g, l, modify_max_energy(player, num));
     });
     num
 }
@@ -1154,11 +1154,11 @@ pub fn should_die(g: &Game, creature: CreatureId) -> Result<(), ModelRef> {
     }
     Ok(())
 }
-pub fn should_disable_remaining_rest_site_options(g: &Game) -> bool {
-    should_all!(g, RN, should_disable_remaining_rest_site_options()).is_none()
+pub fn should_disable_remaining_rest_site_options(g: &Game, player: PlayerId) -> bool {
+    should_all!(g, RN, should_disable_remaining_rest_site_options(player)).is_none()
 }
-pub fn should_draw(g: &Game, from_hand_draw: bool) -> Result<(), ModelRef> {
-    match should_all!(g, G, should_draw(from_hand_draw)) {
+pub fn should_draw(g: &Game, player: PlayerId, from_hand_draw: bool) -> Result<(), ModelRef> {
+    match should_all!(g, G, should_draw(player, from_hand_draw)) {
         Some(p) => Err(p),
         None => Ok(()),
     }
@@ -1166,11 +1166,11 @@ pub fn should_draw(g: &Game, from_hand_draw: bool) -> Result<(), ModelRef> {
 pub fn should_ethereal_trigger(g: &Game, card: CardUid) -> bool {
     should_all!(g, G, should_ethereal_trigger(card)).is_none()
 }
-pub fn should_flush(g: &Game) -> bool {
-    should_all!(g, G, should_flush()).is_none()
+pub fn should_flush(g: &Game, player: PlayerId) -> bool {
+    should_all!(g, G, should_flush(player)).is_none()
 }
-pub fn should_generate_treasure(g: &Game) -> bool {
-    should_all!(g, RN, should_generate_treasure()).is_none()
+pub fn should_generate_treasure(g: &Game, player: PlayerId) -> bool {
+    should_all!(g, RN, should_generate_treasure(player)).is_none()
 }
 pub fn should_gain_stars(g: &Game, amount: Dec) -> bool {
     should_all!(g, G, should_gain_stars(amount)).is_none()
@@ -1184,24 +1184,24 @@ pub fn should_play(g: &Game, card: CardUid, auto_play_type: AutoPlayType) -> Res
         None => Ok(()),
     }
 }
-pub fn should_player_reset_energy(g: &Game) -> bool {
-    should_all!(g, G, should_player_reset_energy()).is_none()
+pub fn should_player_reset_energy(g: &Game, player: PlayerId) -> bool {
+    should_all!(g, G, should_player_reset_energy(player)).is_none()
 }
 pub fn should_proceed_to_next_map_point(g: &Game) -> bool {
     should_all!(g, RN, should_proceed_to_next_map_point()).is_none()
 }
-pub fn should_procure_potion(g: &Game, potion: PotionId) -> bool {
-    should_all!(g, RC, should_procure_potion(potion)).is_none()
+pub fn should_procure_potion(g: &Game, player: PlayerId, potion: PotionId) -> bool {
+    should_all!(g, RC, should_procure_potion(player, potion)).is_none()
 }
 pub fn should_stop_combat_from_ending(g: &Game) -> bool {
     should_any!(g, C, should_stop_combat_from_ending())
 }
-pub fn should_take_extra_turn(g: &Game) -> bool {
-    should_any!(g, G, should_take_extra_turn())
+pub fn should_take_extra_turn(g: &Game, player: PlayerId) -> bool {
+    should_any!(g, G, should_take_extra_turn(player))
 }
-pub fn should_force_potion_reward(g: &Game, room_type: RoomType) -> bool {
+pub fn should_force_potion_reward(g: &Game, player: PlayerId, room_type: RoomType) -> bool {
     // C# evaluates every listener (`flag = flag || ...` still short-circuits the call once true).
-    should_any!(g, RN, should_force_potion_reward(room_type))
+    should_any!(g, RN, should_force_potion_reward(player, room_type))
 }
 pub fn should_allow_free_travel(g: &Game) -> bool {
     should_any!(g, RN, should_allow_free_travel())
@@ -1244,32 +1244,32 @@ macro_rules! notify_collect {
 }
 
 /// `Hook.ModifyRewards`
-pub fn modify_rewards(cx: &mut Cx, rewards: &mut Vec<Reward>, room: Option<&RoomInfo>) -> R<Modifiers> {
+pub fn modify_rewards(cx: &mut Cx, player: PlayerId, rewards: &mut Vec<Reward>, room: Option<&RoomInfo>) -> R<Modifiers> {
     let mut mods = Modifiers::new();
-    notify_collect!(cx, RN, mods, try_modify_rewards(rewards, room));
-    notify_collect!(cx, RN, mods, try_modify_rewards_late(rewards, room));
+    notify_collect!(cx, RN, mods, try_modify_rewards(player, rewards, room));
+    notify_collect!(cx, RN, mods, try_modify_rewards_late(player, rewards, room));
     Ok(mods)
 }
 
 /// `Hook.ModifyCardRewardCreationOptions`
-pub fn modify_card_reward_creation_options(cx: &mut Cx, options: &mut CardCreationOptions) -> R {
-    notify!(cx, RN, modify_card_reward_creation_options(options));
-    notify!(cx, RN, modify_card_reward_creation_options_late(options));
+pub fn modify_card_reward_creation_options(cx: &mut Cx, player: PlayerId, options: &mut CardCreationOptions) -> R {
+    notify!(cx, RN, modify_card_reward_creation_options(player, options));
+    notify!(cx, RN, modify_card_reward_creation_options_late(player, options));
     Ok(())
 }
 
 /// `Hook.TryModifyCardRewardOptions`
-pub fn try_modify_card_reward_options(cx: &mut Cx, cards: &mut Vec<CardUid>, options: &CardCreationOptions) -> R<Modifiers> {
+pub fn try_modify_card_reward_options(cx: &mut Cx, player: PlayerId, cards: &mut Vec<CardUid>, options: &CardCreationOptions) -> R<Modifiers> {
     let mut mods = Modifiers::new();
-    notify_collect!(cx, RN, mods, try_modify_card_reward_options(cards, options));
-    notify_collect!(cx, RN, mods, try_modify_card_reward_options_late(cards, options));
+    notify_collect!(cx, RN, mods, try_modify_card_reward_options(player, cards, options));
+    notify_collect!(cx, RN, mods, try_modify_card_reward_options_late(player, cards, options));
     Ok(mods)
 }
 
 /// `Hook.ModifyCardRewardAlternatives`
-pub fn modify_card_reward_alternatives(cx: &mut Cx, reward: &CardReward, alternatives: &mut Vec<CardRewardAlt>) -> R<Modifiers> {
+pub fn modify_card_reward_alternatives(cx: &mut Cx, player: PlayerId, reward: &CardReward, alternatives: &mut Vec<CardRewardAlt>) -> R<Modifiers> {
     let mut mods = Modifiers::new();
-    notify_collect!(cx, RN, mods, try_modify_card_reward_alternatives(reward, alternatives));
+    notify_collect!(cx, RN, mods, try_modify_card_reward_alternatives(player, reward, alternatives));
     Ok(mods)
 }
 
@@ -1316,8 +1316,8 @@ pub fn should_allow_selecting_more_card_rewards(g: &Game) -> bool {
     should_any!(g, RN, should_allow_selecting_more_card_rewards())
 }
 
-pub fn modify_merchant_card_pool(cx: &mut Cx, options: &mut Vec<CardId>) -> R {
-    notify!(cx, RN, modify_merchant_card_pool(options));
+pub fn modify_merchant_card_pool(cx: &mut Cx, player: PlayerId, options: &mut Vec<CardId>) -> R {
+    notify!(cx, RN, modify_merchant_card_pool(player, options));
     Ok(())
 }
 
@@ -1329,37 +1329,37 @@ pub fn modify_merchant_card_rarity(g: &Game, rarity: CardRarity) -> CardRarity {
     r
 }
 
-pub fn modify_merchant_card_creation_results(cx: &mut Cx, cards: &mut Vec<CardUid>) -> R {
-    notify!(cx, RN, modify_merchant_card_creation_results(cards));
+pub fn modify_merchant_card_creation_results(cx: &mut Cx, player: PlayerId, cards: &mut Vec<CardUid>) -> R {
+    notify!(cx, RN, modify_merchant_card_creation_results(player, cards));
     Ok(())
 }
 
-pub fn modify_merchant_price(g: &Game, entry: &ShopEntryInfo, cost: Dec) -> Dec {
+pub fn modify_merchant_price(g: &Game, player: PlayerId, entry: &ShopEntryInfo, cost: Dec) -> Dec {
     let mut num = cost;
     each!(g, RN, modify_merchant_price, |l| {
-        num = call_hook!(g, l, modify_merchant_price(entry, num));
+        num = call_hook!(g, l, modify_merchant_price(player, entry, num));
     });
     num
 }
 
-pub fn should_refill_merchant_entry(g: &Game, entry: &ShopEntryInfo) -> bool {
-    should_any!(g, RN, should_refill_merchant_entry(entry))
+pub fn should_refill_merchant_entry(g: &Game, player: PlayerId, entry: &ShopEntryInfo) -> bool {
+    should_any!(g, RN, should_refill_merchant_entry(player, entry))
 }
 
-pub fn after_item_purchased(cx: &mut Cx, entry: &ShopEntryInfo, gold_spent: i32) -> R {
-    notify!(cx, RN, after_item_purchased(entry, gold_spent));
+pub fn after_item_purchased(cx: &mut Cx, player: PlayerId, entry: &ShopEntryInfo, gold_spent: i32) -> R {
+    notify!(cx, RN, after_item_purchased(player, entry, gold_spent));
     Ok(())
 }
 
-pub fn modify_rest_site_options(cx: &mut Cx, options: &mut Vec<RestOption>) -> R<Modifiers> {
+pub fn modify_rest_site_options(cx: &mut Cx, player: PlayerId, options: &mut Vec<RestOption>) -> R<Modifiers> {
     let mut mods = Modifiers::new();
-    notify_collect!(cx, RN, mods, try_modify_rest_site_options(options));
+    notify_collect!(cx, RN, mods, try_modify_rest_site_options(player, options));
     Ok(mods)
 }
 
-pub fn modify_rest_site_heal_rewards(cx: &mut Cx, rewards: &mut Vec<Reward>, is_mimicked: bool) -> R<Modifiers> {
+pub fn modify_rest_site_heal_rewards(cx: &mut Cx, player: PlayerId, rewards: &mut Vec<Reward>, is_mimicked: bool) -> R<Modifiers> {
     let mut mods = Modifiers::new();
-    notify_collect!(cx, RN, mods, try_modify_rest_site_heal_rewards(rewards, is_mimicked));
+    notify_collect!(cx, RN, mods, try_modify_rest_site_heal_rewards(player, rewards, is_mimicked));
     Ok(mods)
 }
 
@@ -1394,18 +1394,18 @@ pub fn should_allow_ancient(g: &Game, ancient: EventId) -> bool {
 /// `CardReward.OnRelicObtained(relic)`: the new relic alone gets to modify a card reward that is
 /// already on offer (`TryModifyCardRewardOptions`, then `...Late`, each followed by its
 /// `AfterModifyingRewards` when it reports a change).
-pub fn relic_modify_offered_card_reward(cx: &mut Cx, relic: RelicRef, cards: &mut Vec<CardUid>, options: &CardCreationOptions) -> R {
+pub fn relic_modify_offered_card_reward(cx: &mut Cx, player: PlayerId, relic: RelicRef, cards: &mut Vec<CardUid>, options: &CardCreationOptions) -> R {
     let l = ModelRef::Relic(relic);
     if !still_listening(cx.g, l) {
         return Ok(());
     }
     let mut modified = false;
-    call_hook!(cx, l, try_modify_card_reward_options(cards, options, &mut modified))?;
+    call_hook!(cx, l, try_modify_card_reward_options(player, cards, options, &mut modified))?;
     if modified {
         call_hook!(cx, l, after_modifying_rewards())?;
     }
     let mut modified = false;
-    call_hook!(cx, l, try_modify_card_reward_options_late(cards, options, &mut modified))?;
+    call_hook!(cx, l, try_modify_card_reward_options_late(player, cards, options, &mut modified))?;
     if modified {
         call_hook!(cx, l, after_modifying_rewards())?;
     }

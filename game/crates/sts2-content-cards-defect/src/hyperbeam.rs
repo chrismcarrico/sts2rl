@@ -56,7 +56,7 @@ impl Hooks<CardUid> for Hyperbeam {}
 
 impl CardBehavior for Hyperbeam {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(me);
         // DROPPED: `BeforeDamage`: only spawns the beam VFX.
         DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting_all_opponents(cx.g).execute(cx)?;
         PowerCmd::apply(cx, PowerId::FocusPower, owner, -cx.card(me).var(Var::FocusPower), Some(owner), Some(me))?;

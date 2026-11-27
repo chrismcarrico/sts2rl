@@ -50,7 +50,7 @@ impl CardBehavior for IceLance {
         DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
         let mut i = 0;
         while i < cx.card(me).var_int(Var::Repeat) {
-            OrbCmd::channel(cx, OrbId::FrostOrb)?;
+            OrbCmd::channel(cx, cx.owner(me), OrbId::FrostOrb)?;
             i += 1;
         }
         Ok(())

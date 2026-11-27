@@ -43,7 +43,7 @@ impl CardBehavior for Chill {
     fn on_play(&self, cx: &mut Cx, _me: CardUid, _play: &CardPlay) -> R {
         let hittable_enemies = cx.hittable_enemies();
         for _item in hittable_enemies {
-            OrbCmd::channel(cx, OrbId::FrostOrb)?;
+            OrbCmd::channel(cx, cx.owner(_me), OrbId::FrostOrb)?;
         }
         Ok(())
     }

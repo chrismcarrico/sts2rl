@@ -64,7 +64,7 @@ impl CardBehavior for HandOfGreed {
         let attack_command = crate::helpers_cards_shared::attack_target(cx, me, play)?;
         if should_trigger_fatal && attack_command.all_results().any(|r| r.was_target_killed) {
             let gold = Dec::from_i32(cx.card(me).var_int(Var::Gold));
-            PlayerCmd::gain_gold(cx, gold)?;
+            PlayerCmd::gain_gold(cx, cx.owner(me), gold)?;
         }
         Ok(())
     }

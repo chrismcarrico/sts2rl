@@ -125,7 +125,7 @@ pub fn card_detail(g: &Game, c: CardUid, target: Option<CreatureId>, show_upgrad
 
 pub fn relic_row(g: &Game, id: RelicId) -> Line<'static> {
     let mut spans = vec![Span::styled(text::relic_name(id), gold().add_modifier(Modifier::BOLD))];
-    if let Some(r) = g.get_relic(id) {
+    if let Some(r) = g.get_relic_of(PlayerId::P0, id) {
         if let Some(n) = view::relic_counter(g, r) {
             spans.push(Span::styled(format!(" ({n})"), Style::default().fg(Color::LightCyan)));
         }
@@ -155,7 +155,7 @@ pub fn relic_detail_offer(g: &Game, id: RelicId, state: Option<[i32; 6]>, width:
 pub fn relic_detail_with(g: &Game, id: RelicId, state: Option<[i32; 6]>, width: usize) -> Vec<Line<'static>> {
     let mut out = vec![plain_line(text::relic_name(id), gold().add_modifier(Modifier::BOLD)), plain_line(text::relic_rarity_name(id.def().rarity), dim()), Line::default()];
     push_wrapped(&mut out, &text::relic_desc_with(g, id, state), width);
-    if let Some(r) = g.get_relic(id) {
+    if let Some(r) = g.get_relic_of(PlayerId::P0, id) {
         if let Some(n) = view::relic_counter(g, r) {
             out.push(plain_line(format!("Counter: {n}"), Style::default().fg(Color::LightCyan)));
         }
@@ -295,10 +295,10 @@ pub fn creature_detail(g: &Game, c: CreatureId, width: usize) -> Vec<Line<'stati
     }
     if cr.is_player {
         let cb = g.combat();
-        if cb.orb_capacity > 0 || !cb.orbs.is_empty() {
+        if cb.pcs[0].orb_capacity > 0 || !cb.pcs[0].orbs.is_empty() {
             out.push(Line::default());
-            out.push(plain_line(format!("Orbs ({}/{})", cb.orbs.len(), cb.orb_capacity), bold()));
-            for orb in &cb.orbs {
+            out.push(plain_line(format!("Orbs ({}/{})", cb.pcs[0].orbs.len(), cb.pcs[0].orb_capacity), bold()));
+            for orb in &cb.pcs[0].orbs {
                 let mut segs: Vec<Seg> = vec![(format!("{}: ", text::orb_name(orb.id)), Style::default().fg(text::orb_short(orb.id).1).add_modifier(Modifier::BOLD))];
                 segs.extend(text::orb_desc(g, orb));
                 push_wrapped(&mut out, &segs, width);

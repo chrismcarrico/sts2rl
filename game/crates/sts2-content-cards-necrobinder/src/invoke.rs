@@ -43,9 +43,9 @@ impl Hooks<CardUid> for Invoke {}
 impl CardBehavior for Invoke {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         let summon = Dec::from_i32(cx.card(me).var_int(Var::Summon));
-        PowerCmd::apply(cx, PowerId::SummonNextTurnPower, cx.player_creature(), summon, Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::SummonNextTurnPower, cx.owner_creature(me), summon, Some(cx.owner_creature(me)), Some(me))?;
         let energy = Dec::from_i32(cx.card(me).var_int(Var::Energy));
-        PowerCmd::apply(cx, PowerId::EnergyNextTurnPower, cx.player_creature(), energy, Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::EnergyNextTurnPower, cx.owner_creature(me), energy, Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

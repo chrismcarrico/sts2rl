@@ -32,9 +32,9 @@ impl Hooks<CardUid> for Flanking {}
 
 impl CardBehavior for Flanking {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        // Multiplayer only (`MultiplayerConstraint`); ported literally.
+        // Multiplayer only (`MultiplayerConstraint`).
         let target = play.target.expect("cardPlay.Target");
-        PowerCmd::apply(cx, PowerId::FlankingPower, target, Dec::from_i32(2), Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::FlankingPower, target, Dec::from_i32(2), Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

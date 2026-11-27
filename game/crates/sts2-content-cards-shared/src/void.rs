@@ -37,7 +37,7 @@ hooks! { impl Hooks<CardUid> for Void {
     fn after_card_drawn(&self, cx: &mut Cx, me: CardUid, card: CardUid, _from_hand_draw: bool) -> R {
         if card == me {
             let amount = Dec::from_i32(cx.card(me).var_int(Var::Energy));
-            PlayerCmd::lose_energy(cx, amount)?;
+            PlayerCmd::lose_energy(cx, cx.owner(me), amount)?;
         }
         Ok(())
     }

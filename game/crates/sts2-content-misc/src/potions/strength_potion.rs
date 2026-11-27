@@ -31,7 +31,7 @@ impl PotionBehavior for StrengthPotion {
         // PotionModel.AssertValidForTargetedPotion(target)
         let target = target.expect("target");
         let amount = cx.potion_var(PotionId::StrengthPotion, Var::StrengthPower);
-        PowerCmd::apply(cx, PowerId::StrengthPower, target, amount, Some(cx.player_creature()), None)?;
+        PowerCmd::apply(cx, PowerId::StrengthPower, target, amount, Some(cx.owner_creature(_me)), None)?;
         Ok(())
     }
 }

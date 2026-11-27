@@ -30,7 +30,7 @@ impl Hooks<PotionRef> for CunningPotion {}
 impl PotionBehavior for CunningPotion {
     fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
         let count = cx.potion_var(PotionId::CunningPotion, Var::Cards).trunc_i32();
-        for item in shared::shiv::create_in_hand(cx, count)? {
+        for item in shared::shiv::create_in_hand(cx, cx.owner(_me), count)? {
             CardCmd::upgrade(cx.g, item);
         }
         Ok(())

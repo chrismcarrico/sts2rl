@@ -52,7 +52,7 @@ impl CardBehavior for Refract {
         DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(2).from_card(me).targeting(cx.g, target).execute(cx)?;
         let mut i = 0;
         while i < cx.card(me).var_int(Var::Repeat) {
-            OrbCmd::channel(cx, OrbId::GlassOrb)?;
+            OrbCmd::channel(cx, cx.owner(me), OrbId::GlassOrb)?;
             i += 1;
         }
         Ok(())

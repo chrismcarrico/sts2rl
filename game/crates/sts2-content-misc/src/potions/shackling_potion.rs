@@ -31,7 +31,7 @@ impl Hooks<PotionRef> for ShacklingPotion {}
 
 impl PotionBehavior for ShacklingPotion {
     fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
-        let creature = cx.player_creature();
+        let creature = cx.owner_creature(_me);
         let targets = cx.hittable_enemies();
         let amount = Dec::from_i32(cx.potion_var(PotionId::ShacklingPotion, Var::StrengthPower).trunc_i32());
         PowerCmd::apply_all(cx, PowerId::ShacklingPotionPower, &targets, amount, Some(creature), None)?;

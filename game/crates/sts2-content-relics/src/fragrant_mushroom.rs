@@ -36,8 +36,9 @@ impl Hooks<RelicRef> for FragrantMushroom {}
 impl RelicBehavior for FragrantMushroom {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         let hp_loss = cx.relic_var(RelicId::FragrantMushroom, Var::HpLoss);
-        CreatureCmd::damage_one(cx, cx.player_creature(), hp_loss, ValueProp::UNBLOCKABLE | ValueProp::UNPOWERED, None, None)?;
-        let mut list: Vec<CardUid> = cx.player.deck.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
+        CreatureCmd::damage_one(cx, cx.owner_creature(_me), hp_loss, ValueProp::UNBLOCKABLE | ValueProp::UNPOWERED, None, None)?;
+        // MP: `Owner` is the relic holder, not the first player
+        let mut list: Vec<CardUid> = cx.player(cx.owner(_me)).deck.iter().copied().filter(|c| cx.card(*c).is_upgradable()).collect();
         CardPileCmd::stable_shuffle_cards(cx.g, &mut list, Stream::Niche);
         let count = cx.relic_var(RelicId::FragrantMushroom, Var::Cards).trunc_i32() as usize;
         for item in list.into_iter().take(count) {

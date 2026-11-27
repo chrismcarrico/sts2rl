@@ -61,10 +61,12 @@ impl Hooks<PotionRef> for SneckoOil {}
 impl PotionBehavior for SneckoOil {
     fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, target: Option<CreatureId>) -> R {
         // PotionModel.AssertValidForTargetedPotion(target)
-        let _target = target.expect("target");
-        CardPileCmd::draw(cx, cx.potion_var(PotionId::SneckoOil, Var::Cards), false)?;
+        let target = target.expect("target");
+        // MP: `target.Player` (an AnyPlayer potion can be thrown to a teammate).
+        let tp = cx.player_of(target).expect("AnyPlayer potion target is a player");
+        CardPileCmd::draw(cx, tp, cx.potion_var(PotionId::SneckoOil, Var::Cards), false)?;
         // LAZY: the `Where` over the hand is enumerated here, after the draw; setting a cost does not change the hand.
-        let enumerable: Vec<CardUid> = cx.combat().hand.iter().copied().filter(|c| !cx.card(*c).cost.costs_x).collect();
+        let enumerable: Vec<CardUid> = cx.pc(tp).hand.iter().copied().filter(|c| !cx.card(*c).cost.costs_x).collect();
         for item in enumerable {
             if card::cost_with_modifiers(cx.g, item, false, false) >= 0 {
                 // NextEnergyCost()

@@ -62,5 +62,17 @@ hooks! { impl Hooks<PowerRef> for ArtifactPower {
     }
 }}
 
-// DROPPED: GetScaledAmountForMultiplayer / ShouldScaleInMultiplayer: one player, the amount is unchanged.
-impl PowerBehavior for ArtifactPower {}
+// MP: the `ShouldScaleInMultiplayer` and `GetScaledAmountForMultiplayer` overrides (listed in
+// "Other overrides") are ported here.
+// MP: the `Players.Count` of `GetScaledAmountForMultiplayer` is `g.players.len()`.
+impl PowerBehavior for ArtifactPower {
+    // MP: `ShouldScaleInMultiplayer => true`.
+    fn should_scale_in_multiplayer(&self) -> bool {
+        true
+    }
+    // MP: `amount + Players.Count - 1`.
+    fn scaled_amount_for_multiplayer(&self, g: &Game, _applier: Option<CreatureId>, amount: Dec, _target: CreatureId, _card_source: Option<CardUid>) -> Dec {
+        let players = Dec::from_i32(g.players.len() as i32);
+        amount + players - Dec::ONE
+    }
+}

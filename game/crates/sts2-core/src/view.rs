@@ -63,25 +63,35 @@ pub struct IntentView {
     pub cards: Option<i32>,
 }
 
-/// `AttackIntent.GetSingleDamage`: a move's damage as it would land on the player right now.
+/// `AttackIntent.GetSingleDamage`: a move's damage as it would land on the first player right now.
 pub fn intent_damage(g: &Game, me: CreatureId, base: i32) -> i32 {
+    intent_damage_on(g, me, PlayerId::P0.creature(), base)
+}
+
+/// `AttackIntent.GetSingleDamage(target)`: a move's damage as it would land on `target` right now.
+pub fn intent_damage_on(g: &Game, me: CreatureId, target: CreatureId, base: i32) -> i32 {
     if !hook::in_progress(g) {
         return base;
     }
-    hook::modify_damage(g, Some(CreatureId::PLAYER), Some(me), Dec::from_i32(base), ValueProp::MOVE, None, DamageHooks::ALL, CardPreviewMode::None)
+    hook::modify_damage(g, Some(target), Some(me), Dec::from_i32(base), ValueProp::MOVE, None, DamageHooks::ALL, CardPreviewMode::None)
         .0
         .max(Dec::ZERO)
         .trunc_i32()
 }
 
-/// The intents of `me`'s next move.
+/// The intents of `me`'s next move, with damage as it would land on the first player.
 pub fn monster_intents(g: &Game, me: CreatureId) -> Vec<IntentView> {
+    monster_intents_on(g, me, PlayerId::P0.creature())
+}
+
+/// The intents of `me`'s next move, with damage as it would land on `target` (a player's view).
+pub fn monster_intents_on(g: &Game, me: CreatureId, target: CreatureId) -> Vec<IntentView> {
     monster::intents(g, me)
         .into_iter()
         .map(|intent| {
             let (damage, hits) = match intent {
-                Intent::SingleAttack(a) | Intent::DeathBlow(a) => (Some(intent_damage(g, me, a.get(g, me))), Some(1)),
-                Intent::MultiAttack(a, n) => (Some(intent_damage(g, me, a.get(g, me))), Some(n.get(g, me))),
+                Intent::SingleAttack(a) | Intent::DeathBlow(a) => (Some(intent_damage_on(g, me, target, a.get(g, me))), Some(1)),
+                Intent::MultiAttack(a, n) => (Some(intent_damage_on(g, me, target, a.get(g, me))), Some(n.get(g, me))),
                 _ => (None, None),
             };
             let cards = match intent {
@@ -93,13 +103,21 @@ pub fn monster_intents(g: &Game, me: CreatureId) -> Vec<IntentView> {
         .collect()
 }
 
-/// Total damage the enemies intend to deal this turn.
+/// Total damage the enemies intend to deal this turn, as it would land on the first player.
 pub fn incoming_damage(g: &Game) -> i32 {
+    incoming_damage_on(g, PlayerId::P0.creature())
+}
+
+/// Total damage the enemies intend to deal this turn, as it would land on `target`.
+pub fn incoming_damage_on(g: &Game, target: CreatureId) -> i32 {
     let Some(c) = g.combat.as_deref() else { return 0 };
+    if !g.is_alive(target) {
+        return 0;
+    }
     c.enemies
         .iter()
         .filter(|e| g.is_alive(**e) && g.creature(**e).is_monster())
-        .flat_map(|e| monster_intents(g, *e))
+        .flat_map(|e| monster_intents_on(g, *e, target))
         .map(|i| i.damage.unwrap_or(0) * i.hits.unwrap_or(0).max(0))
         .sum()
 }
@@ -124,9 +142,9 @@ pub fn monster_move_ids(g: &Game, me: CreatureId) -> Vec<&'static str> {
 }
 
 /// The draw pile as the game shows it: sorted by rarity then id, so the order is not revealed.
-pub fn sorted_draw_pile(g: &Game) -> Vec<CardUid> {
+pub fn sorted_draw_pile(g: &Game, p: PlayerId) -> Vec<CardUid> {
     let Some(c) = g.combat.as_deref() else { return Vec::new() };
-    let mut list = c.draw.clone();
+    let mut list = c.pcs[p.idx()].draw.clone();
     list.sort_by(|a, b| {
         let (ca, cb) = (g.card(*a), g.card(*b));
         (ca.rarity() as u8).cmp(&(cb.rarity() as u8)).then(ca.id.sort_rank().cmp(&cb.id.sort_rank()))
@@ -137,7 +155,8 @@ pub fn sorted_draw_pile(g: &Game) -> Vec<CardUid> {
 /// A power's displayed amount and (possibly computed) type.
 pub fn power_display(g: &Game, p: PowerRef) -> (i32, PowerType) {
     let b = power_b(g.power(p).id);
-    (b.display_amount(g, p), b.power_type(g, p))
+    // `TypeForCurrentAmount`: a negative Strength or Dexterity counts as a debuff.
+    (b.display_amount(g, p), crate::cmd::power::type_for_current_amount(g, p))
 }
 
 /// The counter shown on a relic, if it has one.
@@ -179,9 +198,9 @@ pub fn card_text_vars(g: &Game, card: CardUid) -> Vec<(&'static str, TextVar)> {
 
 /// The description variables of relic `id` beyond its canonical numbers (the relic class's
 /// `text_vars`): per-instance values (the character Sea Glass shows, the cards Pael's Tooth holds,
-/// a remaining-combats counter, ...) are those of the player's own relic when held.
-pub fn relic_text_vars(g: &Game, id: RelicId) -> Vec<(&'static str, TextVar)> {
-    relic_b(id).text_vars(g, g.get_relic(id).and_then(|r| g.relic(r)))
+/// a remaining-combats counter, ...) are those of player `p`'s own relic when held.
+pub fn relic_text_vars(g: &Game, p: PlayerId, id: RelicId) -> Vec<(&'static str, TextVar)> {
+    relic_b(id).text_vars(g, g.get_relic_of(p, id).and_then(|r| g.relic(r)))
 }
 
 /// [`relic_text_vars`] of one particular held relic.

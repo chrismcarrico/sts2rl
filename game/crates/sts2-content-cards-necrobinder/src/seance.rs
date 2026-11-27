@@ -37,10 +37,10 @@ impl Hooks<CardUid> for Seance {}
 
 impl CardBehavior for Seance {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let selection = CardSelectCmd::from_combat_pile(cx, PileType::Draw, Prefs::transform(cx.card(me).var_int(Var::Cards)), None)?;
+        let selection = CardSelectCmd::from_combat_pile(cx, cx.owner(me), PileType::Draw, Prefs::transform(cx.card(me).var_int(Var::Cards)), None)?;
         for item in selection {
             // `CardCmd.TransformTo<Soul>(item)`: `original.CardScope.CreateCard<Soul>(owner)` then `Transform`.
-            let replacement = combat::create_card(cx.g, CardId::Soul);
+            let replacement = combat::create_card(cx.g, cx.owner(me), CardId::Soul);
             CardCmd::transform(cx, item, replacement)?;
         }
         Ok(())

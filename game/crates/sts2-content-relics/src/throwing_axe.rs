@@ -74,8 +74,12 @@ hooks! { impl Hooks<RelicRef> for ThrowingAxe {
         cx.relic_mut(me).unwrap().state[USED_THIS_COMBAT] = 0;
         Ok(())
     }
-    fn modify_card_play_count(&self, g: &Game, me: RelicRef, _card: CardUid, _target: Option<CreatureId>, play_count: i32) -> i32 {
+    fn modify_card_play_count(&self, g: &Game, me: RelicRef, card: CardUid, _target: Option<CreatureId>, play_count: i32) -> i32 {
         if g.relic(me).unwrap().state[USED_THIS_COMBAT] != 0 {
+            return play_count;
+        }
+        // MP: `if (card.Owner != Owner) return playCount;`
+        if g.card(card).owner != g.owner(me) {
             return play_count;
         }
         play_count + 1

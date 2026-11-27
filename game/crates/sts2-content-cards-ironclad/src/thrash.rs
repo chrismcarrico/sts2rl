@@ -81,7 +81,7 @@ impl CardBehavior for Thrash {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
         DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(2).from_card(me).targeting(cx.g, target).execute(cx)?;
-        let attacks: Vec<CardUid> = cx.combat().hand.iter().copied().filter(|c| cx.card(*c).ty() == CardType::Attack).collect();
+        let attacks: Vec<CardUid> = cx.pc(cx.owner(me)).hand.iter().copied().filter(|c| cx.card(*c).ty() == CardType::Attack).collect();
         let card_model = cx.rng(Stream::CombatCardSelection).next_item(&attacks);
         if let Some(c) = card_model {
             let mut damage = Dec::ZERO;
@@ -92,7 +92,7 @@ impl CardBehavior for Thrash {
             } else if cx.card(c).var_index(Var::OstyDamage).is_some() {
                 damage = cx.card(c).var(Var::OstyDamage);
             }
-            damage = hook::modify_damage(cx.g, None, Some(cx.player_creature()), damage, ValueProp::MOVE, Some(c), hook::DamageHooks::ALL, hook::CardPreviewMode::None).0;
+            damage = hook::modify_damage(cx.g, None, Some(cx.owner_creature(me)), damage, ValueProp::MOVE, Some(c), hook::DamageHooks::ALL, hook::CardPreviewMode::None).0;
             cx.card_mut(me).add_var(Var::Damage, damage);
             // `ExtraDamage += damage`
             cx.card_mut(me).dec_state += damage;

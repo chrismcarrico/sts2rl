@@ -38,14 +38,14 @@ pub struct Crossbow;
 
 hooks! { impl Hooks<RelicRef> for Crossbow {
     fn after_side_turn_start(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if !participants.contains(&cx.player_creature()) {
+        if !participants.contains(&cx.owner_creature(_me)) {
             return Ok(());
         }
-        let attacks: Vec<CardId> = CardFactory::character_cards(cx.g).into_iter().filter(|c| c.def().ty == CardType::Attack).collect();
+        let attacks: Vec<CardId> = CardFactory::character_cards(cx.g, cx.owner(_me)).into_iter().filter(|c| c.def().ty == CardType::Attack).collect();
         if attacks.is_empty() {
             return Ok(());
         }
-        let list = CardFactory::get_distinct_for_combat(cx.g, &attacks, 1, Stream::CombatCardGeneration);
+        let list = CardFactory::get_distinct_for_combat(cx.g, cx.owner(_me), &attacks, 1, Stream::CombatCardGeneration);
         for &item in &list {
             cx.card_mut(item).set_to_free_this_turn();
         }

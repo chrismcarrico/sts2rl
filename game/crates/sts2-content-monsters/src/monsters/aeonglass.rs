@@ -135,6 +135,8 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_misc::add_to_combat_and_preview_targets;
+
 use sts2_core::shared::wither::fake_upgrade as wither_fake_upgrade;
 use sts2_core::monster::{attack, multi_attack};
 
@@ -155,7 +157,7 @@ const WITHER_AMOUNT: AscValue = AscValue::new(Ascension::DeadlyEnemies, 2, 1);
 hooks! { impl Hooks<CreatureId> for Aeonglass {
     // DROPPED(AfterDeath): only updates a music parameter.
 
-    fn after_card_generated_for_combat(&self, cx: &mut Cx, me: CreatureId, card: CardUid, _by_player: bool) -> R {
+    fn after_card_generated_for_combat(&self, cx: &mut Cx, me: CreatureId, card: CardUid, _creator: Option<PlayerId>) -> R {
         if cx.card(card).id != CardId::Wither {
             return Ok(());
         }
@@ -207,11 +209,9 @@ fn eye_lasers_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
 fn increasing_intensity_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
     for &target in targets {
         // target.Player?.PlayerCombatState == null
-        if !cx.creature(target).is_player {
-            continue;
-        }
-        // PlayerCombatState.AllCards
-        let all_cards: Vec<CardUid> = ALL_PILES.iter().flat_map(|p| cx.combat().pile(*p).iter().copied()).collect();
+        let Some(p) = cx.player_of(target) else { continue };
+        // MP: `target.Player.PlayerCombatState.AllCards`: that target's own cards.
+        let all_cards: Vec<CardUid> = cx.combat_cards_of(p);
         for all_card in all_cards {
             if cx.card(all_card).id == CardId::Wither {
                 wither_fake_upgrade(cx.g, all_card);
@@ -219,7 +219,8 @@ fn increasing_intensity_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]
         }
     }
     cx.monster_mut(me).state[WITHER_UPGRADE_COUNT] += 1;
-    CardPileCmd::add_to_combat_and_preview(cx, CardId::Wither, PileType::Discard, cx.asc(WITHER_AMOUNT), false, CardPilePosition::Bottom)?;
+    // MP: `AddToCombatAndPreview<..>(targets, ...)`: every targeted player gets the cards.
+    add_to_combat_and_preview_targets(cx, targets, CardId::Wither, PileType::Discard, cx.asc(WITHER_AMOUNT))?;
     // IncreasingIntensityTotalStrength
     let total = cx.asc(INCREASING_INTENSITY_BASE_STRENGTH) + cx.monster(me).state[ADDITIONAL_STRENGTH];
     PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(total), Some(me), None)?;

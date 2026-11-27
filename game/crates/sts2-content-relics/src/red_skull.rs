@@ -79,7 +79,7 @@ const STRENGTH_APPLIED: usize = 0;
 
 /// `ModifyStrengthIfNecessary()`
 fn modify_strength_if_necessary(cx: &mut Cx, me: RelicRef) -> R {
-    let creature = cx.player_creature();
+    let creature = cx.owner_creature(me);
     let threshold = cx.relic_var(RelicId::RedSkull, Var::HpThreshold);
     let flag = Dec::from_i32(cx.creature(creature).hp) > Dec::from_i32(cx.creature(creature).max_hp) * (threshold / dec!(100));
     let base_value = cx.relic_var(RelicId::RedSkull, Var::StrengthPower);

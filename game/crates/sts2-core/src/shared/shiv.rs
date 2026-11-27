@@ -9,7 +9,7 @@ use crate::state::*;
 use crate::types::*;
 
 /// `Shiv.CreateInHand(owner, count, combatState)`
-pub fn create_in_hand(cx: &mut Cx, count: i32) -> R<Vec<CardUid>> {
+pub fn create_in_hand(cx: &mut Cx, p: PlayerId, count: i32) -> R<Vec<CardUid>> {
     if count == 0 {
         return Ok(Vec::new());
     }
@@ -18,15 +18,15 @@ pub fn create_in_hand(cx: &mut Cx, count: i32) -> R<Vec<CardUid>> {
     }
     let mut shivs = Vec::new();
     for _ in 0..count {
-        shivs.push(combat::create_card(cx.g, CardId::Shiv));
+        shivs.push(combat::create_card(cx.g, p, CardId::Shiv));
     }
     card_pile::add_generated_cards_to_combat(cx, &shivs, PileType::Hand, true, CardPilePosition::Bottom)?;
     Ok(shivs)
 }
 
 /// `Shiv.CreateInHand(owner, combatState)`
-pub fn create_one_in_hand(cx: &mut Cx) -> R<Option<CardUid>> {
-    Ok(create_in_hand(cx, 1)?.into_iter().next())
+pub fn create_one_in_hand(cx: &mut Cx, p: PlayerId) -> R<Option<CardUid>> {
+    Ok(create_in_hand(cx, p, 1)?.into_iter().next())
 }
 
 /// `card.Tags.Contains(CardTag.Shiv)`

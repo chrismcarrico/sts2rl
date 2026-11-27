@@ -49,7 +49,7 @@ impl CardBehavior for Flechettes {
 
     /// Skills in the owner's hand.
     fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
-        let n = g.combat().hand.iter().filter(|c| g.card(**c).ty() == CardType::Skill).count();
+        let n = g.pc(g.owner(_me)).hand.iter().filter(|c| g.card(**c).ty() == CardType::Skill).count();
         Dec::from_i32(n as i32)
     }
 

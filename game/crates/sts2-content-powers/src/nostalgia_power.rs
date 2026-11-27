@@ -59,10 +59,12 @@ use sts2_core::prelude::*;
 pub struct NostalgiaPower;
 
 // DROPPED(AfterModifyingCardPlayResultPileOrPosition): only `Flash()`.
+// MP-OK: its `if (card.Owner.Creature != Owner)` only guards that `Flash()`.
 hooks! { impl Hooks<PowerRef> for NostalgiaPower {
     fn modify_card_play_result_pile_type_and_position(&self, g: &Game, me: PowerRef, card: CardUid, _is_auto_play: bool,
                                                       _resources: &ResourceInfo, pile: PileType, position: CardPilePosition) -> (PileType, CardPilePosition) {
-        if g.player_creature() != me.owner {
+        // MP: `if (card.Owner.Creature != Owner) return (pileType, position);`
+        if g.owner_creature(card) != me.owner {
             return (pile, position);
         }
         // `(uint)(type - 1) > 1u`: neither Attack nor Skill.
@@ -72,9 +74,13 @@ hooks! { impl Hooks<PowerRef> for NostalgiaPower {
         if pile != PileType::Discard {
             return (pile, position);
         }
+        // MP: `... && e.CardPlay.Card.Owner == Owner.Player`
+        let owner_player = g.player_of(me.owner);
         let num = g
             .card_plays_started()
-            .filter(|(e, p)| e.happened_this_turn(g) && matches!(g.card(p.card).ty(), CardType::Attack | CardType::Skill))
+            .filter(|(e, p)| {
+                e.happened_this_turn(g) && matches!(g.card(p.card).ty(), CardType::Attack | CardType::Skill) && Some(g.card(p.card).owner) == owner_player
+            })
             .count() as i32;
         if num >= g.power(me).amount {
             return (pile, position);

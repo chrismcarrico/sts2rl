@@ -36,8 +36,8 @@ impl Hooks<CardUid> for ThinkingAhead {}
 
 impl CardBehavior for ThinkingAhead {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
-        let card_model = CardSelectCmd::from_hand(cx, Prefs::source(1), None, ModelRef::Card(me))?.first().copied();
+        CardPileCmd::draw(cx, cx.owner(me), cx.card(me).var(Var::Cards), false)?;
+        let card_model = CardSelectCmd::from_hand(cx, cx.owner(me), Prefs::source(1), None, ModelRef::Card(me))?.first().copied();
         if let Some(c) = card_model {
             CardPileCmd::add(cx, c, PileType::Draw, CardPilePosition::Top, None)?;
         }

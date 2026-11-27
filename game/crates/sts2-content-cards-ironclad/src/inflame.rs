@@ -38,7 +38,7 @@ impl Hooks<CardUid> for Inflame {}
 
 impl CardBehavior for Inflame {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let pc = cx.player_creature();
+        let pc = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::StrengthPower, pc, cx.card(me).var(Var::StrengthPower), Some(pc), Some(me))?;
         Ok(())
     }

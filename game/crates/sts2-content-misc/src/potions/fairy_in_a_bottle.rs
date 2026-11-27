@@ -45,7 +45,7 @@ fn on_use(cx: &mut Cx, target: Option<CreatureId>) -> R {
 
 hooks! { impl Hooks<PotionRef> for FairyInABottle {
     fn should_die(&self, g: &Game, _me: PotionRef, creature: CreatureId) -> bool {
-        if creature != g.player_creature() {
+        if creature != g.owner_creature(_me) {
             return true;
         }
         false

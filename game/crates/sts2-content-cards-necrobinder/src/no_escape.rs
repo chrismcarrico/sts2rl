@@ -48,7 +48,7 @@ impl CardBehavior for NoEscape {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
         let amount = vars::calculate(cx.g, me, Var::CalculatedDoom, Some(target));
-        PowerCmd::apply(cx, PowerId::DoomPower, target, amount, Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::DoomPower, target, amount, Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 

@@ -73,7 +73,6 @@ pub struct SkittishPower;
 /// `Data.hasGainedBlockThisTurn`
 const HAS_GAINED_BLOCK_THIS_TURN: usize = 0;
 
-// DROPPED: GetScaledAmountForMultiplayer: multiplayer only (factor 1 with one player).
 hooks! { impl Hooks<PowerRef> for SkittishPower {
     fn after_attack(&self, cx: &mut Cx, me: PowerRef, command: &mut DamageCmd::AttackCommand) -> R {
         if cx.power(me).data[HAS_GAINED_BLOCK_THIS_TURN] == 0 && command.damage_props.contains(ValueProp::MOVE) && matches!(command.model_source, Some(ModelRef::Card(_))) {
@@ -97,4 +96,17 @@ hooks! { impl Hooks<PowerRef> for SkittishPower {
     }
 }}
 
-impl PowerBehavior for SkittishPower {}
+// MP: the `ShouldScaleInMultiplayer` and `GetScaledAmountForMultiplayer` overrides (listed in
+// "Other overrides") are ported here.
+// MP: the `Players.Count` of `GetScaledAmountForMultiplayer` is `g.players.len()`.
+impl PowerBehavior for SkittishPower {
+    // MP: `ShouldScaleInMultiplayer => true`.
+    fn should_scale_in_multiplayer(&self) -> bool {
+        true
+    }
+    // MP: `amount * (1 + (Players.Count - 1) * 0.5)`.
+    fn scaled_amount_for_multiplayer(&self, g: &Game, _applier: Option<CreatureId>, amount: Dec, _target: CreatureId, _card_source: Option<CardUid>) -> Dec {
+        let players = Dec::from_i32(g.players.len() as i32);
+        amount * (Dec::ONE + (players - Dec::ONE) * dec!(0.5))
+    }
+}

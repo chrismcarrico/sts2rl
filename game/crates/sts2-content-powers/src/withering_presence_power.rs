@@ -62,13 +62,15 @@ fn cards_left(g: &Game, me: PowerRef) -> i32 {
 }
 
 hooks! { impl Hooks<PowerRef> for WitheringPresencePower {
-    fn after_card_played(&self, cx: &mut Cx, me: PowerRef, _play: &CardPlay) -> R {
-        // cardPlay.Card.Owner == Target.Player: the card's owner is the player; `Target.Player` is null for a pet.
+    fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
+        // MP: `if (cardPlay.Card.Owner == Target.Player)` (`Target.Player` is null for a pet).
         let target = cx.power(me).target.expect("WitheringPresencePower.Target");
-        if cx.creature(target).is_player {
+        let owner = cx.card(play.card).owner;
+        if cx.player_of(target) == Some(owner) {
             cx.power_mut(me).data[CARDS_LEFT_DELTA] -= 1;
             if cards_left(cx.g, me) <= 0 {
-                CardPileCmd::add_to_combat_and_preview(cx, CardId::Wither, PileType::Hand, 1, false, CardPilePosition::Bottom)?;
+                // `AddToCombatAndPreview<Wither>(cardPlay.Card.Owner.Creature, PileType.Hand, 1)`
+                CardPileCmd::add_to_combat_and_preview(cx, owner, CardId::Wither, PileType::Hand, 1, false, CardPilePosition::Bottom)?;
                 // DynamicVars["CardsLeft"].BaseValue = 6m
                 let base = cx.power_var(PowerId::WitheringPresencePower, Var::CardsLeft).trunc_i32();
                 cx.power_mut(me).data[CARDS_LEFT_DELTA] = BASE_CARDS_LEFT - base;

@@ -28,6 +28,8 @@
 
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
+// MP-OK: `PetOwner` is the Osty's own player (`pet_owner`).
+// MP-OK: `PetOwner` is the Osty's own player (`pet_owner`).
 
 pub struct SicEmPower;
 
@@ -42,7 +44,9 @@ hooks! { impl Hooks<PowerRef> for SicEmPower {
         let applier = cx.power(me).applier;
         if pet_owner.is_some() && applier.is_some() && pet_owner == applier && target == me.owner {
             let amount = Dec::from_i32(cx.power(me).amount);
-            OstyCmd::summon(cx, amount, Some(ModelRef::Power(me)))?;
+            // `OstyCmd.Summon(.., dealer.PetOwner, ..)`
+            let pet_owner = cx.creature(dealer).pet_owner.expect("dealer.PetOwner");
+            OstyCmd::summon(cx, pet_owner, amount, Some(ModelRef::Power(me)))?;
         }
         Ok(())
     }

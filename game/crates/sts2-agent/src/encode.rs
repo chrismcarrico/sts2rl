@@ -5,7 +5,7 @@
 //! Numbers are divided by fixed scales (given with each feature in the layout) to keep them near
 //! the unit range; nothing is clipped.
 
-use crate::actions::{MAX_OPTIONS, MAX_POTIONS, MAX_TARGETS};
+use crate::actions::{MAX_OPTIONS, MAX_POTIONS, MAX_TARGETS, MAX_TEAMMATES};
 use crate::obs::*;
 use sts2::core::map::MapPointType;
 use sts2::*;
@@ -27,6 +27,8 @@ pub const MAX_RELICS: usize = 48;
 /// 17
 pub const MAX_MAP_ROWS: usize = 20;
 pub const MAX_INTENTS: usize = 3;
+/// Powers of the other players, all together.
+pub const MAX_TEAMMATE_POWERS: usize = 48;
 /// Event option keys and text options are hashed into this many ids.
 pub const KEY_BUCKETS: usize = 2048;
 
@@ -96,7 +98,7 @@ pub fn layout() -> Vec<Group> {
             feats: vec![
                 "ascension/10", "act/3", "floor/50", "gold/300", "hp/100", "max_hp/100", "hp_fraction", "block/50", "in_combat", "energy/5", "max_energy/5", "stars/10", "turn/10", "round/10",
                 "orb_capacity/10", "draw_count/30", "discard_count/30", "exhaust_count/30", "deck_count/40", "potion_slots/5", "incoming_damage/50", "choice_min/5", "choice_max/5",
-                "choice_picked/5", "choice_can_skip", "choice_options/20", "event_page/5",
+                "choice_picked/5", "choice_can_skip", "choice_options/20", "event_page/5", "player/4", "players/4", "acting", "ready", "my_choice",
             ],
         },
         Group { name: "hand", rows: crate::actions::MAX_HAND, ids: card_ids(), feats: CARD_FEATS.to_vec() },
@@ -120,7 +122,7 @@ pub fn layout() -> Vec<Group> {
             feats: vec!["present", "amount/10", "debuff"],
         },
         Group { name: "allies", rows: MAX_ALLIES, ids: vec![IdCol { name: "monster", vocab: MonsterId::COUNT + 1 }], feats: vec!["present", "hp/100", "max_hp/100", "block/50", "alive"] },
-        Group { name: "orbs", rows: MAX_ORBS, ids: vec![IdCol { name: "orb", vocab: OrbId::COUNT + 1 }], feats: vec!["present", "value/10"] },
+        Group { name: "orbs", rows: MAX_ORBS, ids: vec![IdCol { name: "orb", vocab: OrbId::COUNT + 1 }], feats: vec!["present", "value/10", "passive/10", "evoke/10"] },
         Group { name: "relics", rows: MAX_RELICS, ids: vec![IdCol { name: "relic", vocab: RelicId::COUNT + 1 }], feats: vec!["present", "has_counter", "counter/10", "used_up"] },
         // One row per belt slot, empty slots included: row `i` is the slot `UsePotion` names.
         Group { name: "potions", rows: MAX_POTIONS, ids: vec![IdCol { name: "potion", vocab: PotionId::COUNT + 1 }], feats: vec!["slot", "filled"] },
@@ -132,6 +134,22 @@ pub fn layout() -> Vec<Group> {
             rows: MAX_MAP_ROWS * crate::actions::MAP_COLS,
             ids: vec![IdCol { name: "type", vocab: MAP_POINT_TYPES + 1 }],
             feats: vec!["present", "visited", "current", "reachable", "child_0", "child_1", "child_2", "child_3", "child_4", "child_5", "child_6"],
+        },
+        // Row `j` is the teammate an action's target `1 + MAX_TARGETS + j` names.
+        Group {
+            name: "teammates",
+            rows: MAX_TEAMMATES,
+            ids: vec![IdCol { name: "character", vocab: CharacterId::COUNT + 1 }],
+            feats: vec![
+                "present", "hp/100", "max_hp/100", "hp_fraction", "block/50", "alive", "gold/300", "deck_count/40", "energy/5", "stars/10", "hand_count/10", "ready", "acting",
+                "powers/10", "voted", "vote_col/7", "vote_row/20",
+            ],
+        },
+        Group {
+            name: "teammate_powers",
+            rows: MAX_TEAMMATE_POWERS,
+            ids: vec![IdCol { name: "power", vocab: PowerId::COUNT + 1 }, IdCol { name: "teammate", vocab: MAX_TEAMMATES + 1 }],
+            feats: vec!["present", "amount/10", "debuff"],
         },
     ]
 }
@@ -297,6 +315,11 @@ pub fn encode(obs: &Observation, out: &mut Encoded) {
             ch.is_some_and(|c| c.can_skip) as u8 as f32,
             ch.map_or(0, |c| c.options.len()) as f32 / 20.0,
             g.event_page as f32 / 5.0,
+            g.player as f32 / 4.0,
+            g.players as f32 / 4.0,
+            b(g.acting),
+            b(g.ready),
+            b(g.my_choice),
         ],
     );
     out.groups[0].count = 1;
@@ -332,7 +355,7 @@ pub fn encode(obs: &Observation, out: &mut Encoded) {
     let enemy_powers: Vec<(usize, &PowerObs)> = obs.enemies.iter().enumerate().flat_map(|(i, e)| e.powers.iter().map(move |p| (i, p))).collect();
     out.fill(5, &enemy_powers, |_, (i, p)| (vec![p.id as i32 + 1, (*i).min(MAX_TARGETS - 1) as i32 + 1], power_row(p).to_vec()));
     out.fill(6, &obs.allies, |_, a| (vec![a.monster.map_or(0, |m| m as i32 + 1)], vec![1.0, a.hp as f32 / 100.0, a.max_hp as f32 / 100.0, a.block as f32 / 50.0, b(a.alive)]));
-    out.fill(7, &obs.orbs, |_, o| (vec![o.id as i32 + 1], vec![1.0, o.value as f32 / 10.0]));
+    out.fill(7, &obs.orbs, |_, o| (vec![o.id as i32 + 1], vec![1.0, o.value as f32 / 10.0, o.passive as f32 / 10.0, o.evoke as f32 / 10.0]));
     out.fill(8, &obs.relics, |_, r| (vec![r.id as i32 + 1], vec![1.0, b(r.counter.is_some()), r.counter.unwrap_or(0) as f32 / 10.0, b(r.used_up)]));
     out.fill(9, &obs.potions, |_, p| (vec![p.map_or(0, |p| p as i32 + 1)], vec![1.0, b(p.is_some())]));
     if let Some(c) = ch {
@@ -367,6 +390,32 @@ pub fn encode(obs: &Observation, out: &mut Encoded) {
         }
         out.groups[11].count = m.rows.min(MAX_MAP_ROWS) as i32;
     }
+    out.fill(12, &obs.teammates, |_, t| {
+        (
+            vec![t.character as i32 + 1],
+            vec![
+                1.0,
+                t.hp as f32 / 100.0,
+                t.max_hp as f32 / 100.0,
+                frac(t.hp, t.max_hp),
+                t.block as f32 / 50.0,
+                b(t.alive),
+                t.gold as f32 / 300.0,
+                t.deck_count as f32 / 40.0,
+                t.energy as f32 / 5.0,
+                t.stars as f32 / 10.0,
+                t.hand_count as f32 / 10.0,
+                b(t.ready),
+                b(t.acting),
+                t.powers.len() as f32 / 10.0,
+                b(t.vote.is_some()),
+                t.vote.map_or(0, |v| v.0) as f32 / 7.0,
+                t.vote.map_or(0, |v| v.1) as f32 / 20.0,
+            ],
+        )
+    });
+    let teammate_powers: Vec<(usize, &PowerObs)> = obs.teammates.iter().enumerate().flat_map(|(j, t)| t.powers.iter().map(move |p| (j, p))).collect();
+    out.fill(13, &teammate_powers, |_, (j, p)| (vec![p.id as i32 + 1, (*j).min(MAX_TEAMMATES - 1) as i32 + 1], power_row(p).to_vec()));
 }
 
 fn rest_index(r: sts2::core::run::rest::RestOption) -> i32 {

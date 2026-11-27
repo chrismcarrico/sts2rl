@@ -45,11 +45,11 @@ impl CardBehavior for Catastrophe {
         let mut i = 0;
         while i < cx.card(me).var_int(Var::Cards) {
             let mut playable: Vec<CardUid> =
-                cx.combat().draw.iter().copied().filter(|&c| !card::has_keyword(cx.g, c, Keywords::UNPLAYABLE)).collect();
+                cx.pc(cx.owner(me)).draw.iter().copied().filter(|&c| !card::has_keyword(cx.g, c, Keywords::UNPLAYABLE)).collect();
             CardPileCmd::stable_shuffle_cards(cx.g, &mut playable, Stream::Shuffle);
             let mut card_model = playable.first().copied();
             if card_model.is_none() {
-                let mut all: Vec<CardUid> = cx.combat().draw.clone();
+                let mut all: Vec<CardUid> = cx.pc(cx.owner(me)).draw.clone();
                 CardPileCmd::stable_shuffle_cards(cx.g, &mut all, Stream::Shuffle);
                 card_model = all.first().copied();
             }

@@ -66,7 +66,7 @@ hooks! { impl Hooks<RelicRef> for TeaOfDiscourtesy {
     fn before_combat_start(&self, cx: &mut Cx, me: RelicRef) -> R {
         if combats_left(cx.g, me) > 0 {
             let count = cx.relic_var(RelicId::TeaOfDiscourtesy, Var::DazedCount).trunc_i32();
-            CardPileCmd::add_to_combat_and_preview(cx, CardId::Dazed, PileType::Draw, count, true, CardPilePosition::Random)?;
+            CardPileCmd::add_to_combat_and_preview(cx, cx.owner(me), CardId::Dazed, PileType::Draw, count, true, CardPilePosition::Random)?;
             cx.relic_mut(me).unwrap().state[COMBATS_USED] += 1;
         }
         Ok(())

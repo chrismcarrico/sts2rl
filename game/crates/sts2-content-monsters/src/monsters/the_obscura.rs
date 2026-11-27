@@ -160,6 +160,7 @@ fn piercing_gaze_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R
 }
 
 fn wail_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
+    // MP-OK: `GetTeammatesOf(Creature)` is the enemy side (the monster's teammates), not players.
     let teammates = cx.teammates_of(me);
     PowerCmd::apply_all(cx, PowerId::StrengthPower, &teammates, dec!(3), Some(me), None)?;
     Ok(())

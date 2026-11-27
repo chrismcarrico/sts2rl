@@ -29,11 +29,11 @@ impl Hooks<RelicRef> for PreservedFog {}
 impl RelicBehavior for PreservedFog {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         let n = cx.relic_var(RelicId::PreservedFog, Var::Cards).trunc_i32();
-        let list = CardSelectCmd::from_deck_for_removal(cx, Prefs::remove(n), None)?;
+        let list = CardSelectCmd::from_deck_for_removal(cx, cx.owner(_me), Prefs::remove(n), None)?;
         for item in list {
             CardPileCmd::remove_from_deck(cx, &[item])?;
         }
-        CardPileCmd::add_curse_to_deck(cx, CardId::Folly)?;
+        CardPileCmd::add_curse_to_deck(cx, cx.owner(_me), CardId::Folly)?;
         Ok(())
     }
 }

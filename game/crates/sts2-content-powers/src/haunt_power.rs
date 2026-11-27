@@ -30,7 +30,8 @@ pub struct HauntPower;
 
 hooks! { impl Hooks<PowerRef> for HauntPower {
     fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
-        if cx.card(play.card).id == CardId::Soul && cx.player_creature() == me.owner {
+        // MP: `cardPlay.Card is Soul && cardPlay.Card.Owner.Creature == Owner`
+        if cx.card(play.card).id == CardId::Soul && cx.owner_creature(play.card) == me.owner {
             let hittable_enemies = cx.hittable_enemies();
             if !hittable_enemies.is_empty() {
                 let item = cx.rng(Stream::CombatTargets).next_item(&hittable_enemies).expect("non-empty");

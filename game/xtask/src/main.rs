@@ -1,4 +1,4 @@
-//! Workspace tasks: `cargo xtask <gen|ownership|scaffold|gate|status> [args]`.
+//! Workspace tasks: `cargo xtask <gen|ownership|scaffold|gate|status|mp-audit> [args]`.
 //! The tasks themselves are small Python scripts under `tools/`.
 
 use std::path::PathBuf;
@@ -13,8 +13,9 @@ fn main() {
         "scaffold" => "scaffold.py",
         "gate" => "gate.py",
         "status" => "status.py",
+        "mp-audit" => "mp_audit.py",
         _ => {
-            eprintln!("usage: cargo xtask <gen|ownership|scaffold|gate|status> [args]");
+            eprintln!("usage: cargo xtask <gen|ownership|scaffold|gate|status|mp-audit> [args]");
             exit(2);
         }
     };

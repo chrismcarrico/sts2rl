@@ -63,30 +63,33 @@ pub struct Byrdpip;
 // DROPPED: Skin: cosmetic, rolled from a fresh `new Rng(Owner, Id)` that nothing else shares.
 
 /// `SummonPet()`
-fn summon_pet(cx: &mut Cx) -> R {
-    OstyCmd::add_pet(cx, MonsterId::Byrdpip)?;
+fn summon_pet(cx: &mut Cx, me: RelicRef) -> R {
+    // MP: `PlayerCmd.AddPet<Byrdpip>(Owner)`
+    OstyCmd::add_pet(cx, cx.owner(me), MonsterId::Byrdpip)?;
     Ok(())
 }
 
 hooks! { impl Hooks<RelicRef> for Byrdpip {
     fn before_combat_start(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        summon_pet(cx)
+        summon_pet(cx, _me)
     }
 }}
 
 impl RelicBehavior for Byrdpip {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        let mut list: Vec<CardUid> = cx.player.deck.iter().copied().filter(|c| cx.card(*c).id == CardId::ByrdonisEgg).collect();
+        // MP: `Owner.Deck` / `Owner.PlayerCombatState.AllCards`
+        let owner = cx.owner(_me);
+        let mut list: Vec<CardUid> = cx.player(owner).deck.iter().copied().filter(|c| cx.card(*c).id == CardId::ByrdonisEgg).collect();
         if hook::in_progress(cx.g) {
             for pile in ALL_PILES {
-                list.extend(cx.combat().pile(pile).iter().copied().filter(|c| cx.card(*c).id == CardId::ByrdonisEgg));
+                list.extend(cx.combat().pcs[owner.idx()].pile(pile).iter().copied().filter(|c| cx.card(*c).id == CardId::ByrdonisEgg));
             }
         }
         for item in list {
             CardCmd::transform_to(cx, item, CardId::ByrdSwoop)?;
         }
         if hook::in_progress(cx.g) {
-            summon_pet(cx)?;
+            summon_pet(cx, _me)?;
         }
         Ok(())
     }

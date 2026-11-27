@@ -36,11 +36,11 @@ pub struct Rally;
 
 impl Hooks<CardUid> for Rally {}
 
-// Multiplayer only (`MultiplayerConstraint`): cannot appear in single player; ported literally
-// (the only player among the owner's teammates is the owner).
+// Multiplayer only (`MultiplayerConstraint`): every living player gains Block.
 impl CardBehavior for Rally {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        let p = cx.player_creature();
+        let p = cx.owner_creature(me);
+        // MP: `GetTeammatesOf(Owner.Creature).Where(c => c.IsAlive && c.IsPlayer)` (the owner included)
         let enumerable: Vec<CreatureId> = cx.teammates_of(p).into_iter().filter(|&c| cx.is_alive(c) && cx.creature(c).is_player).collect();
         for item in enumerable {
             CreatureCmd::gain_block_var(cx, item, me, Var::Block, Some(play))?;

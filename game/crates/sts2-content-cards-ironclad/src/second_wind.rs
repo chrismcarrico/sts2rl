@@ -43,10 +43,10 @@ impl Hooks<CardUid> for SecondWind {}
 impl CardBehavior for SecondWind {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         // `GetCards().ToList()`
-        let list: Vec<CardUid> = cx.combat().hand.iter().copied().filter(|c| cx.card(*c).ty() != CardType::Attack).collect();
+        let list: Vec<CardUid> = cx.pc(cx.owner(me)).hand.iter().copied().filter(|c| cx.card(*c).ty() != CardType::Attack).collect();
         for item in list {
             CardCmd::exhaust(cx, item, false)?;
-            CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+            CreatureCmd::gain_block_var(cx, cx.owner_creature(me), me, Var::Block, Some(play))?;
         }
         Ok(())
     }

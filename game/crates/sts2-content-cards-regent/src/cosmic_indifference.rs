@@ -55,8 +55,8 @@ impl Hooks<CardUid> for CosmicIndifference {}
 
 impl CardBehavior for CosmicIndifference {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
-        let sel = CardSelectCmd::from_combat_pile(cx, PileType::Discard, Prefs::source(1), None)?;
+        CreatureCmd::gain_block_var(cx, cx.owner_creature(me), me, Var::Block, Some(play))?;
+        let sel = CardSelectCmd::from_combat_pile(cx, cx.owner(me), PileType::Discard, Prefs::source(1), None)?;
         if let Some(&card_model) = sel.first() {
             if matches!(cx.card(card_model).pile, PileType::Draw | PileType::Discard) {
                 CardPileCmd::add(cx, card_model, PileType::Draw, CardPilePosition::Top, None)?;

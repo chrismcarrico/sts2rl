@@ -37,9 +37,9 @@ impl Hooks<CardUid> for Guards {}
 
 impl CardBehavior for Guards {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let list = CardSelectCmd::from_hand(cx, Prefs::range(Prompt::Source, 0, 999999999), None, ModelRef::Card(me))?;
+        let list = CardSelectCmd::from_hand(cx, cx.owner(me), Prefs::range(Prompt::Source, 0, 999999999), None, ModelRef::Card(me))?;
         for item in list {
-            let card_model = combat::create_card(cx.g, CardId::MinionSacrifice);
+            let card_model = combat::create_card(cx.g, cx.owner(me), CardId::MinionSacrifice);
             if cx.card(me).is_upgraded() {
                 CardCmd::upgrade(cx.g, card_model);
             }

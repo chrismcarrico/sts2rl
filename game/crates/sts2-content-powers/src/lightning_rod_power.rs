@@ -30,10 +30,10 @@ use sts2_core::prelude::*;
 pub struct LightningRodPower;
 
 hooks! { impl Hooks<PowerRef> for LightningRodPower {
-    fn after_energy_reset(&self, cx: &mut Cx, me: PowerRef) -> R {
-        // player == Owner.Player
-        if cx.creature(me.owner).is_player {
-            OrbCmd::channel(cx, OrbId::LightningOrb)?;
+    fn after_energy_reset(&self, cx: &mut Cx, me: PowerRef, player: PlayerId) -> R {
+        // MP: `if (player == Owner.Player)`
+        if cx.owner_of(me) == Some(player) {
+            OrbCmd::channel(cx, player, OrbId::LightningOrb)?;
             PowerCmd::decrement(cx, me)?;
         }
         Ok(())

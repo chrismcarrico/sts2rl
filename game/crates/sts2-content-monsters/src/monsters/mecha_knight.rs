@@ -138,6 +138,8 @@
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
 
+use crate::helpers_monsters_misc::add_to_combat_and_preview_targets;
+
 use sts2_core::monster::attack;
 
 pub struct MechaKnight;
@@ -185,7 +187,8 @@ fn windup_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
     Ok(())
 }
 
-fn flamethrower_move(cx: &mut Cx, _me: CreatureId, _targets: &[CreatureId]) -> R {
-    CardPileCmd::add_to_combat_and_preview(cx, CardId::Burn, PileType::Hand, FLAMETHROWER_CARD_COUNT, false, CardPilePosition::Bottom)?;
+fn flamethrower_move(cx: &mut Cx, _me: CreatureId, targets: &[CreatureId]) -> R {
+    // MP: `AddToCombatAndPreview<..>(targets, ...)`: every targeted player gets the cards.
+    add_to_combat_and_preview_targets(cx, targets, CardId::Burn, PileType::Hand, FLAMETHROWER_CARD_COUNT)?;
     Ok(())
 }

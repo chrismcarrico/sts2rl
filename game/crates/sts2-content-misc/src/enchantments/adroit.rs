@@ -34,7 +34,7 @@ impl EnchantmentBehavior for Adroit {
         // equal to `Amount`, so the amount is read directly.
         let amount = Dec::from_i32(enchantment(cx.g, card).amount);
         let props = EnchantmentId::Adroit.def().vars.iter().find(|v| v.key == Var::Block).expect("Block").props;
-        CreatureCmd::gain_block(cx, cx.player_creature(), amount, props, Some(play))?;
+        CreatureCmd::gain_block(cx, cx.owner_creature(card), amount, props, Some(play))?;
         Ok(())
     }
     // `RecalculateValues`: `DynamicVars.Block.BaseValue = Amount`; folded into `on_play` (see above).

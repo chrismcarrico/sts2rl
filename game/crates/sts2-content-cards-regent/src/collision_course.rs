@@ -39,7 +39,7 @@ impl Hooks<CardUid> for CollisionCourse {}
 impl CardBehavior for CollisionCourse {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         attack_target(cx, me, play)?;
-        let debris = combat::create_card(cx.g, CardId::Debris);
+        let debris = combat::create_card(cx.g, cx.owner(me), CardId::Debris);
         CardPileCmd::add_generated_card_to_combat(cx, debris, PileType::Hand, true, CardPilePosition::Bottom)?;
         Ok(())
     }

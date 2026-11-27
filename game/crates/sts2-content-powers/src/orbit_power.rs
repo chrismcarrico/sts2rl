@@ -55,13 +55,14 @@ pub struct OrbitPower;
 
 hooks! { impl Hooks<PowerRef> for OrbitPower {
     fn after_energy_spent(&self, cx: &mut Cx, me: PowerRef, _card: CardUid, amount: i32) -> R {
-        if cx.player_creature() == me.owner && amount > 0 {
+        // MP: `if (card.Owner.Creature == Owner && amount > 0)`
+        if cx.owner_creature(_card) == me.owner && amount > 0 {
             cx.power_mut(me).data[ENERGY_SPENT] += amount;
             let data = cx.power(me).data;
             let triggers = data[ENERGY_SPENT] / ENERGY_INCREMENT - data[TRIGGER_COUNT];
             if triggers > 0 {
                 let gain = Dec::from_i32(cx.power(me).amount * triggers);
-                PlayerCmd::gain_energy(cx, gain)?;
+                PlayerCmd::gain_energy(cx, cx.owner(_card), gain)?;
                 cx.power_mut(me).data[TRIGGER_COUNT] += triggers;
             }
         }

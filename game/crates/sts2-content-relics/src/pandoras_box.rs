@@ -29,7 +29,9 @@ impl Hooks<RelicRef> for PandorasBox {}
 
 impl RelicBehavior for PandorasBox {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        let source: Vec<CardUid> = cx.player.deck.iter().copied().filter(|c| cx.card(*c).is_basic_strike_or_defend() && card::is_removable(cx.g, *c)).collect();
+        // MP: `PileType.Deck.GetPile(Owner)`
+        // MP-OK: `LocalContext.IsMe(Owner)` only shows the result screen.
+        let source: Vec<CardUid> = cx.player(cx.owner(_me)).deck.iter().copied().filter(|c| cx.card(*c).is_basic_strike_or_defend() && card::is_removable(cx.g, *c)).collect();
         // LAZY: the `Select` is enumerated by `transformations.ToArray()` at the top of `CardCmd.Transform`,
         // i.e. every replacement is rolled (Niche stream, deck order) before any card leaves the deck.
         let mut transformations: Vec<(CardUid, CardUid)> = Vec::with_capacity(source.len());

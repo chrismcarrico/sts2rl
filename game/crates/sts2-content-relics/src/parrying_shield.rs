@@ -34,7 +34,7 @@ pub struct ParryingShield;
 
 hooks! { impl Hooks<RelicRef> for ParryingShield {
     fn after_side_turn_end(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(_me);
         if participants.contains(&owner) && !(Dec::from_i32(cx.creature(owner).block) < cx.relic_var(RelicId::ParryingShield, Var::Block)) {
             let enemies = cx.hittable_enemies();
             let creature = cx.rng(Stream::CombatTargets).next_item(&enemies);

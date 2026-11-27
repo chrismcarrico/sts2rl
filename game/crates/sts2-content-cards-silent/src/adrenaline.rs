@@ -41,9 +41,10 @@ impl Hooks<CardUid> for Adrenaline {}
 
 impl CardBehavior for Adrenaline {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
+        // MP-OK: `LocalContext.IsMe(Owner)` only gates a full-screen VFX.
         let energy = Dec::from_i32(cx.card(me).var_int(Var::Energy));
-        PlayerCmd::gain_energy(cx, energy)?;
-        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        PlayerCmd::gain_energy(cx, cx.owner(me), energy)?;
+        CardPileCmd::draw(cx, cx.owner(me), cx.card(me).var(Var::Cards), false)?;
         Ok(())
     }
 }

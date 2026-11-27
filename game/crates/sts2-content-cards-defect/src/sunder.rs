@@ -45,7 +45,7 @@ impl CardBehavior for Sunder {
         let attack = DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
         if attack.all_results().any(|r| r.was_target_killed) {
             let energy = Dec::from_i32(cx.card(me).var_int(Var::Energy));
-            PlayerCmd::gain_energy(cx, energy)?;
+            PlayerCmd::gain_energy(cx, cx.owner(me), energy)?;
         }
         Ok(())
     }

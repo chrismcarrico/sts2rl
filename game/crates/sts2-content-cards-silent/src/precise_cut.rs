@@ -54,7 +54,7 @@ impl CardBehavior for PreciseCut {
 
     /// Minus the number of *other* cards in hand.
     fn calc_multiplier(&self, g: &Game, me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
-        let mut num = g.combat().hand.len() as i32;
+        let mut num = g.pc(g.owner(me)).hand.len() as i32;
         if g.card(me).pile == PileType::Hand {
             num -= 1;
         }

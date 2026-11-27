@@ -40,14 +40,17 @@ use sts2_core::prelude::*;
 pub struct HistoryCourse;
 
 hooks! { impl Hooks<RelicRef> for HistoryCourse {
-    fn after_auto_pre_play_phase_entered(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        if cx.combat().turn_number == 1 {
+    fn after_auto_pre_play_phase_entered(&self, cx: &mut Cx, me: RelicRef, player: PlayerId) -> R {
+        // MP: `if (player != Owner || Owner.PlayerCombatState.TurnNumber == 1) return;`
+        let owner = cx.owner(me);
+        if player != owner || cx.combat().turn_number == 1 {
             return Ok(());
         }
         let card = cx
             .card_plays_finished()
             .filter(|(e, play)| {
-                e.happened_last_player_turn(cx.g) && matches!(cx.card(play.card).ty(), CardType::Attack | CardType::Skill) && !cx.card(play.card).is_dupe
+                // MP: `e.CardPlay.Card.Owner == Owner && e.HappenedLastPlayerTurn(Owner)`
+                cx.card(play.card).owner == owner && e.happened_last_player_turn(cx.g) && matches!(cx.card(play.card).ty(), CardType::Attack | CardType::Skill) && !cx.card(play.card).is_dupe
             })
             .last()
             .map(|(_, play)| play.card);

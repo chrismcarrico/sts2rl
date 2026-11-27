@@ -37,17 +37,19 @@ use sts2_core::prelude::*;
 pub struct EvilEye;
 
 /// `WasCardExhaustedThisTurn`
-fn was_card_exhausted_this_turn(g: &Game) -> bool {
-    g.history().iter().any(|e| matches!(e.kind, HistoryKind::CardExhausted { .. }) && e.happened_this_turn(g))
+fn was_card_exhausted_this_turn(g: &Game, me: CardUid) -> bool {
+    // MP: `e.Card.Owner == Owner`: only this card's owner's exhausts count.
+    let owner = g.owner(me);
+    g.history().iter().any(|e| matches!(e.kind, HistoryKind::CardExhausted { card } if g.card(card).owner == owner) && e.happened_this_turn(g))
 }
 
 impl Hooks<CardUid> for EvilEye {}
 
 impl CardBehavior for EvilEye {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        let block_gains = if !was_card_exhausted_this_turn(cx.g) { 1 } else { 2 };
+        let block_gains = if !was_card_exhausted_this_turn(cx.g, me) { 1 } else { 2 };
         for _ in 0..block_gains {
-            CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+            CreatureCmd::gain_block_var(cx, cx.owner_creature(me), me, Var::Block, Some(play))?;
         }
         Ok(())
     }

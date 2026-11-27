@@ -29,7 +29,11 @@ use sts2_core::prelude::*;
 pub struct BagOfPreparation;
 
 hooks! { impl Hooks<RelicRef> for BagOfPreparation {
-    fn modify_hand_draw(&self, g: &Game, _me: RelicRef, count: Dec) -> Dec {
+    fn modify_hand_draw(&self, g: &Game, me: RelicRef, player: PlayerId, count: Dec) -> Dec {
+        // MP: `if (player != Owner) return ...;`
+        if player != g.owner(me) {
+            return count;
+        }
         if g.combat().turn_number > 1 {
             return count;
         }

@@ -26,7 +26,7 @@ pub struct DivineRight;
 hooks! { impl Hooks<RelicRef> for DivineRight {
     fn after_room_entered(&self, cx: &mut Cx, _me: RelicRef, room: &RoomInfo) -> R {
         if room.is_combat {
-            PlayerCmd::gain_stars(cx, cx.relic_var(RelicId::DivineRight, Var::Stars))?;
+            PlayerCmd::gain_stars(cx, cx.owner(_me), cx.relic_var(RelicId::DivineRight, Var::Stars))?;
         }
         Ok(())
     }

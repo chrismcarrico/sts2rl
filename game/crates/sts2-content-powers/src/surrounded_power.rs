@@ -171,19 +171,20 @@ hooks! { impl Hooks<PowerRef> for SurroundedPower {
     }
 
     fn before_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
-        // `cardPlay.Card.Owner == Owner.Player`: the power's owner is the player.
+        // MP: `if (cardPlay.Target != null && cardPlay.Card.Owner == Owner.Player)`
         if let Some(target) = play.target {
-            if cx.creature(me.owner).is_player {
+            if cx.player_of(me.owner) == Some(cx.card(play.card).owner) {
                 update_direction(cx, me, target);
             }
         }
         Ok(())
     }
 
-    fn before_potion_used(&self, cx: &mut Cx, me: PowerRef, _potion: PotionRef, _potion_id: PotionId, target: Option<CreatureId>) -> R {
+    fn before_potion_used(&self, cx: &mut Cx, me: PowerRef, potion: PotionRef, _potion_id: PotionId, target: Option<CreatureId>) -> R {
+        // MP: `if (IsInProgress && target != null && potion.Owner == Owner.Player)`
         if hook::in_progress(cx.g) {
             if let Some(target) = target {
-                if cx.creature(me.owner).is_player {
+                if cx.player_of(me.owner).is_some() && cx.player_of(me.owner) == cx.owner_of(potion) {
                     update_direction(cx, me, target);
                 }
             }
@@ -206,6 +207,7 @@ hooks! { impl Hooks<PowerRef> for SurroundedPower {
 }}
 
 /// `UpdateDirection(target)`; `FaceDirection` only sets `Facing` (the rest flips nodes and music).
+// MP-OK: `LocalContext.GetMe(Owner.CombatState) == Owner.Player` in FaceDirection: music parameter only.
 fn update_direction(cx: &mut Cx, me: PowerRef, target: CreatureId) {
     match cx.power(me).data[FACING] {
         RIGHT => {

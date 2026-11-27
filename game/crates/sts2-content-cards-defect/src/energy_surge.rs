@@ -38,13 +38,15 @@ pub struct EnergySurge;
 
 impl Hooks<CardUid> for EnergySurge {}
 
-// Multiplayer only (`MultiplayerConstraint`); ported literally for the single player.
+// Multiplayer only (`MultiplayerConstraint`, targets `AllAllies`).
 impl CardBehavior for EnergySurge {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let enumerable: Vec<CreatureId> = cx.teammates_of(cx.player_creature()).into_iter().filter(|&c| cx.is_alive(c) && cx.creature(c).is_player).collect();
-        for _item in enumerable {
+        // MP: `GetTeammatesOf(Owner.Creature)` alive players (the owner included), each gains energy.
+        let enumerable: Vec<CreatureId> = cx.teammates_of(cx.owner_creature(me)).into_iter().filter(|&c| cx.is_alive(c) && cx.creature(c).is_player).collect();
+        for item in enumerable {
             let energy = Dec::from_i32(cx.card(me).var_int(Var::Energy));
-            PlayerCmd::gain_energy(cx, energy)?;
+            let player = cx.player_of(item).expect("item.Player");
+            PlayerCmd::gain_energy(cx, player, energy)?;
         }
         Ok(())
     }

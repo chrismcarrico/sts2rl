@@ -111,30 +111,44 @@ const ENC_SETTING: usize = 0;
 /// `BattlewornDummyEventEncounter.RanOutOfTime`
 const ENC_RAN_OUT_OF_TIME: usize = 1;
 
-/// The `SettingNHp` vars: the dummies' `MinInitialHp` (`Creature.ScaleHpForMultiplayer` is the
-/// identity with one player). Only shown in the option text.
-fn set_hp_vars(cx: &mut Cx) {
+/// The `SettingNHp` vars: the dummies' `MinInitialHp`, scaled for the party when `scale`. Only
+/// shown in the option text.
+fn set_hp_vars(cx: &mut Cx, scale: bool) {
     for (key, m) in [("Setting1Hp", MonsterId::BattleFriendV1), ("Setting2Hp", MonsterId::BattleFriendV2), ("Setting3Hp", MonsterId::BattleFriendV3)] {
-        let hp = cx.g.asc(m.def().min_hp);
-        event::set_var(cx.g, key, Dec::from_i32(hp));
+        let mut hp = Dec::from_i32(cx.g.asc(m.def().min_hp));
+        if scale {
+            // MP: `int playerCount = Owner?.RunState.Players.Count ?? 1` (the engine helper reads the run's player count)
+            // MP: `Setting1Hp = Creature.ScaleHpForMultiplayer(BattleFriendV1.MinInitialHp, ..)`
+            // MP: `Setting2Hp = Creature.ScaleHpForMultiplayer(BattleFriendV2.MinInitialHp, ..)`
+            // MP: `Setting3Hp = Creature.ScaleHpForMultiplayer(BattleFriendV3.MinInitialHp, ..)`
+            hp = combat::scale_hp_for_multiplayer(cx.g, hp, Some(EncounterId::BattlewornDummyEventEncounter));
+        }
+        event::set_var(cx.g, key, hp);
     }
 }
 
 impl EventBehavior for BattlewornDummy {
+    // MP: `IsShared => true`.
+    fn is_shared(&self) -> bool {
+        true
+    }
     fn calculate_vars(&self, cx: &mut Cx) -> R {
-        set_hp_vars(cx);
+        // CanonicalVars: the unscaled `MinInitialHp`.
+        set_hp_vars(cx, false);
         Ok(())
     }
 
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
+        // MP: `IsShared => true`: the party fights one dummy; the event's logic runs for its owner.
         // GenerateInitialOptions
-        set_hp_vars(cx);
+        set_hp_vars(cx, true);
         let options = [
             EventOption::new("BATTLEWORN_DUMMY.pages.INITIAL.options.SETTING_1"),
             EventOption::new("BATTLEWORN_DUMMY.pages.INITIAL.options.SETTING_2"),
             EventOption::new("BATTLEWORN_DUMMY.pages.INITIAL.options.SETTING_3"),
         ];
-        let pick = event::choose_option(cx, "BATTLEWORN_DUMMY.pages.INITIAL.description", &options)?;
+        let pick = event::choose_option(cx, me, "BATTLEWORN_DUMMY.pages.INITIAL.description", &options)?;
         // StartCombat(setting)
         let mut state = [0; 4];
         state[ENC_SETTING] = pick as i32 + 1;
@@ -142,6 +156,7 @@ impl EventBehavior for BattlewornDummy {
     }
 
     fn resume(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         let enc = cx.run().last_encounter_state;
         if enc[ENC_RAN_OUT_OF_TIME] != 0 {
             return event::finish(cx, "BATTLEWORN_DUMMY.pages.DEFEAT.description");
@@ -150,16 +165,16 @@ impl EventBehavior for BattlewornDummy {
         match enc[ENC_SETTING] {
             1 => {
                 // Character potion pool, then the shared pool.
-                let items = relic_bag::potion_options(cx.g, &[]);
-                let potion_model = cx.player_rng(PStream::Rewards).next_item(&items);
+                let items = relic_bag::potion_options(cx.g, me, &[]);
+                let potion_model = cx.player_rng(me, PStream::Rewards).next_item(&items);
                 if let Some(p) = potion_model {
-                    rewards::offer_custom(cx, vec![Reward::potion(p)])?;
+                    rewards::offer_custom(cx, me, vec![Reward::potion(p)])?;
                 }
             }
             2 => upgrade_random_deck_cards(cx, 2),
             3 => {
-                let relic = relic_bag::pull_next_relic_from_front(cx.g);
-                RelicCmd::obtain(cx, relic)?;
+                let relic = relic_bag::pull_next_relic_from_front(cx.g, me);
+                RelicCmd::obtain(cx, me, relic)?;
             }
             _ => panic!("Setting must be set!"),
         }

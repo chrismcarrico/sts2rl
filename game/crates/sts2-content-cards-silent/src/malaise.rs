@@ -47,7 +47,7 @@ impl CardBehavior for Malaise {
         if cx.card(me).is_upgraded() {
             power_amount += 1;
         }
-        let p = cx.player_creature();
+        let p = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::StrengthPower, target, Dec::from_i32(-power_amount), Some(p), Some(me))?;
         PowerCmd::apply(cx, PowerId::WeakPower, target, Dec::from_i32(power_amount), Some(p), Some(me))?;
         Ok(())

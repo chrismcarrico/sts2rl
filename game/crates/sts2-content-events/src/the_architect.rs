@@ -502,9 +502,10 @@ const CHAR_VISITS: usize = 0;
 /// `LoadDialogue()`: `Dialogue = Rng.NextItem(DialogueSet.GetValidDialogues(character, charVisits, wins, false))`.
 /// Returns the chosen dialogue's line count (`None` = `Dialogue == null`).
 fn load_dialogue(cx: &mut Cx) -> Option<usize> {
+    let me = event::owner(cx.g);
     // GetValidDialogues: no first-visit-ever dialogue; the character's dialogues whose VisitIndex
     // equals charVisits; no dialogue is repeating, so otherwise the list is empty.
-    let items: Vec<usize> = character_dialogues(cx.player.character).iter().copied().enumerate().filter(|(i, _)| *i == CHAR_VISITS).map(|(_, n)| n).collect();
+    let items: Vec<usize> = character_dialogues(cx.player(me).character).iter().copied().enumerate().filter(|(i, _)| *i == CHAR_VISITS).map(|(_, n)| n).collect();
     event::with_rng(cx, |r| r.next_item(&items))
 }
 
@@ -517,6 +518,7 @@ impl EventBehavior for TheArchitect {
         Some(EncounterId::TheArchitectEventEncounter)
     }
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         // GenerateInitialOptions
         let dialogue = load_dialogue(cx);
         let lines = dialogue.unwrap_or(0);
@@ -526,13 +528,19 @@ impl EventBehavior for TheArchitect {
         // IsOnLastLine: `Dialogue == null || CurrentLineIndex >= Dialogue.Lines.Count - 1`
         while dialogue.is_some() && current_line_index + 1 < lines {
             let options = [EventOption::new(format!("THE_ARCHITECT.dialogue.{current_line_index}"))];
-            event::choose_option(cx, "PROCEED.description", &options)?;
+            event::choose_option(cx, me, "PROCEED.description", &options)?;
             current_line_index += 1;
         }
         // CreateProceedOption -> WinRun: `ActChangeSynchronizer.SetLocalPlayerReady()`; with no act left
         // the run is won (`run::enter_next_act` does that once the event has finished).
+        // MP-OK: `LocalContext.IsMe(Owner)` in WinRun: the attack animations and the local client's
+        // ready signal; the engine's act change waits for every player's event to finish.
+        // MP-OK: `if (Owner.RunState.Players.Count > 1) SetWaitingForOtherPlayersOverlayVisible(true)`: UI overlay only.
+        // MP-OK: `LocalContext.IsMe(Owner)` in AfterEventStarted: animation and dialogue nodes only (Score is display only).
+        // MP-OK: `LocalContext.IsMe(Owner)` in TriggerVictory: hides the waiting overlay only.
+        // MP-OK: `!LocalContext.IsMe(Owner)` in PlayCurrentLine: speech bubbles only.
         let options = [EventOption::new("PROCEED")];
-        event::choose_option(cx, "PROCEED.description", &options)?;
+        event::choose_option(cx, me, "PROCEED.description", &options)?;
         event::finish(cx, "PROCEED.description")
     }
 }

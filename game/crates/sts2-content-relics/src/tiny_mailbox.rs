@@ -43,13 +43,18 @@ use sts2_core::prelude::*;
 pub struct TinyMailbox;
 
 hooks! { impl Hooks<RelicRef> for TinyMailbox {
-    fn try_modify_rest_site_heal_rewards(&self, _cx: &mut Cx, _me: RelicRef, rewards: &mut Vec<Reward>, _is_mimicked: bool, modified: &mut bool) -> R {
+    fn try_modify_rest_site_heal_rewards(&self, cx: &mut Cx, me: RelicRef, player: PlayerId, rewards: &mut Vec<Reward>, _is_mimicked: bool, modified: &mut bool) -> R {
+        // MP: `if (player != Owner) return ...;`
+        if player != cx.owner(me) {
+            return Ok(());
+        }
         rewards.push(Reward::random_potion());
         rewards.push(Reward::random_potion());
         *modified = true;
         Ok(())
     }
     // DROPPED(ModifyExtraRestSiteHealText): rest-site button text.
+    // MP-OK: its `LocalContext.IsMe(Owner)` check is part of that dropped text.
 }}
 
 impl RelicBehavior for TinyMailbox {}

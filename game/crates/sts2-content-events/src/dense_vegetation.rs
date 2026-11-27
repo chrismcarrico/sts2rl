@@ -87,35 +87,52 @@ use sts2_core::prelude::*;
 pub struct DenseVegetation;
 
 impl EventBehavior for DenseVegetation {
+    // MP: `IsShared => true`.
+    fn is_shared(&self) -> bool {
+        true
+    }
     fn calculate_vars(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         event::set_var(cx.g, "HpLoss", dec!(8));
         let gold = event::with_rng(cx, |r| r.next_int_range(61, 100));
         event::set_var(cx.g, "Gold", Dec::from_i32(gold));
-        let heal = rest::heal_amount(cx.g);
+        let heal = rest::heal_amount(cx.g, me);
         event::set_var(cx.g, "Heal", heal);
         Ok(())
     }
 
-    // IsAllowed: always true with one player.
+    fn is_allowed(&self, g: &Game) -> bool {
+        // MP: `if (runState.Players.Count == 1) return true;`
+        if g.players.len() == 1 {
+            return true;
+        }
+        // MP: `foreach (Player player in runState.Players) if (CurrentHp <= HpLoss) return false;`
+        // (`HpLoss` of the canonical event: 8.)
+        g.player_ids().all(|p| Dec::from_i32(g.creature(p.creature()).hp) > dec!(8))
+    }
 
+    // MP: `IsShared => true`: one event for the party; its logic runs for the owner (`Owner`).
+    // MP-OK: `LocalContext.IsMe(Owner)` guards slash VFX and sounds only (TrudgeOn).
+    // MP-OK: `LocalContext.IsMe(Owner)` guards rest sounds and screen rumble only (Rest).
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         let options = [
             EventOption::new("DENSE_VEGETATION.pages.INITIAL.options.TRUDGE_ON"),
             EventOption::new("DENSE_VEGETATION.pages.INITIAL.options.REST"),
         ];
-        match event::choose_option(cx, "DENSE_VEGETATION.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, me, "DENSE_VEGETATION.pages.INITIAL.description", &options)? {
             0 => {
                 // TrudgeOn
                 let hp_loss = event::var(cx.g, "HpLoss");
-                CreatureCmd::damage_one(cx, cx.player_creature(), hp_loss, ValueProp::UNBLOCKABLE | ValueProp::UNPOWERED, None, None)?;
+                CreatureCmd::damage_one(cx, me.creature(), hp_loss, ValueProp::UNBLOCKABLE | ValueProp::UNPOWERED, None, None)?;
                 let gold = event::var(cx.g, "Gold");
-                PlayerCmd::gain_gold(cx, gold)?;
+                PlayerCmd::gain_gold(cx, me, gold)?;
                 event::finish(cx, "DENSE_VEGETATION.pages.TRUDGE_ON.description")
             }
             _ => {
                 // Rest
-                rest::execute_rest_site_heal(cx, true)?;
-                event::choose_option(cx, "DENSE_VEGETATION.pages.REST.description", &[EventOption::new("DENSE_VEGETATION.pages.REST.options.FIGHT")])?;
+                rest::execute_rest_site_heal(cx, me, true)?;
+                event::choose_option(cx, me, "DENSE_VEGETATION.pages.REST.description", &[EventOption::new("DENSE_VEGETATION.pages.REST.options.FIGHT")])?;
                 // Fight
                 event::enter_combat(cx, EncounterId::DenseVegetationEventEncounter, Vec::new(), false)
             }

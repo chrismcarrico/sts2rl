@@ -38,8 +38,9 @@ impl Hooks<RelicRef> for LeafyPoultice {}
 impl RelicBehavior for LeafyPoultice {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         let max_hp = cx.relic_var(RelicId::LeafyPoultice, Var::MaxHp);
-        CreatureCmd::lose_max_hp(cx, cx.player_creature(), max_hp, false)?;
-        let source: Vec<CardUid> = cx.player.deck.iter().copied().filter(|c| cx.card(*c).rarity() == CardRarity::Basic).collect();
+        CreatureCmd::lose_max_hp(cx, cx.owner_creature(_me), max_hp, false)?;
+        // MP: `Owner` is the relic holder, not the first player
+        let source: Vec<CardUid> = cx.player(cx.owner(_me)).deck.iter().copied().filter(|c| cx.card(*c).rarity() == CardRarity::Basic).collect();
         let strike = source.iter().copied().find(|c| cx.card(*c).tags().contains(Tags::STRIKE));
         let defend = source.iter().copied().find(|c| cx.card(*c).tags().contains(Tags::DEFEND));
         let mut list = Vec::new();
@@ -55,7 +56,7 @@ impl RelicBehavior for LeafyPoultice {
         // order, from the original's own transformation options (which do not depend on the piles).
         let mut transformations = Vec::with_capacity(list.len());
         for original in list {
-            let replacement = run::with_rng(cx.g, RngSel::Player(PStream::Transformations), |g, r| CardFactory::create_random_card_for_transform(g, original, false, r));
+            let replacement = run::with_rng(cx.g, RngSel::Player(cx.owner(_me), PStream::Transformations), |g, r| CardFactory::create_random_card_for_transform(g, original, false, r));
             transformations.push((original, replacement));
         }
         CardCmd::transform_many(cx, &transformations)?;

@@ -37,9 +37,9 @@ impl Hooks<CardUid> for FightThrough {}
 
 impl CardBehavior for FightThrough {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        CreatureCmd::gain_block_var(cx, cx.owner_creature(me), me, Var::Block, Some(play))?;
         for _ in 0..2 {
-            let card = combat::create_card(cx.g, CardId::Wound);
+            let card = combat::create_card(cx.g, cx.owner(me), CardId::Wound);
             CardPileCmd::add_generated_card_to_combat(cx, card, PileType::Discard, true, CardPilePosition::Bottom)?;
         }
         Ok(())

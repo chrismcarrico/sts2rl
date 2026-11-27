@@ -47,6 +47,7 @@
 
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
+// MP-OK: `PetOwner.GetRelic` only picks the pet's skin (display).
 
 pub struct PaelsLegion;
 

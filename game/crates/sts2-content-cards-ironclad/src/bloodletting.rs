@@ -39,8 +39,8 @@ impl Hooks<CardUid> for Bloodletting {}
 impl CardBehavior for Bloodletting {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         let hp_loss = cx.card(me).var(Var::HpLoss);
-        CreatureCmd::damage_one(cx, cx.player_creature(), hp_loss, ValueProp::UNBLOCKABLE | ValueProp::UNPOWERED | ValueProp::MOVE, Some(cx.player_creature()), Some(me))?;
-        PlayerCmd::gain_energy(cx, cx.card(me).var(Var::Energy))?;
+        CreatureCmd::damage_one(cx, cx.owner_creature(me), hp_loss, ValueProp::UNBLOCKABLE | ValueProp::UNPOWERED | ValueProp::MOVE, Some(cx.owner_creature(me)), Some(me))?;
+        PlayerCmd::gain_energy(cx, cx.owner(me), cx.card(me).var(Var::Energy))?;
         Ok(())
     }
 }

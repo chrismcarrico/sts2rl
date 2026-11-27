@@ -37,7 +37,11 @@ use sts2_core::prelude::*;
 pub struct BowlerHat;
 
 hooks! { impl Hooks<RelicRef> for BowlerHat {
-    fn modify_gold_gained(&self, g: &Game, _me: RelicRef, amount: Dec) -> Dec {
+    fn modify_gold_gained(&self, g: &Game, me: RelicRef, player: PlayerId, amount: Dec) -> Dec {
+        // MP: `if (player != Owner) return ...;`
+        if player != g.owner(me) {
+            return amount;
+        }
         amount * g.relic_var(RelicId::BowlerHat, Var::GoldIncrease)
     }
     // DROPPED(AfterModifyingGoldGained): Flash only.

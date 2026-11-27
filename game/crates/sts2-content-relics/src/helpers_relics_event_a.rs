@@ -16,3 +16,9 @@ pub fn enchant_with_clone_of(g: &mut Game, original: CardUid, card: CardUid) {
         n.disabled = e.disabled;
     }
 }
+
+/// `CardFactory.CreateForReward(player, cardCount, options)`, which applies the player-count filter
+/// (`FilterForPlayerCount`): multiplayer-only cards are kept with several players.
+pub fn create_for_reward_for_player_count(cx: &mut Cx, who: PlayerId, count: usize, options: &CardCreationOptions) -> R<Vec<CardUid>> {
+    rewards::create_for_reward(cx, who, count, options)
+}

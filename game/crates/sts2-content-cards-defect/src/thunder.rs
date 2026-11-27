@@ -36,7 +36,7 @@ impl Hooks<CardUid> for Thunder {}
 
 impl CardBehavior for Thunder {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::ThunderPower, owner, cx.card(me).var(Var::ThunderPower), Some(owner), Some(me))?;
         Ok(())
     }

@@ -54,7 +54,7 @@ impl CardBehavior for SummonForth {
         let cb = cx.combat();
         let cards: Vec<CardUid> = ALL_PILES
             .iter()
-            .flat_map(|p| cb.pile(*p).iter().copied())
+            .flat_map(|p| cb.pcs[cx.owner(me).idx()].pile(*p).iter().copied())
             .filter(|&c| cx.card(c).id == CardId::SovereignBlade && cx.card(c).pile != PileType::Hand)
             .collect();
         CardPileCmd::add_many(cx, &cards, PileType::Hand, CardPilePosition::Bottom, None)?;

@@ -27,7 +27,7 @@ pub struct SwordOfJade;
 hooks! { impl Hooks<RelicRef> for SwordOfJade {
     fn after_room_entered(&self, cx: &mut Cx, _me: RelicRef, room: &RoomInfo) -> R {
         if room.is_combat {
-            PowerCmd::apply(cx, PowerId::StrengthPower, cx.player_creature(), cx.relic_var(RelicId::SwordOfJade, Var::StrengthPower), None, None)?;
+            PowerCmd::apply(cx, PowerId::StrengthPower, cx.owner_creature(_me), cx.relic_var(RelicId::SwordOfJade, Var::StrengthPower), None, None)?;
         }
         Ok(())
     }

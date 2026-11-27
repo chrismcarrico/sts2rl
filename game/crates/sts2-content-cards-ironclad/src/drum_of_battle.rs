@@ -50,7 +50,7 @@ hooks! { impl Hooks<CardUid> for DrumOfBattle {
             let (play_count, mods) = hook::modify_card_play_count(cx.g, me, card::enchanted_replay_count(cx.g, me) + 1, None);
             hook::after_modifying_card_play_count(cx, me, &mods)?;
             for _ in 0..play_count {
-                PlayerCmd::gain_energy(cx, cx.card(me).var(Var::Energy))?;
+                PlayerCmd::gain_energy(cx, cx.owner(me), cx.card(me).var(Var::Energy))?;
             }
         }
         Ok(())
@@ -59,7 +59,7 @@ hooks! { impl Hooks<CardUid> for DrumOfBattle {
 
 impl CardBehavior for DrumOfBattle {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        CardPileCmd::draw(cx, cx.owner(me), cx.card(me).var(Var::Cards), false)?;
         Ok(())
     }
 }

@@ -46,11 +46,13 @@ impl Hooks<CardUid> for Omnislice {}
 impl CardBehavior for Omnislice {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(me);
         let mut context = DamageCmd::create_context(cx, me)?;
         let list = CreatureCmd::damage_one(cx, target, cx.card(me).var(Var::Damage), ValueProp::MOVE, Some(owner), Some(me))?;
         context.add_hit(list.clone());
         if let Some(damage_result) = list.first() {
+            // MP-OK: `GetTeammatesOf(damageResult.Receiver).Except(target)` is the receiver's side (the enemies),
+            // ported as is
             let list2: Vec<CreatureId> =
                 cx.teammates_of(damage_result.receiver).into_iter().filter(|&e| e != target).filter(|&e| cx.is_hittable(e)).collect();
             if !list2.is_empty() {

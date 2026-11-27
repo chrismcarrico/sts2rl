@@ -39,9 +39,9 @@ impl Hooks<RelicRef> for DistinguishedCape {}
 impl RelicBehavior for DistinguishedCape {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         let hp_loss = cx.relic_var(RelicId::DistinguishedCape, Var::HpLoss);
-        CreatureCmd::lose_max_hp(cx, cx.player_creature(), hp_loss, false)?;
+        CreatureCmd::lose_max_hp(cx, cx.owner_creature(_me), hp_loss, false)?;
         for _ in 0..cx.relic_var(RelicId::DistinguishedCape, Var::Cards).trunc_i32() {
-            let card = run::create_card(cx.g, CardId::Apparition);
+            let card = run::create_card(cx.g, cx.owner(_me), CardId::Apparition);
             CardPileCmd::add_to(cx, card, PileType::Deck)?;
         }
         Ok(())

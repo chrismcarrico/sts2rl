@@ -28,7 +28,7 @@ impl Hooks<PotionRef> for BoneBrew {}
 impl PotionBehavior for BoneBrew {
     fn on_use(&self, cx: &mut Cx, me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
         let amount = cx.potion_var(PotionId::BoneBrew, Var::Summon);
-        OstyCmd::summon(cx, amount, Some(ModelRef::Potion(me)))?;
+        OstyCmd::summon(cx, cx.owner(me), amount, Some(ModelRef::Potion(me)))?;
         Ok(())
     }
 }

@@ -57,15 +57,16 @@ pub struct RegalPillow;
 
 hooks! { impl Hooks<RelicRef> for RegalPillow {
     fn modify_rest_site_heal_amount(&self, g: &Game, _me: RelicRef, creature: CreatureId, amount: Dec) -> Dec {
-        // `creature.Player != Owner && creature.PetOwner != Owner`
-        let is_pet = g.combat.as_deref().is_some_and(|c| c.pets.contains(&creature));
-        if !g.creature(creature).is_player && !is_pet {
+        // MP: `if (creature.Player != Owner && creature.PetOwner != Owner) return amount;`
+        if g.controller_of(creature) != Some(g.owner(_me)) {
             return amount;
         }
         amount + g.relic_var(RelicId::RegalPillow, Var::Heal)
     }
     // DROPPED(AfterRestSiteHeal): Flash / Status only.
+    // MP-OK: AfterRestSiteHeal's `if (player != Owner)` only guards that Flash.
     // DROPPED(ModifyExtraRestSiteHealText): rest-site button text.
+    // MP-OK: its `LocalContext.IsMe(Owner)` check is part of that dropped text.
     // DROPPED(AfterRoomEntered): Status only.
 }}
 

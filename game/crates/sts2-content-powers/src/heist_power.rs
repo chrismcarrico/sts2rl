@@ -36,12 +36,15 @@ hooks! { impl Hooks<PowerRef> for HeistPower {
             return Ok(());
         }
         // `CombatState.RunState.CurrentRoom is CombatRoom combatRoom`: a sandbox combat has no room to
-        // carry rewards. `Target.Player` is the single player.
+        // carry rewards.
+        // MP: `AddExtraReward(Target.Player, new GoldReward(Amount, Target.Player, wasGoldStolenBack: true))`:
+        // the robbed player gets the gold back.
         if cx.in_run() {
             let amount = cx.power(me).amount;
-            run::add_extra_reward(cx.g, Reward::Gold { min: amount, max: amount, amount: Some(amount), stolen_back: true, rng: None });
+            let robbed = cx.power(me).target.and_then(|t| cx.player_of(t)).expect("Target.Player");
+            run::add_extra_reward_for(cx.g, robbed, Reward::Gold { min: amount, max: amount, amount: Some(amount), stolen_back: true, rng: None });
         }
-        // DROPPED: MarkLootReturned: run-history bookkeeping.
+        // MP-OK: `MarkLootReturned` on `Target.Player.NetId`'s history entry: run-history bookkeeping only.
         Ok(())
     }
 }}

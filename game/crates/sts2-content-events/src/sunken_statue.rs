@@ -62,18 +62,19 @@ impl EventBehavior for SunkenStatue {
     }
 
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         let options =
             [EventOption::new("SUNKEN_STATUE.pages.INITIAL.options.GRAB_SWORD"), EventOption::new("SUNKEN_STATUE.pages.INITIAL.options.DIVE_INTO_WATER")];
-        match event::choose_option(cx, "SUNKEN_STATUE.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, me, "SUNKEN_STATUE.pages.INITIAL.description", &options)? {
             0 => {
                 // GrabSword
-                RelicCmd::obtain(cx, RelicId::SwordOfStone)?;
+                RelicCmd::obtain(cx, me, RelicId::SwordOfStone)?;
                 event::finish(cx, "SUNKEN_STATUE.pages.GRAB_SWORD.description")
             }
             _ => {
                 // DiveIntoWater
                 let gold = event::var(cx.g, "Gold");
-                PlayerCmd::gain_gold(cx, gold)?;
+                PlayerCmd::gain_gold(cx, me, gold)?;
                 let loss = event::var(cx.g, "HpLoss");
                 hp_loss(cx, loss)?;
                 event::finish(cx, "SUNKEN_STATUE.pages.DIVE_INTO_WATER.description")

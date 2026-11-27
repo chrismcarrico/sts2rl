@@ -101,12 +101,13 @@ const ATTACKS_PLAYED: usize = 0;
 
 hooks! { impl Hooks<RelicRef> for Nunchaku {
     fn after_card_played(&self, cx: &mut Cx, me: RelicRef, play: &CardPlay) -> R {
-        if cx.card(play.card).ty() == CardType::Attack {
+        // MP: `if (cardPlay.Card.Owner == Owner && ...)`
+        if cx.card(play.card).owner == cx.owner(me) && cx.card(play.card).ty() == CardType::Attack {
             cx.relic_mut(me).unwrap().state[ATTACKS_PLAYED] += 1;
             let int_value = cx.relic_var(RelicId::Nunchaku, Var::Cards).trunc_i32();
             if hook::in_progress(cx.g) && cx.relic(me).unwrap().state[ATTACKS_PLAYED] % int_value == 0 {
                 let energy = cx.relic_var(RelicId::Nunchaku, Var::Energy);
-                PlayerCmd::gain_energy(cx, energy)?;
+                PlayerCmd::gain_energy(cx, cx.owner(me), energy)?;
             }
         }
         Ok(())

@@ -26,9 +26,9 @@ use sts2_core::prelude::*;
 pub struct FocusPower;
 
 hooks! { impl Hooks<PowerRef> for FocusPower {
-    fn modify_orb_value(&self, g: &Game, me: PowerRef, _orb: &OrbInst, value: Dec) -> Dec {
-        // Owner.Player != orb.Owner
-        if !g.creature(me.owner).is_player {
+    fn modify_orb_value(&self, g: &Game, me: PowerRef, orb: &OrbInst, value: Dec) -> Dec {
+        // MP: `if (Owner.Player != orb.Owner) return value;`
+        if g.owner_of(me) != Some(g.owner(orb.uid)) {
             return value;
         }
         (value + Dec::from_i32(g.power(me).amount)).max(Dec::ZERO)

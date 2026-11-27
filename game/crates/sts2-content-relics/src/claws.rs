@@ -62,7 +62,8 @@ pub struct Claws;
 
 /// `CreateMaulFromOriginal(original, forPreview: false)` (the preview variant only feeds the selection UI).
 fn create_maul_from_original(g: &mut Game, original: CardUid) -> CardUid {
-    let card = run::create_card(g, CardId::Maul);
+    // MP: `Owner.RunState.CreateCard<Maul>(Owner)`: the original's holder is the relic's owner.
+    let card = run::create_card(g, g.card(original).owner, CardId::Maul);
     if g.card(original).is_upgraded() && g.card(card).is_upgradable() {
         CardCmd::upgrade(g, card);
     }
@@ -81,7 +82,7 @@ impl RelicBehavior for Claws {
         let count = cx.relic_var(RelicId::Claws, Var::Cards).trunc_i32();
         // Cancelable = false, RequireManualConfirmation = true
         let prefs = Prefs::range(Prompt::Source, 0, count).with_manual_confirmation();
-        let selected = CardSelectCmd::from_deck_for_transformation(cx, prefs)?;
+        let selected = CardSelectCmd::from_deck_for_transformation(cx, cx.owner(_me), prefs)?;
         let mut transformations = Vec::with_capacity(selected.len());
         for original in selected {
             transformations.push((original, create_maul_from_original(cx.g, original)));

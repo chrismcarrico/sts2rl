@@ -60,8 +60,8 @@ const ATTACKS_PLAYED_THIS_TURN: usize = 0;
 
 hooks! { impl Hooks<PowerRef> for JugglingPower {
     fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
-        // cardPlay.Card.Owner != Owner.Player
-        if !cx.creature(me.owner).is_player || cx.card(play.card).ty() != CardType::Attack {
+        // MP: `cardPlay.Card.Owner != Owner.Player || cardPlay.Card.Type != CardType.Attack`
+        if Some(cx.card(play.card).owner) != cx.owner_of(me) || cx.card(play.card).ty() != CardType::Attack {
             return Ok(());
         }
         cx.power_mut(me).data[ATTACKS_PLAYED_THIS_TURN] += 1;
@@ -90,7 +90,8 @@ impl PowerBehavior for JugglingPower {
         let g: &Game = cx.g;
         let count = g
             .card_plays_started()
-            .filter(|(e, play)| g.card(play.card).ty() == CardType::Attack && g.player_creature() == me.owner && e.happened_this_turn(g))
+            // MP: `e.CardPlay.Card.Owner.Creature == Owner`
+            .filter(|(e, play)| g.card(play.card).ty() == CardType::Attack && g.owner_creature(play.card) == me.owner && e.happened_this_turn(g))
             .count() as i32;
         cx.power_mut(me).data[ATTACKS_PLAYED_THIS_TURN] = count;
         Ok(())

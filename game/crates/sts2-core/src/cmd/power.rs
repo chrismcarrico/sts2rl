@@ -71,6 +71,13 @@ pub fn apply(cx: &mut Cx, id: PowerId, target: CreatureId, amount: Dec, applier:
     if !cx.can_receive_powers(target) {
         return Ok(None);
     }
+    // MP-APPROX: the multiplayer scaling is applied to powers that enemies receive (the call site
+    // in `PowerCmd.Apply` is not preserved).
+    let amount = if cx.is_multiplayer() && cx.creature(target).side == CombatSide::Enemy {
+        crate::registry::power_b(id).scaled_amount_for_multiplayer(cx.g, applier, amount, target, card_source)
+    } else {
+        amount
+    };
     match find_existing_instance_for_stacking(cx.g, id, target, applier) {
         None => {
             let p = new_instance(cx.g, id, target);
@@ -233,7 +240,7 @@ pub fn remove_by_id(cx: &mut Cx, creature: CreatureId, id: PowerId) -> R {
 /// `PowerCmd.Apply<T>(ctx, Owner.Creature, amount, Owner.Creature, this)` in a card: the card's owner
 /// applies the power to themselves, with the card as its source.
 pub fn apply_self(cx: &mut Cx, card: CardUid, id: PowerId, amount: Dec) -> R<Option<PowerRef>> {
-    let p = cx.player_creature();
+    let p = cx.card(card).owner.creature();
     apply(cx, id, p, amount, Some(p), Some(card))
 }
 

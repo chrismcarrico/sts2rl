@@ -36,7 +36,7 @@ impl PotionBehavior for PoisonPotion {
         // PotionModel.AssertValidForTargetedPotion(target)
         let target = target.expect("target");
         let amount = cx.potion_var(PotionId::PoisonPotion, Var::PoisonPower);
-        PowerCmd::apply(cx, PowerId::PoisonPower, target, amount, Some(cx.player_creature()), None)?;
+        PowerCmd::apply(cx, PowerId::PoisonPower, target, amount, Some(cx.owner_creature(_me)), None)?;
         Ok(())
     }
 

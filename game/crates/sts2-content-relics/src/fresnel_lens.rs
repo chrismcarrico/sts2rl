@@ -84,16 +84,27 @@ fn enchant_valid_cards(g: &mut Game, options: &mut [CardUid]) {
 }
 
 hooks! { impl Hooks<RelicRef> for FresnelLens {
-    fn try_modify_card_reward_options_late(&self, cx: &mut Cx, _me: RelicRef, cards: &mut Vec<CardUid>, _options: &CardCreationOptions, modified: &mut bool) -> R {
+    fn try_modify_card_reward_options_late(&self, cx: &mut Cx, me: RelicRef, player: PlayerId, cards: &mut Vec<CardUid>, _options: &CardCreationOptions, modified: &mut bool) -> R {
+        // MP: `if (player != Owner) return false;`
+        if player != cx.owner(me) {
+            return Ok(());
+        }
         enchant_valid_cards(cx.g, cards);
         *modified = true;
         Ok(())
     }
-    fn modify_merchant_card_creation_results(&self, cx: &mut Cx, _me: RelicRef, cards: &mut Vec<CardUid>) -> R {
-        enchant_valid_cards(cx.g, cards);
+    fn modify_merchant_card_creation_results(&self, cx: &mut Cx, me: RelicRef, player: PlayerId, cards: &mut Vec<CardUid>) -> R {
+        // MP: `if (player == Owner) EnchantValidCards(cards);`
+        if player == cx.owner(me) {
+            enchant_valid_cards(cx.g, cards);
+        }
         Ok(())
     }
-    fn try_modify_card_being_added_to_deck(&self, cx: &mut Cx, _me: RelicRef, card: CardUid, replacement: &mut Option<CardUid>) -> R {
+    fn try_modify_card_being_added_to_deck(&self, cx: &mut Cx, me: RelicRef, card: CardUid, replacement: &mut Option<CardUid>) -> R {
+        // MP: `if (card.Owner != Owner) return false;`
+        if cx.card(card).owner != cx.owner(me) {
+            return Ok(());
+        }
         if !CardCmd::can_enchant(cx.g, EnchantmentId::Nimble, card) {
             return Ok(());
         }

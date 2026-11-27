@@ -44,8 +44,8 @@ impl CardBehavior for SoulStorm {
         Ok(())
     }
 
-    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
-        let n = g.combat.as_deref().map_or(0, |c| c.exhaust.iter().filter(|u| g.card(**u).id == CardId::Soul).count());
+    fn calc_multiplier(&self, g: &Game, me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        let n = g.combat.as_deref().map_or(0, |c| c.pcs[g.owner(me).idx()].exhaust.iter().filter(|u| g.card(**u).id == CardId::Soul).count());
         Dec::from_i32(n as i32)
     }
 }

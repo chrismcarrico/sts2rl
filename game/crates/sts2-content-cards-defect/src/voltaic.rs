@@ -40,6 +40,7 @@
 
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
+// MP-OK: history entries are filtered by the card owner's creature.
 
 pub struct Voltaic;
 
@@ -49,7 +50,7 @@ impl CardBehavior for Voltaic {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let lightning_channeled_count = vars::calculate_int(cx.g, me, Var::CalculatedChannels, play.target);
         for _ in 0..lightning_channeled_count {
-            OrbCmd::channel(cx, OrbId::LightningOrb)?;
+            OrbCmd::channel(cx, cx.owner(me), OrbId::LightningOrb)?;
         }
         Ok(())
     }
@@ -60,7 +61,7 @@ impl CardBehavior for Voltaic {
             .iter()
             .filter(|e| match &e.kind {
                 // e.Actor.Player == card.Owner && e.Orb is LightningOrb
-                HistoryKind::OrbChanneled { orb } => e.actor == Some(g.player_creature()) && *orb == OrbId::LightningOrb,
+                HistoryKind::OrbChanneled { orb } => e.actor == Some(g.owner_creature(_me)) && *orb == OrbId::LightningOrb,
                 _ => false,
             })
             .count();

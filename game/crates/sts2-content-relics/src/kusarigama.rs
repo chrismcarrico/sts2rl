@@ -132,7 +132,7 @@ hooks! { impl Hooks<RelicRef> for Kusarigama {
     }
 
     fn after_side_turn_end(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if !participants.contains(&cx.player_creature()) {
+        if !participants.contains(&cx.owner_creature(me)) {
             return Ok(());
         }
         cx.relic_mut(me).unwrap().state[ATTACKS_PLAYED_THIS_TURN] = 0;
@@ -140,7 +140,8 @@ hooks! { impl Hooks<RelicRef> for Kusarigama {
     }
 
     fn after_card_played(&self, cx: &mut Cx, me: RelicRef, play: &CardPlay) -> R {
-        if !hook::in_progress(cx.g) || cx.card(play.card).ty() != CardType::Attack {
+        // MP: `if (cardPlay.Card.Owner != Owner || ...) return;`
+        if cx.card(play.card).owner != cx.owner(me) || !hook::in_progress(cx.g) || cx.card(play.card).ty() != CardType::Attack {
             return Ok(());
         }
         cx.relic_mut(me).unwrap().state[ATTACKS_PLAYED_THIS_TURN] += 1;
@@ -150,7 +151,7 @@ hooks! { impl Hooks<RelicRef> for Kusarigama {
             let creature = cx.rng(Stream::CombatTargets).next_item(&enemies);
             if let Some(creature) = creature {
                 let damage = cx.relic_var(RelicId::Kusarigama, Var::Damage);
-                CreatureCmd::damage_one(cx, creature, damage, ValueProp::UNPOWERED, Some(cx.player_creature()), None)?;
+                CreatureCmd::damage_one(cx, creature, damage, ValueProp::UNPOWERED, Some(cx.owner_creature(me)), None)?;
             }
         }
         Ok(())

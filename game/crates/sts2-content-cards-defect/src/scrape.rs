@@ -42,7 +42,7 @@ impl CardBehavior for Scrape {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
         DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
-        let drawn = CardPileCmd::draw(cx, Dec::from_i32(cx.card(me).var_int(Var::Cards)), false)?;
+        let drawn = CardPileCmd::draw(cx, cx.owner(me), Dec::from_i32(cx.card(me).var_int(Var::Cards)), false)?;
         // LAZY: the `Where` runs when `CardCmd.Discard` enumerates it, i.e. right here.
         let cards: Vec<CardUid> = drawn.into_iter().filter(|&c| card::cost_with_modifiers(cx.g, c, true, false) != 0 || cx.card(c).cost.costs_x).collect();
         CardCmd::discard_many(cx, &cards)?;

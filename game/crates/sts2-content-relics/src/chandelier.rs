@@ -32,9 +32,9 @@ pub struct Chandelier;
 
 hooks! { impl Hooks<RelicRef> for Chandelier {
     fn after_side_turn_start(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if participants.contains(&cx.player_creature()) && cx.combat().turn_number == 3 {
+        if participants.contains(&cx.owner_creature(_me)) && cx.combat().turn_number == 3 {
             let energy = cx.relic_var(RelicId::Chandelier, Var::Energy);
-            PlayerCmd::gain_energy(cx, energy)?;
+            PlayerCmd::gain_energy(cx, cx.owner(_me), energy)?;
         }
         Ok(())
     }

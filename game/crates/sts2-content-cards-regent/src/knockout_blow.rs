@@ -44,7 +44,7 @@ impl CardBehavior for KnockoutBlow {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let (_, attack_command) = attack_target(cx, me, play)?;
         if attack_command.all_results().any(|r| r.was_target_killed) {
-            PlayerCmd::gain_stars(cx, cx.card(me).var(Var::Stars))?;
+            PlayerCmd::gain_stars(cx, cx.owner(me), cx.card(me).var(Var::Stars))?;
         }
         Ok(())
     }

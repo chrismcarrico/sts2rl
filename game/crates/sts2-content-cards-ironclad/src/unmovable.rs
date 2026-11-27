@@ -32,7 +32,7 @@ impl Hooks<CardUid> for Unmovable {}
 
 impl CardBehavior for Unmovable {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        PowerCmd::apply(cx, PowerId::UnmovablePower, cx.player_creature(), Dec::ONE, Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::UnmovablePower, cx.owner_creature(me), Dec::ONE, Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

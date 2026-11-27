@@ -43,13 +43,13 @@ impl Hooks<CardUid> for Quadcast {}
 
 impl CardBehavior for Quadcast {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        if cx.combat().orbs.is_empty() {
+        if cx.pc(cx.owner(me)).orbs.is_empty() {
             return Ok(());
         }
         let mut i = 0;
         while i < cx.card(me).var_int(Var::Repeat) {
             let dequeue = i == cx.card(me).var_int(Var::Repeat) - 1;
-            OrbCmd::evoke_next(cx, dequeue)?;
+            OrbCmd::evoke_next(cx, cx.owner(me), dequeue)?;
             i += 1;
         }
         Ok(())

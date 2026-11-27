@@ -30,12 +30,16 @@ use sts2_core::prelude::*;
 pub struct ForgottenSoul;
 
 hooks! { impl Hooks<RelicRef> for ForgottenSoul {
-    fn after_card_exhausted(&self, cx: &mut Cx, _me: RelicRef, _card: CardUid, _caused_by_ethereal: bool) -> R {
+    fn after_card_exhausted(&self, cx: &mut Cx, _me: RelicRef, card: CardUid, _caused_by_ethereal: bool) -> R {
+        // MP: `if (card.Owner == Owner)`
+        if cx.card(card).owner != cx.owner(_me) {
+            return Ok(());
+        }
         let enemies = cx.hittable_enemies();
         let creature = cx.rng(Stream::CombatTargets).next_item(&enemies);
         if let Some(creature) = creature {
             let damage = cx.relic_var(RelicId::ForgottenSoul, Var::Damage);
-            CreatureCmd::damage_one(cx, creature, damage, ValueProp::UNPOWERED, Some(cx.player_creature()), None)?;
+            CreatureCmd::damage_one(cx, creature, damage, ValueProp::UNPOWERED, Some(cx.owner_creature(_me)), None)?;
         }
         Ok(())
     }

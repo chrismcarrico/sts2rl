@@ -97,7 +97,7 @@ impl Hooks<CardUid> for GeneticAlgorithm {}
 
 impl CardBehavior for GeneticAlgorithm {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        CreatureCmd::gain_block_var(cx, cx.owner_creature(me), me, Var::Block, Some(play))?;
         let int_value = cx.card(me).var_int(Var::Increase);
         buff_from_play(cx.g, me, int_value);
         // `(DeckVersion as GeneticAlgorithm)?.BuffFromPlay(intValue)`

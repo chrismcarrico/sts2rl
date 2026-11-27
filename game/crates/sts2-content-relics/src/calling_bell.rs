@@ -59,9 +59,9 @@ impl Hooks<RelicRef> for CallingBell {}
 
 impl RelicBehavior for CallingBell {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        CardPileCmd::add_curse_to_deck(cx, CardId::CurseOfTheBell)?;
+        CardPileCmd::add_curse_to_deck(cx, cx.owner(_me), CardId::CurseOfTheBell)?;
         // GenerateRewards(), TestMode.IsOff branch.
         let list = vec![Reward::relic_of_rarity(RelicRarity::Common), Reward::relic_of_rarity(RelicRarity::Uncommon), Reward::relic_of_rarity(RelicRarity::Rare)];
-        rewards::offer_custom(cx, list)
+        rewards::offer_custom(cx, cx.owner(_me), list)
     }
 }

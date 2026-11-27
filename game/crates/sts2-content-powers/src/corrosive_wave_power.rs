@@ -44,7 +44,8 @@ pub struct CorrosiveWavePower;
 
 hooks! { impl Hooks<PowerRef> for CorrosiveWavePower {
     fn after_card_drawn(&self, cx: &mut Cx, me: PowerRef, _card: CardUid, _from_hand_draw: bool) -> R {
-        if cx.player_creature() != me.owner {
+        // MP: `if (card.Owner.Creature != Owner)`
+        if cx.owner_creature(_card) != me.owner {
             return Ok(());
         }
         let enemies = cx.hittable_enemies();

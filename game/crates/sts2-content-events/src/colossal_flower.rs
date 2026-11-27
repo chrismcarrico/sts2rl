@@ -103,8 +103,9 @@ fn digs(cx: &Cx) -> usize {
 
 /// `DealReachDeeperDamage()`
 fn deal_reach_deeper_damage(cx: &mut Cx) -> R {
+    let me = event::owner(cx.g);
     let damage = Dec::from_i32(PRIZE_DAMAGE[digs(cx)]);
-    CreatureCmd::damage_one(cx, cx.player_creature(), damage, ValueProp::UNBLOCKABLE | ValueProp::UNPOWERED, None, None)?;
+    CreatureCmd::damage_one(cx, me.creature(), damage, ValueProp::UNBLOCKABLE | ValueProp::UNPOWERED, None, None)?;
     Ok(())
 }
 
@@ -117,10 +118,12 @@ impl EventBehavior for ColossalFlower {
     }
 
     fn is_allowed(&self, g: &Game) -> bool {
-        g.creature(CreatureId::PLAYER).hp >= 19
+        // MP: `runState.Players.All(p => p.Creature.CurrentHp >= 19)`
+        g.player_ids().all(|p| g.creature(p.creature()).hp >= 19)
     }
 
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         let mut page = "COLOSSAL_FLOWER.pages.INITIAL.description".to_string();
         let mut prefix = "COLOSSAL_FLOWER.pages.INITIAL.options".to_string();
         loop {
@@ -132,16 +135,16 @@ impl EventBehavior for ColossalFlower {
                 EventOption::new(format!("{prefix}.EXTRACT_CURRENT_PRIZE_{}", n + 1)),
                 EventOption::new(format!("{prefix}.REACH_DEEPER_{}", n + 1)),
             ];
-            if event::choose_option(cx, &page, &options)? == 0 {
+            if event::choose_option(cx, me, &page, &options)? == 0 {
                 // ExtractCurrentPrize
-                PlayerCmd::gain_gold(cx, Dec::from_i32(PRIZE_COSTS[n]))?;
+                PlayerCmd::gain_gold(cx, me, Dec::from_i32(PRIZE_COSTS[n]))?;
                 return event::finish(cx, "COLOSSAL_FLOWER.pages.EXTRACT_CURRENT_PRIZE.description");
             }
             // ReachDeeper
             deal_reach_deeper_damage(cx)?;
             event::state_mut(cx.g).state[NUMBER_OF_DIGS] += 1;
             // The run is over once the flower has killed the player: no further page is shown.
-            if cx.is_dead(CreatureId::PLAYER) {
+            if cx.is_dead(me.creature()) {
                 return Ok(());
             }
             let n = digs(cx);
@@ -152,16 +155,16 @@ impl EventBehavior for ColossalFlower {
             EventOption::new("COLOSSAL_FLOWER.pages.REACH_DEEPER_2.options.EXTRACT_INSTEAD"),
             EventOption::new("COLOSSAL_FLOWER.pages.REACH_DEEPER_2.options.POLLINOUS_CORE"),
         ];
-        match event::choose_option(cx, "COLOSSAL_FLOWER.pages.REACH_DEEPER_2.description", &options)? {
+        match event::choose_option(cx, me, "COLOSSAL_FLOWER.pages.REACH_DEEPER_2.description", &options)? {
             0 => {
                 // ExtractInstead
-                PlayerCmd::gain_gold(cx, Dec::from_i32(PRIZE_COSTS[digs(cx)]))?;
+                PlayerCmd::gain_gold(cx, me, Dec::from_i32(PRIZE_COSTS[digs(cx)]))?;
                 event::finish(cx, "COLOSSAL_FLOWER.pages.EXTRACT_INSTEAD.description")
             }
             _ => {
                 // ObtainPollinousCore
                 deal_reach_deeper_damage(cx)?;
-                RelicCmd::obtain(cx, RelicId::PollinousCore)?;
+                RelicCmd::obtain(cx, me, RelicId::PollinousCore)?;
                 event::finish(cx, "COLOSSAL_FLOWER.pages.POLLINOUS_CORE.description")
             }
         }

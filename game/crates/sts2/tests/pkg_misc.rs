@@ -30,11 +30,11 @@ fn e0(sim: &Sim) -> CreatureId {
 }
 
 fn en(sim: &Sim) -> i32 {
-    sim.g.combat().energy
+    sim.g.combat().pcs[0].energy
 }
 
 fn find(sim: &Sim, pile: PileType, id: CardId) -> CardUid {
-    sim.g.combat().pile(pile).iter().copied().find(|c| sim.g.card(*c).id == id).unwrap_or_else(|| panic!("{id:?} not in {pile:?}"))
+    sim.g.combat().pcs[0].pile(pile).iter().copied().find(|c| sim.g.card(*c).id == id).unwrap_or_else(|| panic!("{id:?} not in {pile:?}"))
 }
 
 /// Plays the first copy of `id`, at the first enemy if it needs a target.
@@ -55,7 +55,7 @@ fn dealt(sim: &mut Sim, f: impl FnOnce(&mut Sim)) -> i32 {
 /// An Ironclad game (not yet fighting) whose first deck card carries `ench`.
 fn enchanted_game(cards: &[(CardId, u8)], ench: EnchantmentId, amount: i32) -> Sim {
     let mut s = game("MISC", CharacterId::Ironclad, cards, &[]);
-    let c = s.g.player.deck[0];
+    let c = s.g.players[0].deck[0];
     CardCmd::enchant(&mut s.g, ench, c, Dec::from_i32(amount));
     s
 }
@@ -69,7 +69,7 @@ fn enchanted(cards: &[(CardId, u8)], ench: EnchantmentId, amount: i32) -> Sim {
 
 fn can_enchant(ench: EnchantmentId, id: CardId) -> bool {
     let s = game("MISC", CharacterId::Ironclad, &[(id, 0)], &[]);
-    CardCmd::can_enchant(&s.g, ench, s.g.player.deck[0])
+    CardCmd::can_enchant(&s.g, ench, s.g.players[0].deck[0])
 }
 
 fn ench_of(sim: &Sim, c: CardUid) -> &EnchantInst {
@@ -94,20 +94,20 @@ fn with_potion(potion: PotionId, cards: &[(CardId, u8)]) -> Sim {
 /// Uses the potion in slot 0 on the player.
 fn drink(sim: &mut Sim) {
     sim.step(Action::UsePotion { slot: 0, target: Some(P) });
-    assert!(sim.g.player.potions[0].is_none(), "the potion is consumed");
+    assert!(sim.g.players[0].potions[0].is_none(), "the potion is consumed");
 }
 
 /// Throws the potion in slot 0 at the first enemy.
 fn throw(sim: &mut Sim) {
     let e = e0(sim);
     sim.step(Action::UsePotion { slot: 0, target: Some(e) });
-    assert!(sim.g.player.potions[0].is_none(), "the potion is consumed");
+    assert!(sim.g.players[0].potions[0].is_none(), "the potion is consumed");
 }
 
 /// Uses the untargeted potion in slot 0.
 fn splash(sim: &mut Sim) {
     sim.step(Action::UsePotion { slot: 0, target: None });
-    assert!(sim.g.player.potions[0].is_none(), "the potion is consumed");
+    assert!(sim.g.players[0].potions[0].is_none(), "the potion is consumed");
 }
 
 fn afflict(sim: &mut Sim, id: AfflictionId, c: CardUid, amount: i32) -> bool {
@@ -146,8 +146,8 @@ fn clone_is_a_plain_marker() {
     assert_eq!(block(&s, P), 0);
     assert_eq!(ench_of(&s, c).amount, 4);
     // Not stackable: an enchanted card cannot be enchanted again.
-    assert!(!CardCmd::can_enchant(&s.g, EnchantmentId::Clone, s.g.player.deck[0]));
-    assert!(CardCmd::can_enchant(&s.g, EnchantmentId::Clone, s.g.player.deck[1]));
+    assert!(!CardCmd::can_enchant(&s.g, EnchantmentId::Clone, s.g.players[0].deck[0]));
+    assert!(CardCmd::can_enchant(&s.g, EnchantmentId::Clone, s.g.players[0].deck[1]));
 }
 
 #[test]
@@ -174,8 +174,8 @@ fn glam_replays_once_per_combat() {
     end_turns(&mut s, 1);
     assert_eq!(dealt(&mut s, |s| go(s, STRIKE)), 6, "used this combat");
     // The deck copy is untouched, so the next combat replays again.
-    assert!(!ench_of(&s, s.g.player.deck[0]).disabled);
-    assert_eq!(ench_of(&s, s.g.player.deck[0]).state, [0, 0]);
+    assert!(!ench_of(&s, s.g.players[0].deck[0]).disabled);
+    assert_eq!(ench_of(&s, s.g.players[0].deck[0]).state, [0, 0]);
 }
 
 #[test]
@@ -187,7 +187,7 @@ fn goopy_exhausts_and_grows_permanently() {
     assert_eq!(block(&s, P), 5 + 2, "Amount - 1 extra block");
     assert_eq!(s.g.card(c).pile, PileType::Exhaust);
     assert_eq!(ench_of(&s, c).amount, 4);
-    assert_eq!(ench_of(&s, s.g.player.deck[0]).amount, 4, "the deck version grows too");
+    assert_eq!(ench_of(&s, s.g.players[0].deck[0]).amount, 4, "the deck version grows too");
     // A fresh Goopy (amount 1) adds nothing the first time.
     let mut s = enchanted(&deck(DEF, STRIKE, 4), EnchantmentId::Goopy, 1);
     go(&mut s, DEF);
@@ -247,7 +247,7 @@ fn momentum_adds_its_amount_after_every_play() {
     assert_eq!(dealt(&mut s, |s| go(s, STRIKE)), 8);
     end_turns(&mut s, 1);
     assert_eq!(dealt(&mut s, |s| go(s, STRIKE)), 10);
-    assert_eq!(ench_of(&s, s.g.player.deck[0]).state, [0, 0], "the extra damage lasts one combat");
+    assert_eq!(ench_of(&s, s.g.players[0].deck[0]).state, [0, 0], "the extra damage lasts one combat");
     assert!(!can_enchant(EnchantmentId::Momentum, DEF));
 }
 
@@ -268,7 +268,7 @@ fn nimble_adds_block() {
 fn perfect_fit_goes_on_top_after_a_reshuffle() {
     for seed in ["PF1", "PF2", "PF3", "PF4"] {
         let mut s = game(seed, CharacterId::Ironclad, &deck(DEF, STRIKE, 9), &[]);
-        let c = s.g.player.deck[0];
+        let c = s.g.players[0].deck[0];
         CardCmd::enchant(&mut s.g, EnchantmentId::PerfectFit, c, Dec::ONE);
         fight(&mut s, &[DUMMY]);
         // Ten cards: two turns empty the draw pile, the third starts with a shuffle.
@@ -284,7 +284,7 @@ fn perfect_fit_ignores_the_initial_shuffle() {
     let mut first = 0;
     for seed in ["PF1", "PF2", "PF3", "PF4"] {
         let mut s = game(seed, CharacterId::Ironclad, &deck(DEF, STRIKE, 9), &[]);
-        let c = s.g.player.deck[0];
+        let c = s.g.players[0].deck[0];
         CardCmd::enchant(&mut s.g, EnchantmentId::PerfectFit, c, Dec::ONE);
         fight(&mut s, &[DUMMY]);
         if hand_ids(&s)[0] == DEF {
@@ -301,7 +301,7 @@ fn royally_approved_is_innate_and_retained() {
     assert!(card::has_keyword(&s.g, c, Keywords::INNATE) && card::has_keyword(&s.g, c, Keywords::RETAIN));
     end_turns(&mut s, 1);
     assert_eq!(s.g.card(c).pile, PileType::Hand, "retained");
-    assert_eq!(s.g.combat().hand.len(), 6);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 6);
     assert!(can_enchant(EnchantmentId::RoyallyApproved, STRIKE));
     assert!(!can_enchant(EnchantmentId::RoyallyApproved, CardId::Inflame));
 }
@@ -325,7 +325,7 @@ fn slither_randomizes_the_cost_when_drawn() {
     let mut rng = s.g.rng(Stream::CombatEnergyCosts).clone();
     s.with_cx(|cx| {
         CardPileCmd::add(cx, c, PileType::Draw, CardPilePosition::Top, None)?;
-        CardPileCmd::draw_one(cx)?;
+        CardPileCmd::draw_one(cx, PlayerId::P0)?;
         Ok(())
     });
     let expected = rng.next_int(4);
@@ -399,7 +399,7 @@ fn spiral_replays_basic_strikes_and_defends() {
 #[test]
 fn steady_retains() {
     let mut s = enchanted(&deck(STRIKE, DEF, 9), EnchantmentId::Steady, 1);
-    let c = *s.g.combat().pile(PileType::Hand).iter().chain(s.g.combat().pile(PileType::Draw)).find(|c| s.g.card(**c).id == STRIKE).unwrap();
+    let c = *s.g.combat().pcs[0].pile(PileType::Hand).iter().chain(s.g.combat().pcs[0].pile(PileType::Draw)).find(|c| s.g.card(**c).id == STRIKE).unwrap();
     assert!(card::has_keyword(&s.g, c, Keywords::RETAIN));
     // Make sure it is in hand, then end the turn.
     if s.g.card(c).pile != PileType::Hand {
@@ -416,19 +416,19 @@ fn swift_draws_once_per_combat() {
         let c = find_any(&s, STRIKE);
         s.with_cx(|cx| CardPileCmd::add_to(cx, c, PileType::Hand).map(|_| ()));
     }
-    let n = s.g.combat().hand.len();
+    let n = s.g.combat().pcs[0].hand.len();
     go(&mut s, STRIKE);
-    assert_eq!(s.g.combat().hand.len(), n - 1 + 2);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), n - 1 + 2);
     let c = find_any(&s, STRIKE);
     assert!(ench_of(&s, c).disabled);
     s.with_cx(|cx| CardPileCmd::add_to(cx, c, PileType::Hand).map(|_| ()));
-    let n = s.g.combat().hand.len();
+    let n = s.g.combat().pcs[0].hand.len();
     go(&mut s, STRIKE);
-    assert_eq!(s.g.combat().hand.len(), n - 1);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), n - 1);
 }
 
 fn find_any(sim: &Sim, id: CardId) -> CardUid {
-    ALL_PILES.iter().flat_map(|p| sim.g.combat().pile(*p).iter().copied()).find(|c| sim.g.card(*c).id == id).unwrap()
+    ALL_PILES.iter().flat_map(|p| sim.g.combat().pcs[0].pile(*p).iter().copied()).find(|c| sim.g.card(*c).id == id).unwrap()
 }
 
 #[test]
@@ -578,13 +578,13 @@ fn tainted_only_afflicts_skills_and_stacks() {
 fn clarity_power_draws_an_extra_card_for_three_turns() {
     let mut s = with_potion(PotionId::Clarity, &of(DEF, 20));
     drink(&mut s);
-    assert_eq!(s.g.combat().hand.len(), 6, "the potion draws one card");
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 6, "the potion draws one card");
     assert_eq!(power(&s, P, PowerId::ClarityPower), 3);
     let mut hands = Vec::new();
     let mut amounts = Vec::new();
     for _ in 0..4 {
         end_turns(&mut s, 1);
-        hands.push(s.g.combat().hand.len());
+        hands.push(s.g.combat().pcs[0].hand.len());
         amounts.push(power(&s, P, PowerId::ClarityPower));
     }
     // The hand is drawn before `AfterSideTurnStart` ticks the power down.
@@ -890,14 +890,14 @@ fn foul_potion_outside_combat() {
     s.g.run_mut().room_type = RoomType::Shop;
     s.g.run_mut().event = None;
     assert!(b.passes_custom_usability_check(&s.g, PotionRef(0)));
-    let gold = s.g.player.gold;
+    let gold = s.g.players[0].gold;
     s.with_cx(|cx| b.on_use(cx, PotionRef(0), PotionId::FoulPotion, None));
-    assert_eq!(s.g.player.gold, gold + 100);
+    assert_eq!(s.g.players[0].gold, gold + 100);
     // Anywhere else nothing happens.
     s.g.run_mut().room_type = RoomType::RestSite;
     assert!(!b.passes_custom_usability_check(&s.g, PotionRef(0)));
     s.with_cx(|cx| b.on_use(cx, PotionRef(0), PotionId::FoulPotion, None));
-    assert_eq!(s.g.player.gold, gold + 100);
+    assert_eq!(s.g.players[0].gold, gold + 100);
 }
 
 #[test]
@@ -929,7 +929,7 @@ fn fairy_in_a_bottle_revives_at_thirty_percent() {
     s.g.creatures[0].hp = 1;
     end_turns(&mut s, 1);
     assert_eq!(player_hp(&s), 24, "80 * 0.3");
-    assert!(s.g.player.potions[0].is_none());
+    assert!(s.g.players[0].potions[0].is_none());
     assert!(s.in_combat() && !s.g.lost);
     assert!(s.g.history().iter().any(|e| matches!(e.kind, HistoryKind::PotionUsed { potion: PotionId::FairyInABottle, target: Some(P) })));
     // No second fairy: the next lethal hit kills.
@@ -960,30 +960,30 @@ fn fairy_in_a_bottle_heals_at_least_one() {
 fn cure_all_gives_energy_and_cards() {
     let mut s = with_potion(PotionId::CureAll, &of(DEF, 8));
     drink(&mut s);
-    assert_eq!((en(&s), s.g.combat().hand.len()), (4, 7));
+    assert_eq!((en(&s), s.g.combat().pcs[0].hand.len()), (4, 7));
 }
 
 #[test]
 fn swift_potion_draws_three() {
     let mut s = with_potion(PotionId::SwiftPotion, &of(DEF, 9));
     drink(&mut s);
-    assert_eq!(s.g.combat().hand.len(), 8);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 8);
 }
 
 #[test]
 fn clarity_draws_one_and_applies_three_clarity() {
     let mut s = with_potion(PotionId::Clarity, &of(DEF, 9));
     drink(&mut s);
-    assert_eq!((s.g.combat().hand.len(), power(&s, P, PowerId::ClarityPower)), (6, 3));
+    assert_eq!((s.g.combat().pcs[0].hand.len(), power(&s, P, PowerId::ClarityPower)), (6, 3));
 }
 
 #[test]
 fn blessing_of_the_forge_upgrades_the_hand() {
     let mut s = with_potion(PotionId::BlessingOfTheForge, &[(STRIKE, 0), (STRIKE, 1), (DEF, 0), (BASH, 0), (DEF, 0), (DEF, 0), (DEF, 0)]);
     drink(&mut s);
-    assert!(s.g.combat().hand.iter().all(|c| s.g.card(*c).upgrade == 1));
-    assert!(s.g.combat().draw.iter().all(|c| s.g.card(*c).upgrade == 0 || s.g.card(*c).id == STRIKE));
-    let upgraded: usize = ALL_PILES.iter().flat_map(|p| s.g.combat().pile(*p).iter()).filter(|c| s.g.card(**c).upgrade == 1).count();
+    assert!(s.g.combat().pcs[0].hand.iter().all(|c| s.g.card(*c).upgrade == 1));
+    assert!(s.g.combat().pcs[0].draw.iter().all(|c| s.g.card(*c).upgrade == 0 || s.g.card(*c).id == STRIKE));
+    let upgraded: usize = ALL_PILES.iter().flat_map(|p| s.g.combat().pcs[0].pile(*p).iter()).filter(|c| s.g.card(**c).upgrade == 1).count();
     assert!((5..=6).contains(&upgraded), "five hand cards, plus the pre-upgraded Strike if it was not drawn");
 }
 
@@ -997,7 +997,7 @@ fn bottled_potential_reshuffles_the_hand_and_draws_five() {
     assert_eq!(shuffles(&mut s), 1);
     // 4 hand cards + 3 draw + 1 discard are all shuffled into the draw pile, then 5 are drawn.
     let c = s.g.combat();
-    assert_eq!((c.hand.len(), c.draw.len(), c.discard.len()), (5, 3, 0));
+    assert_eq!((c.pcs[0].hand.len(), c.pcs[0].draw.len(), c.pcs[0].discard.len()), (5, 3, 0));
 }
 
 #[test]
@@ -1005,7 +1005,7 @@ fn distilled_chaos_plays_the_top_three_cards() {
     let mut s = with_potion(PotionId::DistilledChaos, &of(STRIKE, 8));
     assert_eq!(dealt(&mut s, drink), 18);
     let c = s.g.combat();
-    assert_eq!((c.energy, c.hand.len(), c.draw.len(), c.discard.len()), (3, 5, 0, 3));
+    assert_eq!((c.pcs[0].energy, c.pcs[0].hand.len(), c.pcs[0].draw.len(), c.pcs[0].discard.len()), (3, 5, 0, 3));
 }
 
 #[test]
@@ -1013,10 +1013,10 @@ fn glowwater_exhausts_the_hand_and_draws_ten() {
     let mut s = with_potion(PotionId::GlowwaterPotion, &of(DEF, 12));
     drink(&mut s);
     let c = s.g.combat();
-    assert_eq!((c.exhaust.len(), c.hand.len(), c.draw.len()), (5, 7, 0));
+    assert_eq!((c.pcs[0].exhaust.len(), c.pcs[0].hand.len(), c.pcs[0].draw.len()), (5, 7, 0));
     let mut s = with_potion(PotionId::GlowwaterPotion, &of(DEF, 20));
     drink(&mut s);
-    assert_eq!((s.g.combat().exhaust.len(), s.g.combat().hand.len()), (5, 10));
+    assert_eq!((s.g.combat().pcs[0].exhaust.len(), s.g.combat().pcs[0].hand.len()), (5, 10));
 }
 
 fn choose_a_card_potion(potion: PotionId, check: impl Fn(&CardDef) -> bool) {
@@ -1031,17 +1031,17 @@ fn choose_a_card_potion(potion: PotionId, check: impl Fn(&CardDef) -> bool) {
     let pick = req.cards[1];
     s.step(Action::Select { idx: 1 });
     assert_eq!(s.context(), Context::CombatPlay);
-    assert_eq!(s.g.combat().hand.len(), 6);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 6);
     assert_eq!(s.g.card(pick).pile, PileType::Hand);
     assert_eq!(s.g.card(pick).id, ids[1]);
     assert_eq!(card::cost(&s.g, pick), 0, "free this turn");
-    assert!(s.g.player.potions[0].is_none());
+    assert!(s.g.players[0].potions[0].is_none());
     // Skipping adds nothing (the potion is still spent).
     let mut s = with_potion(potion, &of(DEF, 5));
     s.step(Action::UsePotion { slot: 0, target: Some(P) });
     s.step(Action::Skip);
-    assert_eq!(s.g.combat().hand.len(), 5);
-    assert!(s.g.player.potions[0].is_none());
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 5);
+    assert!(s.g.players[0].potions[0].is_none());
 }
 
 #[test]
@@ -1068,7 +1068,7 @@ fn colorless_potion_offers_three_colorless_cards() {
 fn orobic_acid_adds_a_free_attack_skill_and_power() {
     let mut s = with_potion(PotionId::OrobicAcid, &of(DEF, 5));
     drink(&mut s);
-    let hand = s.g.combat().hand.clone();
+    let hand = s.g.combat().pcs[0].hand.clone();
     assert_eq!(hand.len(), 8);
     let types: Vec<CardType> = hand[5..].iter().map(|c| s.g.card(*c).ty()).collect();
     assert_eq!(types, vec![CardType::Attack, CardType::Skill, CardType::Power]);
@@ -1095,9 +1095,9 @@ fn droplet_of_precognition_fetches_a_card_from_the_draw_pile() {
     // Make the draw pile known: Bash and Strike plus two Defends.
     s.with_cx(|cx| {
         for id in [BASH, STRIKE] {
-            let c = ALL_PILES.iter().flat_map(|p| cx.combat().pile(*p).iter().copied()).find(|c| cx.card(*c).id == id).unwrap();
+            let c = ALL_PILES.iter().flat_map(|p| cx.combat().pcs[0].pile(*p).iter().copied()).find(|c| cx.card(*c).id == id).unwrap();
             if cx.card(c).pile == PileType::Hand {
-                let swap = cx.combat().draw.iter().copied().find(|d| cx.card(*d).id == DEF).unwrap();
+                let swap = cx.combat().pcs[0].draw.iter().copied().find(|d| cx.card(*d).id == DEF).unwrap();
                 CardPileCmd::add_to(cx, c, PileType::Draw)?;
                 CardPileCmd::add_to(cx, swap, PileType::Hand)?;
             }
@@ -1109,9 +1109,9 @@ fn droplet_of_precognition_fetches_a_card_from_the_draw_pile() {
     let (req, _) = s.pending_choice().unwrap();
     assert_eq!((req.cards.len(), req.min, req.max, req.pile), (4, 1, 1, PileType::Draw));
     pick_card(&mut s, BASH);
-    assert_eq!(s.g.combat().hand.len(), 6);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 6);
     assert_eq!(s.g.card(find(&s, PileType::Hand, BASH)).cost.has_local_modifiers(), false, "not made free");
-    assert_eq!(s.g.combat().draw.len(), 3);
+    assert_eq!(s.g.combat().pcs[0].draw.len(), 3);
 }
 
 #[test]
@@ -1136,7 +1136,7 @@ fn liquid_memories_returns_a_discarded_card_for_free() {
     assert_eq!(card::cost(&s.g, find(&s, PileType::Hand, BASH)), 0);
     let mut s = with_potion(PotionId::LiquidMemories, &of(DEF, 5));
     drink(&mut s);
-    assert_eq!(s.g.combat().hand.len(), 5);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 5);
 }
 
 #[test]
@@ -1152,12 +1152,12 @@ fn gamblers_brew_discards_any_number_and_redraws() {
     s.step(Action::Select { idx: 2 });
     s.step(Action::Confirm);
     let c = s.g.combat();
-    assert_eq!((c.hand.len(), c.discard.len(), c.draw.len()), (5, 3, 0));
+    assert_eq!((c.pcs[0].hand.len(), c.pcs[0].discard.len(), c.pcs[0].draw.len()), (5, 3, 0));
     // Choosing nothing draws nothing.
     let mut s = with_potion(PotionId::GamblersBrew, &of(DEF, 8));
     s.step(Action::UsePotion { slot: 0, target: Some(P) });
     s.step(Action::Confirm);
-    assert_eq!((s.g.combat().hand.len(), s.g.combat().discard.len()), (5, 0));
+    assert_eq!((s.g.combat().pcs[0].hand.len(), s.g.combat().pcs[0].discard.len()), (5, 0));
 }
 
 #[test]
@@ -1189,7 +1189,7 @@ fn snecko_oil_draws_seven_and_randomizes_costs() {
     let mut s = with_potion(PotionId::SneckoOil, &[(BASH, 0), (BASH, 0), (BASH, 0), (BASH, 0), (BASH, 0), (BASH, 0), (CardId::Whirlwind, 0), (BASH, 0), (BASH, 0), (BASH, 0), (BASH, 0), (BASH, 0), (BASH, 0), (BASH, 0)]);
     let mut rng = s.g.rng(Stream::CombatEnergyCosts).clone();
     drink(&mut s);
-    let hand = s.g.combat().hand.clone();
+    let hand = s.g.combat().pcs[0].hand.clone();
     assert_eq!(hand.len(), 10, "5 + 7, capped by the hand size");
     let mut seen = Vec::new();
     for c in hand {
@@ -1205,7 +1205,7 @@ fn snecko_oil_draws_seven_and_randomizes_costs() {
     assert!(seen.iter().any(|c| *c != 2), "costs actually changed: {seen:?}");
     assert_eq!(s.g.rng(Stream::CombatEnergyCosts).clone().next_int(4), rng.next_int(4), "one roll per card");
     // The new costs last this turn (or until played).
-    let kept = s.g.combat().hand.iter().copied().find(|c| !s.g.card(*c).cost.costs_x).unwrap();
+    let kept = s.g.combat().pcs[0].hand.iter().copied().find(|c| !s.g.card(*c).cost.costs_x).unwrap();
     s.with_cx(|cx| {
         cx.card_mut(kept).single_turn_retain = true;
         Ok(())
@@ -1218,10 +1218,10 @@ fn snecko_oil_draws_seven_and_randomizes_costs() {
 fn entropic_brew_fills_every_empty_slot() {
     let run = || {
         let mut s = with_potion(PotionId::EntropicBrew, &of(DEF, 5));
-        let slots = s.g.player.potions.len();
+        let slots = s.g.players[0].potions.len();
         assert!(slots >= 2);
         s.step(Action::UsePotion { slot: 0, target: Some(P) });
-        let got: Vec<PotionId> = s.g.player.potions.iter().map(|p| p.as_ref().expect("slot filled").id).collect();
+        let got: Vec<PotionId> = s.g.players[0].potions.iter().map(|p| p.as_ref().expect("slot filled").id).collect();
         assert_eq!(got.len(), slots);
         got
     };
@@ -1237,6 +1237,6 @@ fn entropic_brew_fills_every_empty_slot() {
 fn entropic_brew_keeps_other_potions() {
     let mut s = with_potions(&[PotionId::FirePotion, PotionId::EntropicBrew], &of(DEF, 5), &[DUMMY]);
     s.step(Action::UsePotion { slot: 1, target: Some(P) });
-    assert_eq!(s.g.player.potions[0].as_ref().unwrap().id, PotionId::FirePotion);
-    assert!(s.g.player.potions.iter().all(|p| p.is_some()));
+    assert_eq!(s.g.players[0].potions[0].as_ref().unwrap().id, PotionId::FirePotion);
+    assert!(s.g.players[0].potions.iter().all(|p| p.is_some()));
 }

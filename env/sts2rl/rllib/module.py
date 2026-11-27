@@ -43,7 +43,8 @@ class Sts2RLModule(TorchRLModule, ValueFunctionAPI):
         self._groups = lay["groups"]
         act = lay["actions"]
         self._segments = {name: (first, size) for name, first, size in act["segments"]}
-        self._targets = 1 + act["max_targets"]
+        # No target / an enemy / a teammate (see `layout()["actions"]`).
+        self._targets = 1 + act["max_targets"] + act["max_teammates"]
 
         # One table per meaning; small vocabularies get small embeddings.
         self.tables = nn.ModuleDict()

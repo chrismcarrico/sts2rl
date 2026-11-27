@@ -41,10 +41,10 @@ impl Hooks<CardUid> for Shatter {}
 impl CardBehavior for Shatter {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting_all_opponents(cx.g).execute(cx)?;
-        let orb_count = cx.combat().orbs.len();
+        let orb_count = cx.pc(cx.owner(me)).orbs.len();
         for _ in 0..orb_count {
-            OrbCmd::evoke_next(cx, false)?;
-            OrbCmd::evoke_next(cx, true)?;
+            OrbCmd::evoke_next(cx, cx.owner(me), false)?;
+            OrbCmd::evoke_next(cx, cx.owner(me), true)?;
         }
         Ok(())
     }

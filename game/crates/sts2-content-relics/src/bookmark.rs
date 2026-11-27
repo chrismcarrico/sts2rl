@@ -32,7 +32,11 @@ use sts2_core::prelude::*;
 pub struct Bookmark;
 
 hooks! { impl Hooks<RelicRef> for Bookmark {
-    fn after_flush(&self, cx: &mut Cx, _me: RelicRef, _flushed: &[CardUid], retained: &[CardUid]) -> R {
+    fn after_flush(&self, cx: &mut Cx, me: RelicRef, player: PlayerId, _flushed: &[CardUid], retained: &[CardUid]) -> R {
+        // MP: `if (player != Owner) return;`
+        if player != cx.owner(me) {
+            return Ok(());
+        }
         // `GetWithModifiers(CostModifiers.Local)`
         let list: Vec<CardUid> =
             retained.iter().copied().filter(|&c| !cx.card(c).cost.costs_x && card::cost_with_modifiers(cx.g, c, true, false) > 0).collect();

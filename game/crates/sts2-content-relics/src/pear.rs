@@ -24,7 +24,7 @@ impl Hooks<RelicRef> for Pear {}
 
 impl RelicBehavior for Pear {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        let creature = cx.player_creature();
+        let creature = cx.owner_creature(_me);
         let amount = cx.relic_var(RelicId::Pear, Var::MaxHp);
         CreatureCmd::gain_max_hp(cx, creature, amount)?;
         Ok(())

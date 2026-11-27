@@ -26,9 +26,9 @@ pub struct RunicCapacitor;
 
 hooks! { impl Hooks<RelicRef> for RunicCapacitor {
     fn after_side_turn_start(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if participants.contains(&cx.player_creature()) && cx.combat().turn_number <= 1 {
+        if participants.contains(&cx.owner_creature(_me)) && cx.combat().turn_number <= 1 {
             let amount = cx.relic_var(RelicId::RunicCapacitor, Var::Repeat).trunc_i32();
-            OrbCmd::add_slots(cx, amount)?;
+            OrbCmd::add_slots(cx, cx.owner(_me), amount)?;
         }
         Ok(())
     }

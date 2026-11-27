@@ -33,9 +33,9 @@ impl Hooks<PotionRef> for EssenceOfDarkness {}
 
 impl PotionBehavior for EssenceOfDarkness {
     fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
-        let count = cx.combat().orb_capacity;
+        let count = cx.pc(cx.owner(_me)).orb_capacity;
         for _ in 0..count {
-            OrbCmd::channel(cx, OrbId::DarkOrb)?;
+            OrbCmd::channel(cx, cx.owner(_me), OrbId::DarkOrb)?;
         }
         Ok(())
     }

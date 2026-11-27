@@ -34,15 +34,15 @@ use sts2_core::prelude::*;
 pub struct StampedePower;
 
 hooks! { impl Hooks<PowerRef> for StampedePower {
-    fn after_auto_post_play_phase_entered(&self, cx: &mut Cx, me: PowerRef) -> R {
-        // player != Owner.Player
-        if !cx.creature(me.owner).is_player {
+    fn after_auto_post_play_phase_entered(&self, cx: &mut Cx, me: PowerRef, player: PlayerId) -> R {
+        // MP: `if (player != Owner.Player) return;`
+        if cx.owner_of(me) != Some(player) {
             return Ok(());
         }
         let mut i = 0;
         while i < cx.power(me).amount {
             let items: Vec<CardUid> = cx
-                .combat()
+                .pc(player)
                 .hand
                 .iter()
                 .copied()

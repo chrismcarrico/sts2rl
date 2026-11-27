@@ -43,10 +43,10 @@ impl Hooks<CardUid> for Neurosurge {}
 
 impl CardBehavior for Neurosurge {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        PlayerCmd::gain_energy(cx, cx.card(me).var(Var::Energy))?;
-        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
+        PlayerCmd::gain_energy(cx, cx.owner(me), cx.card(me).var(Var::Energy))?;
+        CardPileCmd::draw(cx, cx.owner(me), cx.card(me).var(Var::Cards), false)?;
         let amount = Dec::from_i32(cx.card(me).var_int(Var::NeurosurgePower));
-        PowerCmd::apply(cx, PowerId::NeurosurgePower, cx.player_creature(), amount, Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::NeurosurgePower, cx.owner_creature(me), amount, Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

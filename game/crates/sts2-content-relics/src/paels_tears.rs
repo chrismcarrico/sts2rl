@@ -57,16 +57,17 @@ const HAD_LEFTOVER_ENERGY: usize = 0;
 
 hooks! { impl Hooks<RelicRef> for PaelsTears {
     fn before_side_turn_end(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if !participants.contains(&cx.player_creature()) {
+        if !participants.contains(&cx.owner_creature(me)) {
             return Ok(());
         }
-        let v = (cx.combat().energy > 0) as i32;
+        // MP: `Owner.PlayerCombatState.Energy`
+        let v = (cx.pc(cx.owner(me)).energy > 0) as i32;
         cx.relic_mut(me).unwrap().state[HAD_LEFTOVER_ENERGY] = v;
         Ok(())
     }
     fn after_side_turn_start(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if participants.contains(&cx.player_creature()) && cx.relic(me).unwrap().state[HAD_LEFTOVER_ENERGY] != 0 {
-            PlayerCmd::gain_energy(cx, cx.relic_var(RelicId::PaelsTears, Var::Energy))?;
+        if participants.contains(&cx.owner_creature(me)) && cx.relic(me).unwrap().state[HAD_LEFTOVER_ENERGY] != 0 {
+            PlayerCmd::gain_energy(cx, cx.owner(me), cx.relic_var(RelicId::PaelsTears, Var::Energy))?;
         }
         Ok(())
     }

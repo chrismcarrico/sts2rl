@@ -44,7 +44,7 @@ impl CardBehavior for SculptingStrike {
         DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
         // `GetKeywordsWithSources(KeywordSources.Local)`: the card's own keywords, without combat modifiers.
         let filter = |g: &Game, c: CardUid| !g.card(c).keywords.contains(Keywords::ETHEREAL);
-        let sel = CardSelectCmd::from_hand(cx, Prefs::source(1), Some(&filter), ModelRef::Card(me))?;
+        let sel = CardSelectCmd::from_hand(cx, cx.owner(me), Prefs::source(1), Some(&filter), ModelRef::Card(me))?;
         if let Some(&c) = sel.first() {
             CardCmd::apply_keyword(cx.g, c, Keywords::ETHEREAL);
         }

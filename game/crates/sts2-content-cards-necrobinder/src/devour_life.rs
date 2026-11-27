@@ -36,7 +36,7 @@ impl Hooks<CardUid> for DevourLife {}
 
 impl CardBehavior for DevourLife {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        PowerCmd::apply(cx, PowerId::DevourLifePower, cx.player_creature(), cx.card(me).var(Var::DevourLifePower), Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::DevourLifePower, cx.owner_creature(me), cx.card(me).var(Var::DevourLifePower), Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

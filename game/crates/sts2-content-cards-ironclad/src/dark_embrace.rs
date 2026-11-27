@@ -31,7 +31,7 @@ impl Hooks<CardUid> for DarkEmbrace {}
 
 impl CardBehavior for DarkEmbrace {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        PowerCmd::apply(cx, PowerId::DarkEmbracePower, cx.player_creature(), Dec::ONE, Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::DarkEmbracePower, cx.owner_creature(me), Dec::ONE, Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

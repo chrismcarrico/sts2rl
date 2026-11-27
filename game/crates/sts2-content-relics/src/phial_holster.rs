@@ -36,16 +36,16 @@ impl Hooks<RelicRef> for PhialHolster {}
 impl RelicBehavior for PhialHolster {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         let slots = cx.relic_var(RelicId::PhialHolster, Var::PotionSlots).trunc_i32();
-        PlayerCmd::gain_max_potion_count(cx.g, slots);
+        PlayerCmd::gain_max_potion_count(cx.g, cx.owner(_me), slots);
         let count = cx.relic_var(RelicId::PhialHolster, Var::Potions).trunc_i32().max(0) as usize;
         // `PotionFactory.CreateRandomPotionsOutOfCombat(Owner, count, Rng.CombatPotionGeneration)`
         let list = run::with_rng(cx.g, RngSel::Run(Stream::CombatPotionGeneration), |g, rng| {
-            relic_bag::create_random_potions(relic_bag::potion_options(g, &[]), count, rng)
+            relic_bag::create_random_potions(relic_bag::potion_options(g, g.owner(_me), &[]), count, rng)
         });
         for item in list {
             // A null entry (no potion of the rolled rarity left) would throw in C#; it cannot happen with the full pools.
             let item = item.expect("no potion of the rolled rarity");
-            PotionCmd::try_to_procure(cx, item)?;
+            PotionCmd::try_to_procure(cx, cx.owner(_me), item)?;
         }
         Ok(())
     }

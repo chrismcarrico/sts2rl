@@ -29,7 +29,7 @@ pub struct OddlySmoothStone;
 
 hooks! { impl Hooks<RelicRef> for OddlySmoothStone {
     fn after_room_entered(&self, cx: &mut Cx, _me: RelicRef, room: &RoomInfo) -> R {
-        helpers::apply_power_on_combat_room(cx, room, RelicId::OddlySmoothStone, PowerId::DexterityPower, Var::DexterityPower)
+        helpers::apply_power_on_combat_room(cx, _me, room, RelicId::OddlySmoothStone, PowerId::DexterityPower, Var::DexterityPower)
     }
 }}
 

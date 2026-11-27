@@ -162,7 +162,8 @@ fn option_from_choice(choice: &(RelicId, &'static str)) -> EventOption {
 
 /// `ChooseDollAndShowDescription(choice)`
 fn choose_doll_and_show_description(cx: &mut Cx, choice: (RelicId, &'static str)) -> R {
-    RelicCmd::obtain(cx, choice.0)?;
+    let me = event::owner(cx.g);
+    RelicCmd::obtain(cx, me, choice.0)?;
     event::finish(cx, choice.1)
 }
 
@@ -177,13 +178,15 @@ impl EventBehavior for DollRoom {
         g.act_index == 1
     }
 
+    // MP-OK: `LocalContext.IsMe(Owner) && TestMode.IsOff` in BeforeEventStarted only starts the ambience sound.
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         let options = [
             EventOption::new("DOLL_ROOM.pages.INITIAL.options.RANDOM"),
             EventOption::new("DOLL_ROOM.pages.INITIAL.options.TAKE_SOME_TIME"),
             EventOption::new("DOLL_ROOM.pages.INITIAL.options.EXAMINE"),
         ];
-        let (page, list) = match event::choose_option(cx, "DOLL_ROOM.pages.INITIAL.description", &options)? {
+        let (page, list) = match event::choose_option(cx, me, "DOLL_ROOM.pages.INITIAL.description", &options)? {
             0 => {
                 // ChooseRandom
                 let choice = event::with_rng(cx, |r| r.next_item(&DOLLS)).expect("dolls");
@@ -192,7 +195,7 @@ impl EventBehavior for DollRoom {
             1 => {
                 // TakeSomeTime
                 let hp_loss = event::var(cx.g, "TakeTimeHpLoss");
-                CreatureCmd::damage_one(cx, cx.player_creature(), hp_loss, ValueProp::UNBLOCKABLE | ValueProp::UNPOWERED, None, None)?;
+                CreatureCmd::damage_one(cx, me.creature(), hp_loss, ValueProp::UNBLOCKABLE | ValueProp::UNPOWERED, None, None)?;
                 let mut list = shuffled_dolls(cx);
                 list.truncate(2);
                 ("DOLL_ROOM.pages.TAKE_SOME_TIME.description", list)
@@ -200,16 +203,16 @@ impl EventBehavior for DollRoom {
             _ => {
                 // Examine
                 let hp_loss = event::var(cx.g, "ExamineHpLoss");
-                CreatureCmd::damage_one(cx, cx.player_creature(), hp_loss, ValueProp::UNBLOCKABLE | ValueProp::UNPOWERED, None, None)?;
+                CreatureCmd::damage_one(cx, me.creature(), hp_loss, ValueProp::UNBLOCKABLE | ValueProp::UNPOWERED, None, None)?;
                 ("DOLL_ROOM.pages.EXAMINE.description", shuffled_dolls(cx))
             }
         };
         // The run is over once the damage has killed the player: no further page is shown.
-        if cx.is_dead(CreatureId::PLAYER) {
+        if cx.is_dead(me.creature()) {
             return Ok(());
         }
         let options: Vec<EventOption> = list.iter().map(option_from_choice).collect();
-        let pick = event::choose_option(cx, page, &options)?;
+        let pick = event::choose_option(cx, me, page, &options)?;
         choose_doll_and_show_description(cx, list[pick])
     }
 }

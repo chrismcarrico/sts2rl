@@ -27,9 +27,10 @@ pub struct GamePiece;
 
 hooks! { impl Hooks<RelicRef> for GamePiece {
     fn after_card_played(&self, cx: &mut Cx, _me: RelicRef, play: &CardPlay) -> R {
-        if hook::in_progress(cx.g) && cx.card(play.card).ty() == CardType::Power {
+        // MP: `if (cardPlay.Card.Owner == Owner && ...)`
+        if cx.card(play.card).owner == cx.owner(_me) && hook::in_progress(cx.g) && cx.card(play.card).ty() == CardType::Power {
             let cards = cx.relic_var(RelicId::GamePiece, Var::Cards);
-            CardPileCmd::draw(cx, cards, false)?;
+            CardPileCmd::draw(cx, cx.owner(_me), cards, false)?;
         }
         Ok(())
     }

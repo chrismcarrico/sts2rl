@@ -68,20 +68,20 @@ impl CardBehavior for Splash {
         // Owner.UnlockState.CharacterCardPools
         let mut list: Vec<CardPoolId> = run::unlocked_characters().iter().filter_map(|c| c.def().card_pool).collect();
         if list.len() > 1 {
-            let own = cx.player.character.def().card_pool;
+            let own = cx.player(cx.owner(me)).character.def().card_pool;
             if let Some(i) = list.iter().position(|p| Some(*p) == own) {
                 list.remove(i);
             }
         }
         let cards: Vec<CardId> =
-            list.iter().flat_map(|p| CardFactory::unlocked_cards(*p)).filter(|c| c.def().ty == CardType::Attack).collect();
-        let list2 = CardFactory::get_distinct_for_combat(cx.g, &cards, 3, Stream::CombatCardGeneration);
+            list.iter().flat_map(|p| CardFactory::unlocked_cards_for(cx.g, *p)).filter(|c| c.def().ty == CardType::Attack).collect();
+        let list2 = CardFactory::get_distinct_for_combat(cx.g, cx.owner(me), &cards, 3, Stream::CombatCardGeneration);
         if cx.card(me).is_upgraded() {
             for &item in &list2 {
                 CardCmd::upgrade(cx.g, item);
             }
         }
-        let card_model = CardSelectCmd::from_choose_a_card_screen(cx, &list2, true)?;
+        let card_model = CardSelectCmd::from_choose_a_card_screen(cx, cx.owner(me), &list2, true)?;
         if let Some(c) = card_model {
             cx.card_mut(c).set_to_free_this_turn();
             CardPileCmd::add_generated_card_to_combat(cx, c, PileType::Hand, true, CardPilePosition::Bottom)?;

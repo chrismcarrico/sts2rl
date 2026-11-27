@@ -81,8 +81,8 @@ fn afflict(cx: &mut Cx, me: PowerRef, card: CardUid) -> R {
 
 hooks! { impl Hooks<PowerRef> for HexPower {
     fn try_modify_keywords_in_combat(&self, g: &Game, me: PowerRef, card: CardUid, keywords: Keywords) -> Keywords {
-        // card.Owner != Owner.Player
-        if !g.creature(me.owner).is_player {
+        // MP: `if (card.Owner != Owner.Player) return false;`
+        if g.player_of(me.owner) != Some(g.card(card).owner) {
             return keywords;
         }
         if !has_affliction(g, card, AfflictionId::Hexed) {
@@ -92,8 +92,8 @@ hooks! { impl Hooks<PowerRef> for HexPower {
     }
 
     fn after_card_entered_combat(&self, cx: &mut Cx, me: PowerRef, card: CardUid) -> R {
-        // card.Owner == Owner.Player
-        if cx.creature(me.owner).is_player {
+        // MP: `if (card.Owner == Owner.Player) await Afflict(card);`
+        if cx.player_of(me.owner) == Some(cx.card(card).owner) {
             afflict(cx, me, card)?;
         }
         Ok(())
@@ -110,8 +110,8 @@ hooks! { impl Hooks<PowerRef> for HexPower {
 impl PowerBehavior for HexPower {
     fn after_applied(&self, cx: &mut Cx, me: PowerRef, _applier: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
         // `Owner.Player.PlayerCombatState.AllCards` (throws in C# when the owner is not a player).
-        if cx.creature(me.owner).is_player {
-            for c in cx.g.all_combat_cards() {
+        if let Some(p) = cx.player_of(me.owner) {
+            for c in cx.g.combat_cards_of(p) {
                 afflict(cx, me, c)?;
             }
         }
@@ -119,8 +119,9 @@ impl PowerBehavior for HexPower {
     }
 
     fn after_removed(&self, cx: &mut Cx, _me: PowerRef, old_owner: CreatureId) -> R {
-        if cx.creature(old_owner).is_player {
-            clear_afflictions(cx.g, AfflictionId::Hexed);
+        // `Owner.Player.PlayerCombatState.AllCards`
+        if let Some(p) = cx.player_of(old_owner) {
+            clear_afflictions(cx.g, p, AfflictionId::Hexed);
         }
         Ok(())
     }

@@ -401,31 +401,33 @@ pub mod minigame {
 
         /// `item.RevealItem(owner)`
         fn reveal_item(&mut self, cx: &mut Cx, item: usize) -> R {
+            let me = event::owner(cx.g);
             // base: `Revealed?.Invoke(this)` -> `OnItemRevealed` once per subscription.
             for _ in 0..self.items[item].subscriptions {
                 self.revealed.push(item);
             }
             if self.items[item].kind == ItemKind::Curse {
                 // CrystalSphereCurse.RevealItem
-                CardPileCmd::add_curse_to_deck(cx, CardId::Doubt)?;
+                CardPileCmd::add_curse_to_deck(cx, me, CardId::Doubt)?;
             }
             Ok(())
         }
 
         /// `CompleteMinigame()` -> `OneOffSynchronizer.OfferCrystalSphereRewards(owner, _revealed, Rng)`
         pub fn complete(&self, cx: &mut Cx) -> R {
+            let me = event::owner(cx.g);
             let mut list: Vec<Reward> = Vec::new();
             for &i in &self.revealed {
                 // `r.ToReward(owner, rng)`; the curse has none.
                 match self.items[i].kind {
                     ItemKind::Relic => list.push(Reward::random_relic().with_rng(RngSel::Event)),
                     ItemKind::Potion(rarity) => {
-                        let items: Vec<PotionId> = relic_bag::potion_options(cx.g, &[]).into_iter().filter(|p| p.def().rarity == rarity).collect();
+                        let items: Vec<PotionId> = relic_bag::potion_options(cx.g, me, &[]).into_iter().filter(|p| p.def().rarity == rarity).collect();
                         let potion = event::with_rng(cx, |r| r.next_item(&items)).expect("rng.NextItem(items).ToMutable()");
                         list.push(Reward::potion(potion).with_rng(RngSel::Event));
                     }
                     ItemKind::CardReward(rarity) => {
-                        let pool = cx.player.character.def().card_pool.expect("card pool");
+                        let pool = cx.player(me).character.def().card_pool.expect("card pool");
                         let options = CardCreationOptions::pools(vec![pool], CardCreationSource::Other, CardRarityOddsType::Uniform, CardFilter::Rarity(rarity))
                             .with_rng_override(RngSel::Event);
                         list.push(Reward::cards(options, 3));
@@ -438,7 +440,7 @@ pub mod minigame {
                     }
                 }
             }
-            rewards::offer_custom(cx, list)
+            rewards::offer_custom(cx, me, list)
         }
 
         /// The hidden cells, the only ones that can be clicked (`NCrystalSphereCell` ignores the
@@ -514,6 +516,7 @@ pub mod minigame {
     /// is [`PAGE`]; the screen's state (grid, divinations left, tool) is the request's `board`.
     /// When the last divination is spent the uncovered items are offered as rewards.
     pub fn play_minigame(cx: &mut Cx, game: &mut Minigame) -> R {
+        let me = event::owner(cx.g);
         while !game.is_finished() {
             let cells = game.hidden_cells();
             let mut items: Vec<ChoiceItem> = Vec::with_capacity(cells.len() + 1);
@@ -525,6 +528,7 @@ pub mod minigame {
             // (`CRYSTAL_SPHERE.minigame.divinationsRemain`). Display only.
             event::set_str_var(cx.g, "Count", game.divination_count.to_string());
             let req = ChoiceRequest {
+                player: me,
                 kind: SelectKind::Options,
                 cards: Vec::new(),
                 option_count: items.len() as u16,
@@ -555,7 +559,8 @@ pub mod minigame {
 // dialogue. The screen's proceed button (`ProceedFromTerminalRewardsScreen`) is the event's ordinary end.
 impl EventBehavior for CrystalSphere {
     fn is_allowed(&self, g: &Game) -> bool {
-        if g.player.gold >= 100 {
+        // MP: `runState.Players.All(p => p.Gold >= 100)`
+        if g.player_ids().all(|p| g.player(p).gold >= 100) {
             return g.act_index > 0;
         }
         false
@@ -573,19 +578,20 @@ impl EventBehavior for CrystalSphere {
     }
 
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         let options =
             [EventOption::new("CRYSTAL_SPHERE.pages.INITIAL.options.UNCOVER_FUTURE"), EventOption::new("CRYSTAL_SPHERE.pages.INITIAL.options.PAYMENT_PLAN")];
-        match event::choose_option(cx, "CRYSTAL_SPHERE.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, me, "CRYSTAL_SPHERE.pages.INITIAL.description", &options)? {
             0 => {
                 // UncoverFuture
                 let cost = event::var(cx.g, "UncoverFutureCost");
-                PlayerCmd::lose_gold(cx, cost)?;
+                PlayerCmd::lose_gold(cx, me, cost)?;
                 let mut game = minigame::Minigame::new(cx, 3)?;
                 minigame::play_minigame(cx, &mut game)?;
             }
             _ => {
                 // PaymentPlan
-                CardPileCmd::add_curse_to_deck(cx, CardId::Debt)?;
+                CardPileCmd::add_curse_to_deck(cx, me, CardId::Debt)?;
                 let mut game = minigame::Minigame::new(cx, 6)?;
                 minigame::play_minigame(cx, &mut game)?;
             }

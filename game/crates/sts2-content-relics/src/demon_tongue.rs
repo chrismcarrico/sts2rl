@@ -39,7 +39,7 @@ const TRIGGERED_THIS_TURN: usize = 0;
 
 hooks! { impl Hooks<RelicRef> for DemonTongue {
     fn after_damage_received(&self, cx: &mut Cx, me: RelicRef, target: CreatureId, result: &DamageResult, _props: ValueProp, _dealer: Option<CreatureId>, _card_source: Option<CardUid>) -> R {
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(me);
         if cx.in_combat()
             && cx.combat().side == cx.creature(owner).side
             && target == owner
@@ -53,7 +53,7 @@ hooks! { impl Hooks<RelicRef> for DemonTongue {
     }
 
     fn before_side_turn_start(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if !participants.contains(&cx.player_creature()) {
+        if !participants.contains(&cx.owner_creature(me)) {
             return Ok(());
         }
         cx.relic_mut(me).unwrap().state[TRIGGERED_THIS_TURN] = 0;

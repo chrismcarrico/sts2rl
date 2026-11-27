@@ -45,10 +45,10 @@ impl Hooks<CardUid> for ConsumingShadow {}
 
 impl CardBehavior for ConsumingShadow {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(me);
         let mut i = 0;
         while i < cx.card(me).var_int(Var::Repeat) {
-            OrbCmd::channel(cx, OrbId::DarkOrb)?;
+            OrbCmd::channel(cx, cx.owner(me), OrbId::DarkOrb)?;
             i += 1;
         }
         PowerCmd::apply(cx, PowerId::ConsumingShadowPower, owner, cx.card(me).var(Var::ConsumingShadowPower), Some(owner), Some(me))?;

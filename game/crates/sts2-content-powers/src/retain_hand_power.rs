@@ -32,9 +32,9 @@ use sts2_core::prelude::*;
 pub struct RetainHandPower;
 
 hooks! { impl Hooks<PowerRef> for RetainHandPower {
-    fn should_flush(&self, g: &Game, me: PowerRef) -> bool {
-        // player != Owner.Player
-        if !g.creature(me.owner).is_player {
+    fn should_flush(&self, g: &Game, me: PowerRef, player: PlayerId) -> bool {
+        // MP: `if (player != Owner.Player) return true;`
+        if g.player_of(me.owner) != Some(player) {
             return true;
         }
         false

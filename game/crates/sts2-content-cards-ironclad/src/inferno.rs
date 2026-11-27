@@ -31,7 +31,7 @@ impl Hooks<CardUid> for Inferno {}
 
 impl CardBehavior for Inferno {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let power = PowerCmd::apply(cx, PowerId::InfernoPower, cx.player_creature(), cx.card(me).var(Var::InfernoPower), Some(cx.player_creature()), Some(me))?;
+        let power = PowerCmd::apply(cx, PowerId::InfernoPower, cx.owner_creature(me), cx.card(me).var(Var::InfernoPower), Some(cx.owner_creature(me)), Some(me))?;
         if let Some(p) = power {
             // `InfernoPower.IncrementSelfDamage()`: `DynamicVars["SelfDamage"].BaseValue++`, kept in the power's data[0].
             cx.power_mut(p).data[0] += 1;

@@ -43,7 +43,7 @@ impl RelicBehavior for GnarledHammer {
         // `Cancelable = false, RequireManualConfirmation = true`
         let prefs = Prefs::range(Prompt::Enchant, 0, cx.relic_var(RelicId::GnarledHammer, Var::Cards).trunc_i32()).with_manual_confirmation();
         let amount = Dec::from_i32(cx.relic_var(RelicId::GnarledHammer, Var::SharpAmount).trunc_i32());
-        let sel = CardSelectCmd::from_deck_for_enchantment(cx, EnchantmentId::Sharp, None, prefs)?;
+        let sel = CardSelectCmd::from_deck_for_enchantment(cx, cx.owner(_me), EnchantmentId::Sharp, None, prefs)?;
         for item in sel {
             CardCmd::enchant(cx.g, EnchantmentId::Sharp, item, amount);
         }

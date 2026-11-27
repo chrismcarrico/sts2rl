@@ -51,8 +51,8 @@ pub struct DieForYouPower;
 
 hooks! { impl Hooks<PowerRef> for DieForYouPower {
     fn modify_unblocked_damage_target(&self, g: &Game, me: PowerRef, target: CreatureId, _amount: Dec, props: ValueProp, _dealer: Option<CreatureId>) -> CreatureId {
-        // Owner.PetOwner?.Creature
-        let pet_owner = if g.creature(me.owner).is_pet { Some(CreatureId::PLAYER) } else { None };
+        // MP: `Owner.PetOwner?.Creature`: the pet's own player.
+        let pet_owner = g.pet_owner_creature(me.owner);
         if Some(target) != pet_owner {
             return target;
         }

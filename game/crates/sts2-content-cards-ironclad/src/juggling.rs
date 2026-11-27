@@ -30,7 +30,7 @@ impl Hooks<CardUid> for Juggling {}
 
 impl CardBehavior for Juggling {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        PowerCmd::apply(cx, PowerId::JugglingPower, cx.player_creature(), Dec::ONE, Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::JugglingPower, cx.owner_creature(me), Dec::ONE, Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

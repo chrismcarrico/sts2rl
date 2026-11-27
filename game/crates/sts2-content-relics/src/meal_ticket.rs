@@ -31,9 +31,9 @@ pub struct MealTicket;
 
 hooks! { impl Hooks<RelicRef> for MealTicket {
     fn after_room_entered(&self, cx: &mut Cx, _me: RelicRef, room: &RoomInfo) -> R {
-        if !cx.is_dead(cx.player_creature()) && room.room_type == RoomType::Shop {
+        if !cx.is_dead(cx.owner_creature(_me)) && room.room_type == RoomType::Shop {
             let heal = cx.relic_var(RelicId::MealTicket, Var::Heal);
-            CreatureCmd::heal(cx, cx.player_creature(), heal)?;
+            CreatureCmd::heal(cx, cx.owner_creature(_me), heal)?;
         }
         Ok(())
     }

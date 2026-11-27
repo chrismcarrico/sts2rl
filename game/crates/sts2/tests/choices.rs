@@ -28,7 +28,7 @@ fn headbutt_puts_chosen_discard_on_top_of_draw() {
     assert_eq!(hp(&sim, e), hp0 - 9, "replay must not double-apply the attack");
     assert_eq!(pile_ids(&sim, PileType::Draw), vec![CardId::DefendIronclad]);
     assert_eq!(pile_ids(&sim, PileType::Discard), vec![CardId::StrikeIronclad, CardId::Headbutt]);
-    assert_eq!(sim.g.combat().energy, 0);
+    assert_eq!(sim.g.combat().pcs[0].energy, 0);
 }
 
 #[test]
@@ -51,8 +51,8 @@ fn true_grit_base_is_random_upgraded_is_a_choice() {
     play(&mut sim, CardId::TrueGrit, None);
     assert_eq!(sim.context(), Context::CombatPlay);
     assert_eq!(block(&sim, CreatureId::PLAYER), 7);
-    assert_eq!(sim.g.combat().exhaust.len(), 1);
-    assert_eq!(sim.g.combat().hand.len(), 3);
+    assert_eq!(sim.g.combat().pcs[0].exhaust.len(), 1);
+    assert_eq!(sim.g.combat().pcs[0].hand.len(), 3);
 
     let deck = [(CardId::TrueGrit, 1), (CardId::StrikeIronclad, 0), (CardId::DefendIronclad, 0), (CardId::Bash, 0), (CardId::Inflame, 0)];
     let mut sim = game("TG", CharacterId::Ironclad, &deck, &[]);
@@ -87,7 +87,7 @@ fn burning_pact_exhausts_then_draws() {
     let victim = sim.g.card(req.cards[0]).id;
     sim.step(Action::Select { idx: 0 });
     assert_eq!(pile_ids(&sim, PileType::Exhaust), vec![victim]);
-    assert_eq!(sim.g.combat().hand.len(), before.len() - 2 + 2);
+    assert_eq!(sim.g.combat().pcs[0].hand.len(), before.len() - 2 + 2);
 }
 
 #[test]
@@ -98,12 +98,12 @@ fn armaments_upgrade_choice_and_upgraded_upgrades_all() {
     play(&mut sim, CardId::Armaments, None);
     assert_eq!(sim.context(), Context::Choice(SelectKind::HandForUpgrade));
     pick_card(&mut sim, CardId::Bash);
-    let bash = sim.g.combat().hand.iter().copied().find(|c| sim.g.card(*c).id == CardId::Bash).unwrap();
+    let bash = sim.g.combat().pcs[0].hand.iter().copied().find(|c| sim.g.card(*c).id == CardId::Bash).unwrap();
     assert!(sim.g.card(bash).is_upgraded());
     assert_eq!(sim.g.card(bash).var_int(Var::Damage), 10);
     assert_eq!(sim.g.card(bash).var_int(Var::VulnerablePower), 3);
     // The deck copy is untouched: upgrades in combat are temporary.
-    let deck_bash = sim.g.player.deck.iter().copied().find(|c| sim.g.card(*c).id == CardId::Bash).unwrap();
+    let deck_bash = sim.g.players[0].deck.iter().copied().find(|c| sim.g.card(*c).id == CardId::Bash).unwrap();
     assert!(!sim.g.card(deck_bash).is_upgraded());
 
     let deck = [(CardId::Armaments, 1), (CardId::StrikeIronclad, 0), (CardId::DefendIronclad, 0), (CardId::Bash, 0), (CardId::Inflame, 0)];
@@ -111,7 +111,7 @@ fn armaments_upgrade_choice_and_upgraded_upgrades_all() {
     fight(&mut sim, &[DUMMY]);
     play(&mut sim, CardId::Armaments, None);
     assert_eq!(sim.context(), Context::CombatPlay);
-    assert!(sim.g.combat().hand.iter().all(|c| sim.g.card(*c).is_upgraded()));
+    assert!(sim.g.combat().pcs[0].hand.iter().all(|c| sim.g.card(*c).is_upgraded()));
 }
 
 #[test]
@@ -133,17 +133,17 @@ fn gambling_chip_choice_at_turn_start() {
     sim.step(Action::Confirm);
     assert_eq!(sim.context(), Context::CombatPlay);
     let c = sim.g.combat();
-    assert_eq!(c.hand.len(), 5);
-    assert_eq!(c.discard.len(), 2);
-    assert_eq!(c.draw.len(), 3);
-    assert_eq!(c.energy, 3);
+    assert_eq!(c.pcs[0].hand.len(), 5);
+    assert_eq!(c.pcs[0].discard.len(), 2);
+    assert_eq!(c.pcs[0].draw.len(), 3);
+    assert_eq!(c.pcs[0].energy, 3);
 
     // Declining discards nothing.
     let mut sim = game("CHIP", CharacterId::Ironclad, &deck, &[RelicId::GamblingChip]);
     fight(&mut sim, &[DUMMY]);
     sim.step(Action::Confirm);
-    assert_eq!(sim.g.combat().discard.len(), 0);
-    assert_eq!(sim.g.combat().hand.len(), 5);
+    assert_eq!(sim.g.combat().pcs[0].discard.len(), 0);
+    assert_eq!(sim.g.combat().pcs[0].hand.len(), 5);
     // No second prompt on turn 2.
     sim.step(Action::EndTurn);
     assert_eq!(sim.context(), Context::CombatPlay);
@@ -158,7 +158,7 @@ fn whirlwind_spends_all_energy_and_hits_x_times() {
     let (ha, hb) = (hp(&sim, a), hp(&sim, b));
     play(&mut sim, CardId::DefendIronclad, None);
     play(&mut sim, CardId::Whirlwind, None);
-    assert_eq!(sim.g.combat().energy, 0);
+    assert_eq!(sim.g.combat().pcs[0].energy, 0);
     assert_eq!(hp(&sim, a), ha - 10);
     assert_eq!(hp(&sim, b), hb - 10);
 }
@@ -171,7 +171,7 @@ fn anger_adds_a_copy_to_discard() {
     let e = enemy(&sim, 0);
     play(&mut sim, CardId::Anger, Some(e));
     assert_eq!(pile_ids(&sim, PileType::Discard), vec![CardId::Anger, CardId::Anger]);
-    assert_eq!(sim.g.combat().energy, 3);
+    assert_eq!(sim.g.combat().pcs[0].energy, 3);
 }
 
 #[test]
@@ -209,11 +209,11 @@ fn battle_trance_blocks_further_draws_this_turn() {
         .unwrap();
     let e = enemy(&sim, 0);
     play(&mut sim, CardId::BattleTrance, None);
-    assert_eq!(sim.g.combat().hand.len(), 7);
+    assert_eq!(sim.g.combat().pcs[0].hand.len(), 7);
     assert!(sim.g.has_power(CreatureId::PLAYER, PowerId::NoDrawPower));
     play(&mut sim, CardId::PommelStrike, Some(e));
-    assert_eq!(sim.g.combat().hand.len(), 6, "Pommel Strike's draw is prevented");
+    assert_eq!(sim.g.combat().pcs[0].hand.len(), 6, "Pommel Strike's draw is prevented");
     sim.step(Action::EndTurn);
     assert!(!sim.g.has_power(CreatureId::PLAYER, PowerId::NoDrawPower));
-    assert_eq!(sim.g.combat().hand.len(), 5);
+    assert_eq!(sim.g.combat().pcs[0].hand.len(), 5);
 }

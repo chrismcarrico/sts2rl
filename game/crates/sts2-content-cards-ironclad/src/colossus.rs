@@ -39,8 +39,8 @@ impl Hooks<CardUid> for Colossus {}
 
 impl CardBehavior for Colossus {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
-        PowerCmd::apply(cx, PowerId::ColossusPower, cx.player_creature(), cx.card(me).var(Var::Colossus), Some(cx.player_creature()), Some(me))?;
+        CreatureCmd::gain_block_var(cx, cx.owner_creature(me), me, Var::Block, Some(play))?;
+        PowerCmd::apply(cx, PowerId::ColossusPower, cx.owner_creature(me), cx.card(me).var(Var::Colossus), Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

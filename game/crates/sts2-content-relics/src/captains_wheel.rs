@@ -27,9 +27,9 @@ pub struct CaptainsWheel;
 
 hooks! { impl Hooks<RelicRef> for CaptainsWheel {
     fn after_block_cleared(&self, cx: &mut Cx, _me: RelicRef, creature: CreatureId) -> R {
-        if creature == cx.player_creature() && cx.combat().turn_number == 3 {
+        if creature == cx.owner_creature(_me) && cx.combat().turn_number == 3 {
             let block = cx.relic_var(RelicId::CaptainsWheel, Var::Block);
-            CreatureCmd::gain_block(cx, cx.player_creature(), block, ValueProp::UNPOWERED, None)?;
+            CreatureCmd::gain_block(cx, cx.owner_creature(_me), block, ValueProp::UNPOWERED, None)?;
         }
         Ok(())
     }

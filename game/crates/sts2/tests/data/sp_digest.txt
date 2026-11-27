@@ -1,0 +1,120 @@
+Ironclad SPD0 random 30 25f4c4b4601d5d41
+Ironclad SPD0 greedy 108 d5d0c714d5580735
+Ironclad SPD0 tanky 1288 fd7e89ee9e1b24d5 6a63602f10572f3b 67c15b65a50b526a ccebf716788b3140 7ac1c3283d133a6c fb4a53618a04ba24
+Ironclad SPD1 random 56 87225c120df2bf10
+Ironclad SPD1 greedy 85 9e94c69a3ca52af7
+Ironclad SPD1 tanky 662 c576b8238a02bf7b c1d6d1977ec054c1 2ea01256f68039cc
+Ironclad SPD2 random 26 4b072e6e940940e2
+Ironclad SPD2 greedy 96 7eb7715c45d8df12
+Ironclad SPD2 tanky 666 dc8f919c72574a1c 6415b9bd98db4c89 fa8b89c6ff3936a0
+Ironclad SPD3 random 28 8b6af1f84e6c88ab
+Ironclad SPD3 greedy 87 775c2d1d9e306eae
+Ironclad SPD3 tanky 641 7777fe7663fffd6c 78bf4733be7b1ead 722c953095be18f7
+Ironclad SPD4 random 56 53a3cee4f656afdc
+Ironclad SPD4 greedy 117 8d4c6ad7901e6fcf
+Ironclad SPD4 tanky 1179 9a66dcd1751ed191 6c2ef53b8b183a38 1928259ff568cf81 fe3fa84fdb3aadf5 ee1e8355e506d69f
+Ironclad SPD5 random 41 749ed71e5ea69835
+Ironclad SPD5 greedy 89 4d9a6d986ffa462a
+Ironclad SPD5 tanky 759 69d8fae073c5c7ae a735b332e69e2528 052c30fefc640735 a757858a7b6523b6
+Ironclad SPD6 random 48 65e582b0ec52c18b
+Ironclad SPD6 greedy 103 50b5bac810326534
+Ironclad SPD6 tanky 888 7b86ceaef4b10edd 97222836d5a4b04f 0fd2cf46babf743f 025f1d0959a42510
+Ironclad SPD7 random 79 e9e8f3e7a8519107
+Ironclad SPD7 greedy 79 1ac1955fc026d5b3
+Ironclad SPD7 tanky 4000 2fe640784368f0e4 cce136d78f95c0ac eb25d984a95bf8fb bd6f7fa7da38bbcb 12da63d5b204be97 ca4bd653d1b081f6 c8b4e86568035f3f dfdcc46d06e4bfd5 543b506e29509cfb 0515debe6af581bc 98fcb569560096e7 6b63c75c71519ed0 83807dda9bf04e55 ae49af585bdf2982 20e109e33cee9f90 498ad219e2ed981f afd07116c4f08a31
+Silent SPD8 random 41 ecd8c5fc2cd98161
+Silent SPD8 greedy 92 55386b962edfa640
+Silent SPD8 tanky 1802 a65e23de5de045ba b6bdc6ed290c8a87 740c7eefc1faec9f 120732a776ce2340 8e262ce1e0044fad 2bbeb9837a3d0c49 285dd82a49f4be32 67848f795fc27f08
+Silent SPD9 random 52 b0c977161d0f96e6
+Silent SPD9 greedy 111 5c2787a0b5a60b68
+Silent SPD9 tanky 1754 93b9377a2abee447 3f635cd93dba64c5 8bad48b7a914247b ad41e8ed05e29030 79a1e43845f58110 1866cf330d626404 39ffa4e7caf938a8 d3195715ffb5c5ad
+Silent SPD10 random 60 dc8a9f39a3776449
+Silent SPD10 greedy 71 b40ae535c763d27c
+Silent SPD10 tanky 1055 48c2fa5d73fd5355 3e34e72e3dadd8af dd79f62ae36cabea 9ad2157d404b0022 33280c891a3fccf2
+Silent SPD11 random 37 f1a2a9783336694a
+Silent SPD11 greedy 151 f52e20520a35c875
+Silent SPD11 tanky 1477 57045e0f50e2d57b 2439e396a8933baf 19fe42bcf33bdd0a 201f558e29db9ac6 00247c0f168c7298 935c07d3d95173eb
+Silent SPD12 random 62 d39af6b48181f324
+Silent SPD12 greedy 82 c72a188e70c16277
+Silent SPD12 tanky 955 a318fbeb70326c08 17b51f7fac9fef19 c0e64c7678824371 1570ada3e46c5632
+Silent SPD13 random 57 a951e221a200c2f4
+Silent SPD13 greedy 125 b4cc5f63b27de41b
+Silent SPD13 tanky 1500 55dea06274e06531 57fcf608e26909f8 ee3f43d3bd5a4df9 053137ca47c91143 2bff72a5fa92df82 996a7bb375cea608 c6d44df684738932
+Silent SPD14 random 48 9e4bc3c91a5a95f8
+Silent SPD14 greedy 127 777141daeed66612
+Silent SPD14 tanky 2748 4a7ac37f8641af07 e1e96b226e977e85 9a73d909305f5873 a1ebdf82aa02265a fdddc97efa55a404 3ecb4513a4548379 10d49040e5384861 127f0560016cebbd 8b812f4b9252d07c 381258d136340f57 91bbf733f1331b8d
+Silent SPD15 random 76 7655045a7b7a0b5a
+Silent SPD15 greedy 151 57da69925019368c
+Silent SPD15 tanky 1605 c5a36d8a1fe7357b ca4b9f74c0a363d3 44a4bb0b76c995bb 91fa586fdd1f37bd 5232ff8e7d432d2c c8f03fea192bd5c3 e6306dbbd7229e86
+Defect SPD16 random 37 102fe85b83ceabfe
+Defect SPD16 greedy 87 15b2f28fe873cd58
+Defect SPD16 tanky 233 a72502cec3a0101d
+Defect SPD17 random 79 f45b14f8ed055d3b
+Defect SPD17 greedy 93 b2bc707d138a9133
+Defect SPD17 tanky 1071 1b94cc69930b0222 a60355dd9bf0c2ce 320ac7327fc99564 ee5886d32c35b45f 237605ee3a22d821
+Defect SPD18 random 60 65676f73789e233d
+Defect SPD18 greedy 72 d3b6e75b80eb26d1
+Defect SPD18 tanky 1232 b2729b18bfa1c3f2 5116dd8e0956c566 55a41e8af65d8896 0c92949883f00600 23a5f8f1bbfa5cce
+Defect SPD19 random 68 49eb6464c93894fb
+Defect SPD19 greedy 77 551873ad84ff98a3
+Defect SPD19 tanky 1112 17249cec0d294081 8e56b2812673aac4 01c14fafc9ea45e5 7f8014e3d30e85d7 2211acf1a7ae50c9
+Defect SPD20 random 29 4b645004954ec09a
+Defect SPD20 greedy 91 2940ae2d76cece35
+Defect SPD20 tanky 1114 f2e57424bd01f9c4 e98965b01c15079f d50924f635b931c8 f45a7d89f3ca4aba a1dbd64eaafda2e8
+Defect SPD21 random 53 fb10565f2b85ebd4
+Defect SPD21 greedy 100 3d60629955837259
+Defect SPD21 tanky 652 e14b2e20ea69e458 0869de60bdb8dc2d bbc2d0fcc306a061
+Defect SPD22 random 78 a77a68d355f8885e
+Defect SPD22 greedy 131 389fad3a821fbb59
+Defect SPD22 tanky 1162 4b5b6fe9e6b24fcc 79dd853f1b2f1d14 4f7c788171668e22 d63c959ff9260e67 f6008ac1d7997419
+Defect SPD23 random 61 4f94cdd7ca825f37
+Defect SPD23 greedy 125 c2f53398b0991328
+Defect SPD23 tanky 1110 3de122e5c8fc945d 2d00b78f44e43409 e0dca542b108561d 75a4181f20ff8c34 ff9c2528eb084c00
+Necrobinder SPD24 random 43 31f458e538fe2b5b
+Necrobinder SPD24 greedy 126 a115c8f5ab3d2af4
+Necrobinder SPD24 tanky 1569 f5772a835d7d71c0 a8480ac4d7cb9225 d52245c0807c6a77 b2bc561c5735094b 80337c55aef37a7e 7c548515b867c3ff fd1809c0171fbf56
+Necrobinder SPD25 random 50 473c538868f50163
+Necrobinder SPD25 greedy 102 4b358c272b2117c0
+Necrobinder SPD25 tanky 1619 065a5bff10771b7b 04fdbcc75043630e 448f44873d81f70e 4cea45a3bec0d928 de50965ff2bf96f6 130a05585c991c46 f87690c15f1a2100
+Necrobinder SPD26 random 37 6228bdd3f0a7abd4
+Necrobinder SPD26 greedy 33 3a7b4074a812d62e
+Necrobinder SPD26 tanky 1438 c3cf988dd07ae741 11f3aa087f5cb1b0 04100e03ccd7078d 6267af95095348b3 230d35829d39bfb2 ecd92bc6dc2a3916
+Necrobinder SPD27 random 43 fdfc6edcb8b13f5b
+Necrobinder SPD27 greedy 114 1c879304815c286a
+Necrobinder SPD27 tanky 862 64d4d0f50b2b7414 4fe5cb04adb6f3dd 8ea7f45b791541f6 9f51ff556007e213
+Necrobinder SPD28 random 67 85fb1e60f71a3020
+Necrobinder SPD28 greedy 132 f046c367008057b3
+Necrobinder SPD28 tanky 1781 8ad76083e4e952af 2f3b1f33920e420e 9c98e401b5b9d255 7d05d33cbc883d6b 8596ea179e5446fb 53e93b865534cc64 b2045027e8053b99 91103e06bf5a47e0
+Necrobinder SPD29 random 54 74875b8981794b87
+Necrobinder SPD29 greedy 97 11b94f89e6eecf13
+Necrobinder SPD29 tanky 2053 560b511e5114e51d 2122d7ea4da0172a a74a8c2297f1a114 d6eaac4bfb3b30d4 58cb2eff8cf645fd a2053191ddd2e4ac 632a5805623ac688 89fbdfb9bb06aaee b8d2424784582314
+Necrobinder SPD30 random 56 3a1aa4c11015b4a7
+Necrobinder SPD30 greedy 106 5bb3cadbdd2a5d61
+Necrobinder SPD30 tanky 1384 501a511af6ccc733 24b79f09da2dac0d 3e1319ef66c5d66e aaf7c81e9f856fae b2a189df98e70a68 703fcdf443642dea
+Necrobinder SPD31 random 40 f65a74a6fb85745f
+Necrobinder SPD31 greedy 62 e81fa685c7393bcc
+Necrobinder SPD31 tanky 1224 088e1a0eef85aa2b 7b97806ecd686eac ec3e0aeccba68667 865e0f1eb7f7d591 5264420dfc21bc9e
+Regent SPD32 random 49 2dca906c074525aa
+Regent SPD32 greedy 98 aa7b613bc1c3dd9c
+Regent SPD32 tanky 4000 dede6868c8d5bf39 714c0120ffaf33f3 fcfc1f4b87b4419a f8c3222e5959802c 85be7d2f1f630078 946c0d699c055a62 73523b61c2b2a3e4 2690116e43910dbc af2a8c918a894d0a c60d5a01f2562537 0918aff5edc5bb86 3e7dec6cf47d7fdf f149468eb891a064 1ff4cc884c73defe 3d22a3a25e7c26ee 855da0acbd54a3c9 b3b8528ef1d3677f
+Regent SPD33 random 46 83ba7bf8e6303c9c
+Regent SPD33 greedy 108 fb522f07121fe436
+Regent SPD33 tanky 316 2de5bc272723819e e75a024c536f8aa9
+Regent SPD34 random 76 4cc4e356731ae94c
+Regent SPD34 greedy 110 60de65b31711f278
+Regent SPD34 tanky 561 8eb9a83b9cf95bee 386596ea2422d09d a0f563080a3767c6
+Regent SPD35 random 27 99ce157eea5f7e07
+Regent SPD35 greedy 57 0b94f2c88821b85c
+Regent SPD35 tanky 138 6da3bba5d5840330
+Regent SPD36 random 45 847859872416eae6
+Regent SPD36 greedy 76 056327e5bf8eb17c
+Regent SPD36 tanky 1205 c83c090ca6bccd63 b65179ae4bf7b08e a9e4061c7aedbfcf b0f8a2a8be54887e 23125f25569986e5
+Regent SPD37 random 19 38c2078e3de21e50
+Regent SPD37 greedy 112 58d0996d9eff7870
+Regent SPD37 tanky 1345 4f143416fd702033 d94de127095c35f4 eeaec6e8dea3e4c7 7e94bb7458372f5c 86d143c8af5ae1d8 6a6335fec8ec72da
+Regent SPD38 random 42 10391f8efe143aaa
+Regent SPD38 greedy 88 0a5630e3a262ed33
+Regent SPD38 tanky 1384 7805c61d46bd1c9a 4285986b4afff383 6b60d442c3b4298b 1109f0373398ea66 ace498187d0a2f82 47068f800bc8b3ac
+Regent SPD39 random 47 c2c93d33a357cf52
+Regent SPD39 greedy 117 bb26cfc11b161eb2
+Regent SPD39 tanky 1636 39b7c01eac740a92 62ffb0ee91bd5e2f 7288fa0d53f1f6e0 10f7091d3ac336f6 0c402217793dab41 5a3c27e24c12c843 a43a2877a96718cc

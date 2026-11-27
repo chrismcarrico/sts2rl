@@ -35,7 +35,7 @@ impl Hooks<CardUid> for Synthesis {}
 impl CardBehavior for Synthesis {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(me);
         DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
         PowerCmd::apply(cx, PowerId::FreePowerPower, owner, Dec::ONE, Some(owner), Some(me))?;
         Ok(())

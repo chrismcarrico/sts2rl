@@ -36,7 +36,7 @@ impl Hooks<CardUid> for Outbreak {}
 
 impl CardBehavior for Outbreak {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let p = cx.player_creature();
+        let p = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::OutbreakPower, p, cx.card(me).var(Var::OutbreakPower), Some(p), Some(me))?;
         Ok(())
     }

@@ -33,7 +33,7 @@ impl Hooks<CardUid> for Hotfix {}
 
 impl CardBehavior for Hotfix {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::HotfixPower, owner, cx.card(me).var(Var::FocusPower), Some(owner), Some(me))?;
         Ok(())
     }

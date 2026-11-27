@@ -102,7 +102,11 @@ const STARS_SPENT: usize = 0;
 pub struct GalacticDust;
 
 hooks! { impl Hooks<RelicRef> for GalacticDust {
-    fn after_stars_spent(&self, cx: &mut Cx, me: RelicRef, amount: i32) -> R {
+    fn after_stars_spent(&self, cx: &mut Cx, me: RelicRef, spender: PlayerId, amount: i32) -> R {
+        // MP: `spender == Owner`
+        if spender != cx.owner(me) {
+            return Ok(());
+        }
         cx.relic_mut(me).unwrap().state[STARS_SPENT] += amount;
         let stars = cx.relic_var(RelicId::GalacticDust, Var::Stars).trunc_i32();
         if cx.relic(me).unwrap().state[STARS_SPENT] >= stars {
@@ -110,7 +114,7 @@ hooks! { impl Hooks<RelicRef> for GalacticDust {
             // `Mathf.FloorToInt((float)StarsSpent / (float)Stars) * Block`
             let times = (stars_spent as f32 / stars as f32).floor() as i32;
             let block = times * cx.relic_var(RelicId::GalacticDust, Var::Block).trunc_i32();
-            CreatureCmd::gain_block(cx, cx.player_creature(), Dec::from_i32(block), ValueProp::UNPOWERED, None)?;
+            CreatureCmd::gain_block(cx, cx.owner_creature(me), Dec::from_i32(block), ValueProp::UNPOWERED, None)?;
             cx.relic_mut(me).unwrap().state[STARS_SPENT] %= stars;
         }
         Ok(())

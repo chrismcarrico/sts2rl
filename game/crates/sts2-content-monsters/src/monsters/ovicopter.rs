@@ -129,6 +129,7 @@ impl Hooks<CreatureId> for Ovicopter {}
 
 /// `CanLay`
 fn can_lay(g: &Game, me: CreatureId) -> bool {
+    // MP-OK: `GetTeammatesOf(Creature)` is the enemy side (the monster's teammates), not players.
     g.teammates_of(me).iter().filter(|&&c| g.is_alive(c)).count() <= 3
 }
 fn cannot_lay(g: &Game, me: CreatureId) -> bool {

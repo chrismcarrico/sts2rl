@@ -34,7 +34,7 @@ impl PotionBehavior for ShipInABottle {
         let target = target.expect("target");
         gain_block_potion_var(cx, target, PotionId::ShipInABottle, Var::Block)?;
         let amount = cx.potion_var(PotionId::ShipInABottle, Var::Block).trunc_i32();
-        PowerCmd::apply(cx, PowerId::BlockNextTurnPower, target, Dec::from_i32(amount), Some(cx.player_creature()), None)?;
+        PowerCmd::apply(cx, PowerId::BlockNextTurnPower, target, Dec::from_i32(amount), Some(cx.owner_creature(_me)), None)?;
         Ok(())
     }
 }

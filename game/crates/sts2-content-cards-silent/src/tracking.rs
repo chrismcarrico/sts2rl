@@ -38,7 +38,7 @@ impl Hooks<CardUid> for Tracking {}
 
 impl CardBehavior for Tracking {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let p = cx.player_creature();
+        let p = cx.owner_creature(me);
         if cx.has_power(p, PowerId::TrackingPower) {
             PowerCmd::apply(cx, PowerId::TrackingPower, p, Dec::from_i32(1), Some(p), Some(me))?;
         } else {

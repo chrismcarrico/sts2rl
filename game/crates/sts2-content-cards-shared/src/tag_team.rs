@@ -33,12 +33,12 @@ pub struct TagTeam;
 
 impl Hooks<CardUid> for TagTeam {}
 
-// Multiplayer only (`MultiplayerConstraint`): cannot appear in single player; ported literally.
+// Multiplayer only (`MultiplayerConstraint`): `TagTeamPower` on the enemy.
 impl CardBehavior for TagTeam {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
         crate::helpers_cards_shared::attack_target(cx, me, play)?;
-        PowerCmd::apply(cx, PowerId::TagTeamPower, target, Dec::ONE, Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::TagTeamPower, target, Dec::ONE, Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

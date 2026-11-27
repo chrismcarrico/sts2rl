@@ -24,7 +24,7 @@ impl Hooks<RelicRef> for Storybook {}
 
 impl RelicBehavior for Storybook {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        let card = run::create_card(cx.g, CardId::BrightestFlame);
+        let card = run::create_card(cx.g, cx.owner(_me), CardId::BrightestFlame);
         CardPileCmd::add_to(cx, card, PileType::Deck)?;
         Ok(())
     }

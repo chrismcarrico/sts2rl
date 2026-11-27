@@ -180,13 +180,14 @@ const OPTION_POOL_3: [RelicId; 2] = [RelicId::PaelsEye, RelicId::PaelsBlood];
 
 impl EventBehavior for Pael {
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         // GenerateInitialOptions
         let option1 = event::with_rng(cx, |r| r.next_item(&OPTION_POOL_1)).expect("OptionPool1");
         let mut list: Vec<RelicId> = OPTION_POOL_2.to_vec();
-        if count_enchantable(cx.g, EnchantmentId::Goopy) >= 3 {
+        if count_enchantable(cx.g, event::owner(cx.g), EnchantmentId::Goopy) >= 3 {
             list.push(RelicId::PaelsClaw);
         }
-        if cx.player.deck.iter().filter(|c| card::is_removable(cx.g, **c)).count() >= 5 {
+        if cx.player(me).deck.iter().filter(|c| card::is_removable(cx.g, **c)).count() >= 5 {
             list.push(RelicId::PaelsTooth);
         }
         // `list.AddRange(list)`: every entry so far appears twice, Pael's Growth once.
@@ -195,12 +196,12 @@ impl EventBehavior for Pael {
         list.push(RelicId::PaelsGrowth);
         let option2 = event::with_rng(cx, |r| r.next_item(&list)).expect("OptionPool2");
         let mut list2: Vec<RelicId> = OPTION_POOL_3.to_vec();
-        if !run::has_event_pet(cx.g) {
+        if !run::has_event_pet(cx.g, me) {
             list2.push(RelicId::PaelsLegion);
         }
         let option3 = event::with_rng(cx, |r| r.next_item(&list2)).expect("OptionPool3");
         let options = relic_options(EventId::Pael, &[option1, option2, option3]);
-        event::choose_ancient_relic(cx, &options)?;
+        event::choose_ancient_relic(cx, me, &options)?;
         Ok(())
     }
 }

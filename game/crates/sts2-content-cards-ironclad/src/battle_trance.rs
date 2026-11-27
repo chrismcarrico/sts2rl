@@ -31,8 +31,8 @@ impl Hooks<CardUid> for BattleTrance {}
 
 impl CardBehavior for BattleTrance {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        CardPileCmd::draw(cx, cx.card(me).var(Var::Cards), false)?;
-        let pc = cx.player_creature();
+        CardPileCmd::draw(cx, cx.owner(me), cx.card(me).var(Var::Cards), false)?;
+        let pc = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::NoDrawPower, pc, Dec::ONE, Some(pc), Some(me))?;
         Ok(())
     }

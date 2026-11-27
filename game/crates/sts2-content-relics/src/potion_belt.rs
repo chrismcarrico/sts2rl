@@ -26,7 +26,7 @@ impl Hooks<RelicRef> for PotionBelt {}
 impl RelicBehavior for PotionBelt {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         let n = cx.relic_var(RelicId::PotionBelt, Var::PotionSlots).trunc_i32();
-        PlayerCmd::gain_max_potion_count(cx.g, n);
+        PlayerCmd::gain_max_potion_count(cx.g, cx.owner(_me), n);
         Ok(())
     }
 }

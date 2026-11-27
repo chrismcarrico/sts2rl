@@ -36,12 +36,13 @@ pub struct Ignition;
 
 impl Hooks<CardUid> for Ignition {}
 
-// Multiplayer only (`MultiplayerConstraint`, targets `AnyAlly`); ported literally for the single player.
+// Multiplayer only (`MultiplayerConstraint`, targets `AnyAlly`: a teammate).
 impl CardBehavior for Ignition {
     fn on_play(&self, cx: &mut Cx, _me: CardUid, play: &CardPlay) -> R {
-        let _target = play.target.expect("cardPlay.Target");
-        // `OrbCmd.Channel<PlasmaOrb>(ctx, cardPlay.Target.Player)`: the only player.
-        OrbCmd::channel(cx, OrbId::PlasmaOrb)?;
+        let target = play.target.expect("cardPlay.Target");
+        // `OrbCmd.Channel<PlasmaOrb>(ctx, cardPlay.Target.Player)`: the targeted teammate channels it.
+        let player = cx.player_of(target).expect("cardPlay.Target.Player");
+        OrbCmd::channel(cx, player, OrbId::PlasmaOrb)?;
         Ok(())
     }
 }

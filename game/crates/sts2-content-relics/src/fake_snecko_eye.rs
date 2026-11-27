@@ -55,22 +55,23 @@ pub struct FakeSneckoEye;
 // DROPPED: SetTestEnergyCostOverride / ApplyTestEnergyCostOverrideToPower: TestMode only (`_testEnergyCostOverride` stays -1).
 
 /// `ApplyPower()`
-fn apply_power(cx: &mut Cx) -> R {
-    let owner = cx.player_creature();
+fn apply_power(cx: &mut Cx, me: RelicRef) -> R {
+    // MP: `Owner.Creature`
+    let owner = cx.owner_creature(me);
     PowerCmd::apply(cx, PowerId::ConfusedPower, owner, Dec::ONE, Some(owner), None)?;
     Ok(())
 }
 
 hooks! { impl Hooks<RelicRef> for FakeSneckoEye {
     fn before_combat_start(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        apply_power(cx)
+        apply_power(cx, _me)
     }
 }}
 
 impl RelicBehavior for FakeSneckoEye {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         if hook::in_progress(cx.g) {
-            apply_power(cx)?;
+            apply_power(cx, _me)?;
         }
         Ok(())
     }

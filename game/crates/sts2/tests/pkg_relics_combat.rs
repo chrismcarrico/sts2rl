@@ -31,13 +31,13 @@ fn simple(relic: RelicId) -> Sim {
 
 fn set_energy(sim: &mut Sim, n: i32) {
     sim.with_cx(|cx| {
-        cx.combat_mut().energy = n;
+        cx.combat_mut().pcs[0].energy = n;
         Ok(())
     });
 }
 
 fn en(sim: &Sim) -> i32 {
-    sim.g.combat().energy
+    sim.g.combat().pcs[0].energy
 }
 
 fn turn(sim: &Sim) -> i32 {
@@ -49,7 +49,7 @@ fn e0(sim: &Sim) -> CreatureId {
 }
 
 fn find(sim: &Sim, pile: PileType, id: CardId) -> CardUid {
-    sim.g.combat().pile(pile).iter().copied().find(|c| sim.g.card(*c).id == id).unwrap_or_else(|| panic!("{id:?} not in {pile:?}"))
+    sim.g.combat().pcs[0].pile(pile).iter().copied().find(|c| sim.g.card(*c).id == id).unwrap_or_else(|| panic!("{id:?} not in {pile:?}"))
 }
 
 /// Plays the first copy of `id`, at the first enemy if it needs a target.
@@ -62,7 +62,7 @@ fn go(sim: &mut Sim, id: CardId) {
 /// Generates a card into the hand through the normal command (hooks included).
 fn give(sim: &mut Sim, id: CardId, up: u8) -> CardUid {
     sim.with_cx(|cx| {
-        let c = combat::create_card(cx.g, id);
+        let c = combat::create_card(cx.g, PlayerId::P0, id);
         for _ in 0..up {
             card::upgrade_internal(cx.g, c);
         }
@@ -90,11 +90,11 @@ fn gain_block(sim: &mut Sim, n: i32) {
 }
 
 fn relic_state(sim: &Sim, id: RelicId) -> [i32; 6] {
-    sim.g.relic(sim.g.get_relic(id).unwrap()).unwrap().state
+    sim.g.relic(sim.g.get_relic_of(PlayerId::P0, id).unwrap()).unwrap().state
 }
 
 fn shown(sim: &Sim, id: RelicId) -> Option<i32> {
-    let r = sim.g.get_relic(id).unwrap();
+    let r = sim.g.get_relic_of(PlayerId::P0, id).unwrap();
     sts2::core::registry::relic_b(id).display_amount(&sim.g, r)
 }
 
@@ -134,7 +134,7 @@ fn end_turn(sim: &mut Sim) -> Vec<LogEvent> {
 /// Adds a fresh card to the deck through `CardPileCmd.Add`.
 fn add_to_deck(sim: &mut Sim, id: CardId) {
     sim.with_cx(|cx| {
-        let c = sts2::core::run::create_card(cx.g, id);
+        let c = sts2::core::run::create_card(cx.g, PlayerId::P0, id);
         CardPileCmd::add_to(cx, c, PileType::Deck)?;
         Ok(())
     });
@@ -218,9 +218,9 @@ fn bag_of_marbles_applies_vulnerable_to_all_enemies() {
 #[test]
 fn bag_of_preparation_draws_two_more_on_turn_one() {
     let mut s = start("RC", &of(DEF, 10), &[RelicId::BagOfPreparation], &[DUMMY]);
-    assert_eq!(s.g.combat().hand.len(), 7);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 7);
     end_turns(&mut s, 1);
-    assert_eq!(s.g.combat().hand.len(), 5);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 5);
 }
 
 #[test]
@@ -240,10 +240,10 @@ fn beating_remnant_caps_hp_loss_per_turn() {
 #[test]
 fn bellows_upgrades_the_first_hand() {
     let mut s = start("RC", &of(DEF, 10), &[RelicId::Bellows], &[DUMMY]);
-    assert!(s.g.combat().hand.iter().all(|c| s.g.card(*c).is_upgraded()));
-    assert!(s.g.combat().draw.iter().all(|c| !s.g.card(*c).is_upgraded()));
+    assert!(s.g.combat().pcs[0].hand.iter().all(|c| s.g.card(*c).is_upgraded()));
+    assert!(s.g.combat().pcs[0].draw.iter().all(|c| !s.g.card(*c).is_upgraded()));
     end_turns(&mut s, 1);
-    assert!(s.g.combat().hand.iter().all(|c| !s.g.card(*c).is_upgraded()), "turn 1 only");
+    assert!(s.g.combat().pcs[0].hand.iter().all(|c| !s.g.card(*c).is_upgraded()), "turn 1 only");
 }
 
 #[test]
@@ -345,11 +345,11 @@ fn centennial_puzzle_draws_three_once_per_combat() {
     let mut s = start("RC", &of(DEF, 20), &[RelicId::CentennialPuzzle], &[DUMMY]);
     gain_block(&mut s, 5);
     s.with_cx(|cx| CreatureCmd::damage_one(cx, P, Dec::from_i32(3), ValueProp::UNPOWERED, None, None).map(|_| ()));
-    assert_eq!(s.g.combat().hand.len(), 5, "fully blocked");
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 5, "fully blocked");
     hurt(&mut s, 1);
-    assert_eq!(s.g.combat().hand.len(), 8);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 8);
     hurt(&mut s, 1);
-    assert_eq!(s.g.combat().hand.len(), 8);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 8);
     // Reset when the combat ends.
     s.with_cx(|cx| CreatureCmd::kill(cx, cx.enemies()[0], true));
     s.with_cx(|cx| combat::check_win_condition(cx).map(|_| ()));
@@ -383,9 +383,9 @@ fn cloak_clasp_blocks_one_per_card_in_hand() {
 #[test]
 fn divine_destiny_gives_six_stars_on_turn_one() {
     let mut s = simple(RelicId::DivineDestiny);
-    assert_eq!(s.g.combat().stars, 6);
+    assert_eq!(s.g.combat().pcs[0].stars, 6);
     end_turns(&mut s, 1);
-    assert_eq!(s.g.combat().stars, 6);
+    assert_eq!(s.g.combat().pcs[0].stars, 6);
 }
 
 #[test]
@@ -480,12 +480,12 @@ fn ice_cream_keeps_unspent_energy() {
 fn infused_core_channels_three_lightning_and_adds_one_damage() {
     let mut s = game("RC", CharacterId::Defect, &of(CardId::DefendDefect, 5), &[RelicId::InfusedCore]);
     fight(&mut s, &[DUMMY]);
-    let orbs: Vec<OrbId> = s.g.combat().orbs.iter().map(|o| o.id).collect();
+    let orbs: Vec<OrbId> = s.g.combat().pcs[0].orbs.iter().map(|o| o.id).collect();
     assert_eq!(orbs, [OrbId::LightningOrb; 3]);
     let e = e0(&s);
     let ev = end_turn(&mut s);
     assert_eq!(hits_on(&ev, e), [4, 4, 4], "passive 3 + 1");
-    assert_eq!(s.g.combat().orbs.len(), 3, "turn 1 only");
+    assert_eq!(s.g.combat().pcs[0].orbs.len(), 3, "turn 1 only");
 }
 
 #[test]
@@ -501,12 +501,12 @@ fn intimidating_helmet_blocks_for_cards_costing_two_or_more() {
 fn joss_paper_draws_per_five_exhausts() {
     let mut s = start("RC", &of(DEF, 20), &[RelicId::JossPaper], &[DUMMY]);
     for i in 0..4 {
-        let c = s.g.combat().hand[0];
+        let c = s.g.combat().pcs[0].hand[0];
         s.with_cx(|cx| CardCmd::exhaust(cx, c, false));
         assert_eq!(shown(&s, RelicId::JossPaper), Some(i + 1));
     }
     assert_eq!(draws(&s.drain_events()), 0);
-    let c = s.g.combat().hand[0];
+    let c = s.g.combat().pcs[0].hand[0];
     s.with_cx(|cx| CardCmd::exhaust(cx, c, false));
     assert_eq!(draws(&s.drain_events()), 1);
     assert_eq!(shown(&s, RelicId::JossPaper), Some(0));
@@ -516,7 +516,7 @@ fn joss_paper_draws_per_five_exhausts() {
 fn joss_paper_counts_ethereal_exhausts_at_end_of_turn() {
     let mut s = start("RC", &of(DEF, 20), &[RelicId::JossPaper], &[DUMMY]);
     for _ in 0..4 {
-        let c = s.g.combat().hand[0];
+        let c = s.g.combat().pcs[0].hand[0];
         s.with_cx(|cx| CardCmd::exhaust(cx, c, false));
     }
     give(&mut s, CardId::Dazed, 0);
@@ -631,7 +631,7 @@ fn letter_opener_hits_all_enemies_every_third_skill() {
 #[test]
 fn lizard_tail_prevents_death_once() {
     let mut s = simple(RelicId::LizardTail);
-    let tail = s.g.get_relic(RelicId::LizardTail).unwrap();
+    let tail = s.g.get_relic_of(PlayerId::P0, RelicId::LizardTail).unwrap();
     assert!(!sts2::core::registry::relic_b(RelicId::LizardTail).is_used_up(&s.g, tail));
     hurt(&mut s, 999);
     assert_eq!(player_hp(&s), 40, "50% of 80");
@@ -643,13 +643,13 @@ fn lizard_tail_prevents_death_once() {
 #[test]
 fn lucky_fysh_gives_gold_per_card_added_to_the_deck() {
     let mut s = game("RC", CharacterId::Ironclad, &of(DEF, 5), &[RelicId::LuckyFysh]);
-    let g0 = s.g.player.gold;
+    let g0 = s.g.players[0].gold;
     add_to_deck(&mut s, STRIKE);
     add_to_deck(&mut s, STRIKE);
-    assert_eq!(s.g.player.gold - g0, 30);
+    assert_eq!(s.g.players[0].gold - g0, 30);
     fight(&mut s, &[DUMMY]);
     give(&mut s, STRIKE, 0);
-    assert_eq!(s.g.player.gold - g0, 30, "combat cards do not count");
+    assert_eq!(s.g.players[0].gold - g0, 30, "combat cards do not count");
 }
 
 #[test]
@@ -679,14 +679,14 @@ fn mercury_hourglass_hits_all_enemies_every_turn() {
 fn miniature_cannon_adds_three_to_upgraded_attacks() {
     let mut s = start("RC", &[(STRIKE, 1), (STRIKE, 1), (STRIKE, 0), (DEF, 0), (DEF, 0)], &[RelicId::MiniatureCannon], &[DUMMY]);
     let e = e0(&s);
-    let plus = s.g.combat().hand.iter().copied().position(|c| s.g.card(c).is_upgraded()).unwrap() as u8;
+    let plus = s.g.combat().pcs[0].hand.iter().copied().position(|c| s.g.card(c).is_upgraded()).unwrap() as u8;
     s.step(Action::PlayCard { hand: plus, target: Some(e) });
     assert_eq!(hits_on(&s.drain_events(), e), [12], "9 + 3");
-    let plain = s.g.combat().hand.iter().copied().position(|c| s.g.card(c).id == STRIKE && !s.g.card(c).is_upgraded()).unwrap() as u8;
+    let plain = s.g.combat().pcs[0].hand.iter().copied().position(|c| s.g.card(c).id == STRIKE && !s.g.card(c).is_upgraded()).unwrap() as u8;
     s.step(Action::PlayCard { hand: plain, target: Some(e) });
     assert_eq!(hits_on(&s.drain_events(), e), [6]);
     apply_power(&mut s, e, PowerId::VulnerablePower, 1);
-    let plus = s.g.combat().hand.iter().copied().position(|c| s.g.card(c).is_upgraded()).unwrap() as u8;
+    let plus = s.g.combat().pcs[0].hand.iter().copied().position(|c| s.g.card(c).is_upgraded()).unwrap() as u8;
     s.step(Action::PlayCard { hand: plus, target: Some(e) });
     assert_eq!(hits_on(&s.drain_events(), e), [18], "(9 + 3) * 1.5");
 }
@@ -694,9 +694,9 @@ fn miniature_cannon_adds_three_to_upgraded_attacks() {
 #[test]
 fn mummified_hand_makes_a_costly_card_free_after_a_power() {
     let mut s = simple(RelicId::MummifiedHand);
-    let free = |s: &Sim| s.g.combat().hand.iter().filter(|c| card::cost(&s.g, **c) == 0).count();
+    let free = |s: &Sim| s.g.combat().pcs[0].hand.iter().filter(|c| card::cost(&s.g, **c) == 0).count();
     let mut probe = s.g.rngs[Stream::CombatCardSelection as usize].clone();
-    let expect = s.g.combat().hand[probe.next_int(5) as usize];
+    let expect = s.g.combat().pcs[0].hand[probe.next_int(5) as usize];
     give_and_play(&mut s, CardId::Inflame);
     assert_eq!(free(&s), 1);
     assert_eq!(card::cost(&s.g, expect), 0, "one CombatCardSelection draw over the five Defends");
@@ -711,7 +711,7 @@ fn mystic_lighter_adds_nine_to_enchanted_attacks() {
     use sts2::core::prelude::EnchantInst;
     let mut s = start("RC", &of(STRIKE, 5), &[RelicId::MysticLighter], &[DUMMY]);
     let e = e0(&s);
-    let c = s.g.combat().hand[0];
+    let c = s.g.combat().pcs[0].hand[0];
     s.g.card_mut(c).enchant = Some(EnchantInst { id: EnchantmentId::Nimble, amount: 1, disabled: false, state: [0; 2] });
     s.step(Action::PlayCard { hand: 1, target: Some(e) });
     assert_eq!(hits_on(&s.drain_events(), e), [6]);
@@ -771,7 +771,7 @@ fn pen_nib_doubles_every_tenth_attack() {
 fn pen_nib_doubles_fractional_damage_before_truncation() {
     let mut s = simple(RelicId::PenNib);
     let e = e0(&s);
-    let r = s.g.get_relic(RelicId::PenNib).unwrap();
+    let r = s.g.get_relic_of(PlayerId::P0, RelicId::PenNib).unwrap();
     s.g.relic_mut(r).unwrap().state[0] = 9;
     apply_power(&mut s, P, PowerId::WeakPower, 1);
     strikes(&mut s, 1);
@@ -781,7 +781,7 @@ fn pen_nib_doubles_fractional_damage_before_truncation() {
 #[test]
 fn pen_nib_killing_blow_clears_the_reference() {
     let mut s = game("RC", CharacterId::Ironclad, &of(STRIKE, 5), &[RelicId::PenNib]);
-    let r = s.g.get_relic(RelicId::PenNib).unwrap();
+    let r = s.g.get_relic_of(PlayerId::P0, RelicId::PenNib).unwrap();
     s.g.relic_mut(r).unwrap().state[0] = 9;
     fight(&mut s, &[MonsterId::TenHpMonster]);
     go(&mut s, STRIKE);
@@ -792,16 +792,16 @@ fn pen_nib_killing_blow_clears_the_reference() {
 #[test]
 fn pen_nib_reference_left_over_at_combat_end_goes_stale() {
     let mut s = simple(RelicId::PenNib);
-    let r = s.g.get_relic(RelicId::PenNib).unwrap();
+    let r = s.g.get_relic_of(PlayerId::P0, RelicId::PenNib).unwrap();
     // A play that was cut short (the owner died mid-play) leaves the reference set.
-    s.g.relic_mut(r).unwrap().state[1] = s.g.combat().hand[0].0 as i32 + 1;
+    s.g.relic_mut(r).unwrap().state[1] = s.g.combat().pcs[0].hand[0].0 as i32 + 1;
     kill_enemies_and_end(&mut s);
     assert_eq!(relic_state(&s, RelicId::PenNib)[1], -1);
     // As in C#, a stale reference matches no card and suppresses the in-hand preview until the next tenth attack.
     fight(&mut s, &[DUMMY]);
     let e = e0(&s);
     s.g.relic_mut(r).unwrap().state[0] = 9;
-    let c = s.g.combat().hand[0];
+    let c = s.g.combat().pcs[0].hand[0];
     let preview = s.with_cx(|cx| Ok(sts2::core::prelude::hook::modify_damage(cx.g, Some(e), Some(P), Dec::from_i32(6), ValueProp::MOVE, Some(c), sts2::core::prelude::hook::DamageHooks::ALL, sts2::core::prelude::hook::CardPreviewMode::None).0));
     assert_eq!(preview, Dec::from_i32(6));
     s.drain_events();
@@ -813,11 +813,11 @@ fn pen_nib_reference_left_over_at_combat_end_goes_stale() {
 #[test]
 fn pendulum_draws_every_third_turn() {
     let mut s = start("RC", &of(DEF, 20), &[RelicId::Pendulum], &[DUMMY]);
-    assert_eq!((s.g.combat().hand.len(), shown(&s, RelicId::Pendulum)), (5, Some(1)));
+    assert_eq!((s.g.combat().pcs[0].hand.len(), shown(&s, RelicId::Pendulum)), (5, Some(1)));
     end_turns(&mut s, 1);
-    assert_eq!(s.g.combat().hand.len(), 5);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 5);
     end_turns(&mut s, 1);
-    assert_eq!((s.g.combat().hand.len(), shown(&s, RelicId::Pendulum)), (6, Some(0)));
+    assert_eq!((s.g.combat().pcs[0].hand.len(), shown(&s, RelicId::Pendulum)), (6, Some(0)));
 }
 
 // ------------------------------------------------------------------ batch 3
@@ -825,7 +825,7 @@ fn pendulum_draws_every_third_turn() {
 #[test]
 fn petrified_toad_procures_a_potion_shaped_rock() {
     let s = simple(RelicId::PetrifiedToad);
-    let potions: Vec<PotionId> = s.g.player.potions.iter().flatten().map(|p| p.id).collect();
+    let potions: Vec<PotionId> = s.g.players[0].potions.iter().flatten().map(|p| p.id).collect();
     assert_eq!(potions, [PotionId::PotionShapedRock]);
 }
 
@@ -833,7 +833,7 @@ fn petrified_toad_procures_a_potion_shaped_rock() {
 fn phylactery_unbound_summons_five_then_two_each_turn() {
     let mut s = game("RC", CharacterId::Necrobinder, &of(CardId::DefendNecrobinder, 5), &[RelicId::PhylacteryUnbound]);
     fight(&mut s, &[DUMMY]);
-    let osty = s.g.osty().expect("Osty");
+    let osty = s.g.osty_of(PlayerId::P0).expect("Osty");
     assert_eq!((s.g.creature(osty).max_hp, s.g.creature(osty).hp), (7, 7), "5 + 2");
     end_turns(&mut s, 1);
     assert_eq!(s.g.creature(osty).max_hp, 9);
@@ -842,21 +842,21 @@ fn phylactery_unbound_summons_five_then_two_each_turn() {
 #[test]
 fn pocketwatch_draws_three_more_after_a_turn_of_three_or_fewer_cards() {
     let mut s = start("RC", &of(DEF, 30), &[RelicId::Pocketwatch], &[DUMMY]);
-    assert_eq!(s.g.combat().hand.len(), 5, "never on turn 1");
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 5, "never on turn 1");
     for _ in 0..3 {
         go(&mut s, DEF);
     }
     assert_eq!(shown(&s, RelicId::Pocketwatch), Some(3));
     end_turns(&mut s, 1);
-    assert_eq!(s.g.combat().hand.len(), 8);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 8);
     for _ in 0..4 {
         set_energy(&mut s, 3);
         go(&mut s, DEF);
     }
     end_turns(&mut s, 1);
-    assert_eq!(s.g.combat().hand.len(), 5, "4 cards > threshold 3");
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 5, "4 cards > threshold 3");
     end_turns(&mut s, 1);
-    assert_eq!(s.g.combat().hand.len(), 8);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 8);
 }
 
 #[test]
@@ -884,11 +884,11 @@ fn razor_tooth_upgrades_played_attacks_and_skills() {
     let strike = find(&s, PileType::Hand, STRIKE);
     go(&mut s, STRIKE);
     assert!(s.g.card(strike).is_upgraded());
-    let def = s.g.combat().hand.iter().copied().find(|c| !s.g.card(*c).is_upgraded()).unwrap();
-    let idx = s.g.combat().hand.iter().position(|c| *c == def).unwrap() as u8;
+    let def = s.g.combat().pcs[0].hand.iter().copied().find(|c| !s.g.card(*c).is_upgraded()).unwrap();
+    let idx = s.g.combat().pcs[0].hand.iter().position(|c| *c == def).unwrap() as u8;
     s.step(Action::PlayCard { hand: idx, target: None });
     assert!(s.g.card(def).is_upgraded());
-    assert!(!s.g.player.deck.iter().any(|c| s.g.card(*c).id == STRIKE && s.g.card(*c).is_upgraded()), "combat copies only");
+    assert!(!s.g.players[0].deck.iter().any(|c| s.g.card(*c).id == STRIKE && s.g.card(*c).is_upgraded()), "combat copies only");
 }
 
 #[test]
@@ -902,20 +902,20 @@ fn red_mask_applies_weak_to_all_enemies() {
 fn ring_of_the_drake_draws_two_more_for_three_turns() {
     let mut s = start("RC", &of(DEF, 40), &[RelicId::RingOfTheDrake], &[DUMMY]);
     for _ in 0..3 {
-        assert_eq!(s.g.combat().hand.len(), 7);
+        assert_eq!(s.g.combat().pcs[0].hand.len(), 7);
         end_turns(&mut s, 1);
     }
-    assert_eq!((turn(&s), s.g.combat().hand.len()), (4, 5));
+    assert_eq!((turn(&s), s.g.combat().pcs[0].hand.len()), (4, 5));
 }
 
 #[test]
 fn ringing_triangle_retains_the_first_hand() {
     let mut s = start("RC", &of(DEF, 40), &[RelicId::RingingTriangle], &[DUMMY]);
     end_turns(&mut s, 1);
-    assert_eq!(s.g.combat().hand.len(), 10);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 10);
     go(&mut s, DEF);
     end_turns(&mut s, 1);
-    assert_eq!(s.g.combat().hand.len(), 5, "flushed from turn 2 on");
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 5, "flushed from turn 2 on");
 }
 
 #[test]
@@ -998,8 +998,8 @@ fn toolbox_offers_three_colorless_cards_on_turn_one() {
     assert_eq!(ids.len(), 3, "distinct");
     s.step(Action::Select { idx: 1 });
     assert!(s.pending_choice().is_none());
-    assert_eq!(s.g.combat().hand.len(), 6);
-    assert!(s.g.combat().hand.contains(&options[1]));
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 6);
+    assert!(s.g.combat().pcs[0].hand.contains(&options[1]));
     end_turns(&mut s, 1);
     assert!(s.pending_choice().is_none(), "turn 1 only");
 }
@@ -1037,7 +1037,7 @@ fn unceasing_top_draws_when_the_hand_empties() {
     }
     assert_eq!(draws(&s.drain_events()), 0);
     go(&mut s, DEF);
-    assert_eq!((draws(&s.drain_events()), s.g.combat().hand.len()), (1, 1));
+    assert_eq!((draws(&s.drain_events()), s.g.combat().pcs[0].hand.len()), (1, 1));
 }
 
 #[test]
@@ -1090,8 +1090,8 @@ fn vambrace_doubles_the_first_cards_block() {
 #[test]
 fn vexing_puzzlebox_adds_a_free_character_card_on_turn_one() {
     let mut s = start("RC", &of(DEF, 10), &[RelicId::VexingPuzzlebox], &[DUMMY]);
-    assert_eq!(s.g.combat().hand.len(), 6);
-    let extra: Vec<CardUid> = s.g.combat().hand.iter().copied().filter(|c| s.g.card(*c).id != DEF).collect();
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 6);
+    let extra: Vec<CardUid> = s.g.combat().pcs[0].hand.iter().copied().filter(|c| s.g.card(*c).id != DEF).collect();
     assert_eq!(extra.len(), 1);
     let pool = sts2::core::prelude::CardFactory::unlocked_cards(CardPoolId::IroncladCardPool);
     assert!(pool.contains(&s.g.card(extra[0]).id));
@@ -1099,7 +1099,7 @@ fn vexing_puzzlebox_adds_a_free_character_card_on_turn_one() {
         assert_eq!(card::cost(&s.g, extra[0]), 0);
     }
     end_turns(&mut s, 1);
-    assert_eq!(s.g.combat().hand.len(), 5);
+    assert_eq!(s.g.combat().pcs[0].hand.len(), 5);
 }
 
 // ------------------------------------------------------------------ parked hook choices

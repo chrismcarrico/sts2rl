@@ -14,14 +14,28 @@ pub fn unlocked_cards(pool: CardPoolId) -> Vec<CardId> {
     card_pools_members(pool).iter().copied().filter(|c| c.def().mp != MpConstraint::MultiplayerOnly).collect()
 }
 
-/// `Owner.Character.CardPool.GetUnlockedCards(...)`
-pub fn character_cards(g: &Game) -> Vec<CardId> {
-    unlocked_cards(g.player.character.def().card_pool.expect("character has a card pool"))
+/// Whether a card's `MultiplayerConstraint` allows it with this game's number of players.
+pub fn allowed_for_player_count(g: &Game, c: CardId) -> bool {
+    match c.def().mp {
+        MpConstraint::MultiplayerOnly => g.is_multiplayer(),
+        MpConstraint::SingleplayerOnly => !g.is_multiplayer(),
+        MpConstraint::None => true,
+    }
 }
 
-/// `CardFactory.FilterForPlayerCount` (single player).
-fn filter_for_player_count(cards: Vec<CardId>) -> Vec<CardId> {
-    cards.into_iter().filter(|c| c.def().mp != MpConstraint::MultiplayerOnly).collect()
+/// [`unlocked_cards`] for this game's number of players.
+pub fn unlocked_cards_for(g: &Game, pool: CardPoolId) -> Vec<CardId> {
+    card_pools_members(pool).iter().copied().filter(|c| allowed_for_player_count(g, *c)).collect()
+}
+
+/// `Owner.Character.CardPool.GetUnlockedCards(...)`
+pub fn character_cards(g: &Game, p: PlayerId) -> Vec<CardId> {
+    unlocked_cards_for(g, g.player(p).character.def().card_pool.expect("character has a card pool"))
+}
+
+/// `CardFactory.FilterForPlayerCount`
+fn filter_for_player_count(g: &Game, cards: Vec<CardId>) -> Vec<CardId> {
+    cards.into_iter().filter(|c| allowed_for_player_count(g, *c)).collect()
 }
 
 /// `CardFactory.FilterForCombat`: generatable, not Basic/Ancient/Event, distinct.
@@ -38,20 +52,20 @@ pub fn filter_for_combat(cards: &[CardId]) -> Vec<CardId> {
 
 /// `CardFactory.GetDistinctForCombat(player, cards, count, rng)`: shuffles the whole filtered
 /// pool with `stream` and creates the first `count` as combat cards.
-pub fn get_distinct_for_combat(g: &mut Game, cards: &[CardId], count: usize, stream: Stream) -> Vec<CardUid> {
-    let cards = filter_for_player_count(cards.to_vec());
+pub fn get_distinct_for_combat(g: &mut Game, p: PlayerId, cards: &[CardId], count: usize, stream: Stream) -> Vec<CardUid> {
+    let cards = filter_for_player_count(g, cards.to_vec());
     let mut pool = filter_for_combat(&cards);
     g.rng(stream).shuffle(&mut pool);
-    pool.into_iter().take(count).map(|c| combat::create_card(g, c)).collect()
+    pool.into_iter().take(count).map(|c| combat::create_card(g, p, c)).collect()
 }
 
 /// `CardFactory.GetForCombat(player, cards, count, rng)`: `count` independent picks.
-pub fn get_for_combat(g: &mut Game, cards: &[CardId], count: usize, stream: Stream) -> Vec<CardUid> {
-    let options = filter_for_player_count(filter_for_combat(cards));
+pub fn get_for_combat(g: &mut Game, p: PlayerId, cards: &[CardId], count: usize, stream: Stream) -> Vec<CardUid> {
+    let options = filter_for_player_count(g, filter_for_combat(cards));
     let mut out = Vec::with_capacity(count);
     for _ in 0..count {
         if let Some(c) = g.rng(stream).next_item(&options) {
-            out.push(combat::create_card(g, c));
+            out.push(combat::create_card(g, p, c));
         }
     }
     out
@@ -68,7 +82,7 @@ fn filtered_transformation_options(g: &Game, original: CardUid, options: &[CardI
         .filter(|c| !is_in_combat || c.def().gen_in_combat)
         .filter(|c| *c != o.id)
         .collect();
-    let out = filter_for_player_count(out);
+    let out = filter_for_player_count(g, out);
     assert!(!out.is_empty(), "All transformation options provided are invalid!");
     out
 }
@@ -78,7 +92,7 @@ pub fn default_transformation_options(g: &Game, original: CardUid, is_in_combat:
     let o = g.card(original);
     let use_own_pool = o.ty() != CardType::Quest && !matches!(o.rarity(), CardRarity::Event | CardRarity::Ancient | CardRarity::Token);
     let pool = if use_own_pool { o.def().pool.expect("card has a pool") } else { CardPoolId::ColorlessCardPool };
-    filtered_transformation_options(g, original, &unlocked_cards(pool), is_in_combat)
+    filtered_transformation_options(g, original, &unlocked_cards_for(g, pool), is_in_combat)
 }
 
 /// `CardScope.CreateCard`: a combat card when the original is in combat, a run card otherwise.
@@ -89,10 +103,11 @@ pub fn default_transformation_options(g: &Game, original: CardUid, is_in_combat:
 /// pile at combat end and freed with the combat, which must not happen to a card that
 /// `CardCmd.Transform` puts into the deck. The replacement of a deck card is therefore a run card.
 fn create_in_scope_of(g: &mut Game, original: CardUid, id: CardId) -> CardUid {
+    let owner = g.card(original).owner;
     if g.card(original).pile.is_combat_pile() && g.in_combat() {
-        combat::create_card(g, id)
+        combat::create_card(g, owner, id)
     } else {
-        run::create_card(g, id)
+        run::create_card(g, owner, id)
     }
 }
 

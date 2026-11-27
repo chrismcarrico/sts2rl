@@ -37,7 +37,7 @@ impl Hooks<CardUid> for Pyre {}
 
 impl CardBehavior for Pyre {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        PowerCmd::apply(cx, PowerId::PyrePower, cx.player_creature(), cx.card(me).var(Var::Energy), Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::PyrePower, cx.owner_creature(me), cx.card(me).var(Var::Energy), Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

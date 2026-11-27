@@ -26,6 +26,7 @@
 
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
+// MP-OK: `command.Attacker.PetOwner?.Creature` is `pet_owner_creature`.
 
 pub struct BoneFlute;
 
@@ -36,12 +37,12 @@ hooks! { impl Hooks<RelicRef> for BoneFlute {
         if cx.creature(attacker).monster_id() != Some(MonsterId::Osty) {
             return Ok(());
         }
-        if cx.g.pet_owner_creature(attacker) != Some(cx.player_creature()) {
+        if cx.g.pet_owner_creature(attacker) != Some(cx.owner_creature(_me)) {
             return Ok(());
         }
         // `CreatureCmd.GainBlock(creature, DynamicVars.Block, null)`: `BlockVar(2m, ValueProp.Unpowered)`.
         let block = cx.relic_var(RelicId::BoneFlute, Var::Block);
-        CreatureCmd::gain_block(cx, cx.player_creature(), block, ValueProp::UNPOWERED, None)?;
+        CreatureCmd::gain_block(cx, cx.owner_creature(_me), block, ValueProp::UNPOWERED, None)?;
         Ok(())
     }
 }}

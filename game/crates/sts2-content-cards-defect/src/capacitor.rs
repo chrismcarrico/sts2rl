@@ -32,7 +32,7 @@ impl Hooks<CardUid> for Capacitor {}
 impl CardBehavior for Capacitor {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         let amount = cx.card(me).var_int(Var::Repeat);
-        OrbCmd::add_slots(cx, amount)?;
+        OrbCmd::add_slots(cx, cx.owner(me), amount)?;
         Ok(())
     }
 }

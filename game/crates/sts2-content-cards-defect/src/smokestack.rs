@@ -31,7 +31,7 @@ impl Hooks<CardUid> for Smokestack {}
 
 impl CardBehavior for Smokestack {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let owner = cx.player_creature();
+        let owner = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::SmokestackPower, owner, cx.card(me).var(Var::SmokestackPower), Some(owner), Some(me))?;
         Ok(())
     }

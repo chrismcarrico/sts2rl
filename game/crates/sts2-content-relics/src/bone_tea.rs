@@ -75,13 +75,14 @@ hooks! { impl Hooks<RelicRef> for BoneTea {
         if combats_left(cx.g, me) <= 0 {
             return Ok(());
         }
-        if !participants.contains(&cx.player_creature()) {
+        if !participants.contains(&cx.owner_creature(me)) {
             return Ok(());
         }
         if cx.combat().turn_number > 1 {
             return Ok(());
         }
-        let hand = cx.combat().hand.clone();
+        // MP: `Owner`'s hand
+        let hand = cx.pc(cx.owner(me)).hand.clone();
         for card in hand {
             CardCmd::upgrade(cx.g, card);
         }

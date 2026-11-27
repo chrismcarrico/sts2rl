@@ -38,7 +38,7 @@ use sts2_core::prelude::*;
 pub struct StrikeDummy;
 
 hooks! { impl Hooks<RelicRef> for StrikeDummy {
-    fn modify_damage_additive(&self, g: &Game, _me: RelicRef, _target: Option<CreatureId>, _amount: Dec, props: ValueProp, _dealer: Option<CreatureId>, card_source: Option<CardUid>) -> Dec {
+    fn modify_damage_additive(&self, g: &Game, _me: RelicRef, _target: Option<CreatureId>, _amount: Dec, props: ValueProp, dealer: Option<CreatureId>, card_source: Option<CardUid>) -> Dec {
         if !props.is_powered_attack() {
             return Dec::ZERO;
         }
@@ -46,7 +46,10 @@ hooks! { impl Hooks<RelicRef> for StrikeDummy {
         if !g.card(card_source).tags().contains(Tags::STRIKE) {
             return Dec::ZERO;
         }
-        // `dealer != Owner.Creature && cardSource.Owner != Owner`: every card belongs to the player, so this never holds.
+        // MP: `if (dealer != Owner.Creature && cardSource.Owner != Owner) return 0m;`
+        if dealer != Some(g.owner_creature(_me)) && g.card(card_source).owner != g.owner(_me) {
+            return Dec::ZERO;
+        }
         g.relic_var(RelicId::StrikeDummy, Var::ExtraDamage)
     }
 }}

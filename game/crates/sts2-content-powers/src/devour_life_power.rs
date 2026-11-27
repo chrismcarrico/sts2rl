@@ -30,9 +30,11 @@ pub struct DevourLifePower;
 
 hooks! { impl Hooks<PowerRef> for DevourLifePower {
     fn after_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
-        if cx.card(play.card).id == CardId::Soul && cx.player_creature() == me.owner {
+        // MP: `cardPlay.Card is Soul && cardPlay.Card.Owner.Creature == Owner`
+        if cx.card(play.card).id == CardId::Soul && cx.owner_creature(play.card) == me.owner {
             let amount = Dec::from_i32(cx.power(me).amount);
-            OstyCmd::summon(cx, amount, Some(ModelRef::Power(me)))?;
+            // `OstyCmd.Summon(.., cardPlay.Card.Owner, ..)`
+            OstyCmd::summon(cx, cx.owner(play.card), amount, Some(ModelRef::Power(me)))?;
         }
         Ok(())
     }

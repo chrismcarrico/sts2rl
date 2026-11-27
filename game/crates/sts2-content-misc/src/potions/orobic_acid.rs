@@ -39,12 +39,12 @@ impl Hooks<PotionRef> for OrobicAcid {}
 impl PotionBehavior for OrobicAcid {
     fn on_use(&self, cx: &mut Cx, _me: PotionRef, _id: PotionId, _target: Option<CreatureId>) -> R {
         let mut list: Vec<CardUid> = Vec::new();
-        let pool: Vec<CardId> = CardFactory::character_cards(cx.g).into_iter().filter(|c| c.def().ty == CardType::Attack).collect();
-        list.extend(CardFactory::get_distinct_for_combat(cx.g, &pool, 1, Stream::CombatCardGeneration));
-        let pool: Vec<CardId> = CardFactory::character_cards(cx.g).into_iter().filter(|c| c.def().ty == CardType::Skill).collect();
-        list.extend(CardFactory::get_distinct_for_combat(cx.g, &pool, 1, Stream::CombatCardGeneration));
-        let pool: Vec<CardId> = CardFactory::character_cards(cx.g).into_iter().filter(|c| c.def().ty == CardType::Power).collect();
-        list.extend(CardFactory::get_distinct_for_combat(cx.g, &pool, 1, Stream::CombatCardGeneration));
+        let pool: Vec<CardId> = CardFactory::character_cards(cx.g, cx.owner(_me)).into_iter().filter(|c| c.def().ty == CardType::Attack).collect();
+        list.extend(CardFactory::get_distinct_for_combat(cx.g, cx.owner(_me), &pool, 1, Stream::CombatCardGeneration));
+        let pool: Vec<CardId> = CardFactory::character_cards(cx.g, cx.owner(_me)).into_iter().filter(|c| c.def().ty == CardType::Skill).collect();
+        list.extend(CardFactory::get_distinct_for_combat(cx.g, cx.owner(_me), &pool, 1, Stream::CombatCardGeneration));
+        let pool: Vec<CardId> = CardFactory::character_cards(cx.g, cx.owner(_me)).into_iter().filter(|c| c.def().ty == CardType::Power).collect();
+        list.extend(CardFactory::get_distinct_for_combat(cx.g, cx.owner(_me), &pool, 1, Stream::CombatCardGeneration));
         for &item in &list {
             cx.card_mut(item).set_to_free_this_turn();
         }

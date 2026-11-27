@@ -45,8 +45,8 @@ impl CardBehavior for Glitterstream {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let base = cx.card(me).var(Var::BlockNextTurn);
         let props = cx.card(me).var_def(Var::BlockNextTurn).props;
-        let block_next_turn_amount = hook::modify_block(cx.g, cx.player_creature(), base, props, Some(me), Some(play)).0;
-        CreatureCmd::gain_block_var(cx, cx.player_creature(), me, Var::Block, Some(play))?;
+        let block_next_turn_amount = hook::modify_block(cx.g, cx.owner_creature(me), base, props, Some(me), Some(play)).0;
+        CreatureCmd::gain_block_var(cx, cx.owner_creature(me), me, Var::Block, Some(play))?;
         apply_self(cx, me, PowerId::BlockNextTurnPower, block_next_turn_amount)?;
         Ok(())
     }

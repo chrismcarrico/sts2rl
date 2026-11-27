@@ -53,7 +53,11 @@ pub struct RightHandHand;
 
 hooks! { impl Hooks<CardUid> for RightHandHand {
     fn after_card_played_late(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
-        if play.resources.energy_value >= cx.card(me).var_int(Var::Energy) && cx.card(me).pile == PileType::Discard {
+        // MP: `cardPlay.Card.Owner == Owner && ...`
+        if cx.card(play.card).owner == cx.owner(me)
+            && play.resources.energy_value >= cx.card(me).var_int(Var::Energy)
+            && cx.card(me).pile == PileType::Discard
+        {
             CardPileCmd::add_to(cx, me, PileType::Hand)?;
         }
         Ok(())
@@ -63,8 +67,8 @@ hooks! { impl Hooks<CardUid> for RightHandHand {
 impl CardBehavior for RightHandHand {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
-        if !cx.g.is_osty_missing() {
-            let osty = cx.osty().expect("Owner.Osty");
+        if cx.is_osty_alive_of(cx.owner(me)) {
+            let osty = cx.osty_of(cx.owner(me)).expect("Owner.Osty");
             DamageCmd::attack(cx.card(me).var(Var::OstyDamage)).from_osty(osty, me).targeting(cx.g, target).execute(cx)?;
         }
         Ok(())

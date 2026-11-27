@@ -63,17 +63,22 @@ pub struct SneckoEye;
 // DROPPED: `_testEnergyCostOverride` / `SetTestEnergyCostOverride` (test-mode only).
 
 /// `ApplyPower()`
-fn apply_power(cx: &mut Cx) -> R {
-    let owner = cx.player_creature();
+fn apply_power(cx: &mut Cx, me: RelicRef) -> R {
+    // MP: `Owner.Creature`
+    let owner = cx.owner_creature(me);
     PowerCmd::apply(cx, PowerId::ConfusedPower, owner, Dec::ONE, Some(owner), None)?;
     Ok(())
 }
 
 hooks! { impl Hooks<RelicRef> for SneckoEye {
     fn before_combat_start(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        apply_power(cx)
+        apply_power(cx, _me)
     }
-    fn modify_hand_draw(&self, g: &Game, _me: RelicRef, count: Dec) -> Dec {
+    fn modify_hand_draw(&self, g: &Game, me: RelicRef, player: PlayerId, count: Dec) -> Dec {
+        // MP: `if (player != Owner) return count;`
+        if player != g.owner(me) {
+            return count;
+        }
         count + g.relic_var(RelicId::SneckoEye, Var::Cards)
     }
 }}
@@ -81,7 +86,7 @@ hooks! { impl Hooks<RelicRef> for SneckoEye {
 impl RelicBehavior for SneckoEye {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         if hook::in_progress(cx.g) {
-            apply_power(cx)?;
+            apply_power(cx, _me)?;
         }
         Ok(())
     }

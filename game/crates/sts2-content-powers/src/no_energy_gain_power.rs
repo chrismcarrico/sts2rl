@@ -37,9 +37,9 @@ use sts2_core::prelude::*;
 pub struct NoEnergyGainPower;
 
 hooks! { impl Hooks<PowerRef> for NoEnergyGainPower {
-    fn modify_energy_gain(&self, g: &Game, me: PowerRef, amount: Dec) -> Dec {
-        // player != Owner.Player
-        if !g.creature(me.owner).is_player {
+    fn modify_energy_gain(&self, g: &Game, me: PowerRef, player: PlayerId, amount: Dec) -> Dec {
+        // MP: `if (player != Owner.Player) return amount;`
+        if g.owner_of(me) != Some(player) {
             return amount;
         }
         Dec::ZERO

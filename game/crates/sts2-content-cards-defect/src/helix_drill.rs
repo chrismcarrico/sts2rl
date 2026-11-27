@@ -49,6 +49,7 @@
 
 #[allow(unused_imports)]
 use sts2_core::prelude::*;
+// MP-OK: history entries are filtered by the card owner's creature (`e.Actor.Player == card.Owner`).
 
 pub struct HelixDrill;
 
@@ -72,7 +73,7 @@ impl CardBehavior for HelixDrill {
             .iter()
             .filter_map(|e| match &e.kind {
                 // e.Actor.Player == card.Owner
-                HistoryKind::EnergySpent { amount } if e.happened_this_turn(g) && e.actor == Some(g.player_creature()) => Some(*amount),
+                HistoryKind::EnergySpent { amount } if e.happened_this_turn(g) && e.actor == Some(g.owner_creature(me)) => Some(*amount),
                 _ => None,
             })
             .sum();

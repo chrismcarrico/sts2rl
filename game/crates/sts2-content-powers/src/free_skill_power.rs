@@ -68,7 +68,8 @@ pub struct FreeSkillPower;
 
 hooks! { impl Hooks<PowerRef> for FreeSkillPower {
     fn try_modify_energy_cost_in_combat_late(&self, g: &Game, me: PowerRef, card: CardUid, _original_cost: Dec) -> Option<Dec> {
-        if g.player_creature() != me.owner {
+        // MP: `if (card.Owner.Creature != Owner)`
+        if g.owner_creature(card) != me.owner {
             return None;
         }
         if g.card(card).ty() != CardType::Skill {
@@ -81,7 +82,8 @@ hooks! { impl Hooks<PowerRef> for FreeSkillPower {
     }
 
     fn before_card_played(&self, cx: &mut Cx, me: PowerRef, play: &CardPlay) -> R {
-        if cx.player_creature() == me.owner && cx.card(play.card).ty() == CardType::Skill {
+        // MP: `cardPlay.Card.Owner.Creature == Owner && cardPlay.Card.Type == CardType.Skill`
+        if cx.owner_creature(play.card) == me.owner && cx.card(play.card).ty() == CardType::Skill {
             if matches!(cx.card(play.card).pile, PileType::Hand | PileType::Play) {
                 PowerCmd::decrement(cx, me)?;
             }

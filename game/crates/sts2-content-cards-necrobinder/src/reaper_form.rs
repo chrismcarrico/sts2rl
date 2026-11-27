@@ -31,7 +31,7 @@ impl Hooks<CardUid> for ReaperForm {}
 
 impl CardBehavior for ReaperForm {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        PowerCmd::apply(cx, PowerId::ReaperFormPower, cx.player_creature(), Dec::ONE, Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::ReaperFormPower, cx.owner_creature(me), Dec::ONE, Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

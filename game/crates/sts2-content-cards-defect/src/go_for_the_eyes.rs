@@ -58,7 +58,7 @@ impl CardBehavior for GoForTheEyes {
         DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
         // cardPlay.Target.Monster.IntendsToAttack
         if monster::intends_to_attack(cx.g, target) {
-            PowerCmd::apply(cx, PowerId::WeakPower, target, cx.card(me).var(Var::WeakPower), Some(cx.player_creature()), Some(me))?;
+            PowerCmd::apply(cx, PowerId::WeakPower, target, cx.card(me).var(Var::WeakPower), Some(cx.owner_creature(me)), Some(me))?;
         }
         Ok(())
     }

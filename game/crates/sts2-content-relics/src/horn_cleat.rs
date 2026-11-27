@@ -27,9 +27,9 @@ pub struct HornCleat;
 
 hooks! { impl Hooks<RelicRef> for HornCleat {
     fn after_block_cleared(&self, cx: &mut Cx, _me: RelicRef, creature: CreatureId) -> R {
-        if creature == cx.player_creature() && cx.combat().turn_number == 2 {
+        if creature == cx.owner_creature(_me) && cx.combat().turn_number == 2 {
             let block = cx.relic_var(RelicId::HornCleat, Var::Block);
-            CreatureCmd::gain_block(cx, cx.player_creature(), block, ValueProp::UNPOWERED, None)?;
+            CreatureCmd::gain_block(cx, cx.owner_creature(_me), block, ValueProp::UNPOWERED, None)?;
         }
         Ok(())
     }

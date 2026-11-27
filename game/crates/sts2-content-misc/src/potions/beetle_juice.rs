@@ -35,7 +35,7 @@ impl PotionBehavior for BeetleJuice {
         // PotionModel.AssertValidForTargetedPotion(target)
         let target = target.expect("target");
         let amount = cx.potion_var(PotionId::BeetleJuice, Var::Repeat);
-        PowerCmd::apply(cx, PowerId::ShrinkPower, target, amount, Some(cx.player_creature()), None)?;
+        PowerCmd::apply(cx, PowerId::ShrinkPower, target, amount, Some(cx.owner_creature(_me)), None)?;
         Ok(())
     }
 }

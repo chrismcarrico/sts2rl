@@ -57,16 +57,17 @@ const USED_THIS_TURN: usize = 0;
 pub struct MiniRegent;
 
 hooks! { impl Hooks<RelicRef> for MiniRegent {
-    fn after_stars_spent(&self, cx: &mut Cx, me: RelicRef, _amount: i32) -> R {
-        if cx.relic(me).unwrap().state[USED_THIS_TURN] == 0 {
+    fn after_stars_spent(&self, cx: &mut Cx, me: RelicRef, spender: PlayerId, _amount: i32) -> R {
+        // MP: `spender == Owner`
+        if spender == cx.owner(me) && cx.relic(me).unwrap().state[USED_THIS_TURN] == 0 {
             cx.relic_mut(me).unwrap().state[USED_THIS_TURN] = 1;
             let amount = cx.relic_var(RelicId::MiniRegent, Var::StrengthPower);
-            PowerCmd::apply(cx, PowerId::StrengthPower, cx.player_creature(), amount, Some(cx.player_creature()), None)?;
+            PowerCmd::apply(cx, PowerId::StrengthPower, cx.owner_creature(me), amount, Some(cx.owner_creature(me)), None)?;
         }
         Ok(())
     }
     fn before_side_turn_start(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if !participants.contains(&cx.player_creature()) {
+        if !participants.contains(&cx.owner_creature(me)) {
             return Ok(());
         }
         cx.relic_mut(me).unwrap().state[USED_THIS_TURN] = 0;

@@ -36,7 +36,7 @@ impl CardBehavior for Pounce {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
         DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
-        let p = cx.player_creature();
+        let p = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::FreeSkillPower, p, Dec::from_i32(1), Some(p), Some(me))?;
         Ok(())
     }

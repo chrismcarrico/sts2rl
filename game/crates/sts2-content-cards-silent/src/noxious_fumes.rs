@@ -33,7 +33,7 @@ impl Hooks<CardUid> for NoxiousFumes {}
 
 impl CardBehavior for NoxiousFumes {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        let p = cx.player_creature();
+        let p = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::NoxiousFumesPower, p, cx.card(me).var(Var::PoisonPerTurn), Some(p), Some(me))?;
         Ok(())
     }

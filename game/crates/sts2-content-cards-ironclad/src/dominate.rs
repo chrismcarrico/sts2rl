@@ -46,9 +46,9 @@ impl Hooks<CardUid> for Dominate {}
 impl CardBehavior for Dominate {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
-        PowerCmd::apply(cx, PowerId::VulnerablePower, target, cx.card(me).var(Var::VulnerablePower), Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::VulnerablePower, target, cx.card(me).var(Var::VulnerablePower), Some(cx.owner_creature(me)), Some(me))?;
         let num = cx.get_power(target, PowerId::VulnerablePower).map_or(0, |p| cx.power(p).amount);
-        PowerCmd::apply(cx, PowerId::StrengthPower, cx.player_creature(), Dec::from_i32(num), Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::StrengthPower, cx.owner_creature(me), Dec::from_i32(num), Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

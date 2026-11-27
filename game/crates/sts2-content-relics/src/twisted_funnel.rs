@@ -36,7 +36,7 @@ pub struct TwistedFunnel;
 
 hooks! { impl Hooks<RelicRef> for TwistedFunnel {
     fn before_side_turn_start(&self, cx: &mut Cx, _me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        let p = cx.player_creature();
+        let p = cx.owner_creature(_me);
         if !participants.contains(&p) || cx.combat().turn_number > 1 {
             return Ok(());
         }

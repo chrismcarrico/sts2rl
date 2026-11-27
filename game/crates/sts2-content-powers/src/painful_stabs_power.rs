@@ -84,10 +84,12 @@ hooks! { impl Hooks<PowerRef> for PainfulStabsPower {
                 entry.1.push(item.clone());
             }
         }
-        for (_key, results) in &damage_results_by_creature {
+        for (key, results) in &damage_results_by_creature {
             let num = results.iter().filter(|r| r.unblocked_damage > 0).count() as i32;
             let amount = cx.power(me).amount;
-            CardPileCmd::add_to_combat_and_preview(cx, CardId::Wound, PileType::Discard, amount * num, false, CardPilePosition::Bottom)?;
+            // MP: `AddToCombatAndPreview<Wound>(key, ...)`: the wounds go to each hit player.
+            let p = cx.player_of(*key).expect("a player receiver");
+            CardPileCmd::add_to_combat_and_preview(cx, p, CardId::Wound, PileType::Discard, amount * num, false, CardPilePosition::Bottom)?;
         }
         Ok(())
     }

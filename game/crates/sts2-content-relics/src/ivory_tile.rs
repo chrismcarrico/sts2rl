@@ -31,10 +31,11 @@ use sts2_core::prelude::*;
 pub struct IvoryTile;
 
 hooks! { impl Hooks<RelicRef> for IvoryTile {
-    fn after_card_played(&self, cx: &mut Cx, _me: RelicRef, play: &CardPlay) -> R {
-        if play.resources.energy_value >= cx.relic_var(RelicId::IvoryTile, Var::EnergyThreshold).trunc_i32() {
+    fn after_card_played(&self, cx: &mut Cx, me: RelicRef, play: &CardPlay) -> R {
+        // MP: `if (cardPlay.Card.Owner == Owner && cardPlay.Resources.EnergyValue >= ...)`
+        if cx.card(play.card).owner == cx.owner(me) && play.resources.energy_value >= cx.relic_var(RelicId::IvoryTile, Var::EnergyThreshold).trunc_i32() {
             let energy = cx.relic_var(RelicId::IvoryTile, Var::Energy);
-            PlayerCmd::gain_energy(cx, energy)?;
+            PlayerCmd::gain_energy(cx, cx.owner(me), energy)?;
         }
         Ok(())
     }

@@ -64,7 +64,11 @@ pub struct LavaRock;
 pub const HAS_TRIGGERED: usize = 0;
 
 hooks! { impl Hooks<RelicRef> for LavaRock {
-    fn try_modify_rewards(&self, cx: &mut Cx, me: RelicRef, rewards: &mut Vec<Reward>, room: Option<&RoomInfo>, modified: &mut bool) -> R {
+    fn try_modify_rewards(&self, cx: &mut Cx, me: RelicRef, player: PlayerId, rewards: &mut Vec<Reward>, room: Option<&RoomInfo>, modified: &mut bool) -> R {
+        // MP: `if (player != Owner) return false;`
+        if player != cx.owner(me) {
+            return Ok(());
+        }
         if room.is_none_or(|r| r.room_type != RoomType::Boss) {
             return Ok(());
         }

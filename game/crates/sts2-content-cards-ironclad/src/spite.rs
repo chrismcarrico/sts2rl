@@ -53,7 +53,7 @@ impl Hooks<CardUid> for Spite {}
 impl CardBehavior for Spite {
     fn on_play(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
         let target = play.target.expect("cardPlay.Target");
-        let hit_count = if !lost_hp_this_turn(cx.g, cx.player_creature()) { 1 } else { cx.card(me).var_int(Var::Repeat) };
+        let hit_count = if !lost_hp_this_turn(cx.g, cx.owner_creature(me)) { 1 } else { cx.card(me).var_int(Var::Repeat) };
         DamageCmd::attack(cx.card(me).var(Var::Damage)).with_hit_count(hit_count).from_card(me).targeting(cx.g, target).execute(cx)?;
         Ok(())
     }

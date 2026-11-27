@@ -27,9 +27,10 @@ use sts2_core::prelude::*;
 pub struct GamblingChip;
 
 hooks! { impl Hooks<RelicRef> for GamblingChip {
-    fn after_player_turn_start(&self, cx: &mut Cx, me: RelicRef) -> R {
-        if cx.combat().turn_number <= 1 {
-            let list = CardSelectCmd::from_hand_for_discard(cx, Prefs::range(Prompt::Source, 0, 999_999_999), None, ModelRef::Relic(me))?;
+    fn after_player_turn_start(&self, cx: &mut Cx, me: RelicRef, player: PlayerId) -> R {
+        // MP: `if (player == Owner && TurnNumber <= 1)`
+        if player == cx.owner(me) && cx.combat().turn_number <= 1 {
+            let list = CardSelectCmd::from_hand_for_discard(cx, cx.owner(me), Prefs::range(Prompt::Source, 0, 999_999_999), None, ModelRef::Relic(me))?;
             if !list.is_empty() {
                 CardCmd::discard_and_draw(cx, &list, list.len() as i32)?;
             }

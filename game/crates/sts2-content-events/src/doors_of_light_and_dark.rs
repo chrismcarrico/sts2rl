@@ -47,11 +47,12 @@ impl EventBehavior for DoorsOfLightAndDark {
     }
 
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         let options = [
             EventOption::new("DOORS_OF_LIGHT_AND_DARK.pages.INITIAL.options.LIGHT"),
             EventOption::new("DOORS_OF_LIGHT_AND_DARK.pages.INITIAL.options.DARK"),
         ];
-        match event::choose_option(cx, "DOORS_OF_LIGHT_AND_DARK.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, me, "DOORS_OF_LIGHT_AND_DARK.pages.INITIAL.description", &options)? {
             0 => {
                 // Light
                 let cards = event::var_int(cx.g, "Cards");
@@ -60,7 +61,7 @@ impl EventBehavior for DoorsOfLightAndDark {
             }
             _ => {
                 // Dark
-                let cards = CardSelectCmd::from_deck_for_removal(cx, Prefs::remove(1), None)?;
+                let cards = CardSelectCmd::from_deck_for_removal(cx, me, Prefs::remove(1), None)?;
                 CardPileCmd::remove_from_deck(cx, &cards)?;
                 event::finish(cx, "DOORS_OF_LIGHT_AND_DARK.pages.DARK.description")
             }

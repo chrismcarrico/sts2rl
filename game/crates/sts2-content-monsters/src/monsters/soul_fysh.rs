@@ -213,6 +213,7 @@ const SCREAM_MOVE_AMOUNT: i32 = 3;
 
 // DROPPED(AfterDeath): music parameter only.
 // DROPPED(AfterCardChangedPilesLate): music parameter only.
+// MP-OK: `if (LocalContext.GetMe(Creature.CombatState) != card.Owner) return;` in AfterCardChangedPilesLate: music only.
 impl Hooks<CreatureId> for SoulFysh {}
 
 impl MonsterBehavior for SoulFysh {
@@ -234,21 +235,27 @@ impl MonsterBehavior for SoulFysh {
 }
 
 fn beckon_move(cx: &mut Cx, _me: CreatureId, targets: &[CreatureId]) -> R {
-    for _target in targets {
+    for &target in targets {
+        // MP: `Player player = target.Player ?? target.PetOwner`
+        let player = cx.controller_of(target).expect("a move target is a player or a pet");
         // One Beckon at a random spot of the draw pile, one into the discard pile (creator: null).
-        let card = combat::create_card(cx.g, CardId::Beckon);
+        let card = combat::create_card(cx.g, player, CardId::Beckon);
         CardPileCmd::add_generated_card_to_combat(cx, card, PileType::Draw, false, CardPilePosition::Random)?;
-        let card2 = combat::create_card(cx.g, CardId::Beckon);
+        let card2 = combat::create_card(cx.g, player, CardId::Beckon);
         CardPileCmd::add_generated_card_to_combat(cx, card2, PileType::Discard, false, CardPilePosition::Bottom)?;
+        // MP-OK: `if (LocalContext.IsMe(player)) PreviewCardPileAdd(...)`: preview only.
     }
     Ok(())
 }
 
 fn gaze_move(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
     DamageCmd::attack(Dec::from_i32(cx.asc(GAZE_DAMAGE))).from_monster(me).execute(cx)?;
-    for _target in targets {
-        let card = combat::create_card(cx.g, CardId::Beckon);
+    for &target in targets {
+        // MP: `Player player = target.Player ?? target.PetOwner`
+        let player = cx.controller_of(target).expect("a move target is a player or a pet");
+        let card = combat::create_card(cx.g, player, CardId::Beckon);
         CardPileCmd::add_generated_card_to_combat(cx, card, PileType::Discard, false, CardPilePosition::Bottom)?;
+        // MP-OK: `if (LocalContext.IsMe(player)) PreviewCardPileAdd(...)`: preview only.
     }
     Ok(())
 }

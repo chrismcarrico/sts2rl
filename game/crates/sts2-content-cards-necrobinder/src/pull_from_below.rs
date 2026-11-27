@@ -48,8 +48,14 @@ impl CardBehavior for PullFromBelow {
         Ok(())
     }
 
-    fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
-        let n = g.history().iter().filter(|e| matches!(e.kind, HistoryKind::CardPlayFinished { was_ethereal: true, .. })).count();
+    fn calc_multiplier(&self, g: &Game, me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
+        // MP: `e.CardPlay.Card.Owner == card.Owner && e.WasEthereal`
+        let owner = g.owner(me);
+        let n = g
+            .history()
+            .iter()
+            .filter(|e| matches!(&e.kind, HistoryKind::CardPlayFinished { was_ethereal: true, play, .. } if g.card(play.card).owner == owner))
+            .count();
         Dec::from_i32(n as i32)
     }
 }

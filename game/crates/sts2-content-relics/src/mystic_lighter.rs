@@ -41,6 +41,10 @@ hooks! { impl Hooks<RelicRef> for MysticLighter {
         if g.card(card_source).enchant.is_none() {
             return Dec::ZERO;
         }
+        // MP: `if (cardSource.Owner != Owner) return 0m;`
+        if g.card(card_source).owner != g.owner(_me) {
+            return Dec::ZERO;
+        }
         Dec::from_i32(g.relic_var(RelicId::MysticLighter, Var::Damage).trunc_i32())
     }
 }}

@@ -50,7 +50,7 @@ impl CardBehavior for CrushUnder {
         // Snapshot taken before the attack (`HittableEnemies` builds a fresh list).
         let enemies = cx.hittable_enemies();
         DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting_all_opponents(cx.g).execute(cx)?;
-        PowerCmd::apply_all(cx, PowerId::CrushUnderPower, &enemies, cx.card(me).var(Var::StrengthLoss), Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply_all(cx, PowerId::CrushUnderPower, &enemies, cx.card(me).var(Var::StrengthLoss), Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

@@ -38,9 +38,9 @@ hooks! { impl Hooks<RelicRef> for Pantograph {
     // DROPPED(AfterRoomEntered): only sets `Status` (pulse when the boss is next).
     fn before_combat_start(&self, cx: &mut Cx, _me: RelicRef) -> R {
         // `Owner.RunState.CurrentRoom.RoomType`
-        if !cx.is_dead(cx.player_creature()) && cx.combat().room_type == RoomType::Boss {
+        if !cx.is_dead(cx.owner_creature(_me)) && cx.combat().room_type == RoomType::Boss {
             let heal = cx.relic_var(RelicId::Pantograph, Var::Heal);
-            CreatureCmd::heal(cx, cx.player_creature(), heal)?;
+            CreatureCmd::heal(cx, cx.owner_creature(_me), heal)?;
         }
         Ok(())
     }

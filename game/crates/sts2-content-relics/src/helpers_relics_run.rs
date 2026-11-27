@@ -53,10 +53,12 @@ pub fn egg_modify_card_being_added(g: &mut Game, card: CardUid, card_type: CardT
 }
 
 /// The shared `AfterRoomEntered` of the "start each combat with N of a power" relics.
-pub fn apply_power_on_combat_room(cx: &mut Cx, room: &RoomInfo, relic: RelicId, power: PowerId, var: Var) -> R {
+pub fn apply_power_on_combat_room(cx: &mut Cx, me: RelicRef, room: &RoomInfo, relic: RelicId, power: PowerId, var: Var) -> R {
     if room.is_combat {
         let amount = cx.relic_var(relic, var);
-        PowerCmd::apply(cx, power, cx.player_creature(), amount, Some(cx.player_creature()), None)?;
+        // MP: `PowerCmd.Apply<..>(Owner.Creature, amount, Owner.Creature, null)`
+        let owner = cx.owner_creature(me);
+        PowerCmd::apply(cx, power, owner, amount, Some(owner), None)?;
     }
     Ok(())
 }

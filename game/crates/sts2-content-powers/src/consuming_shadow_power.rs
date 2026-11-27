@@ -29,10 +29,10 @@ pub struct ConsumingShadowPower;
 
 hooks! { impl Hooks<PowerRef> for ConsumingShadowPower {
     fn after_side_turn_end(&self, cx: &mut Cx, me: PowerRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if participants.contains(&me.owner) && !cx.combat().orbs.is_empty() {
+        if participants.contains(&me.owner) && !cx.pc(cx.owner(me)).orbs.is_empty() {
             let mut i = 0;
             while i < cx.power(me).amount {
-                OrbCmd::evoke_last(cx, true)?;
+                OrbCmd::evoke_last(cx, cx.owner(me), true)?;
                 i += 1;
             }
         }

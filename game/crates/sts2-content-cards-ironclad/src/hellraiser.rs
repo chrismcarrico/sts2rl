@@ -35,7 +35,7 @@ impl Hooks<CardUid> for Hellraiser {}
 
 impl CardBehavior for Hellraiser {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        PowerCmd::apply(cx, PowerId::HellraiserPower, cx.player_creature(), Dec::ONE, Some(cx.player_creature()), Some(me))?;
+        PowerCmd::apply(cx, PowerId::HellraiserPower, cx.owner_creature(me), Dec::ONE, Some(cx.owner_creature(me)), Some(me))?;
         Ok(())
     }
 }

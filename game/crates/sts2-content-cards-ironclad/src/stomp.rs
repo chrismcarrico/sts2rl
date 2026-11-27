@@ -81,12 +81,18 @@ hooks! { impl Hooks<CardUid> for Stomp {
             return Ok(());
         }
         let g: &Game = cx.g;
-        let amount = g.card_plays_finished().filter(|(e, play)| g.card(play.card).ty() == CardType::Attack && e.happened_this_turn(g)).count() as i32;
+        // MP: `e.CardPlay.Card.Owner == Owner`
+        let owner = g.owner(me);
+        let amount = g.card_plays_finished().filter(|(e, play)| g.card(play.card).ty() == CardType::Attack && g.card(play.card).owner == owner && e.happened_this_turn(g)).count() as i32;
         reduce_cost_by(cx.g, me, amount);
         Ok(())
     }
 
     fn before_card_played(&self, cx: &mut Cx, me: CardUid, play: &CardPlay) -> R {
+        // MP: `if (cardPlay.Card.Owner != Owner) return;`
+        if cx.card(play.card).owner != cx.card(me).owner {
+            return Ok(());
+        }
         if cx.card(play.card).ty() != CardType::Attack {
             return Ok(());
         }

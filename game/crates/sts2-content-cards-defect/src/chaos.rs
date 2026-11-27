@@ -38,7 +38,7 @@ impl CardBehavior for Chaos {
         let mut i = 0;
         while i < cx.card(me).var_int(Var::Repeat) {
             let orb = OrbCmd::get_random_orb(cx.rng(Stream::CombatOrbs));
-            OrbCmd::channel(cx, orb)?;
+            OrbCmd::channel(cx, cx.owner(me), orb)?;
             i += 1;
         }
         Ok(())

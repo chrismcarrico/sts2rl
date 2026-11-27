@@ -26,7 +26,7 @@ pub struct FakeAnchor;
 hooks! { impl Hooks<RelicRef> for FakeAnchor {
     fn before_combat_start(&self, cx: &mut Cx, _me: RelicRef) -> R {
         let block = cx.relic_var(RelicId::FakeAnchor, Var::Block);
-        CreatureCmd::gain_block(cx, cx.player_creature(), block, ValueProp::UNPOWERED, None)?;
+        CreatureCmd::gain_block(cx, cx.owner_creature(_me), block, ValueProp::UNPOWERED, None)?;
         Ok(())
     }
 }}

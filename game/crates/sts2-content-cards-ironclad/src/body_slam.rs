@@ -45,6 +45,6 @@ impl CardBehavior for BodySlam {
     }
 
     fn calc_multiplier(&self, g: &Game, _me: CardUid, _key: Var, _target: Option<CreatureId>) -> Dec {
-        Dec::from_i32(g.creature(g.player_creature()).block)
+        Dec::from_i32(g.creature(g.owner_creature(_me)).block)
     }
 }

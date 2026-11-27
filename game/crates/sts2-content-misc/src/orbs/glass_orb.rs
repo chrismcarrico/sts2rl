@@ -69,7 +69,7 @@ impl OrbBehavior for GlassOrb {
             if let Some(o) = cx.orb_mut(me) {
                 o.value = (o.value - Dec::ONE).max(Dec::ZERO);
             }
-            CreatureCmd::damage(cx, &targets, passive_val, ValueProp::UNPOWERED, Some(cx.player_creature()), None)?;
+            CreatureCmd::damage(cx, &targets, passive_val, ValueProp::UNPOWERED, Some(cx.owner_creature(me)), None)?;
         }
         Ok(())
     }
@@ -79,7 +79,7 @@ impl OrbBehavior for GlassOrb {
             return Ok(Vec::new());
         }
         let value = self.evoke_val(cx.g, orb);
-        CreatureCmd::damage(cx, &enemies, value, ValueProp::UNPOWERED, Some(cx.player_creature()), None)?;
+        CreatureCmd::damage(cx, &enemies, value, ValueProp::UNPOWERED, Some(cx.owner_creature(orb.uid)), None)?;
         Ok(enemies)
     }
 }

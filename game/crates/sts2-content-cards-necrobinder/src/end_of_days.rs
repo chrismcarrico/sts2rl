@@ -48,7 +48,7 @@ impl Hooks<CardUid> for EndOfDays {}
 impl CardBehavior for EndOfDays {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
         for enemy in cx.hittable_enemies() {
-            PowerCmd::apply(cx, PowerId::DoomPower, enemy, cx.card(me).var(Var::DoomPower), Some(cx.player_creature()), Some(me))?;
+            PowerCmd::apply(cx, PowerId::DoomPower, enemy, cx.card(me).var(Var::DoomPower), Some(cx.owner_creature(me)), Some(me))?;
         }
         let enemies = cx.hittable_enemies();
         let doomed = shared::doom::doomed_creatures(cx.g, &enemies);

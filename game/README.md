@@ -4,9 +4,9 @@ A headless, deterministic re-implementation of Slay the Spire 2 (v0.107.1 logic)
 be driven by agents: every decision is one action from a list of legal actions, state is cheap to
 clone, and the same seed and actions always give the same game.
 
-Scope: single-player runs at ascension 0–10 with everything unlocked — five characters, their
-cards, relics, potions, powers, monsters, encounters, events and ancients. No multiplayer, custom
-modifiers, daily runs or unlock progression.
+Scope: runs at ascension 0–10 with everything unlocked — five characters, their cards, relics,
+potions, powers, monsters, encounters, events and ancients — for one player or a co-op party of
+2 to 4 (see *Co-op* below). No custom modifiers, daily runs or unlock progression.
 
 Fidelity: the game logic is a port of the decompiled C# (kept next to each class as comments),
 including its RNG streams, .NET collection ordering and decimal arithmetic. Seeds are intended to
@@ -68,6 +68,40 @@ question, an event option) is answered like any other action; internally the eng
 interrupted operation from a snapshot with the answer supplied, so state you observe while a
 choice is pending is the partially executed state.
 
+## Co-op
+
+```rust
+let mut sim = Sim::new_coop_run("MYSEED", &[CharacterId::Ironclad, CharacterId::Silent], 0);
+while let Some(&who) = sim.acting_players().first() {   // the players the game waits on
+    let a = sim.legal_actions_for(who)[0];               // that player's policy here
+    sim.step_as(who, a);
+}
+```
+
+- Player `k` (`PlayerId(k)`) is creature `k`. Each has their own deck, relics, potions, gold,
+  odds, relic bag and RNG set (`g.player(p)`), and in combat their own hand, piles, energy, stars,
+  orbs and pets (`g.pc(p)`). Every card, relic, potion and orb knows its owner (`g.owner(m)`).
+- `acting_players()`: the chooser of a pending choice; in a combat's play phase every living
+  player who has not ended the turn; on the map every living player who has not voted. One
+  action at a time, from any of them (`legal_actions_for(p)` / `step_as(p, a)`);
+  `legal_actions()` / `step()` act for the first one, which keeps single-player code unchanged.
+- Combat: the enemy turn starts once every living player has ended theirs; the fight (and the
+  run) is lost only when every player is dead; the dead are revived at 1 HP after a win.
+  `AnyAlly` cards and `AnyPlayer` potions target teammates.
+- Rooms: every player gets their own rewards, shop, rest-site and treasure screens, one after
+  another in slot order; events run per player unless shared (then for the first living player);
+  the party travels by vote. A player who died outside combat sits out rooms and votes until
+  the party wins its next fight, which revives them.
+- `Sim::sandbox_coop(&[spec, ...])` for co-op fights without a run.
+- With several players, enemies' HP and some of their powers scale, multiplayer-only cards enter
+  the pools, and the content's owner filters and player counts (all restored from the C#) apply.
+- What could not be ported exactly — the original's synchronizers for simultaneous screens and
+  votes, the bodies of a few scaling formulas, the multiplayer map generator — is approximated and
+  marked `MP-APPROX` in the code; the list is in `port/MP_STATUS.md`. Co-op has no oracle and no
+  recorded behaviour to compare with.
+- Single-player behaviour is unchanged: `tests/sp_digest.rs` replays a fixed batch of runs against
+  a recording made before the multiplayer work.
+
 ## How faithful is it
 
 - RNG, .NET collection/decimal behaviour and both act-map generators are checked against the
@@ -81,7 +115,8 @@ choice is pending is the partially executed state.
   first turn start it waits for the play phase. At turn end, the listeners after one that asks a
   choice run before the choice is answered.
 - Every class is exercised by a recorded fuzz batch or a directed test, except a checked list of
-  multiplayer-only and unreferenced classes (`crates/sts2/tests/coverage_sweep.rs`).
+  multiplayer-only and unreferenced classes (`crates/sts2/tests/coverage_sweep.rs`); the
+  multiplayer-only ones have two-player tests (`crates/sts2/tests/mp_*.rs`).
 - Remaining known differences are low severity and listed in `port/review/STATUS.md`.
 - Things that depend on a profile are fixed: everything unlocked, no cross-run progress.
 
@@ -90,6 +125,8 @@ choice is pending is the partially executed state.
 ```
 cargo test --workspace                                   # unit, package and golden tests
 cargo run --release -p sts2 --example fuzz -- 2000       # random/greedy/high-HP runs with invariant, replay and save checks
+cargo run --release -p sts2 --example fuzz -- 400 0 --players 3   # the same for co-op parties
+cargo xtask mp-audit                                     # C# multiplayer logic acknowledged in every content file
 cargo run --release -p sts2 --example fuzz --features coverage -- 2000   # plus a per-class coverage report
 cargo run --release -p sts2 --example bench              # combat steps, clone cost, runs/s
 cargo run -p sts2 --example coverage                     # content still unported (should be 0)

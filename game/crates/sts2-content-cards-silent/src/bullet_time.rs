@@ -37,12 +37,12 @@ impl Hooks<CardUid> for BulletTime {}
 
 impl CardBehavior for BulletTime {
     fn on_play(&self, cx: &mut Cx, me: CardUid, _play: &CardPlay) -> R {
-        for c in cx.combat().hand.clone() {
+        for c in cx.pc(cx.owner(me)).hand.clone() {
             if !cx.card(c).cost.costs_x {
                 cx.card_mut(c).set_to_free_this_turn();
             }
         }
-        let p = cx.player_creature();
+        let p = cx.owner_creature(me);
         PowerCmd::apply(cx, PowerId::NoDrawPower, p, Dec::from_i32(1), Some(p), Some(me))?;
         Ok(())
     }

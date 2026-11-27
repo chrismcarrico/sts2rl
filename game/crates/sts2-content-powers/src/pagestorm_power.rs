@@ -27,9 +27,10 @@ pub struct PagestormPower;
 
 hooks! { impl Hooks<PowerRef> for PagestormPower {
     fn after_card_drawn(&self, cx: &mut Cx, me: PowerRef, card: CardUid, _from_hand_draw: bool) -> R {
-        if cx.player_creature() == me.owner && card::has_keyword(cx.g, card, Keywords::ETHEREAL) {
+        // MP: `card.Owner.Creature == Owner && card.Keywords.Contains(CardKeyword.Ethereal)`
+        if cx.owner_creature(card) == me.owner && card::has_keyword(cx.g, card, Keywords::ETHEREAL) {
             let amount = Dec::from_i32(cx.power(me).amount);
-            CardPileCmd::draw(cx, amount, false)?;
+            CardPileCmd::draw(cx, cx.owner(card), amount, false)?;
         }
         Ok(())
     }

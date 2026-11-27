@@ -133,7 +133,7 @@ fn reset(cx: &mut Cx, me: RelicRef) {
 
 hooks! { impl Hooks<RelicRef> for RainbowRing {
     fn before_side_turn_start(&self, cx: &mut Cx, me: RelicRef, _side: CombatSide, participants: &[CreatureId]) -> R {
-        if !participants.contains(&cx.player_creature()) {
+        if !participants.contains(&cx.owner_creature(me)) {
             return Ok(());
         }
         reset(cx, me);
@@ -141,14 +141,15 @@ hooks! { impl Hooks<RelicRef> for RainbowRing {
     }
 
     fn after_card_played(&self, cx: &mut Cx, me: RelicRef, play: &CardPlay) -> R {
-        if hook::in_progress(cx.g) && cx.relic(me).unwrap().state[ACTIVATIONS] < 1 {
+        // MP: `if (cardPlay.Card.Owner == Owner && ...)`
+        if cx.card(play.card).owner == cx.owner(me) && hook::in_progress(cx.g) && cx.relic(me).unwrap().state[ACTIVATIONS] < 1 {
             let ty = cx.card(play.card).ty();
             let r = cx.relic_mut(me).unwrap();
             r.state[ATTACKS] += if ty == CardType::Attack { 1 } else { 0 };
             r.state[SKILLS] += if ty == CardType::Skill { 1 } else { 0 };
             r.state[POWERS] += if ty == CardType::Power { 1 } else { 0 };
             if r.state[ATTACKS] > 0 && r.state[SKILLS] > 0 && r.state[POWERS] > 0 {
-                let owner = cx.player_creature();
+                let owner = cx.owner_creature(me);
                 let strength = cx.relic_var(RelicId::RainbowRing, Var::StrengthPower);
                 PowerCmd::apply(cx, PowerId::StrengthPower, owner, strength, Some(owner), None)?;
                 let dexterity = cx.relic_var(RelicId::RainbowRing, Var::DexterityPower);

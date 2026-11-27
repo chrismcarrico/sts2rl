@@ -33,7 +33,7 @@ impl Hooks<RelicRef> for TriBoomerang {}
 impl RelicBehavior for TriBoomerang {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         let n = cx.relic_var(RelicId::TriBoomerang, Var::Cards).trunc_i32();
-        let list = CardSelectCmd::from_deck_for_enchantment(cx, EnchantmentId::Instinct, None, Prefs::enchant(n))?;
+        let list = CardSelectCmd::from_deck_for_enchantment(cx, cx.owner(_me), EnchantmentId::Instinct, None, Prefs::enchant(n))?;
         for item in list {
             CardCmd::enchant(cx.g, EnchantmentId::Instinct, item, Dec::ONE);
         }

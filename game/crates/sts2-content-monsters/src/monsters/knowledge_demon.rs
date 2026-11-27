@@ -261,6 +261,8 @@ impl MonsterBehavior for KnowledgeDemon {
 fn curse_of_knowledge(cx: &mut Cx, me: CreatureId, targets: &[CreatureId]) -> R {
     let counter = cx.monster(me).state[CURSE_OF_KNOWLEDGE_COUNTER];
     assert!((counter as usize) < CURSE_OF_KNOWLEDGE_SETS.len(), "There are no valid sets at this index {counter}");
+    // MP: `foreach (Creature target in targets) list.Add(ChooseCurse(target)); await Task.WhenAll(list)`:
+    // every player chooses their own curse (one after the other here).
     for &target in targets {
         choose_curse(cx, me, target)?;
     }
@@ -276,15 +278,17 @@ fn choose_curse(cx: &mut Cx, me: CreatureId, target: CreatureId) -> R {
     let counter = cx.monster(me).state[CURSE_OF_KNOWLEDGE_COUNTER] as usize;
     let disintegration_damage = DISINTEGRATION_DAMAGE_VALUES[counter];
     let set = CURSE_OF_KNOWLEDGE_SETS[counter];
+    // MP: `CombatState.CreateCard(c, target.Player)` and `FromChooseACardScreen(..., target.Player)`
+    let player = cx.player_of(target).expect("ChooseCurse target is a player");
     let mut cards: Vec<CardUid> = Vec::with_capacity(set.len());
     for id in set {
-        let card = combat::create_card(cx.g, id);
+        let card = combat::create_card(cx.g, player, id);
         if id == CardId::Disintegration {
             cx.card_mut(card).set_var(Var::DisintegrationPower, Dec::from_i32(disintegration_damage));
         }
         cards.push(card);
     }
-    let chosen = CardSelectCmd::from_choose_a_card_screen(cx, &cards, false)?;
+    let chosen = CardSelectCmd::from_choose_a_card_screen(cx, player, &cards, false)?;
     if let Some(card) = chosen {
         // `((IChoosable)cardModel).OnChosen()`
         card_b(cx.card(card).id).on_chosen(cx, card)?;
@@ -304,8 +308,8 @@ fn knowledge_overwhelming_move(cx: &mut Cx, me: CreatureId, _targets: &[Creature
 fn ponder_move(cx: &mut Cx, me: CreatureId, _targets: &[CreatureId]) -> R {
     cx.monster_mut(me).state[IS_BURNT] = 0;
     multi_attack(cx, me, cx.asc(PONDER_DAMAGE), 1)?;
-    // `30 * Creature.CombatState.Players.Count`
-    CreatureCmd::heal(cx, me, Dec::from_i32(PONDER_HEAL))?;
+    // MP: `30 * Creature.CombatState.Players.Count`
+    CreatureCmd::heal(cx, me, Dec::from_i32(PONDER_HEAL * cx.players.len() as i32))?;
     PowerCmd::apply(cx, PowerId::StrengthPower, me, Dec::from_i32(cx.asc(PONDER_STRENGTH)), Some(me), None)?;
     Ok(())
 }

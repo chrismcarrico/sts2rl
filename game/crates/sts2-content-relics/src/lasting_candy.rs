@@ -151,7 +151,11 @@ fn is_in_triggering_combat(g: &Game, me: RelicRef) -> bool {
 }
 
 hooks! { impl Hooks<RelicRef> for LastingCandy {
-    fn try_modify_card_reward_options(&self, cx: &mut Cx, me: RelicRef, cards: &mut Vec<CardUid>, options: &CardCreationOptions, modified: &mut bool) -> R {
+    fn try_modify_card_reward_options(&self, cx: &mut Cx, me: RelicRef, player: PlayerId, cards: &mut Vec<CardUid>, options: &CardCreationOptions, modified: &mut bool) -> R {
+        // MP: `if (Owner != player) return false;`
+        if cx.owner(me) != player {
+            return Ok(());
+        }
         if options.source != CardCreationSource::Encounter {
             return Ok(());
         }
@@ -166,7 +170,8 @@ hooks! { impl Hooks<RelicRef> for LastingCandy {
         // NOTE(core relics-run#2): in C# `creationOptions` is the object `Hook.ModifyCardRewardCreationOptions`
         // already mutated (Dingy Rug's `WithCardPools`), so with Dingy Rug the candidates include colorless
         // Powers; the engine hands this hook the unmodified options.
-        let possible = options.possible_cards();
+        // MP: `GetPossibleCards(player)`: the pool follows the player count.
+        let possible = options.possible_cards_for(cx.g);
         let mut enumerable: Vec<CardId> = possible.iter().copied().filter(|c| c.def().ty == CardType::Power && !offered.contains(c)).collect();
         if enumerable.is_empty() {
             enumerable = possible.iter().copied().filter(|c| c.def().ty == CardType::Power).collect();
@@ -178,7 +183,7 @@ hooks! { impl Hooks<RelicRef> for LastingCandy {
         // same rarity; no character pool has single-rarity Powers, so that cannot happen here.
         let options2 = CardCreationOptions::custom(enumerable, CardCreationSource::Other, options.rarity_odds)
             .with_flags(CardCreationFlags::NO_MODIFY_HOOKS | CardCreationFlags::NO_CARD_POOL_MODIFICATIONS);
-        let created = rewards::create_for_reward(cx, 1, &options2)?;
+        let created = rewards::create_for_reward(cx, cx.owner(me), 1, &options2)?;
         if let Some(&card_model) = created.first() {
             cards.push(card_model);
             *modified = true;
@@ -193,8 +198,8 @@ hooks! { impl Hooks<RelicRef> for LastingCandy {
 
 impl RelicBehavior for LastingCandy {
     fn is_allowed(&self, g: &Game) -> bool {
-        // The `Ironclad with UnlockState.NumberOfRuns == 0` exclusion never applies: the engine
-        // plays with everything unlocked.
+        // MP-OK: `runState.Players.Any(p => p.Character is Ironclad && p.UnlockState.NumberOfRuns == 0)`
+        // never holds: the engine plays with everything unlocked, for every player.
         run::is_before_act3_treasure_chest(g)
     }
     fn display_amount(&self, g: &Game, me: RelicRef) -> Option<i32> {

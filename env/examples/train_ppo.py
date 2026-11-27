@@ -1,13 +1,15 @@
-"""PPO on `Sts2Env` with RLlib's new API stack.
+"""PPO on `Sts2Env` (or, with `--players N`, on co-op `Sts2MultiAgentEnv` with one shared policy)
+with RLlib's new API stack.
 
     uv run python examples/train_ppo.py --iterations 20 --mode combat
+    uv run python examples/train_ppo.py --iterations 20 --mode combat --players 2
 """
 
 from __future__ import annotations
 
 import argparse
 
-from sts2rl.rllib.ppo import build_config
+from sts2rl.rllib.ppo import build_config, build_ma_config
 
 
 def main() -> None:
@@ -17,9 +19,14 @@ def main() -> None:
     p.add_argument("--env-runners", type=int, default=2)
     p.add_argument("--gpus", type=int, default=0)
     p.add_argument("--train-batch", type=int, default=4000)
+    p.add_argument("--players", type=int, default=1, help="2 to 4: co-op, one shared policy for every player")
     args = p.parse_args()
 
-    algo = build_config(args.mode, args.env_runners, args.gpus, args.train_batch).build_algo()
+    if args.players > 1:
+        config = build_ma_config(args.mode, args.players, args.env_runners, args.gpus, args.train_batch)
+    else:
+        config = build_config(args.mode, args.env_runners, args.gpus, args.train_batch)
+    algo = config.build_algo()
     for i in range(args.iterations):
         result = algo.train()
         runners = result.get("env_runners", {})

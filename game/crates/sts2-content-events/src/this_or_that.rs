@@ -57,21 +57,22 @@ impl EventBehavior for ThisOrThat {
     }
 
     fn run(&self, cx: &mut Cx) -> R {
+        let me = event::owner(cx.g);
         let options = [EventOption::new("THIS_OR_THAT.pages.INITIAL.options.PLAIN"), EventOption::new("THIS_OR_THAT.pages.INITIAL.options.ORNATE")];
-        match event::choose_option(cx, "THIS_OR_THAT.pages.INITIAL.description", &options)? {
+        match event::choose_option(cx, me, "THIS_OR_THAT.pages.INITIAL.description", &options)? {
             0 => {
                 // Plain
                 let loss = event::var_int(cx.g, "HpLoss");
                 hp_loss(cx, Dec::from_i32(loss))?;
                 let gold = event::var_int(cx.g, "Gold");
-                PlayerCmd::gain_gold(cx, Dec::from_i32(gold))?;
+                PlayerCmd::gain_gold(cx, me, Dec::from_i32(gold))?;
                 event::finish(cx, "THIS_OR_THAT.pages.PLAIN.description")
             }
             _ => {
                 // Ornate
-                let relic = relic_bag::pull_next_relic_from_front(cx.g);
-                RelicCmd::obtain(cx, relic)?;
-                CardPileCmd::add_curse_to_deck(cx, CardId::Clumsy)?;
+                let relic = relic_bag::pull_next_relic_from_front(cx.g, me);
+                RelicCmd::obtain(cx, me, relic)?;
+                CardPileCmd::add_curse_to_deck(cx, me, CardId::Clumsy)?;
                 event::finish(cx, "THIS_OR_THAT.pages.ORNATE.description")
             }
         }

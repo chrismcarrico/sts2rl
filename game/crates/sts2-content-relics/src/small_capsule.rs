@@ -25,6 +25,6 @@ impl Hooks<RelicRef> for SmallCapsule {}
 
 impl RelicBehavior for SmallCapsule {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        rewards::offer_custom(cx, vec![Reward::random_relic()])
+        rewards::offer_custom(cx, cx.owner(_me), vec![Reward::random_relic()])
     }
 }

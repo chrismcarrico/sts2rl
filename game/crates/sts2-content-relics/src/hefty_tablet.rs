@@ -38,18 +38,20 @@ use sts2_core::prelude::*;
 pub struct HeftyTablet;
 
 // DROPPED: CardChoiceHistoryEntry bookkeeping (run history only).
+// MP-OK: `GetEntry(Owner.NetId)` is in that run-history bookkeeping.
 
 impl Hooks<RelicRef> for HeftyTablet {}
 
 impl RelicBehavior for HeftyTablet {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
-        let pool = cx.player.character.def().card_pool.expect("Character.CardPool");
+        // MP: `Owner.Character.CardPool`
+        let pool = cx.player(cx.owner(_me)).character.def().card_pool.expect("Character.CardPool");
         let options = CardCreationOptions::pools(vec![pool], CardCreationSource::Other, CardRarityOddsType::Uniform, CardFilter::Rarity(CardRarity::Rare))
             .with_flags(CardCreationFlags::NO_UPGRADE_ROLL);
         let count = cx.relic_var(RelicId::HeftyTablet, Var::Cards).trunc_i32();
-        let options2 = rewards::create_for_reward(cx, count as usize, &options)?;
-        let chosen = CardSelectCmd::from_choose_a_card_screen(cx, &options2, true)?;
-        let mut list = vec![run::create_card(cx.g, CardId::Injury)];
+        let options2 = rewards::create_for_reward(cx, cx.owner(_me), count as usize, &options)?;
+        let chosen = CardSelectCmd::from_choose_a_card_screen(cx, cx.owner(_me), &options2, true)?;
+        let mut list = vec![run::create_card(cx.g, cx.owner(_me), CardId::Injury)];
         if let Some(chosen) = chosen {
             list.insert(0, chosen);
         }

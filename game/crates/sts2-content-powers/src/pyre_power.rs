@@ -26,9 +26,9 @@ use sts2_core::prelude::*;
 pub struct PyrePower;
 
 hooks! { impl Hooks<PowerRef> for PyrePower {
-    fn modify_max_energy(&self, g: &Game, me: PowerRef, amount: Dec) -> Dec {
-        // player != Owner.Player
-        if !g.creature(me.owner).is_player {
+    fn modify_max_energy(&self, g: &Game, me: PowerRef, player: PlayerId, amount: Dec) -> Dec {
+        // MP: `if (player != Owner.Player) return amount;`
+        if g.owner_of(me) != Some(player) {
             return amount;
         }
         amount + Dec::from_i32(g.power(me).amount)

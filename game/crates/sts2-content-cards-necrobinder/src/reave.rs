@@ -50,7 +50,7 @@ impl CardBehavior for Reave {
         let target = play.target.expect("cardPlay.Target");
         DamageCmd::attack(cx.card(me).var(Var::Damage)).from_card(me).targeting(cx.g, target).execute(cx)?;
         // `Soul.Create` returns a materialised `List`, so the upgrade loop and the add see the same cards.
-        let souls = shared::soul::create(cx.g, cx.card(me).var_int(Var::Cards));
+        let souls = shared::soul::create(cx.g, cx.owner(me), cx.card(me).var_int(Var::Cards));
         if cx.card(me).is_upgraded() {
             for &item in &souls {
                 CardCmd::upgrade(cx.g, item);

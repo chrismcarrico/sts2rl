@@ -28,7 +28,7 @@ impl Hooks<RelicRef> for EmptyCage {}
 impl RelicBehavior for EmptyCage {
     fn after_obtained(&self, cx: &mut Cx, _me: RelicRef) -> R {
         let count = cx.relic_var(RelicId::EmptyCage, Var::Cards).trunc_i32();
-        let list = CardSelectCmd::from_deck_for_removal(cx, Prefs::remove(count), None)?;
+        let list = CardSelectCmd::from_deck_for_removal(cx, cx.owner(_me), Prefs::remove(count), None)?;
         for item in list {
             CardPileCmd::remove_from_deck(cx, &[item])?;
         }
