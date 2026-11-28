@@ -75,7 +75,11 @@ cd ../server && uv run sts2-dash            # --logdir DIR, --port N, --host H
   that). Every rate shows its sample size on hover, and rates from fewer than 10 samples are
   faint.
 
-Tanky runs (huge HP pool) show HP as `—`, since their numbers mean nothing.
+**Tanky runs** (marked `*`) had a huge HP pool: a test setting (`sts2-runlog run --tanky`, and one
+run in eight of `--policy mix`) that lets weak policies reach the later acts. It is not a way of
+playing, so it is not a policy: the run's policy is what actually played (greedy, say). Their HP
+shows as `—`, the batch summary's win rate and floor leave them out, and the cross-run tabs leave
+them out unless "Tanky runs" is set to included or only.
 
 ## Development
 

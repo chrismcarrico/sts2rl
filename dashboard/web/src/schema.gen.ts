@@ -19,7 +19,11 @@ export type BatchSpec = { runs: number, first_seed: number, seed_prefix: string,
 /**
  * Wall-clock budget per run (0: none).
  */
-max_run_secs: number, };
+max_run_secs: number, 
+/**
+ * Every run got the huge HP pool (`--tanky`; `mix` gives it to one run in eight anyway).
+ */
+tanky: boolean, };
 
 export type BatchStatus = { finished: boolean, completed: number, 
 /**

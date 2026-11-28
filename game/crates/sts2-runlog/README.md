@@ -12,7 +12,7 @@ cargo run --release -p sts2-runlog -- cat ../runlogs/my-batch 3    # one run as 
 cargo run --release -p sts2-runlog -- summary ../runlogs/my-batch
 ```
 
-`run` options: `--policy random|greedy|tanky|mix`, `--runs N`, `--first-seed S`, `--seed-prefix P`,
+`run` options: `--policy random|greedy|mix`, `--runs N`, `--first-seed S`, `--seed-prefix P`,
 `--players 1..4`, `--characters all|Ironclad,Silent,...`, `--ascension A|A..B`, `--max-steps N`,
 `--max-run-secs S`, `--threads N`, `--out DIR` (default `runlogs/` at the repository root),
 `--check` (engine invariants after every step), `--force` (overwrite the batch).
@@ -84,7 +84,8 @@ RunDoc
 - A map choice is the **first item of the floor it led to**, so clicking a floor shows how you got
   there (including the alternatives). In co-op, every player's vote is there.
 - Other decisions go on the floor they began on. The "proceed" off a boss's rewards screen stays
-  with the boss, even though it is what moves the game into the next act.
+  with the boss, even though it is what moves the game into the next act; whatever changed in
+  between acts (a boss card taken after the act changed) is merged into the boss's floor too.
 - A fight is filed when it ends: after the decision that started it (an event's "fight" option),
   before its rewards. The step that starts a fight keeps its events up to `combat_start`; the rest
   become the fight's `start_events` (opening relics, first draw, intents).
@@ -97,7 +98,7 @@ RunDoc
 
 ### Examples
 
-These come from a recorded run, trimmed. That run used the tanky policy's 2,000,000 HP pool,
+These come from a recorded run, trimmed. That run was tanky (a 2,000,000 HP pool, `--tanky`),
 so the HP numbers here are scaled down to a normal pool for readability.
 
 A card reward:
@@ -199,4 +200,4 @@ listed in `summary.unported` as `kind:Id`, so skewed runs can be filtered out. T
 
 Measured on this machine: about 28 KB per scripted run compressed, with 500 runs recorded in about
 2.6 s on 24 threads. A full three-act run is 1–2 MB of JSON uncompressed (about 200 KB gzipped). A
-pathological fight of thousands of actions (tanky policy) can reach about 16 MB uncompressed.
+pathological fight of thousands of actions (a tanky run) can reach about 16 MB uncompressed.

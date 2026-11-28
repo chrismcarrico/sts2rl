@@ -24,9 +24,16 @@ class Selection:
     policy: str | None = None
     ascension: int | None = None
     players: int | None = None
+    # Tanky runs (a huge HP pool: a test setting, not a way of playing): `exclude` (the default),
+    # `include` or `only`.
+    tanky: str = "exclude"
 
     def cte(self) -> tuple[str, list[Any]]:
         where, args = [], []
+        if self.tanky == "exclude":
+            where.append("NOT r.tanky")
+        elif self.tanky == "only":
+            where.append("r.tanky")
         if self.character:
             where.append("s.character = ?")
             args.append(self.character)
@@ -55,12 +62,17 @@ def _rows(con: duckdb.DuckDBPyConnection, sql: str, args: list[Any]) -> list[dic
 
 def baseline(con, sel: Selection) -> dict[str, Any]:
     cte, args = sel.cte()
-    return _rows(
+    out = _rows(
         con,
         f"WITH {cte} SELECT count(*) AS n, avg(victory::INTEGER) AS win_rate, avg(floor) AS avg_floor, "
         "count(*) FILTER (WHERE tanky) AS tanky FROM sel",
         args,
     )[0]
+    # How many tanky player-runs the filter left out.
+    other = Selection(sel.character, sel.policy, sel.ascension, sel.players, tanky="only")
+    cte2, args2 = other.cte()
+    out["tanky_excluded"] = con.execute(f"WITH {cte2} SELECT count(*) FROM sel", args2).fetchone()[0] if sel.tanky == "exclude" else 0
+    return out
 
 
 def overview(con, sel: Selection) -> dict[str, Any]:

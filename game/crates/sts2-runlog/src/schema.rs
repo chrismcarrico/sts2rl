@@ -57,6 +57,9 @@ pub struct BatchSpec {
     pub max_steps: u64,
     /// Wall-clock budget per run (0: none).
     pub max_run_secs: f64,
+    /// Every run got the huge HP pool (`--tanky`; `mix` gives it to one run in eight anyway).
+    #[serde(default)]
+    pub tanky: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

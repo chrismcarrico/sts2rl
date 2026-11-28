@@ -13,7 +13,11 @@ fn spec(run_id: u64, characters: Vec<CharacterId>) -> RunSpec {
 }
 
 fn run(policy: &str, run_id: u64, characters: Vec<CharacterId>) -> RunDoc {
-    let mut p = policy::by_name(policy).unwrap();
+    run_with(policy, false, run_id, characters)
+}
+
+fn run_with(policy: &str, tanky: bool, run_id: u64, characters: Vec<CharacterId>) -> RunDoc {
+    let mut p = policy::by_name(policy, tanky).unwrap();
     play("test", &spec(run_id, characters), p.as_mut(), Options::default())
 }
 
@@ -48,6 +52,9 @@ fn check(d: &RunDoc) {
         assert_eq!(&info.legal[info.taken as usize], code, "step {step}");
         assert!(info.legal.iter().all(|l| codes::decode(l).is_some()), "step {step}: bad code in {:?}", info.legal);
     }
+
+    // The moment between acts is merged into the floor before it unless something was filed on it.
+    assert!(d.floors.iter().all(|f| f.room != "ActStart" || !f.items.is_empty()), "an empty act-start floor survived");
 
     // Floors chain: each one starts where the last one ended.
     for w in d.floors.windows(2) {
@@ -159,7 +166,8 @@ fn coop_runs_follow_the_format() {
 
 #[test]
 fn a_long_run_reaches_later_acts() {
-    let d = run("tanky", 1, vec![CharacterId::Silent]);
+    let d = run_with("greedy", true, 1, vec![CharacterId::Silent]);
+    assert!(d.header.policy.tanky && d.header.policy.name == "greedy");
     check(&d);
     assert!(d.acts.len() >= 2, "tanky run stayed in act {}", d.acts.len());
     // The map choice that led to a floor is that floor's first item (the run's first floor is

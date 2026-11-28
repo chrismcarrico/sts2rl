@@ -104,6 +104,8 @@ export function useRun(batch: string, runId: number) {
 }
 
 export interface StatsFilter {
+  /** Tanky runs (huge HP pool): "" = excluded (the default), "include" or "only". */
+  tanky?: string;
   character?: string;
   policy?: string;
   ascension?: string;
@@ -128,6 +130,8 @@ export interface Baseline {
   win_rate: number | null;
   avg_floor: number | null;
   tanky: number;
+  /** Tanky player-runs the filter left out. */
+  tanky_excluded: number;
 }
 
 export interface StatsCommon {

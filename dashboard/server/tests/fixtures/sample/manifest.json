@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
   "batch_id": "sample",
-  "created_unix": 1795841501,
-  "git_sha": "e92881f",
+  "created_unix": 1795845520,
+  "git_sha": "ad38626",
   "command": [
     "./game/target/release/sts2-runlog",
     "run",
@@ -37,12 +37,13 @@
       0
     ],
     "max_steps": 40000,
-    "max_run_secs": 60.0
+    "max_run_secs": 60.0,
+    "tanky": false
   },
   "status": {
     "finished": true,
     "completed": 3,
     "crashed": [],
-    "wall_s": 0.197081033
+    "wall_s": 0.189180958
   }
 }

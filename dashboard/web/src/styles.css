@@ -422,7 +422,8 @@ table.grid.clickable tbody tr { cursor: pointer; }
 .progress { display: inline-block; width: 90px; height: 6px; border-radius: 3px; background: var(--surface-hover); overflow: hidden; }
 .progress > span { display: block; height: 100%; background: var(--good); }
 .bh-body { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: start; }
-.headline { display: flex; gap: 10px; }
+.headline { display: flex; flex-wrap: wrap; gap: 10px; max-width: 560px; }
+.hl-note { flex-basis: 100%; color: var(--ink-3); font-size: 12.5px; }
 .hl { background: var(--surface-2); border: 1px solid var(--hairline); border-radius: 12px; padding: 12px 18px; min-width: 120px; }
 .hl-v { font-size: 26px; font-weight: 700; line-height: 1.1; }
 .hl-l { color: var(--ink-2); font-size: 12.5px; margin-top: 2px; }
@@ -431,3 +432,5 @@ table.grid.clickable tbody tr { cursor: pointer; }
 .fact-v { margin-top: 2px; }
 .batch-head .tabs { margin: 0 -28px; }
 @media (max-width: 1200px) { .bh-body { grid-template-columns: 1fr; } }
+.tanky-mark { color: var(--warn); font-weight: 700; margin-left: 1px; }
+.note.footnote { margin-top: 14px; }

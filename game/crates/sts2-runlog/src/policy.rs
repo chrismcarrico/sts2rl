@@ -1,8 +1,10 @@
 //! Policies that drive runs, behind one trait so agents can be plugged in later.
 //!
-//! The built-in ones are scripted: a uniformly random agent, a greedy one (plays a card when it
-//! can, takes what it is offered) and a "tanky" one (greedy play with a huge HP pool, so that a
-//! weak agent sees the later acts). [`Replay`] plays a recorded run back.
+//! The built-in ones are scripted: a uniformly random agent and a greedy one (plays a card when it
+//! can, takes what it is offered). Either can be made *tanky*: the player gets a huge HP pool so
+//! that a weak policy sees the later acts. Tanky is a test setting, not a way of playing; run
+//! documents record it beside the policy (`PolicyInfo::tanky`). [`Replay`] plays a recorded run
+//! back.
 
 use std::collections::HashMap;
 
@@ -51,27 +53,32 @@ fn takes(sim: &Sim, legal: &[Action]) -> Vec<Action> {
 pub enum Style {
     Random,
     Greedy,
-    Tanky,
 }
 
-/// One of the scripted styles, or `mix`, chosen by run id (`id % 8 == 7` tanky, `id % 8 == 3`
-/// greedy, otherwise random).
+/// One of the scripted styles, or `mix`, chosen by run id: `id % 8 == 7` greedy and tanky (so a
+/// mixed batch reaches the later acts), `id % 8 == 3` greedy, otherwise random. `tanky` gives every
+/// run the huge HP pool.
 pub struct Scripted {
     fixed: Option<Style>,
+    tanky: bool,
     style: Style,
+    tanky_now: bool,
     rng: Rng,
 }
 
 impl Scripted {
-    pub fn new(fixed: Option<Style>) -> Scripted {
-        Scripted { fixed, style: fixed.unwrap_or(Style::Random), rng: Rng::new(0) }
+    pub fn new(fixed: Option<Style>, tanky: bool) -> Scripted {
+        Scripted { fixed, tanky, style: fixed.unwrap_or(Style::Random), tanky_now: tanky, rng: Rng::new(0) }
     }
-    fn style_for(&self, run_id: u64) -> Style {
-        self.fixed.unwrap_or(match run_id % 8 {
-            7 => Style::Tanky,
-            3 => Style::Greedy,
-            _ => Style::Random,
-        })
+    fn plan(&self, run_id: u64) -> (Style, bool) {
+        match self.fixed {
+            Some(s) => (s, self.tanky),
+            None => match run_id % 8 {
+                7 => (Style::Greedy, true),
+                3 => (Style::Greedy, self.tanky),
+                _ => (Style::Random, self.tanky),
+            },
+        }
     }
 }
 
@@ -80,15 +87,14 @@ impl Policy for Scripted {
         let name = match self.style {
             Style::Random => "random",
             Style::Greedy => "greedy",
-            Style::Tanky => "tanky",
         };
-        PolicyInfo { name: name.into(), kind: "scripted".into(), tanky: self.style == Style::Tanky, details: None }
+        PolicyInfo { name: name.into(), kind: "scripted".into(), tanky: self.tanky_now, details: None }
     }
     fn tanky(&self, run_id: u64) -> bool {
-        self.style_for(run_id) == Style::Tanky
+        self.plan(run_id).1
     }
     fn begin(&mut self, run_id: u64) {
-        self.style = self.style_for(run_id);
+        (self.style, self.tanky_now) = self.plan(run_id);
         self.rng = Rng::new(run_id as u32 ^ 0x5eed);
     }
     fn actor(&mut self, _sim: &Sim, acting: &[PlayerId]) -> PlayerId {
@@ -100,7 +106,6 @@ impl Policy for Scripted {
     fn act(&mut self, sim: &Sim, _who: PlayerId, legal: &[Action]) -> Action {
         let (p, t) = match self.style {
             Style::Random => return pick(&mut self.rng, legal),
-            Style::Tanky => (plays(legal), Vec::new()),
             Style::Greedy => (plays(legal), takes(sim, legal)),
         };
         if !p.is_empty() && self.rng.next_int(8) != 0 {
@@ -166,14 +171,14 @@ impl Policy for Replay {
     }
 }
 
-/// Builds a scripted policy by name: `random`, `greedy`, `tanky` or `mix`.
-pub fn by_name(name: &str) -> Option<Box<dyn Policy>> {
+/// Builds a scripted policy by name: `random`, `greedy` or `mix`; `tanky` gives every run the
+/// huge HP pool.
+pub fn by_name(name: &str, tanky: bool) -> Option<Box<dyn Policy>> {
     let fixed = match name {
         "random" => Some(Style::Random),
         "greedy" => Some(Style::Greedy),
-        "tanky" => Some(Style::Tanky),
         "mix" => None,
         _ => return None,
     };
-    Some(Box::new(Scripted::new(fixed)))
+    Some(Box::new(Scripted::new(fixed, tanky)))
 }

@@ -71,6 +71,8 @@ class RunFilter:
     policy: str | None = None
     ascension: int | None = None
     seed: str | None = None
+    # Tanky runs (a huge HP pool): `include` (the default here), `exclude` or `only`.
+    tanky: str = "include"
 
 
 def _complete_lines(path: Path) -> list[str]:
@@ -193,6 +195,10 @@ class Store:
         if flt.seed:
             where.append("seed ILIKE ?")
             args.append(f"%{flt.seed}%")
+        if flt.tanky == "exclude":
+            where.append("NOT tanky")
+        elif flt.tanky == "only":
+            where.append("tanky")
         cond = f"WHERE {' AND '.join(where)}" if where else ""
         total = con.execute(f"SELECT count(*) FROM runs {cond}", args).fetchone()[0]
         order = f"{sort} {'DESC' if desc else 'ASC'} NULLS LAST, run_id"

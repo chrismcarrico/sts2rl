@@ -70,13 +70,14 @@ function BaselineNote({ b, what, policies }: { b: Baseline; what: string; polici
     <>
       {(policies ?? 0) > 1 && (
         <p className="note warn">
-          This selection mixes {policies} policies. Win rates "with" a card or relic then mostly measure which policy played the run (tanky runs win far
-          more often): pick one policy above to compare within it.
+          This selection mixes {policies} policies. Win rates "with" a card or relic then partly measure which policy played the run: pick one policy above
+          to compare within it.
         </p>
       )}
       <p className="note">
       {b.n.toLocaleString()} player-runs · win rate {pct(b.win_rate, 1)} · average floor {num(b.avg_floor)}
-      {b.tanky > 0 && <> · {b.tanky} tanky (left out of HP numbers)</>}. {what} Win rates "with" are correlations, not effects: a run that lasts
+      {b.tanky_excluded > 0 && <> · {b.tanky_excluded} tanky left out</>}
+      {b.tanky > 0 && <> · {b.tanky} tanky included (left out of HP numbers)</>}. {what} Win rates "with" are correlations, not effects: a run that lasts
       longer collects more of everything. Rates from fewer than {MIN_N} samples are faint. Click a row for the runs behind it.
       </p>
     </>
@@ -129,12 +130,6 @@ function OverviewView({ batch, f }: { batch: string; f: StatsFilter }) {
           <div className="v num">{num(b.avg_floor)}</div>
           <div className="l">average floor reached</div>
         </div>
-        {b.tanky > 0 && (
-          <div className="tile">
-            <div className="v num">{b.tanky}</div>
-            <div className="l">tanky (huge HP pool)</div>
-          </div>
-        )}
       </div>
       <div className="grid2">
         <div className="card-block">
@@ -455,7 +450,13 @@ export const VIEWS: { key: string; label: string }[] = [
 /** The cross-run views of a batch, with the filters they share. */
 export default function Stats({ batch, view }: { batch: string; view: string }) {
   const [sp, setSp] = useSearchParams();
-  const f: StatsFilter = { character: sp.get("character") ?? "", policy: sp.get("policy") ?? "", ascension: sp.get("ascension") ?? "", players: sp.get("players") ?? "" };
+  const f: StatsFilter = {
+    character: sp.get("character") ?? "",
+    policy: sp.get("policy") ?? "",
+    ascension: sp.get("ascension") ?? "",
+    players: sp.get("players") ?? "",
+    tanky: sp.get("tanky") ?? "",
+  };
   const facets = useStats<object>(batch, "overview", {}).data?.facets;
   const set = (k: string, v: string) => {
     const n = new URLSearchParams(sp);
@@ -483,6 +484,14 @@ export default function Stats({ batch, view }: { batch: string; view: string }) 
         {sel("policy", "Policy", facets?.policy)}
         {sel("ascension", "Ascension", facets?.ascension)}
         {(facets?.players?.length ?? 0) > 1 && sel("players", "Players", facets?.players)}
+        <label className="dim" title="Runs with a huge HP pool (a test setting, not a way of playing)">
+          Tanky runs{" "}
+          <select value={f.tanky ?? ""} onChange={(e) => set("tanky", e.target.value)}>
+            <option value="">left out</option>
+            <option value="include">included</option>
+            <option value="only">only</option>
+          </select>
+        </label>
       </div>
       {view === "overview" && <OverviewView batch={batch} f={f} />}
       {view === "cards" && <CardsView batch={batch} f={f} />}

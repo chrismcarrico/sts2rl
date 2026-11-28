@@ -546,9 +546,15 @@ impl Recorder {
     fn close_floor(&mut self) {
         if let Some(mut f) = self.floor.take() {
             f.exit = self.prev.clone();
-            // The moment between acts, when nothing happened in it.
-            if f.room == "ActStart" && f.items.is_empty() && f.enter == f.exit {
-                return;
+            // The moment between acts belongs to the floor before it (the boss's rewards can still
+            // be taken after the act has changed): merge it there unless something was filed on it.
+            if f.room == "ActStart" && f.items.is_empty() {
+                if let Some(prev) = self.floors.last_mut() {
+                    prev.exit = f.exit;
+                    prev.changes = snap::all_changes(&prev.enter, &prev.exit);
+                    prev.steps[1] = prev.steps[1].max(f.steps[1]);
+                    return;
+                }
             }
             f.changes = snap::all_changes(&f.enter, &f.exit);
             self.floors.push(f);

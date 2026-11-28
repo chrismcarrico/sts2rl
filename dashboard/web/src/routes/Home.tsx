@@ -35,19 +35,29 @@ function BatchRail({ batches, active }: { batches: BatchInfo[]; active?: string 
 type Col = { key: keyof RunRow | "death"; label: string; right?: boolean; sort?: string; render: (r: RunRow) => React.ReactNode };
 
 const COLS: Col[] = [
-  { key: "run_id", label: "Run", right: true, sort: "run_id", render: (r) => r.run_id },
+  {
+    key: "run_id",
+    label: "Run",
+    right: true,
+    sort: "run_id",
+    render: (r) => (
+      <>
+        {r.run_id}
+        {r.tanky && (
+          <sup className="tanky-mark" title="Tanky: a huge HP pool (a test setting)">
+            *
+          </sup>
+        )}
+      </>
+    ),
+  },
   { key: "seed", label: "Seed", sort: "seed", render: (r) => <span className="mono">{r.seed}</span> },
   { key: "characters", label: "Characters", render: (r) => r.characters.map(humanize).join(", ") },
   {
     key: "policy",
     label: "Policy",
     sort: "policy",
-    render: (r) => (
-      <>
-        {r.policy}
-        {r.tanky && <span className="tag" style={{ marginLeft: 6 }} title="Huge HP pool: HP numbers are not comparable">tanky</span>}
-      </>
-    ),
+    render: (r) => r.policy,
   },
   { key: "ascension", label: "Asc", right: true, sort: "ascension", render: (r) => r.ascension },
   {
@@ -192,6 +202,12 @@ function RunsTable({ batch }: { batch: BatchInfo }) {
           </tbody>
         </table>
         {runs.data && rows.length === 0 && <div className="empty">No runs match.</div>}
+        {rows.some((r) => r.tanky) && (
+          <p className="note footnote">
+            <span className="tanky-mark">*</span> Tanky: the player had a huge HP pool, a test setting that lets weak policies reach the later acts. Its HP is
+            not shown, and it is left out of the Overview, Cards, Relics, Fights and Choices tabs unless you include it there.
+          </p>
+        )}
       </div>
     </>
   );
@@ -217,10 +233,11 @@ function BatchHead({ batch, view }: { batch: BatchInfo; view?: string }) {
   const m = batch.manifest;
   const base = `/b/${encodeURIComponent(batch.name)}`;
   const all = useRuns(batch.name, { sort: "run_id" }).data;
-  const rows = all?.runs ?? [];
+  // Win rate and floor describe real play: tanky runs (a huge HP pool) are left out.
+  const rows = (all?.runs ?? []).filter((r) => !r.tanky);
+  const tanky = (all?.runs.length ?? 0) - rows.length;
   const wins = rows.filter((r) => r.outcome === "victory").length;
   const floor = rows.length ? rows.reduce((a, r) => a + r.floor, 0) / rows.length : null;
-  const tanky = rows.filter((r) => r.tanky).length;
   const policies = all?.facets.policy ?? [];
   const done = batch.runs;
   const planned = m.spec.runs;
@@ -263,9 +280,8 @@ function BatchHead({ batch, view }: { batch: BatchInfo; view?: string }) {
             <div className="hl-l">average floor</div>
           </div>
           {tanky > 0 && (
-            <div className="hl">
-              <div className="hl-v num">{tanky.toLocaleString()}</div>
-              <div className="hl-l">tanky (huge HP pool)</div>
+            <div className="hl-note">
+              <span className="tanky-mark">*</span> {tanky.toLocaleString()} tanky runs (huge HP pool) not counted in the win rate and floor
             </div>
           )}
         </div>

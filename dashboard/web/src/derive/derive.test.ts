@@ -60,3 +60,25 @@ it("humanizes ids", () => {
   expect(humanize("JawWorm")).toBe("Jaw Worm");
   expect(humanize("TheInsatiableBoss")).toBe("The Insatiable Boss");
 });
+
+it("does not double-count a card added and upgraded on the same floor", () => {
+  const p = (deck: string[]) => ({ seat: 0, hp: 1, max_hp: 1, gold: 0, deck, relics: [], potions: [] });
+  const dec = (kind: string, changes: object) => ({ type: "decision", kind, title: kind, player: 0, changes: [{ seat: 0, hp: 0, max_hp: 0, gold: 0, ...changes }] });
+  const doc = {
+    glossary: { events: {} },
+    floors: [
+      {
+        floor: 1,
+        room: "Elite",
+        enter: [p(["Strike"])],
+        exit: [p(["BattleTrance+", "Strike"])],
+        // The floor's net change is "added BattleTrance+"; the decisions say how.
+        changes: [{ seat: 0, hp: 0, max_hp: 0, gold: 0, cards_added: ["BattleTrance+"] }],
+        items: [dec("CardReward", { cards_added: ["BattleTrance"] }), dec("Rewards", { cards_upgraded: ["BattleTrance+"] })],
+      },
+    ],
+  } as unknown as RunDoc;
+  const h = history(doc, 0);
+  expect(h.entries.map((e) => `${e.how} ${e.id} ${e.via}`)).toEqual(["add BattleTrance Card reward", "upgrade BattleTrance+ Rewards"]);
+  expect(replayDeck(h)).toEqual(["BattleTrance+", "Strike"]);
+});

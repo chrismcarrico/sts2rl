@@ -99,7 +99,7 @@ def test_runs_written_later_show_up_and_partial_lines_are_skipped(logdir, client
 
 @pytest.mark.parametrize("view", ["overview", "cards", "relics", "fights", "choices"])
 def test_stats_views(client, view):
-    r = client.get(f"/api/batches/sample/stats/{view}")
+    r = client.get(f"/api/batches/sample/stats/{view}", params={"tanky": "include"})
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["baseline"]["n"] == 3 and body["loaded"] == 3
@@ -107,19 +107,20 @@ def test_stats_views(client, view):
 
 
 def test_stats_filters_and_numbers(client):
-    all_ = client.get("/api/batches/sample/stats/overview").json()
+    inc = {"tanky": "include"}
+    all_ = client.get("/api/batches/sample/stats/overview", params=inc).json()
     assert sum(r["n"] for r in all_["by_character"]) == 3
     assert sum(f["ended"] + f["won"] for f in all_["floors"]) == 3
     ch = all_["facets"]["character"][0]
-    one = client.get("/api/batches/sample/stats/overview", params={"character": ch}).json()
+    one = client.get("/api/batches/sample/stats/overview", params={"character": ch, **inc}).json()
     assert one["baseline"]["n"] == 1
-    cards = client.get("/api/batches/sample/stats/cards").json()["rows"]
+    cards = client.get("/api/batches/sample/stats/cards", params=inc).json()["rows"]
     # Every pick of a card reward is one of its offers, and rates stay in [0, 1].
     assert all(r["picked"] <= r["offered"] for r in cards)
     assert all(r["pick_rate"] is None or 0 <= r["pick_rate"] <= 1 for r in cards)
     # Starter cards end up in every final deck that kept them.
     assert any(r["runs_with"] > 0 for r in cards)
-    fights = client.get("/api/batches/sample/stats/fights").json()["rows"]
+    fights = client.get("/api/batches/sample/stats/fights", params=inc).json()["rows"]
     runs = client.get("/api/batches/sample/runs").json()["runs"]
     assert sum(f["fights"] for f in fights) == sum(r["combats"] for r in runs)
     assert sum(f["losses"] for f in fights) == sum(1 for r in runs if r["outcome"] == "defeat" and r["death_encounter"])
@@ -145,14 +146,14 @@ def test_unknown_view_is_404(client):
 
 
 def test_occurrences_lead_back_to_runs_and_fights(client):
-    cards = client.get("/api/batches/sample/stats/cards").json()["rows"]
+    cards = client.get("/api/batches/sample/stats/cards", params={"tanky": "include"}).json()["rows"]
     picked = next(r for r in cards if r["picked"] > 0)
-    occ = client.get("/api/batches/sample/occurrences", params={"kind": "card", "id": picked["id"]}).json()["rows"]
+    occ = client.get("/api/batches/sample/occurrences", params={"kind": "card", "id": picked["id"], "tanky": "include"}).json()["rows"]
     assert sum(o["picked"] for o in occ) == picked["picked"]
     assert all(isinstance(o["fi"], int) for o in occ)
-    fights = client.get("/api/batches/sample/stats/fights").json()["rows"]
+    fights = client.get("/api/batches/sample/stats/fights", params={"tanky": "include"}).json()["rows"]
     top = fights[0]
-    occ = client.get("/api/batches/sample/occurrences", params={"kind": "encounter", "id": top["id"]}).json()["rows"]
+    occ = client.get("/api/batches/sample/occurrences", params={"kind": "encounter", "id": top["id"], "tanky": "include"}).json()["rows"]
     assert len(occ) == top["fights"]
     # Each one names a fight that exists in its run, on the floor it says.
     for o in occ:
@@ -160,3 +161,17 @@ def test_occurrences_lead_back_to_runs_and_fights(client):
         items = doc["floors"][o["fi"]]["items"]
         assert any(it["type"] == "combat" and it["idx"] == o["idx"] for it in items)
     assert client.get("/api/batches/sample/occurrences", params={"kind": "bogus", "id": "x"}).status_code == 400
+
+
+def test_tanky_runs_are_left_out_of_stats_by_default(client):
+    runs = client.get("/api/batches/sample/runs").json()["runs"]
+    tanky = sum(r["tanky"] for r in runs)
+    assert tanky > 0, "the fixture should have a tanky run"
+    assert all(p in ("random", "greedy") for p in {r["policy"] for r in runs})
+    b = client.get("/api/batches/sample/stats/overview").json()["baseline"]
+    assert b["n"] == len(runs) - tanky and b["tanky"] == 0 and b["tanky_excluded"] == tanky
+    b = client.get("/api/batches/sample/stats/overview", params={"tanky": "include"}).json()["baseline"]
+    assert b["n"] == len(runs) and b["tanky_excluded"] == 0
+    assert client.get("/api/batches/sample/stats/overview", params={"tanky": "only"}).json()["baseline"]["n"] == tanky
+    assert client.get("/api/batches/sample/runs", params={"tanky": "exclude"}).json()["total"] == len(runs) - tanky
+    assert client.get("/api/batches/sample/stats/overview", params={"tanky": "bogus"}).status_code == 400

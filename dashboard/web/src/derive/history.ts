@@ -38,33 +38,81 @@ function seatChanges(cs: Changes[] | undefined, seat: number): Changes | undefin
   return cs?.find((c) => c.seat === seat);
 }
 
-/** Every deck, relic and potion change of player `seat`, in order, with what caused it. */
+/** Multiset difference: (in `b` but not `a`, in `a` but not `b`). */
+function diff(a: string[], b: string[]): [string[], string[]] {
+  const n = new Map<string, number>();
+  for (const x of a) n.set(x, (n.get(x) ?? 0) - 1);
+  for (const x of b) n.set(x, (n.get(x) ?? 0) + 1);
+  const added: string[] = [];
+  const removed: string[] = [];
+  for (const [k, v] of [...n.entries()].sort()) {
+    for (let i = 0; i < v; i++) added.push(k);
+    for (let i = 0; i < -v; i++) removed.push(k);
+  }
+  return [added, removed];
+}
+
+const base = (k: string) => k.replace(/\+\d*$/, "");
+
+/** Applies one decision's changes for a player to the running deck, relics and potions. */
+function apply(state: { deck: string[]; relics: string[]; potions: string[] }, c: Changes) {
+  const take = (list: string[], id: string) => {
+    const i = list.indexOf(id);
+    if (i >= 0) list.splice(i, 1);
+  };
+  for (const id of c.cards_added ?? []) state.deck.push(id);
+  for (const id of c.cards_removed ?? []) take(state.deck, id);
+  for (const id of c.cards_upgraded ?? []) {
+    take(state.deck, previousKey(id));
+    state.deck.push(id);
+  }
+  for (const id of c.relics_added ?? []) state.relics.push(id);
+  for (const id of c.relics_removed ?? []) take(state.relics, id);
+  for (const id of c.potions_added ?? []) state.potions.push(id);
+  for (const id of c.potions_removed ?? []) take(state.potions, id);
+}
+
+/**
+ * Every deck, relic and potion change of player `seat`, in order, with what caused it. Each
+ * decision's changes are credited to it; whatever else changed on the floor (the arriving state
+ * plus the decisions' changes, against the leaving state) is credited to the fight or the floor.
+ */
 export function history(doc: RunDoc, seat: number): History {
   const entries: HistoryEntry[] = [];
   doc.floors.forEach((f: Floor, floorIndex) => {
-    // What the floor's decisions explain; the rest of the floor's changes came from elsewhere.
     const where = f.event ? name(doc.glossary, "event", f.event) : roomName(f.room);
-    const left = new Map<string, number>();
-    const total = seatChanges(f.changes, seat);
-    for (const [key] of LISTS) for (const id of (total?.[key] as string[] | undefined) ?? []) left.set(`${key}\u0000${id}`, (left.get(`${key}\u0000${id}`) ?? 0) + 1);
+    const enter = f.enter.find((p) => p.seat === seat);
+    const exit = f.exit.find((p) => p.seat === seat);
+    if (!enter || !exit) return;
+    const state = { deck: [...enter.deck], relics: [...enter.relics], potions: enter.potions.filter((p): p is string => !!p) };
     for (const it of f.items) {
       if (it.type !== "decision") continue;
       const c = seatChanges(it.changes, seat);
       if (!c) continue;
       for (const [key, what, how] of LISTS) {
-        for (const id of (c[key] as string[] | undefined) ?? []) {
-          entries.push({ floorIndex, floor: f.floor, what, how, id, via: KIND_LABEL[it.kind] ?? it.title, where });
-          const k = `${key}\u0000${id}`;
-          left.set(k, (left.get(k) ?? 0) - 1);
-        }
+        for (const id of (c[key] as string[] | undefined) ?? []) entries.push({ floorIndex, floor: f.floor, what, how, id, via: KIND_LABEL[it.kind] ?? it.title, where });
       }
+      apply(state, c);
     }
+    // What the decisions do not explain.
     const via = f.items.some((it) => it.type === "combat") ? "Fight" : "Floor";
-    for (const [k, n] of left) {
-      const [key, id] = k.split("\u0000");
-      const [, what, how] = LISTS.find(([x]) => x === key)!;
-      for (let j = 0; j < n; j++) entries.push({ floorIndex, floor: f.floor, what, how, id, via, where });
+    const push = (what: What, how: How, id: string) => entries.push({ floorIndex, floor: f.floor, what, how, id, via, where });
+    const [cardsIn, cardsOut] = diff(state.deck, exit.deck);
+    // `X` out and `X+` in is an upgrade.
+    for (const id of cardsIn) {
+      const j = cardsOut.findIndex((o) => base(o) === base(id) && o.length < id.length);
+      if (j >= 0) {
+        cardsOut.splice(j, 1);
+        push("card", "upgrade", id);
+      } else push("card", "add", id);
     }
+    for (const id of cardsOut) push("card", "remove", id);
+    const [relicsIn, relicsOut] = diff(state.relics, exit.relics);
+    relicsIn.forEach((id) => push("relic", "add", id));
+    relicsOut.forEach((id) => push("relic", "remove", id));
+    const [potIn, potOut] = diff(state.potions, exit.potions.filter((p): p is string => !!p));
+    potIn.forEach((id) => push("potion", "add", id));
+    potOut.forEach((id) => push("potion", "remove", id));
   });
   const first = doc.floors[0]?.enter[seat];
   return { startDeck: first?.deck ?? [], startRelics: first?.relics ?? [], entries };
