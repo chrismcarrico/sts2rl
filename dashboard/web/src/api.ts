@@ -29,6 +29,8 @@ export interface RunRow {
   death_room: string | null;
   death_encounter: string | null;
   death_event: string | null;
+  /** Display name of the encounter or event the run ended in. */
+  death_name?: string | null;
   hp: number;
   max_hp: number;
   gold: number;
@@ -132,4 +134,39 @@ export interface StatsCommon {
   baseline: Baseline;
   facets: { character: string[]; policy: string[]; ascension: number[]; players: number[] };
   loaded: number;
+}
+
+export interface Occurrence {
+  run_id: number;
+  seat: number;
+  character: string;
+  victory: boolean;
+  run_floor: number;
+  fi: number;
+  // cards and relics
+  offered?: number;
+  picked?: number;
+  first_pick_floor?: number | null;
+  in_final?: boolean;
+  triggers?: number;
+  damage?: number;
+  block?: number;
+  // encounters
+  idx?: number;
+  floor?: number;
+  result?: string;
+  rounds?: number;
+  hp_lost?: number | null;
+  damage_dealt?: number;
+}
+
+/** The runs (or fights) behind a row of the cards, relics or fights view. */
+export function useOccurrences(batch: string, kind: string, id: string | null, f: StatsFilter) {
+  const params = new URLSearchParams({ kind, id: id ?? "" });
+  for (const [k, v] of Object.entries(f)) if (v) params.set(k, v);
+  return useQuery({
+    queryKey: ["occ", batch, params.toString()],
+    queryFn: () => getJSON<{ rows: Occurrence[] }>(`/api/batches/${encodeURIComponent(batch)}/occurrences?${params}`),
+    enabled: !!id,
+  });
 }

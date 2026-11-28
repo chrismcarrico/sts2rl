@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import type { RunDoc } from "../schema.gen";
 import { history, type What } from "../derive/history";
-import { name } from "../derive/names";
+import { kindClass, name } from "../derive/names";
 import { Named } from "./bits";
 
 function counts(ids: string[]): [string, number][] {
@@ -40,7 +40,7 @@ export default function DeckDrawer({ doc, seat, onSelect, onClose }: { doc: RunD
         <div className="label">At the end</div>
         <div className="chips" style={{ margin: "4px 0 10px" }}>
           {counts(final).map(([id, n]) => (
-            <span key={id} className="chip">
+            <span key={id} className={`chip ${kindClass(g, tab, id)}`}>
               <Named g={g} kind={tab} id={id} />
               {n > 1 && <span className="faint num">×{n}</span>}
             </span>

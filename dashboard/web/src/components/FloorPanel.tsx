@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import type { Combat, Decision, Floor, Glossary, Item, OptionInfo, RunDoc, SourceStat, Step } from "../schema.gen";
-import { KIND_LABEL, entry, name, roomName } from "../derive/names";
+import { type Block, groupItems } from "../derive/blocks";
+import { KIND_LABEL, entry, kindClass, name, rarityClass, roomName } from "../derive/names";
 import { ChangeChips, Named, TipBox } from "./bits";
 
 
@@ -22,12 +23,16 @@ function sourceName(g: Glossary, id: string | null | undefined): string | null {
   return null;
 }
 
-function OptionChip({ o, g, picked }: { o: OptionInfo; g: Glossary; picked: boolean }) {
+/** `left`: an option passed over (faded; not struck through even if it was unaffordable). */
+function OptionChip({ o, g, picked, left }: { o: OptionInfo; g: Glossary; picked: boolean; left?: boolean }) {
   const ref = optionRef(o);
   const text = [o.text, o.cards ? o.cards.map((c) => name(g, "card", c)).join(", ") : null].filter(Boolean).join("\n");
   const hasTip = ref || text;
+  const tint = ref ? kindClass(g, ref[0], ref[1]) : o.kind === "gold" ? "k-gold" : "";
+  const rar = ref && ref[0] === "card" ? rarityClass(g, ref[1]) : "";
   return (
-    <span className={`chip${hasTip ? " tip" : ""}${picked ? " picked" : ""}${o.disabled ? " disabled" : ""}`}>
+    <span className={`chip ${tint}${hasTip ? " tip" : ""}${picked ? " picked" : ""}${left ? " left" : o.disabled ? " disabled" : ""}`}>
+      {rar && <span className={`rar ${rar}`} />}
       {o.label}
       {o.cost != null && <span className="cost num">{o.cost}g</span>}
       {hasTip && (ref ? <TipBox g={g} kind={ref[0]} id={ref[1]} extra={text || null} /> : <TipBox g={g} kind="" id="" extra={text} />)}
@@ -138,7 +143,7 @@ function CombatCard({ c, g, seat, coop, tanky }: { c: Combat; g: Glossary; seat:
   const lost = p.hp_start - p.hp_end;
   const result = c.result === "win" ? "Won" : c.result === "loss" ? "Lost" : "Unfinished";
   return (
-    <div className="item">
+    <div className={`item combat-item${c.result === "win" ? " win" : ""}`}>
       <div className="kind">Fight</div>
       <div className="body">
         <div className="fight-head">
@@ -192,10 +197,140 @@ function StepRow({ s, coop }: { s: Step; coop: boolean }) {
   );
 }
 
-function ItemView({ it, g, seat, coop, tanky }: { it: Item; g: Glossary; seat: number; coop: boolean; tanky: boolean }) {
-  if (it.type === "decision") return <DecisionRow d={it} g={g} coop={coop} tanky={tanky} />;
-  if (it.type === "combat") return <CombatCard c={it} g={g} seat={seat} coop={coop} tanky={tanky} />;
-  return <StepRow s={it} coop={coop} />;
+function MapLine({ d, coop }: { d: Decision; coop: boolean }) {
+  const chosen = d.options[d.picked[0]];
+  const others = d.options.filter((_, i) => !d.picked.includes(i));
+  return (
+    <div className="item quiet">
+      <div className="kind">Path</div>
+      <div className="body">
+        <span>
+          {coop && <span className="seat-badge">P{d.player + 1}</span>} {coop ? "Voted for" : "Went to"} <b>{chosen ? roomName(chosen.id ?? chosen.label) : "?"}</b>
+          {others.length > 0 && <span className="faint"> · over {others.map((o) => roomName(o.id ?? o.label)).join(", ")}</span>}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="brow">
+      <span className="blabel">{label}</span>
+      <div className="chips">{children}</div>
+    </div>
+  );
+}
+
+function RewardsBlock({ b, g, coop, tanky }: { b: Extract<Block, { kind: "rewards" }>; g: Glossary; coop: boolean; tanky: boolean }) {
+  const cards = b.taken.filter((t) => t.option.kind === "card_reward");
+  const other = b.taken.filter((t) => t.option.kind !== "card_reward");
+  const steps = b.items.filter((x): x is Extract<Item, { type: "step" }> => x.type === "step");
+  return (
+    <div className="item">
+      <div className="kind">Rewards</div>
+      <div className="body">
+        {coop && (
+          <div>
+            <span className="seat-badge">P{b.player + 1}</span>
+          </div>
+        )}
+        {other.length > 0 && (
+          <Row label="Took">
+            {other.map((t, i) => (
+              <OptionChip key={i} o={t.option} g={g} picked />
+            ))}
+          </Row>
+        )}
+        {cards.map((t, i) =>
+          t.card ? (
+            <Row key={i} label={t.card.picked ? "Card" : "Card skipped"}>
+              {t.card.picked && <OptionChip o={t.card.picked} g={g} picked />}
+              {t.card.others.map((o, j) => (
+                <OptionChip key={j} o={o} g={g} picked={false} left />
+              ))}
+            </Row>
+          ) : (
+            <Row key={i} label="Card">
+              <span className="dim">opened, nothing recorded</span>
+            </Row>
+          ),
+        )}
+        {b.left.length > 0 && (
+          <Row label="Left">
+            {b.left.map((o, i) => (
+              <OptionChip key={i} o={o} g={g} picked={false} left />
+            ))}
+          </Row>
+        )}
+        {steps.map((s, i) => (
+          <Row key={`s${i}`} label="Also">
+            <span className="dim">{s.label}</span>
+          </Row>
+        ))}
+        {b.changes.map((c) => (
+          <div key={c.seat} style={{ display: "flex", gap: 6, alignItems: "center" }}>
+            {coop && <span className="seat-badge">P{c.seat + 1}</span>}
+            <ChangeChips c={c} g={g} tanky={tanky} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ShopBlock({ b, g, coop, tanky }: { b: Extract<Block, { kind: "shop" }>; g: Glossary; coop: boolean; tanky: boolean }) {
+  return (
+    <div className="item">
+      <div className="kind">Shop</div>
+      <div className="body">
+        <div className="head">
+          {coop && <span className="seat-badge">P{b.player + 1}</span>}
+          <span className="t">{b.bought.length ? `Bought ${b.bought.length} for ${b.spent} gold` : "Bought nothing"}</span>
+        </div>
+        {b.bought.length > 0 && (
+          <Row label="Bought">
+            {b.bought.map((x, i) => (
+              <span key={i} style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+                <OptionChip o={x.option} g={g} picked />
+                {x.removed && <span className="dim">removed {x.removed.label}</span>}
+              </span>
+            ))}
+          </Row>
+        )}
+        {b.left.length > 0 && (
+          <Row label="Left on sale">
+            {b.left.map((o, i) => (
+              <OptionChip key={i} o={o} g={g} picked={false} left />
+            ))}
+          </Row>
+        )}
+        {b.changes.map((c) => (
+          <div key={c.seat} style={{ display: "flex", gap: 6, alignItems: "center" }}>
+            {coop && <span className="seat-badge">P{c.seat + 1}</span>}
+            <ChangeChips c={c} g={g} tanky={tanky} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function BlockView({ b, g, seat, coop, tanky }: { b: Block; g: Glossary; seat: number; coop: boolean; tanky: boolean }) {
+  switch (b.kind) {
+    case "map":
+      return <MapLine d={b.d} coop={coop} />;
+    case "rewards":
+      return <RewardsBlock b={b} g={g} coop={coop} tanky={tanky} />;
+    case "shop":
+      return <ShopBlock b={b} g={g} coop={coop} tanky={tanky} />;
+    case "decision":
+      return <DecisionRow d={b.d} g={g} coop={coop} tanky={tanky} />;
+    case "combat":
+      return <CombatCard c={b.c} g={g} seat={seat} coop={coop} tanky={tanky} />;
+    case "step":
+      return <StepRow s={b.s} coop={coop} />;
+  }
 }
 
 function Res({ k, a, b, tanky }: { k: string; a: number; b: number; tanky?: boolean }) {
@@ -247,8 +382,8 @@ export default function FloorPanel({ doc, index, seat, onSelect }: { doc: RunDoc
         </div>
       )}
       <div className="items">
-        {f.items.map((it, i) => (
-          <ItemView key={i} it={it} g={g} seat={seat} coop={coop} tanky={tanky} />
+        {groupItems(f.items).map((b, i) => (
+          <BlockView key={i} b={b} g={g} seat={seat} coop={coop} tanky={tanky} />
         ))}
         {f.items.length === 0 && <div className="dim">Nothing happened here.</div>}
       </div>

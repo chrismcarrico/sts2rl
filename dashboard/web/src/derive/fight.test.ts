@@ -65,3 +65,23 @@ describe("fight text", () => {
     expect(pilesAt(c, c.actions.length - 1, 0)).not.toBeNull();
   });
 });
+
+describe("action deltas", () => {
+  it("are the next board minus this one", async () => {
+    const { actionDeltas } = await import("./fight");
+    for (const d of docs()) {
+      for (const { combat } of allCombats(d)) {
+        for (let i = 0; i + 1 < combat.actions.length; i++) {
+          const ds = actionDeltas(combat, i);
+          for (const p of combat.actions[i].state.players) {
+            const next = combat.actions[i + 1].state.players.find((q) => q.seat === p.seat)!;
+            expect(ds.get(p.seat)!.hp).toBe(next.hp - p.hp);
+          }
+        }
+        // The last action falls back to its events; a fight that was won killed someone in it.
+        const last = actionDeltas(combat, combat.actions.length - 1);
+        if (combat.result === "win") expect([...last.values()].some((x) => x.died)).toBe(true);
+      }
+    }
+  });
+});

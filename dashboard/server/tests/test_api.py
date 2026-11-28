@@ -142,3 +142,21 @@ def test_stats_pick_up_new_runs(logdir, client):
 
 def test_unknown_view_is_404(client):
     assert client.get("/api/batches/sample/stats/nope").status_code == 404
+
+
+def test_occurrences_lead_back_to_runs_and_fights(client):
+    cards = client.get("/api/batches/sample/stats/cards").json()["rows"]
+    picked = next(r for r in cards if r["picked"] > 0)
+    occ = client.get("/api/batches/sample/occurrences", params={"kind": "card", "id": picked["id"]}).json()["rows"]
+    assert sum(o["picked"] for o in occ) == picked["picked"]
+    assert all(isinstance(o["fi"], int) for o in occ)
+    fights = client.get("/api/batches/sample/stats/fights").json()["rows"]
+    top = fights[0]
+    occ = client.get("/api/batches/sample/occurrences", params={"kind": "encounter", "id": top["id"]}).json()["rows"]
+    assert len(occ) == top["fights"]
+    # Each one names a fight that exists in its run, on the floor it says.
+    for o in occ:
+        doc = client.get(f"/api/batches/sample/runs/{o['run_id']}").json()
+        items = doc["floors"][o["fi"]]["items"]
+        assert any(it["type"] == "combat" and it["idx"] == o["idx"] for it in items)
+    assert client.get("/api/batches/sample/occurrences", params={"kind": "bogus", "id": "x"}).status_code == 400

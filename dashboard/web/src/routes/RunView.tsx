@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo } from "react";
-import { useParams, useSearchParams } from "react-router";
-import { useRun } from "../api";
+import { useNavigate, useParams, useSearchParams } from "react-router";
+import { useRun, useRuns } from "../api";
+import StoryView from "../components/StoryView";
 import DeckDrawer from "../components/DeckDrawer";
 import FloorPanel from "../components/FloorPanel";
 import MapView from "../components/MapView";
@@ -9,22 +10,68 @@ import { humanize, name, roomName } from "../derive/names";
 import { timeline } from "../derive/timeline";
 import type { RunDoc } from "../schema.gen";
 
-function Header({ doc, seat, setSeat, onDeck }: { doc: RunDoc; seat: number; setSeat: (s: number) => void; onDeck: () => void }) {
+function Header({
+  doc,
+  seat,
+  setSeat,
+  onDeck,
+  story,
+  setStory,
+  prev,
+  next,
+}: {
+  doc: RunDoc;
+  seat: number;
+  setSeat: (s: number) => void;
+  onDeck: () => void;
+  story: boolean;
+  setStory: (v: boolean) => void;
+  prev?: () => void;
+  next?: () => void;
+}) {
   const s = doc.summary;
   const g = doc.glossary;
   const d = s.death;
   const cause = d ? (d.encounter ? name(g, "encounter", d.encounter) : d.event ? name(g, "event", d.event) : roomName(d.room)) : null;
   return (
-    <div className="run-head">
-      <span className="title">
-        {doc.characters.map((c) => name(g, "character", c)).join(" + ")} · <span className={`outcome ${s.outcome}`}>{s.outcome}</span>
-        {d && (
-          <span className="dim" style={{ fontWeight: 400 }}>
-            {" "}
-            on floor {d.floor} to {cause}
-          </span>
-        )}
-      </span>
+    <div className="run-head two-row">
+      <div className="rh-top">
+        <span className="title">
+          {doc.characters.map((c) => name(g, "character", c)).join(" + ")} · <span className={`outcome ${s.outcome}`}>{s.outcome}</span>
+          {d && (
+            <span className="dim" style={{ fontWeight: 400 }}>
+              {" "}
+              on floor {d.floor} to {cause}
+            </span>
+          )}
+        </span>
+        <span style={{ flex: 1 }} />
+        <span className="modeswitch">
+          <button aria-pressed={!story} onClick={() => setStory(false)} title="Map and floor">
+            Map
+          </button>
+          <button aria-pressed={story} onClick={() => setStory(true)} title="One line per floor (S)">
+            Story
+          </button>
+        </span>
+        {doc.characters.length > 1 &&
+          doc.characters.map((c, i) => (
+            <button key={i} aria-pressed={seat === i} onClick={() => setSeat(i)}>
+              P{i + 1} {humanize(c)}
+            </button>
+          ))}
+        <button onClick={onDeck} title="Deck and relics (D)">
+          Deck & relics
+        </button>
+        <span style={{ display: "inline-flex", gap: 4 }}>
+          <button disabled={!prev} onClick={prev} title="Previous run ([)" aria-label="Previous run">
+            ‹ run
+          </button>
+          <button disabled={!next} onClick={next} title="Next run (])" aria-label="Next run">
+            run ›
+          </button>
+        </span>
+      </div>
       <span className="facts">
         <span>
           floor <b className="num">{s.floor}</b> · act <b className="num">{s.act}</b>
@@ -43,22 +90,31 @@ function Header({ doc, seat, setSeat, onDeck }: { doc: RunDoc; seat: number; set
           </span>
         )}
       </span>
-      <span style={{ flex: 1 }} />
-      {doc.characters.length > 1 &&
-        doc.characters.map((c, i) => (
-          <button key={i} aria-pressed={seat === i} onClick={() => setSeat(i)}>
-            P{i + 1} {humanize(c)}
-          </button>
-        ))}
-      <button onClick={onDeck} title="Deck and relics (D)">
-        Deck & relics
-      </button>
     </div>
   );
 }
 
 function Run({ doc }: { doc: RunDoc }) {
   const [sp, setSp] = useSearchParams();
+  const navigate = useNavigate();
+  const { batch } = useParams();
+  // Neighbouring runs of the batch, by id.
+  const ids = (useRuns(batch, { sort: "run_id" }).data?.runs ?? []).map((r) => r.run_id);
+  const at = ids.indexOf(doc.run_id);
+  const goRun = (k: number) => {
+    const p = new URLSearchParams();
+    if (story) p.set("mode", "story");
+    navigate(`/b/${encodeURIComponent(batch!)}/r/${ids[k]}?${p}`);
+  };
+  const prev = at > 0 ? () => goRun(at - 1) : undefined;
+  const next = at >= 0 && at < ids.length - 1 ? () => goRun(at + 1) : undefined;
+  const story = sp.get("mode") === "story";
+  const setStory = (v: boolean) => {
+    const p = new URLSearchParams(sp);
+    if (v) p.set("mode", "story");
+    else p.delete("mode");
+    setSp(p, { replace: true });
+  };
   const n = doc.floors.length;
   const index = Math.min(n - 1, Math.max(0, Number(sp.get("f") ?? 0) || 0));
   const seat = Math.min(doc.characters.length - 1, Number(sp.get("seat") ?? 0) || 0);
@@ -91,18 +147,36 @@ function Run({ doc }: { doc: RunDoc }) {
       if (e.key === "ArrowRight") select(index + 1);
       else if (e.key === "ArrowLeft") select(index - 1);
       else if (e.key === "d" || e.key === "D") setDeck(!deck);
+      else if (e.key === "s" || e.key === "S") setStory(!story);
+      else if (e.key === "[" && prev) prev();
+      else if (e.key === "]" && next) next();
       else if (e.key === "Escape") setDeck(false);
       else return;
       e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [index, select, deck, setDeck]);
+  }, [index, select, deck, setDeck, story, prev, next]);
 
   const firstOfAct = (a: number) => doc.floors.findIndex((f) => f.act === a);
   return (
     <div className="run">
-      <Header doc={doc} seat={seat} setSeat={(s) => update("seat", s)} onDeck={() => setDeck(!deck)} />
+      <Header doc={doc} seat={seat} setSeat={(s) => update("seat", s)} onDeck={() => setDeck(!deck)} story={story} setStory={setStory} prev={prev} next={next} />
+      {story ? (
+        <div style={{ overflow: "auto", minHeight: 0 }}>
+          <StoryView
+            doc={doc}
+            seat={seat}
+            selected={index}
+            onOpen={(i) => {
+              const p = new URLSearchParams(sp);
+              p.delete("mode");
+              p.set("f", String(i));
+              setSp(p, { replace: true });
+            }}
+          />
+        </div>
+      ) : (
       <div className="run-body">
         <div className="map-col">
           <div className="act-tabs">
@@ -118,6 +192,7 @@ function Run({ doc }: { doc: RunDoc }) {
           <FloorPanel doc={doc} index={index} seat={seat} onSelect={select} />
         </div>
       </div>
+      )}
       <Timeline points={points} selected={index} onSelect={select} tanky={!!doc.policy.tanky} />
       {deck && <DeckDrawer doc={doc} seat={seat} onSelect={select} onClose={() => setDeck(false)} />}
     </div>

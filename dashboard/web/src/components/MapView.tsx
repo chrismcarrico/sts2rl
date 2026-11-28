@@ -1,8 +1,8 @@
 import type { ActMap, Floor } from "../schema.gen";
 import { roomGlyph, roomName } from "../derive/names";
 
-const DX = 42;
-const DY = 30;
+const DX = 46;
+const DY = 34;
 const PAD = 18;
 
 const ROOM_VAR: Record<string, string> = {

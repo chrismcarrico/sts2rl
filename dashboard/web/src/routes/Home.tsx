@@ -75,7 +75,7 @@ const COLS: Col[] = [
       ) : (
         <>
           <span className="num">F{r.death_floor}</span>{" "}
-          <span className="dim">{r.death_encounter ? humanize(r.death_encounter) : r.death_event ? humanize(r.death_event) : roomName(r.death_room ?? "")}</span>
+          <span className="dim">{r.death_name ?? (r.death_encounter ? humanize(r.death_encounter) : r.death_event ? humanize(r.death_event) : roomName(r.death_room ?? ""))}</span>
         </>
       ),
   },

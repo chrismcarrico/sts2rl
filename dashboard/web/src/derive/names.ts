@@ -78,3 +78,23 @@ export const KIND_LABEL: Record<string, string> = {
   DiscardPotion: "Potions",
   Options: "Choice",
 };
+
+/** CSS class for a card's type (`t-attack`, `t-skill`, `t-power`, `t-other`). */
+export function cardTypeClass(g: Glossary, key: string): string {
+  const k = entry(g, "card", key)?.kind?.toLowerCase();
+  return k === "attack" ? "t-attack" : k === "skill" ? "t-skill" : k === "power" ? "t-power" : "t-other";
+}
+
+/** CSS class for a card's rarity dot, or "" for other rarities. */
+export function rarityClass(g: Glossary, key: string): string {
+  const r = entry(g, "card", key)?.rarity?.toLowerCase() ?? "";
+  return r.includes("uncommon") ? "uncommon" : r.includes("rare") ? "rare" : r.includes("common") ? "common" : "";
+}
+
+/** The chip class for something of `kind` with id `id`. */
+export function kindClass(g: Glossary, kind: string, id: string): string {
+  if (kind === "card") return cardTypeClass(g, id);
+  if (kind === "relic") return "k-relic";
+  if (kind === "potion") return "k-potion";
+  return "";
+}

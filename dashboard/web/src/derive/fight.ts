@@ -235,3 +235,65 @@ export function pilesAt(c: Combat, i: number, seat: number): { round: number; pi
   }
   return null;
 }
+
+/** How one creature changed over an action. */
+export interface CreatureDelta {
+  hp: number;
+  block: number;
+  /** Power id -> change in amount (a new power's full amount; a removed one's negative). */
+  powers: Map<string, number>;
+  died: boolean;
+}
+
+type Creatureish = { hp: number; block: number; powers?: { id: string; amount: number }[] };
+
+function diffCreature(a: Creatureish, b: Creatureish | undefined): CreatureDelta {
+  const powers = new Map<string, number>();
+  const before = new Map((a.powers ?? []).map((p) => [p.id, p.amount]));
+  const after = new Map((b?.powers ?? []).map((p) => [p.id, p.amount]));
+  for (const [id, n] of after) if ((before.get(id) ?? 0) !== n) powers.set(id, n - (before.get(id) ?? 0));
+  for (const [id, n] of before) if (!after.has(id)) powers.set(id, -n);
+  return { hp: (b?.hp ?? 0) - a.hp, block: (b?.block ?? 0) - a.block, powers, died: !b || b.hp <= 0 };
+}
+
+/**
+ * What action `i` changed, per creature (combat id): the board before the next action minus the
+ * board before this one. An end of turn therefore includes the enemies' turn. The last action of
+ * a fight has no next board; its own events give the HP changes and deaths.
+ */
+export function actionDeltas(c: Combat, i: number): Map<number, CreatureDelta> {
+  const out = new Map<number, CreatureDelta>();
+  const a = c.actions[i].state;
+  const next = c.actions[i + 1]?.state;
+  if (next) {
+    for (const p of a.players) out.set(p.seat, diffCreature(p, next.players.find((q) => q.seat === p.seat)));
+    for (const e of [...a.enemies, ...(a.pets ?? [])]) {
+      const b = [...next.enemies, ...(next.pets ?? [])].find((x) => x.cid === e.cid);
+      out.set(e.cid, diffCreature(e, b));
+    }
+    return out;
+  }
+  const blank = (): CreatureDelta => ({ hp: 0, block: 0, powers: new Map(), died: false });
+  for (const e of c.actions[i].events) {
+    if (e.t === "damage") {
+      const d = out.get(e.tgt) ?? blank();
+      d.hp -= e.unblocked;
+      out.set(e.tgt, d);
+    } else if (e.t === "heal") {
+      const d = out.get(e.tgt) ?? blank();
+      d.hp += e.amount;
+      out.set(e.tgt, d);
+    } else if (e.t === "died") {
+      const d = out.get(e.cid) ?? blank();
+      d.died = true;
+      out.set(e.cid, d);
+    }
+  }
+  return out;
+}
+
+/** Damage the enemies intend this turn (against the first player), and what gets through `block`. */
+export function incoming(state: CombatAction["state"], block: number): { total: number; through: number } {
+  const total = state.enemies.reduce((s, e) => s + (e.intents ?? []).reduce((t, i) => t + (i.damage ?? 0) * (i.hits ?? (i.damage ? 1 : 0)), 0), 0);
+  return { total, through: Math.max(0, total - block) };
+}

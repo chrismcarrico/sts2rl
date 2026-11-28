@@ -8,8 +8,8 @@ import { roomName } from "../derive/names";
 const LABEL_W = 92;
 const LEFT = LABEL_W + 44;
 const RIGHT = 12;
-const ROW_H = 46;
-const GAP = 10;
+const ROW_H = 58;
+const GAP = 14;
 const TOP = 14;
 
 function niceMax(n: number): number {

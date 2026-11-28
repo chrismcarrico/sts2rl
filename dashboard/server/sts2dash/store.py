@@ -9,11 +9,10 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-
-import threading
 
 import duckdb
 
@@ -203,6 +202,17 @@ class Store:
 
         def facet(sql: str) -> list[Any]:
             return [r[0] for r in con.execute(sql).fetchall() if r[0] is not None]
+
+        # Display names for where runs ended, from the fact tables (built on first use).
+        names = {}
+        try:
+            fx = self.facts(name)
+            with fx.lock:
+                names = {(k, i): n for k, i, n in fx.con.execute("SELECT kind, id, name FROM name WHERE kind IN ('encounter', 'event')").fetchall()}
+        except (OSError, ValueError, KeyError, duckdb.Error):
+            pass  # names are a nicety; the table works without them
+        for r in rows:
+            r["death_name"] = names.get(("encounter", r["death_encounter"])) or names.get(("event", r["death_event"]))
 
         facets = {
             "outcome": facet("SELECT DISTINCT outcome FROM runs ORDER BY 1"),

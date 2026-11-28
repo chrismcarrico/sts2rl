@@ -27,14 +27,14 @@ TABLES: dict[str, str] = {
     "tanky BOOLEAN, ascension INTEGER, players INTEGER, combats INTEGER, combats_won INTEGER, unported INTEGER",
     "seats": "run_id UBIGINT, seat INTEGER, character VARCHAR, alive BOOLEAN, hp INTEGER, max_hp INTEGER, deck_size INTEGER",
     # Every option of every decision, picked or not.
-    "offers": "run_id UBIGINT, d INTEGER, seat INTEGER, floor INTEGER, act INTEGER, decision VARCHAR, option_kind VARCHAR, "
+    "offers": "run_id UBIGINT, d INTEGER, seat INTEGER, fi INTEGER, floor INTEGER, act INTEGER, decision VARCHAR, option_kind VARCHAR, "
     "option_id VARCHAR, upgraded BOOLEAN, picked BOOLEAN, skipped BOOLEAN, cost INTEGER, hp INTEGER, max_hp INTEGER, gold INTEGER",
     # The final deck, relics and potions.
     "items": "run_id UBIGINT, seat INTEGER, what VARCHAR, id VARCHAR, upgraded BOOLEAN",
     # What each source did over the run (summed over its fights).
     "sources": "run_id UBIGINT, seat INTEGER, kind VARCHAR, id VARCHAR, damage BIGINT, damage_to_players BIGINT, "
     "block BIGINT, heal BIGINT, kills INTEGER, triggers INTEGER, modified INTEGER",
-    "fights": "run_id UBIGINT, idx INTEGER, seat INTEGER, floor INTEGER, act INTEGER, encounter VARCHAR, room VARCHAR, "
+    "fights": "run_id UBIGINT, idx INTEGER, seat INTEGER, fi INTEGER, floor INTEGER, act INTEGER, encounter VARCHAR, room VARCHAR, "
     "result VARCHAR, rounds INTEGER, hp_start INTEGER, hp_end INTEGER, max_hp INTEGER, damage_dealt BIGINT, damage_taken BIGINT",
     "floors": "run_id UBIGINT, i INTEGER, seat INTEGER, floor INTEGER, act INTEGER, room VARCHAR, point VARCHAR, "
     "hp_enter INTEGER, hp_exit INTEGER, max_hp INTEGER, gold_enter INTEGER, gold_exit INTEGER",
@@ -119,13 +119,13 @@ def extract(doc: dict[str, Any]) -> dict[str, list[tuple]]:
                     elif oid is None:
                         oid = o.get("relic") or o["label"]
                     out["offers"].append(
-                        (rid, d, it["player"], f["floor"], f["act"], it["kind"], okind, oid, up, k in picked,
+                        (rid, d, it["player"], i, f["floor"], f["act"], it["kind"], okind, oid, up, k in picked,
                          it["skipped"], o.get("cost"), it["hp"], it["max_hp"], it["gold"])
                     )
             elif it["type"] == "combat":
                 for p in it["players"]:
                     out["fights"].append(
-                        (rid, it["idx"], p["seat"], f["floor"], f["act"], it.get("encounter"), it["room"], it["result"],
+                        (rid, it["idx"], p["seat"], i, f["floor"], f["act"], it.get("encounter"), it["room"], it["result"],
                          it["rounds"], p["hp_start"], p["hp_end"], p["max_hp"], p["damage_dealt"], p["damage_taken"])
                     )
     for cat, kind in _GLOSSARY_KIND.items():

@@ -1,5 +1,5 @@
 import type { Changes, Glossary } from "../schema.gen";
-import { entry, name } from "../derive/names";
+import { entry, kindClass, name } from "../derive/names";
 
 /** Glossary text for `kind`/`id`, as a hover card. */
 export function TipBox({ g, kind, id, extra }: { g: Glossary; kind: string; id: string; extra?: string | null }) {
@@ -47,7 +47,7 @@ export function ChangeChips({ c, g, tanky }: { c: Changes; g: Glossary; tanky?: 
   delta("max", c.max_hp ?? 0, "max HP");
   delta("gold", c.gold ?? 0, "gold");
   const item = (key: string, sign: string, cls: string, kind: string, id: string) => (
-    <span key={key} className={`chip tip ${cls}`}>
+    <span key={key} className={`chip tip ${cls} ${kindClass(g, kind, id)}`}>
       <span style={{ fontWeight: 700 }}>{sign}</span>
       {kind !== "card" && <span className="faint">{kind}</span>}
       {name(g, kind, id)}

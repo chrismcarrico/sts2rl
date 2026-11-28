@@ -4,7 +4,7 @@ import { scaleLinear } from "d3-scale";
 import { line } from "d3-shape";
 import { useRun } from "../api";
 import Board from "../components/Board";
-import { actionLabel, allCombats, codeLabel, creatureNames, describeEvents, fightSeries, findCombat, pilesAt } from "../derive/fight";
+import { actionDeltas, actionLabel, allCombats, codeLabel, creatureNames, describeEvents, fightSeries, findCombat, pilesAt } from "../derive/fight";
 import { name, roomName } from "../derive/names";
 import type { Combat, RunDoc } from "../schema.gen";
 
@@ -235,8 +235,8 @@ function Fight({ doc, c, floorIndex }: { doc: RunDoc; c: Combat; floorIndex: num
               →
             </button>
           </div>
-          <div className="label">Before</div>
-          <Board a={a} g={g} names={names} onPiles={setPiles} />
+          <div className="label">Before · badges show what this action changes</div>
+          <Board a={a} g={g} names={names} onPiles={setPiles} deltas={actionDeltas(c, index)} tanky={tanky} />
           <div className="label" style={{ marginTop: 12 }}>
             {a.choice ? `${a.choice.title}${a.choice.prompt ? ` · ${a.choice.prompt}` : ""}` : "Options"}
           </div>

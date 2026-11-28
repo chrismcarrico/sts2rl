@@ -24,10 +24,16 @@ cd ../server && uv run sts2-dash            # --logdir DIR, --port N, --host H
     (M monster, E elite, B boss, ? unknown, $ merchant, R rest site, T treasure, A ancient). A
     visited `?` shows what it turned out to be.
   - The selected floor on the right: HP/gold/deck on arriving → leaving, and what changed, then
-    everything that happened in order. That includes the map choice that led there, each
-    decision with its options (✓ = picked, hover for card and relic text), and each fight with
-    a table of what every source did (damage, block, how often it went off, how many amounts it
-    changed). The enemies' table is one click away.
+    everything that happened in order. The map choice that led there is one line. A rewards
+    screen is one block (what was taken, the card picked and the ones passed over, what was
+    left), and so is a shop visit (what was bought and for how much, what was left on sale).
+    Other decisions show their options (✓ = picked, hover for card and relic text). Each fight
+    has a table of what every source did (damage, block, how often it went off, how many amounts
+    it changed), with the enemies' table one click away. Edges and dots carry meaning: card type
+    (attack, skill, power), rarity, relics, potions, gold.
+  - **Story** (the Map/Story switch, or `S`): one line per floor, with the room, HP, gold, fight
+    results, choices and what changed. Click a floor to open it on the map.
+  - `[` / `]` (or the ‹ run › buttons) go to the previous or next run of the batch.
   - HP, gold and deck size per floor along the bottom, with act boundaries and fights marked
     (red: the fight that was lost). Click to jump to a floor.
   - **Deck & relics** (or `D`): the final deck, relics and potions, and every change with the
@@ -38,7 +44,9 @@ cd ../server && uv run sts2-dash            # --logdir DIR, --port N, --host H
   - The board *before* the selected action: enemies (HP, block, intent with its real damage,
     next move, powers), the players (energy, powers, orbs, potions, pile sizes; click those for
     the piles' contents), and the hand (cost, unplayable cards dimmed, the played card and its
-    target highlighted).
+    target highlighted). Badges show what the action changes: HP, block, deaths, and powers
+    gained, changed or worn off (an end of turn includes the enemy turn). The player card shows
+    the enemies' incoming damage against your block.
   - The options the player had, with the one taken marked (and an agent's probabilities, once
     agent runs are recorded).
   - What it did, line by line with each effect's source; an end of turn also shows the enemy
@@ -58,6 +66,9 @@ cd ../server && uv run sts2-dash            # --logdir DIR, --port N, --host H
   - **Fights**: per encounter, death rate, HP lost (absolute and as a share of max HP), rounds.
   - **Choices**: which room types get taken from the map (and below half HP), card rewards
     skipped, and rest-site choices by HP.
+
+  Click a row in Cards, Relics or Fights for the runs (or fights) behind it, each linking to
+  that run's floor or straight to the fight.
 
   Win rates "with" a card or relic are correlations: runs that last longer collect more of
   everything, and a batch that mixes policies mostly measures the policy (the page warns about

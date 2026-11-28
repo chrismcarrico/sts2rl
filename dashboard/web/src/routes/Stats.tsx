@@ -1,8 +1,21 @@
 import { useState } from "react";
+
+/** The row whose runs are shown in the drawer, kept in the URL (`?open=<id>`) so it can be linked. */
+function useOpen(): [string | null, (id: string | null) => void] {
+  const [sp, setSp] = useSearchParams();
+  const set = (id: string | null) => {
+    const n = new URLSearchParams(sp);
+    if (id) n.set("open", id);
+    else n.delete("open");
+    setSp(n, { replace: true });
+  };
+  return [sp.get("open"), set];
+}
 import { useSearchParams } from "react-router";
 import { type Baseline, type StatsFilter, useStats } from "../api";
 import { HBars, ShareBars, StackedColumns } from "../components/charts";
 import SortTable, { type Column } from "../components/SortTable";
+import Occurrences from "../components/Occurrences";
 import { humanize, roomName } from "../derive/names";
 
 // Rates over fewer than this many samples are shown faint.
@@ -64,7 +77,7 @@ function BaselineNote({ b, what, policies }: { b: Baseline; what: string; polici
       <p className="note">
       {b.n.toLocaleString()} player-runs · win rate {pct(b.win_rate, 1)} · average floor {num(b.avg_floor)}
       {b.tanky > 0 && <> · {b.tanky} tanky (left out of HP numbers)</>}. {what} Win rates "with" are correlations, not effects: a run that lasts
-      longer collects more of everything. Rates from fewer than {MIN_N} samples are faint.
+      longer collects more of everything. Rates from fewer than {MIN_N} samples are faint. Click a row for the runs behind it.
       </p>
     </>
   );
@@ -197,6 +210,7 @@ interface CardRow {
 function CardsView({ batch, f }: { batch: string; f: StatsFilter }) {
   const q = useStats<{ rows: CardRow[] }>(batch, "cards", f);
   const [search, setSearch] = useState("");
+  const [openId, setOpenId] = useOpen();
   if (!q.data) return <Loading q={q} />;
   const b = q.data.baseline;
   const rows = q.data.rows.filter((r) => !search || `${r.name ?? ""} ${r.id}`.toLowerCase().includes(search.toLowerCase()));
@@ -223,7 +237,10 @@ function CardsView({ batch, f }: { batch: string; f: StatsFilter }) {
     <>
       <BaselineNote b={b} policies={f.policy ? 1 : q.data.facets.policy.length} what="Offers and picks count card rewards; plays and damage come from every fight." />
       <Search value={search} onChange={setSearch} />
-      <SortTable rows={rows} cols={cols} initial={{ key: "offered", desc: true }} rowKey={(r) => r.id} />
+      <SortTable rows={rows} cols={cols} initial={{ key: "offered", desc: true }} rowKey={(r) => r.id} onRow={(r) => setOpenId(r.id)} />
+      {openId && (
+        <Occurrences batch={batch} kind="card" id={openId} title={label(q.data.rows.find((r) => r.id === openId) ?? ({ id: openId, name: null } as CardRow)) ?? openId} f={f} onClose={() => setOpenId(null)} />
+      )}
     </>
   );
 }
@@ -253,6 +270,7 @@ interface RelicRow {
 function RelicsView({ batch, f }: { batch: string; f: StatsFilter }) {
   const q = useStats<{ rows: RelicRow[] }>(batch, "relics", f);
   const [search, setSearch] = useState("");
+  const [openId, setOpenId] = useOpen();
   if (!q.data) return <Loading q={q} />;
   const b = q.data.baseline;
   const rows = q.data.rows.filter((r) => !search || (r.name ?? r.id).toLowerCase().includes(search.toLowerCase()));
@@ -275,7 +293,10 @@ function RelicsView({ batch, f }: { batch: string; f: StatsFilter }) {
     <>
       <BaselineNote b={b} policies={f.policy ? 1 : q.data.facets.policy.length} what="What a relic did comes from the fights of the runs that had it." />
       <Search value={search} onChange={setSearch} />
-      <SortTable rows={rows} cols={cols} initial={{ key: "runs_with", desc: true }} rowKey={(r) => r.id} />
+      <SortTable rows={rows} cols={cols} initial={{ key: "runs_with", desc: true }} rowKey={(r) => r.id} onRow={(r) => setOpenId(r.id)} />
+      {openId && (
+        <Occurrences batch={batch} kind="relic" id={openId} title={q.data.rows.find((r) => r.id === openId)?.name ?? humanize(openId)} f={f} onClose={() => setOpenId(null)} />
+      )}
     </>
   );
 }
@@ -299,6 +320,7 @@ interface FightRow {
 
 function FightsView({ batch, f }: { batch: string; f: StatsFilter }) {
   const q = useStats<{ rows: FightRow[] }>(batch, "fights", f);
+  const [openId, setOpenId] = useOpen();
   if (!q.data) return <Loading q={q} />;
   const cols: Column<FightRow>[] = [
     { key: "name", label: "Encounter", value: (r) => r.name ?? r.id, render: (r) => r.name ?? (r.id ? humanize(r.id) : "—") },
@@ -315,7 +337,10 @@ function FightsView({ batch, f }: { batch: string; f: StatsFilter }) {
   return (
     <>
       <BaselineNote b={q.data.baseline} what="One row per encounter, over every player in the fight." />
-      <SortTable rows={q.data.rows} cols={cols} initial={{ key: "losses", desc: true }} rowKey={(r) => r.id ?? "none"} />
+      <SortTable rows={q.data.rows} cols={cols} initial={{ key: "losses", desc: true }} rowKey={(r) => r.id ?? "none"} onRow={(r) => r.id && setOpenId(r.id)} />
+      {openId && (
+        <Occurrences batch={batch} kind="encounter" id={openId} title={q.data.rows.find((r) => r.id === openId)?.name ?? humanize(openId)} f={f} onClose={() => setOpenId(null)} />
+      )}
     </>
   );
 }

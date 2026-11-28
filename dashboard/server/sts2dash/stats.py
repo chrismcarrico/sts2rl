@@ -208,6 +208,49 @@ def choices(con, sel: Selection) -> dict[str, Any]:
     return {"baseline": baseline(con, sel), "path": path, "rest": rest, "rest_offered": rest_offered, "card_skips": skips}
 
 
+def occurrences(con, sel: Selection, kind: str, id: str) -> dict[str, Any]:
+    """The runs (or fights) behind one row of the cards, relics or fights view."""
+    cte, args = sel.cte()
+    if kind == "encounter":
+        rows = _rows(
+            con,
+            f"""WITH {cte}
+            SELECT f.run_id, f.seat, sel.character, f.idx, f.fi, f.floor, f.result, f.rounds,
+                   CASE WHEN sel.tanky THEN NULL ELSE f.hp_start - f.hp_end END AS hp_lost, f.damage_dealt,
+                   sel.victory, sel.floor AS run_floor
+            FROM fights f JOIN sel USING (run_id, seat) WHERE f.encounter = ?
+            ORDER BY (f.result = 'loss') DESC, hp_lost DESC NULLS LAST, f.run_id LIMIT 500""",
+            args + [id],
+        )
+        return {"kind": kind, "id": id, "rows": rows}
+    if kind not in ("card", "relic"):
+        raise ValueError(kind)
+    offer_kinds = "('card', 'shop_card')" if kind == "card" else "('relic', 'shop_relic', 'event_relic')"
+    rows = _rows(
+        con,
+        f"""WITH {cte},
+        off AS (SELECT o.run_id, o.seat, count(*) AS offered, count(*) FILTER (WHERE o.picked) AS picked,
+                       min(o.fi) FILTER (WHERE o.picked) AS first_pick_fi, min(o.floor) FILTER (WHERE o.picked) AS first_pick_floor,
+                       min(o.fi) AS first_offer_fi
+                FROM offers o JOIN sel USING (run_id, seat)
+                WHERE o.option_id = ? AND o.option_kind IN {offer_kinds} GROUP BY 1, 2),
+        fin AS (SELECT DISTINCT run_id, seat, true AS in_final FROM items WHERE what = ? AND id = ?),
+        src AS (SELECT run_id, seat, sum(triggers) AS triggers, sum(damage) AS damage, sum(block) AS block
+                FROM sources WHERE kind = ? AND id = ? GROUP BY 1, 2),
+        runs_ AS (SELECT run_id, seat FROM off UNION SELECT run_id, seat FROM fin UNION SELECT run_id, seat FROM src)
+        SELECT r.run_id, r.seat, sel.character, sel.victory, sel.floor AS run_floor,
+               coalesce(off.offered, 0) AS offered, coalesce(off.picked, 0) AS picked, off.first_pick_floor,
+               coalesce(off.first_pick_fi, off.first_offer_fi, 0) AS fi,
+               coalesce(fin.in_final, false) AS in_final, coalesce(src.triggers, 0) AS triggers,
+               coalesce(src.damage, 0) AS damage, coalesce(src.block, 0) AS block
+        FROM runs_ r JOIN sel USING (run_id, seat) LEFT JOIN off USING (run_id, seat) LEFT JOIN fin USING (run_id, seat)
+             LEFT JOIN src USING (run_id, seat)
+        ORDER BY picked DESC, in_final DESC, damage DESC, r.run_id LIMIT 500""",
+        args + [id, kind, id, kind, id],
+    )
+    return {"kind": kind, "id": id, "rows": rows}
+
+
 VIEWS = {"overview": overview, "cards": cards, "relics": relics, "fights": fights, "choices": choices}
 
 

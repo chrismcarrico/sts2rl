@@ -50,6 +50,23 @@ def create_app(logdir: Path, serve_web: bool = True) -> FastAPI:
         flt = RunFilter(outcome=outcome, character=character, policy=policy, ascension=ascension, seed=seed)
         return store.runs(batch, flt, sort=sort, desc=desc, limit=limit, offset=offset)
 
+    @app.get("/api/batches/{batch}/occurrences")
+    def batch_occurrences(
+        batch: str,
+        kind: str,
+        id: str,
+        character: str | None = None,
+        policy: str | None = None,
+        ascension: int | None = None,
+        players: int | None = None,
+    ):
+        if kind not in ("card", "relic", "encounter"):
+            raise HTTPException(400, "kind is card, relic or encounter")
+        f = store.facts(batch)
+        sel = stats.Selection(character=character, policy=policy, ascension=ascension, players=players)
+        with f.lock:
+            return stats.occurrences(f.con, sel, kind, id)
+
     @app.get("/api/batches/{batch}/stats/{view}")
     def batch_stats(
         batch: str,
