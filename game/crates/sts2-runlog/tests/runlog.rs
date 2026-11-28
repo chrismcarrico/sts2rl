@@ -1,0 +1,184 @@
+//! The guarantees the run-log format makes (see the crate's README), checked on real runs.
+
+use std::collections::HashMap;
+
+use sts2::CharacterId;
+use sts2_runlog::policy::{self, Recorded, Replay};
+use sts2_runlog::*;
+
+const CHARS: [CharacterId; 5] = [CharacterId::Ironclad, CharacterId::Silent, CharacterId::Defect, CharacterId::Necrobinder, CharacterId::Regent];
+
+fn spec(run_id: u64, characters: Vec<CharacterId>) -> RunSpec {
+    RunSpec { run_id, seed: format!("RUNLOG{run_id}"), characters, ascension: 0, max_steps: 20_000, max_wall: None }
+}
+
+fn run(policy: &str, run_id: u64, characters: Vec<CharacterId>) -> RunDoc {
+    let mut p = policy::by_name(policy).unwrap();
+    play("test", &spec(run_id, characters), p.as_mut(), Options::default())
+}
+
+/// Every step, wherever it was filed, as (step, player, legal, taken).
+fn filed_steps(d: &RunDoc) -> Vec<(u64, u8, &StepInfo)> {
+    let mut out = Vec::new();
+    for f in &d.floors {
+        for it in &f.items {
+            match it {
+                Item::Decision(x) => out.extend(x.steps.iter().map(|s| (s.step, x.player, s))),
+                Item::Combat(c) => out.extend(c.actions.iter().map(|a| (a.info.step, a.player, &a.info))),
+                Item::Step(s) => out.push((s.info.step, s.player, &s.info)),
+            }
+        }
+    }
+    out
+}
+
+fn check(d: &RunDoc) {
+    let s = &d.summary;
+    assert_eq!(d.actions.len() as u64, s.steps);
+
+    // Every step is filed exactly once, in order, and agrees with the action list.
+    let filed = filed_steps(d);
+    let mut seen: Vec<u64> = filed.iter().map(|x| x.0).collect();
+    seen.sort_unstable();
+    assert_eq!(seen, (0..s.steps).collect::<Vec<_>>(), "run {}: steps filed", d.header.run_id);
+    for (step, player, info) in &filed {
+        let (p, code) = &d.actions[*step as usize];
+        assert_eq!(p, player, "step {step}");
+        assert!((info.taken as usize) < info.legal.len(), "step {step}: taken out of range");
+        assert_eq!(&info.legal[info.taken as usize], code, "step {step}");
+        assert!(info.legal.iter().all(|l| codes::decode(l).is_some()), "step {step}: bad code in {:?}", info.legal);
+    }
+
+    // Floors chain: each one starts where the last one ended.
+    for w in d.floors.windows(2) {
+        assert_eq!(w[0].exit, w[1].enter, "floor {} -> {}", w[0].floor, w[1].floor);
+        assert!(w[0].steps[1] <= w[1].steps[0] + 1);
+    }
+
+    let mut fights = 0;
+    for f in &d.floors {
+        for it in &f.items {
+            match it {
+                Item::Decision(x) => {
+                    // Every option a step could select is listed.
+                    for st in &x.steps {
+                        for l in &st.legal {
+                            if let Some(sts2::Action::Select { idx }) = codes::decode(l) {
+                                assert!((idx as usize) < x.options.len(), "floor {}: {} option {idx} of {}", f.floor, x.kind, x.options.len());
+                            }
+                        }
+                    }
+                    assert!(x.picked.iter().all(|&i| (i as usize) < x.options.len()));
+                    assert!(!(x.skipped && !x.picked.is_empty()));
+                }
+                Item::Combat(c) => {
+                    assert_eq!(c.idx, fights);
+                    fights += 1;
+                    assert!(["win", "loss", "unfinished"].contains(&c.result.as_str()));
+                    for p in &c.players {
+                        assert!(p.damage_dealt >= 0 && p.damage_taken >= 0);
+                        // A player's damage is exactly what its sources did.
+                        assert_eq!(p.sources.iter().map(|s| s.damage).sum::<i64>(), p.damage_dealt, "fight {}: seat {} sources", c.idx, p.seat);
+                    }
+                    // Block given (by sources) is block received, over the whole party.
+                    let given: i64 = c.players.iter().flat_map(|p| &p.sources).chain(&c.enemy_sources).map(|s| s.block).sum();
+                    assert_eq!(given, c.players.iter().map(|p| p.block_gained).sum::<i64>(), "fight {}: block", c.idx);
+                    // Every hit and every block says what did it (game rules, like the co-op
+                    // revive at the end of a fight, can heal without a source).
+                    for e in c.start_events.iter().chain(c.actions.iter().flat_map(|a| &a.events)) {
+                        if matches!(e.ev, Ev::Damage { .. } | Ev::Block { .. }) {
+                            assert!(e.by.is_some(), "fight {}: {:?} has no source", c.idx, e.ev);
+                        }
+                    }
+                    // The first action of a fight has every player's pile contents.
+                    if let Some(a) = c.actions.first() {
+                        assert!(a.state.players.iter().all(|p| p.piles.is_some()));
+                    }
+                    for a in &c.actions {
+                        for p in &a.state.players {
+                            for h in &p.hand {
+                                assert!(d.glossary.cards.contains_key(&h.card), "{} missing from glossary", h.card);
+                            }
+                        }
+                        if a.kind == "play" {
+                            assert!(a.card.is_some());
+                            assert!(a.events.iter().any(|e| matches!(e.ev, Ev::Play { .. })), "a play with no play event");
+                        }
+                    }
+                }
+                Item::Step(_) => {}
+            }
+        }
+        for p in f.enter.iter().chain(&f.exit) {
+            for c in &p.deck {
+                assert!(d.glossary.cards.contains_key(c), "{c} missing from glossary");
+            }
+            for r in &p.relics {
+                assert!(d.glossary.relics.contains_key(r), "{r} missing from glossary");
+            }
+        }
+    }
+    assert_eq!(fights, s.combats);
+    for p in &s.players {
+        assert_eq!(p.sources.iter().map(|x| x.damage).sum::<i64>(), p.damage_dealt, "run sources of seat {}", p.seat);
+    }
+    if s.outcome == "defeat" {
+        assert!(s.death.is_some());
+    }
+
+    // Maps: the path is made of the act's points.
+    for a in &d.acts {
+        for p in &a.path {
+            assert!(a.points.iter().any(|q| q.col == p.col && q.row == p.row), "act {} path point {},{}", a.act, p.col, p.row);
+        }
+    }
+
+    // JSON round trip (the wall time aside: serde_json does not parse every float exactly).
+    let mut back: RunDoc = serde_json::from_str(&serde_json::to_string(d).unwrap()).unwrap();
+    back.summary.wall_ms = d.summary.wall_ms;
+    assert_eq!(&back, d);
+}
+
+#[test]
+fn solo_runs_follow_the_format() {
+    for id in 0..12 {
+        check(&run("mix", id, vec![CHARS[id as usize % 5]]));
+    }
+}
+
+#[test]
+fn coop_runs_follow_the_format() {
+    let d = run("greedy", 3, vec![CharacterId::Ironclad, CharacterId::Defect, CharacterId::Silent]);
+    check(&d);
+    let first = d.floors.iter().flat_map(|f| &f.items).find_map(|it| if let Item::Combat(c) = it { Some(c) } else { None }).expect("a fight");
+    assert_eq!(first.players.len(), 3);
+    for p in &first.players {
+        assert!(p.cards_played > 0, "player {} played nothing", p.seat);
+    }
+}
+
+#[test]
+fn a_long_run_reaches_later_acts() {
+    let d = run("tanky", 1, vec![CharacterId::Silent]);
+    check(&d);
+    assert!(d.acts.len() >= 2, "tanky run stayed in act {}", d.acts.len());
+    // The map choice that led to a floor is that floor's first item (the run's first floor is
+    // entered without one).
+    let travelled = d.floors.iter().skip(1).filter(|f| f.coord.is_some()).count();
+    let led = d.floors.iter().filter(|f| matches!(f.items.first(), Some(Item::Decision(x)) if x.kind == "Map")).count();
+    assert_eq!(travelled, led);
+}
+
+#[test]
+fn replay_reproduces_the_document() {
+    for (id, policy, chars) in [(2, "random", vec![CharacterId::Regent]), (5, "greedy", vec![CharacterId::Ironclad, CharacterId::Necrobinder])] {
+        let want = run(policy, id, chars.clone());
+        let rec = Recorded { policy: want.header.policy.clone(), actions: want.actions.clone() };
+        let mut p = Replay::new(HashMap::from([(id, rec)]));
+        let mut s = spec(id, chars);
+        s.max_steps = want.summary.steps;
+        let mut got = play("test", &s, &mut p, Options::default());
+        got.summary.wall_ms = want.summary.wall_ms;
+        assert_eq!(got, want, "run {id}");
+    }
+}
