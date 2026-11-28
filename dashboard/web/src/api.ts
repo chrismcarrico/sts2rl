@@ -1,0 +1,102 @@
+import { useQuery } from "@tanstack/react-query";
+import type { Manifest, RunDoc } from "./schema.gen";
+
+export interface BatchInfo {
+  name: string;
+  manifest: Manifest;
+  runs: number;
+  updated: number;
+  supported: boolean;
+}
+
+/** One row of the runs table (`sts2dash/store.py` `_COLUMNS`). */
+export interface RunRow {
+  run_id: number;
+  seed: string;
+  ascension: number;
+  characters: string[];
+  policy: string;
+  tanky: boolean;
+  outcome: string;
+  floor: number;
+  act: number;
+  combats: number;
+  combats_won: number;
+  bosses_slain: number;
+  elites_slain: number;
+  steps: number;
+  death_floor: number | null;
+  death_room: string | null;
+  death_encounter: string | null;
+  death_event: string | null;
+  hp: number;
+  max_hp: number;
+  gold: number;
+  deck_size: number;
+  relics: number;
+  unported: number;
+}
+
+export interface RunsPage {
+  total: number;
+  count: number;
+  runs: RunRow[];
+  facets: { outcome: string[]; character: string[]; policy: string[]; ascension: number[] };
+}
+
+export interface RunsQuery {
+  outcome?: string;
+  character?: string;
+  policy?: string;
+  ascension?: string;
+  seed?: string;
+  sort?: string;
+  desc?: boolean;
+}
+
+async function getJSON<T>(url: string): Promise<T> {
+  const r = await fetch(url);
+  if (!r.ok) {
+    let detail = `${r.status} ${r.statusText}`;
+    try {
+      detail = (await r.json()).detail ?? detail;
+    } catch {
+      /* not JSON */
+    }
+    throw new Error(detail);
+  }
+  return r.json() as Promise<T>;
+}
+
+// How often lists refresh, so runs show up while a batch is being recorded.
+const LIVE_MS = 3000;
+
+export function useBatches() {
+  return useQuery({
+    queryKey: ["batches"],
+    queryFn: () => getJSON<{ logdir: string; batches: BatchInfo[] }>("/api/batches"),
+    refetchInterval: LIVE_MS,
+  });
+}
+
+export function useRuns(batch: string | undefined, q: RunsQuery) {
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== "" && v !== false) params.set(k, String(v));
+  params.set("limit", "5000");
+  return useQuery({
+    queryKey: ["runs", batch, params.toString()],
+    queryFn: () => getJSON<RunsPage>(`/api/batches/${encodeURIComponent(batch!)}/runs?${params}`),
+    enabled: !!batch,
+    refetchInterval: LIVE_MS,
+    placeholderData: (prev) => prev,
+  });
+}
+
+/** A run document never changes once written. */
+export function useRun(batch: string, runId: number) {
+  return useQuery({
+    queryKey: ["run", batch, runId],
+    queryFn: () => getJSON<RunDoc>(`/api/batches/${encodeURIComponent(batch)}/runs/${runId}`),
+    staleTime: Infinity,
+  });
+}

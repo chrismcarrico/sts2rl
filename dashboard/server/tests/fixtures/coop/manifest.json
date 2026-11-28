@@ -1,0 +1,48 @@
+{
+  "schema_version": 2,
+  "batch_id": "coop",
+  "created_unix": 1795841501,
+  "git_sha": "e92881f",
+  "command": [
+    "./game/target/release/sts2-runlog",
+    "run",
+    "--policy",
+    "greedy",
+    "--runs",
+    "1",
+    "--players",
+    "2",
+    "--seed-prefix",
+    "FIXCOOP",
+    "--out",
+    "dashboard/server/tests/fixtures",
+    "--name",
+    "coop",
+    "--force"
+  ],
+  "policy": "greedy",
+  "spec": {
+    "runs": 1,
+    "first_seed": 0,
+    "seed_prefix": "FIXCOOP",
+    "players": 2,
+    "characters": [
+      "Ironclad",
+      "Silent",
+      "Defect",
+      "Necrobinder",
+      "Regent"
+    ],
+    "ascensions": [
+      0
+    ],
+    "max_steps": 40000,
+    "max_run_secs": 60.0
+  },
+  "status": {
+    "finished": true,
+    "completed": 1,
+    "crashed": [],
+    "wall_s": 0.053092957
+  }
+}

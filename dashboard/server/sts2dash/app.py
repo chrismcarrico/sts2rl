@@ -1,0 +1,74 @@
+"""The HTTP API, and the built web app."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import FileResponse, JSONResponse
+
+from .store import NotFound, RunFilter, Store, Unsupported
+
+# The web app's build output (`npm run build` in dashboard/web).
+WEB_DIST = Path(__file__).resolve().parents[2] / "web" / "dist"
+
+
+def create_app(logdir: Path, serve_web: bool = True) -> FastAPI:
+    store = Store(logdir)
+    app = FastAPI(title="sts2-dash", docs_url="/api/docs", openapi_url="/api/openapi.json")
+
+    @app.exception_handler(NotFound)
+    async def _not_found(_req, exc: NotFound):
+        return JSONResponse({"detail": f"not found: {exc}"}, status_code=404)
+
+    @app.exception_handler(Unsupported)
+    async def _unsupported(_req, exc: Unsupported):
+        return JSONResponse({"detail": str(exc)}, status_code=409)
+
+    @app.get("/api/batches")
+    def batches():
+        return {"logdir": str(store.root), "batches": store.batches()}
+
+    @app.get("/api/batches/{batch}")
+    def batch(batch: str):
+        return {"name": batch, "manifest": store.manifest(batch)}
+
+    @app.get("/api/batches/{batch}/runs")
+    def runs(
+        batch: str,
+        outcome: str | None = None,
+        character: str | None = None,
+        policy: str | None = None,
+        ascension: int | None = None,
+        seed: str | None = None,
+        sort: str = "run_id",
+        desc: bool = False,
+        limit: int = Query(500, ge=1, le=5000),
+        offset: int = Query(0, ge=0),
+    ):
+        flt = RunFilter(outcome=outcome, character=character, policy=policy, ascension=ascension, seed=seed)
+        return store.runs(batch, flt, sort=sort, desc=desc, limit=limit, offset=offset)
+
+    @app.get("/api/batches/{batch}/runs/{run_id}")
+    def run(batch: str, run_id: int):
+        # The gzipped document goes out as is; the browser decompresses it.
+        return FileResponse(
+            store.run_file(batch, run_id),
+            media_type="application/json",
+            headers={"Content-Encoding": "gzip", "Cache-Control": "no-cache"},
+        )
+
+    if serve_web and WEB_DIST.is_dir():
+        index = WEB_DIST / "index.html"
+
+        @app.get("/{path:path}", include_in_schema=False)
+        def web(path: str):
+            if path.startswith("api/"):
+                raise HTTPException(404)
+            f = (WEB_DIST / path).resolve()
+            if path and f.is_file() and WEB_DIST in f.parents:
+                return FileResponse(f)
+            # Client-side routes all load the app.
+            return FileResponse(index, headers={"Cache-Control": "no-cache"})
+
+    return app
