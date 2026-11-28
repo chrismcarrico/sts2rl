@@ -131,7 +131,10 @@ fn evoke(cx: &mut Cx, orb: OrbRef, dequeue: bool) -> R {
         cx.pc_mut(p).orbs.retain(|o| o.uid != orb);
     }
     cx.log(crate::exec::LogEvent::OrbEvoked { orb: inst.id });
-    let targets = orb_b(inst.id).evoke(cx, &inst)?;
+    let entered = cx.cause_push(crate::exec::Cause::Orb { owner: p, id: inst.id });
+    let targets = orb_b(inst.id).evoke(cx, &inst);
+    cx.cause_leave(entered);
+    let targets = targets?;
     if cx.creature(p.creature()).in_combat {
         hook::after_orb_evoked(cx, &inst, &targets)?;
     }
@@ -142,7 +145,10 @@ fn evoke(cx: &mut Cx, orb: OrbRef, dequeue: bool) -> R {
 pub fn passive(cx: &mut Cx, orb: OrbRef, target: Option<CreatureId>) -> R {
     if !hook::is_over_or_ending(cx.g) {
         if let Some(id) = cx.orb(orb).map(|o| o.id) {
-            orb_b(id).passive(cx, orb, target)?;
+            let entered = cx.cause_push(crate::exec::Cause::Orb { owner: orb.owner(), id });
+            let r = orb_b(id).passive(cx, orb, target);
+            cx.cause_leave(entered);
+            r?;
         }
     }
     Ok(())
@@ -175,7 +181,9 @@ pub fn trigger_snapshot(cx: &mut Cx, orbs: &[OrbInst], turn_start: bool) -> R {
             if cx.x.detached_orb.is_none() && cx.g.orb(orb).is_none() {
                 cx.x.detached_orb = Some(snap.clone());
             }
+            let entered = cx.cause_push(crate::exec::Cause::Orb { owner: orb.owner(), id });
             r = if turn_start { orb_b(id).after_turn_start_orb_trigger(cx, orb) } else { orb_b(id).before_turn_end_orb_trigger(cx, orb) };
+            cx.cause_leave(entered);
             if r.is_err() {
                 break;
             }

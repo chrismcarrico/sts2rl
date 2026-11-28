@@ -154,6 +154,18 @@ macro_rules! call_hook {
 }
 pub(crate) use call_hook;
 
+/// [`call_hook!`] for a mutating hook: what the listener logs is attributed to it.
+macro_rules! call_attributed {
+    ($cx:expr, $l:expr, $hook:ident ( $($a:expr),* )) => {{
+        let l = $l;
+        let entered = $cx.cause_enter(l);
+        let r = $crate::dispatch::call_hook!($cx, l, $hook($($a),*));
+        $cx.cause_leave(entered);
+        r
+    }};
+}
+pub(crate) use call_attributed;
+
 /// Notification dispatch: every listener in order.
 macro_rules! notify {
     ($cx:ident, $scope:ident, $hook:ident ( $($a:expr),* )) => {{
@@ -162,7 +174,10 @@ macro_rules! notify {
             let epoch = card_epoch($cx.g);
             for l in ls {
                 if still_listening_at($cx.g, l, epoch) {
-                    call_hook!($cx, l, $hook($($a),*))?;
+                    let entered = $cx.cause_enter(l);
+                    let r = call_hook!($cx, l, $hook($($a),*));
+                    $cx.cause_leave(entered);
+                    r?;
                 }
             }
         }
@@ -182,7 +197,9 @@ macro_rules! notify_parkable {
                 for l in ls {
                     if still_listening_at($cx.g, l, epoch) {
                         $cx.park_enter();
+                        let entered = $cx.cause_enter(l);
                         let r = call_hook!($cx, l, $hook($($a),*));
+                        $cx.cause_leave(entered);
                         $cx.park_leave(r)?;
                     }
                 }
@@ -275,7 +292,9 @@ fn joined_pass(cx: &mut Cx, hook: &JoinedHook, pass: u8, depth: usize) -> R<bool
             continue;
         }
         let outer = cx.x.on_pause.replace(crate::exec::Deferred::RestOfHook);
+        let entered = cx.cause_enter(l);
         let r = hook.call(cx, pass, l);
+        cx.cause_leave(entered);
         let ran_ahead = cx.x.on_pause.is_none();
         cx.x.on_pause = outer;
         r?;
@@ -316,7 +335,10 @@ macro_rules! notify_modifiers {
                 let epoch = card_epoch($cx.g);
                 for l in ls {
                     if still_listening_at($cx.g, l, epoch) && $mods.contains(&l) {
-                        call_hook!($cx, l, $hook($($a),*))?;
+                        let entered = $cx.cause_enter(l);
+                        let r = call_hook!($cx, l, $hook($($a),*));
+                        $cx.cause_leave(entered);
+                        r?;
                     }
                 }
             }
@@ -602,19 +624,19 @@ fn in_stage_listeners(g: &Game, scope: Scope, hook: HookId, who: ModelRef) -> bo
 }
 pub fn after_preventing_block_clear(cx: &mut Cx, preventer: ModelRef, creature: CreatureId) -> R {
     if in_stage_listeners(cx.g, Scope::G, HookId::after_preventing_block_clear, preventer) {
-        call_hook!(cx, preventer, after_preventing_block_clear(creature))?;
+        call_attributed!(cx, preventer, after_preventing_block_clear(creature))?;
     }
     Ok(())
 }
 pub fn after_preventing_death(cx: &mut Cx, preventer: ModelRef, creature: CreatureId) -> R {
     if in_stage_listeners(cx.g, Scope::RC, HookId::after_preventing_death, preventer) {
-        call_hook!(cx, preventer, after_preventing_death(creature))?;
+        call_attributed!(cx, preventer, after_preventing_death(creature))?;
     }
     Ok(())
 }
 pub fn after_preventing_draw(cx: &mut Cx, modifier: ModelRef) -> R {
     if in_stage_listeners(cx.g, Scope::G, HookId::after_preventing_draw, modifier) {
-        call_hook!(cx, modifier, after_preventing_draw())?;
+        call_attributed!(cx, modifier, after_preventing_draw())?;
     }
     Ok(())
 }

@@ -498,18 +498,24 @@ pub fn perform_move(cx: &mut Cx, me: CreatureId) -> R {
         cx.log(LogEvent::MonsterMove { creature: me, move_idx: mv, monster, move_id: std::borrow::Cow::Borrowed(move_id) });
     }
     let targets = cx.player_creatures();
-    if mv == STUNNED {
-        if let Some(key) = cx.monster(me).stun_move {
-            let f = *reg().stun_moves.get(&key).expect("stun move not registered");
-            f(cx, me, &targets)?;
+    let entered = cx.cause_enter(ModelRef::Monster(me));
+    let r = if mv == STUNNED {
+        match cx.monster(me).stun_move {
+            Some(key) => {
+                let f = *reg().stun_moves.get(&key).expect("stun move not registered");
+                f(cx, me, &targets)
+            }
+            None => Ok(()),
         }
     } else {
         let perform = match &graph.states[mv as usize].kind {
             StateKind::Move { perform, .. } => *perform,
             _ => panic!("next move is not a move state"),
         };
-        perform(cx, me, &targets)?;
-    }
+        perform(cx, me, &targets)
+    };
+    cx.cause_leave(entered);
+    r?;
     cx.monster_mut(me).performed_first_move = true;
     cx.history_add(Some(me), HistoryKind::MonsterPerformedMove { monster: me, move_idx: mv });
     cx.monster_mut(me).is_performing_move = false;

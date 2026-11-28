@@ -278,6 +278,33 @@ impl SelectKind {
     }
 }
 
+/// The model whose code was running when a log entry was made (a card being played, a relic's or
+/// power's listener, a potion, a monster's move, an orb), named by id so it outlives the model.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+pub enum Cause {
+    Card { card: CardUid, id: crate::gen::CardId },
+    Relic { owner: PlayerId, id: crate::gen::RelicId },
+    /// `applier`: who applied it (the player whose poison is ticking on an enemy).
+    Power { owner: CreatureId, id: crate::gen::PowerId, applier: Option<CreatureId> },
+    Potion { owner: PlayerId, id: crate::gen::PotionId },
+    Orb { owner: PlayerId, id: crate::gen::OrbId },
+    Monster { creature: CreatureId, id: crate::gen::MonsterId },
+    Enchantment { card: CardUid, id: crate::gen::EnchantmentId },
+    Affliction { card: CardUid, id: crate::gen::AfflictionId },
+}
+
+/// Attribution of one log entry (see [`crate::api::Sim::drain_log`]). Not part of the game state.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct LogMeta {
+    /// The innermost running model, if any.
+    pub cause: Option<Cause>,
+    /// Which call of that model (numbered within the step): entries with the same `call` come
+    /// from one trigger.
+    pub call: u32,
+    /// The models that changed the amount (damage and block entries).
+    pub modifiers: Vec<Cause>,
+}
+
 /// Structured log of what happened, for agents (reward shaping), debugging and the TUI.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub enum LogEvent {
@@ -396,6 +423,11 @@ pub struct Exec {
     /// The running passes of the dispatchers that join their listeners (`dispatch::JoinFrame`).
     pub joined: Vec<crate::dispatch::JoinFrame>,
     pub log: Vec<LogEvent>,
+    /// One per `log` entry.
+    pub log_meta: Vec<LogMeta>,
+    /// The models running, innermost last, with their call numbers (only while logging).
+    pub causes: Vec<(Cause, u32)>,
+    pub cause_calls: u32,
     /// Log entries to drop because they were already delivered before a replay.
     pub log_skip: usize,
     pub log_enabled: bool,
@@ -457,12 +489,74 @@ impl<'a> Cx<'a> {
 
     #[inline]
     pub fn log(&mut self, ev: LogEvent) {
+        self.log_with(ev, &[], None)
+    }
+
+    /// Logs `ev` with the models that modified its amount, and `fallback` as its cause when no
+    /// model is running (damage from a card with nothing on the cause stack).
+    pub fn log_with(&mut self, ev: LogEvent, modifiers: &[ModelRef], fallback: Option<ModelRef>) {
         if self.x.log_enabled && !self.x.log_muted {
             if self.x.log_skip > 0 {
                 self.x.log_skip -= 1;
             } else {
+                let (cause, call) = match self.x.causes.last() {
+                    Some(&(c, n)) => (Some(c), n),
+                    None => (fallback.and_then(|m| self.cause_of(m)), 0),
+                };
+                let modifiers = modifiers.iter().filter_map(|&m| self.cause_of(m)).collect();
                 self.x.log.push(ev);
+                self.x.log_meta.push(LogMeta { cause, call, modifiers });
             }
+        }
+    }
+
+    /// `m` named by id (`None` if it is gone).
+    pub fn cause_of(&self, m: ModelRef) -> Option<Cause> {
+        let g = &*self.g;
+        Some(match m {
+            ModelRef::Power(p) => {
+                let inst = g.combat.as_deref()?.powers.get(p.uid.idx())?;
+                Cause::Power { owner: p.owner, id: inst.id, applier: inst.applier }
+            }
+            ModelRef::Monster(c) => Cause::Monster { creature: c, id: g.creatures.get(c.idx())?.monster.as_ref()?.id },
+            ModelRef::Relic(r) => Cause::Relic { owner: r.owner(), id: g.relic(r)?.id },
+            ModelRef::Potion(p) => Cause::Potion { owner: p.owner(), id: g.potion_inst(p)?.id },
+            ModelRef::Orb(o) => Cause::Orb { owner: o.owner(), id: g.orb_inst(o)?.id },
+            ModelRef::Card(c) => Cause::Card { card: c, id: g.cards.get(c.idx())?.id },
+            ModelRef::Affliction(c) => Cause::Affliction { card: c, id: g.cards.get(c.idx())?.afflict.as_ref()?.id },
+            ModelRef::Enchantment(c) => Cause::Enchantment { card: c, id: g.cards.get(c.idx())?.enchant.as_ref()?.id },
+        })
+    }
+
+    /// Model `m` starts running (a listener call, a card play, ...): what it logs is attributed to
+    /// it until [`Cx::cause_leave`]. Returns whether anything was pushed (only while logging).
+    #[inline]
+    pub fn cause_enter(&mut self, m: ModelRef) -> bool {
+        if !self.x.log_enabled {
+            return false;
+        }
+        match self.cause_of(m) {
+            Some(c) => self.cause_push(c),
+            None => false,
+        }
+    }
+
+    /// [`Cx::cause_enter`] for a model already named (an orb that has left its queue).
+    #[inline]
+    pub fn cause_push(&mut self, c: Cause) -> bool {
+        if !self.x.log_enabled {
+            return false;
+        }
+        self.x.cause_calls += 1;
+        let n = self.x.cause_calls;
+        self.x.causes.push((c, n));
+        true
+    }
+
+    #[inline]
+    pub fn cause_leave(&mut self, entered: bool) {
+        if entered {
+            self.x.causes.pop();
         }
     }
 
