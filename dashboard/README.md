@@ -75,7 +75,7 @@ cd ../server && uv run sts2-dash            # --logdir DIR, --port N, --host H
   that). Every rate shows its sample size on hover, and rates from fewer than 10 samples are
   faint.
 
-**Augmented runs** (marked `*`) had their setup changed by a test setting, not by how they were
+**Augmented runs** (marked `*`; hover it for the augments) had their setup changed by a test setting, not by how they were
 played: an *augment* (`sts2-runlog run --augment NAME`; see the recorder's README). The one so far
 is `tanky`, a huge HP pool that lets weak policies reach the later acts (`--policy mix` gives it
 to one run in eight). Each run records its augments and the measures they make incomparable. The

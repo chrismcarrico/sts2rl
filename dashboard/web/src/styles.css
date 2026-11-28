@@ -433,4 +433,3 @@ table.grid.clickable tbody tr { cursor: pointer; }
 .batch-head .tabs { margin: 0 -28px; }
 @media (max-width: 1200px) { .bh-body { grid-template-columns: 1fr; } }
 .aug-mark { color: var(--warn); font-weight: 700; margin-left: 1px; }
-.note.footnote { margin-top: 14px; }

@@ -202,13 +202,6 @@ function RunsTable({ batch }: { batch: BatchInfo }) {
           </tbody>
         </table>
         {runs.data && rows.length === 0 && <div className="empty">No runs match.</div>}
-        {rows.some((r) => r.augmented) && (
-          <p className="note footnote">
-            <span className="aug-mark">*</span> Augmented: the run's setup was changed by a test setting, not by how it was played (here:{" "}
-            {[...new Set(rows.flatMap((r) => r.augments))].join(", ")}). Augmented runs are left out of the Overview, Cards, Relics, Fights and Choices tabs
-            unless you include them there, and HP is not shown where an augment makes it incomparable.
-          </p>
-        )}
       </div>
     </>
   );
