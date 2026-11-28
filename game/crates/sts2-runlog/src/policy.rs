@@ -1,25 +1,26 @@
 //! Policies that drive runs, behind one trait so agents can be plugged in later.
 //!
 //! The built-in ones are scripted: a uniformly random agent and a greedy one (plays a card when it
-//! can, takes what it is offered). Either can be made *tanky*: the player gets a huge HP pool so
-//! that a weak policy sees the later acts. Tanky is a test setting, not a way of playing; run
-//! documents record it beside the policy (`PolicyInfo::tanky`). [`Replay`] plays a recorded run
-//! back.
+//! can, takes what it is offered). A policy can ask for augments for a run (`mix` makes one run in
+//! eight tanky, so that a mixed batch reaches the later acts); see `crate::augments`. [`Replay`]
+//! plays a recorded run back, augments included.
 
 use std::collections::HashMap;
 
 use sts2::core::dotnet::Rng;
 use sts2::*;
 
+use crate::augments::AugmentSpec;
 use crate::codes;
 use crate::schema::{PolicyInfo, PolicyOutput};
 
 pub trait Policy: Send {
     /// Written to the run document.
     fn info(&self) -> PolicyInfo;
-    /// Whether run `run_id` gets the huge HP pool (applied by the driver before the first step).
-    fn tanky(&self, _run_id: u64) -> bool {
-        false
+    /// Augments run `run_id` gets from the policy (applied by the driver before the first step,
+    /// with the batch's own).
+    fn augments(&self, _run_id: u64) -> Vec<AugmentSpec> {
+        Vec::new()
     }
     /// Called once before run `run_id` starts.
     fn begin(&mut self, run_id: u64);
@@ -56,27 +57,24 @@ pub enum Style {
 }
 
 /// One of the scripted styles, or `mix`, chosen by run id: `id % 8 == 7` greedy and tanky (so a
-/// mixed batch reaches the later acts), `id % 8 == 3` greedy, otherwise random. `tanky` gives every
-/// run the huge HP pool.
+/// mixed batch reaches the later acts), `id % 8 == 3` greedy, otherwise random.
 pub struct Scripted {
     fixed: Option<Style>,
-    tanky: bool,
     style: Style,
-    tanky_now: bool,
     rng: Rng,
 }
 
 impl Scripted {
-    pub fn new(fixed: Option<Style>, tanky: bool) -> Scripted {
-        Scripted { fixed, tanky, style: fixed.unwrap_or(Style::Random), tanky_now: tanky, rng: Rng::new(0) }
+    pub fn new(fixed: Option<Style>) -> Scripted {
+        Scripted { fixed, style: fixed.unwrap_or(Style::Random), rng: Rng::new(0) }
     }
     fn plan(&self, run_id: u64) -> (Style, bool) {
         match self.fixed {
-            Some(s) => (s, self.tanky),
+            Some(s) => (s, false),
             None => match run_id % 8 {
                 7 => (Style::Greedy, true),
-                3 => (Style::Greedy, self.tanky),
-                _ => (Style::Random, self.tanky),
+                3 => (Style::Greedy, false),
+                _ => (Style::Random, false),
             },
         }
     }
@@ -88,13 +86,17 @@ impl Policy for Scripted {
             Style::Random => "random",
             Style::Greedy => "greedy",
         };
-        PolicyInfo { name: name.into(), kind: "scripted".into(), tanky: self.tanky_now, details: None }
+        PolicyInfo { name: name.into(), kind: "scripted".into(), details: None }
     }
-    fn tanky(&self, run_id: u64) -> bool {
-        self.plan(run_id).1
+    fn augments(&self, run_id: u64) -> Vec<AugmentSpec> {
+        if self.plan(run_id).1 {
+            vec![AugmentSpec::Tanky { hp: AugmentSpec::TANKY_HP }]
+        } else {
+            Vec::new()
+        }
     }
     fn begin(&mut self, run_id: u64) {
-        (self.style, self.tanky_now) = self.plan(run_id);
+        self.style = self.plan(run_id).0;
         self.rng = Rng::new(run_id as u32 ^ 0x5eed);
     }
     fn actor(&mut self, _sim: &Sim, acting: &[PlayerId]) -> PlayerId {
@@ -118,10 +120,11 @@ impl Policy for Scripted {
     }
 }
 
-/// A recorded run to play back: its policy and its `[player, action code]` list.
+/// A recorded run to play back: its policy, augments and `[player, action code]` list.
 #[derive(Clone)]
 pub struct Recorded {
     pub policy: PolicyInfo,
+    pub augments: Vec<AugmentSpec>,
     pub actions: Vec<(u8, String)>,
 }
 
@@ -148,10 +151,10 @@ impl Replay {
 
 impl Policy for Replay {
     fn info(&self) -> PolicyInfo {
-        self.current.as_ref().map(|c| c.policy.clone()).unwrap_or(PolicyInfo { name: "replay".into(), kind: "replay".into(), tanky: false, details: None })
+        self.current.as_ref().map(|c| c.policy.clone()).unwrap_or(PolicyInfo { name: "replay".into(), kind: "replay".into(), details: None })
     }
-    fn tanky(&self, run_id: u64) -> bool {
-        self.runs.get(&run_id).or(self.current.as_ref()).is_some_and(|r| r.policy.tanky)
+    fn augments(&self, run_id: u64) -> Vec<AugmentSpec> {
+        self.runs.get(&run_id).or(self.current.as_ref()).map(|r| r.augments.clone()).unwrap_or_default()
     }
     fn begin(&mut self, run_id: u64) {
         self.current = Some(self.runs.remove(&run_id).unwrap_or_else(|| panic!("no recorded actions for run {run_id}")));
@@ -171,14 +174,13 @@ impl Policy for Replay {
     }
 }
 
-/// Builds a scripted policy by name: `random`, `greedy` or `mix`; `tanky` gives every run the
-/// huge HP pool.
-pub fn by_name(name: &str, tanky: bool) -> Option<Box<dyn Policy>> {
+/// Builds a scripted policy by name: `random`, `greedy` or `mix`.
+pub fn by_name(name: &str) -> Option<Box<dyn Policy>> {
     let fixed = match name {
         "random" => Some(Style::Random),
         "greedy" => Some(Style::Greedy),
         "mix" => None,
         _ => return None,
     };
-    Some(Box::new(Scripted::new(fixed, tanky)))
+    Some(Box::new(Scripted::new(fixed)))
 }

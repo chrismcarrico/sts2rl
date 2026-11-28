@@ -6,6 +6,7 @@
 //! The `sts2-runlog` binary is the command-line front end. The format is described in
 //! `README.md` next to this crate's `Cargo.toml`.
 
+pub mod augments;
 pub mod codes;
 pub mod driver;
 pub mod names;

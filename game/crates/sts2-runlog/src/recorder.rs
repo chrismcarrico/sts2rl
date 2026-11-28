@@ -635,7 +635,7 @@ impl Recorder {
     // -------------------------------------------------------------- the end
 
     /// Closes everything and builds the document.
-    pub fn finish(mut self, sim: &Sim, policy: PolicyInfo, steps: u64, wall_ms: f64) -> RunDoc {
+    pub fn finish(mut self, sim: &Sim, policy: PolicyInfo, augments: Vec<Augment>, steps: u64, wall_ms: f64) -> RunDoc {
         let g = &sim.g;
         let (victory, finished) = match sim.context() {
             Context::RunOver { victory } => (victory, true),
@@ -710,7 +710,7 @@ impl Recorder {
             players,
             unported: self.gl.unported(),
         };
-        let header = RunHeader { batch_id: self.batch_id, run_id: self.run_id, seed: g.seed_string.clone(), ascension: g.ascension, characters: g.players.iter().map(|p| id(p.character)).collect(), policy };
+        let header = RunHeader { batch_id: self.batch_id, run_id: self.run_id, seed: g.seed_string.clone(), ascension: g.ascension, characters: g.players.iter().map(|p| id(p.character)).collect(), policy, augments };
         RunDoc { schema_version: SCHEMA_VERSION, header, summary, acts: self.acts, floors: self.floors, actions: self.actions, glossary: self.gl }
     }
 }

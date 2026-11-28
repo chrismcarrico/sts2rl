@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from sts2dash.app import create_app
+from sts2dash.store import SCHEMA_VERSIONS
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -63,7 +64,7 @@ def test_run_document_is_passed_through_gzipped(logdir, client):
     assert r.status_code == 200
     assert r.headers["content-encoding"] == "gzip"
     doc = r.json()  # decompressed by the client, like a browser does
-    assert doc["run_id"] == run_id and doc["schema_version"] == 2
+    assert doc["run_id"] == run_id and doc["schema_version"] in SCHEMA_VERSIONS
     on_disk = json.loads(gzip.decompress((logdir / "sample" / "runs" / f"{run_id:06d}.json.gz").read_bytes()))
     assert doc == on_disk
 
@@ -99,7 +100,7 @@ def test_runs_written_later_show_up_and_partial_lines_are_skipped(logdir, client
 
 @pytest.mark.parametrize("view", ["overview", "cards", "relics", "fights", "choices"])
 def test_stats_views(client, view):
-    r = client.get(f"/api/batches/sample/stats/{view}", params={"tanky": "include"})
+    r = client.get(f"/api/batches/sample/stats/{view}", params={"augmented": "include"})
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["baseline"]["n"] == 3 and body["loaded"] == 3
@@ -107,7 +108,7 @@ def test_stats_views(client, view):
 
 
 def test_stats_filters_and_numbers(client):
-    inc = {"tanky": "include"}
+    inc = {"augmented": "include"}
     all_ = client.get("/api/batches/sample/stats/overview", params=inc).json()
     assert sum(r["n"] for r in all_["by_character"]) == 3
     assert sum(f["ended"] + f["won"] for f in all_["floors"]) == 3
@@ -146,14 +147,14 @@ def test_unknown_view_is_404(client):
 
 
 def test_occurrences_lead_back_to_runs_and_fights(client):
-    cards = client.get("/api/batches/sample/stats/cards", params={"tanky": "include"}).json()["rows"]
+    cards = client.get("/api/batches/sample/stats/cards", params={"augmented": "include"}).json()["rows"]
     picked = next(r for r in cards if r["picked"] > 0)
-    occ = client.get("/api/batches/sample/occurrences", params={"kind": "card", "id": picked["id"], "tanky": "include"}).json()["rows"]
+    occ = client.get("/api/batches/sample/occurrences", params={"kind": "card", "id": picked["id"], "augmented": "include"}).json()["rows"]
     assert sum(o["picked"] for o in occ) == picked["picked"]
     assert all(isinstance(o["fi"], int) for o in occ)
-    fights = client.get("/api/batches/sample/stats/fights", params={"tanky": "include"}).json()["rows"]
+    fights = client.get("/api/batches/sample/stats/fights", params={"augmented": "include"}).json()["rows"]
     top = fights[0]
-    occ = client.get("/api/batches/sample/occurrences", params={"kind": "encounter", "id": top["id"], "tanky": "include"}).json()["rows"]
+    occ = client.get("/api/batches/sample/occurrences", params={"kind": "encounter", "id": top["id"], "augmented": "include"}).json()["rows"]
     assert len(occ) == top["fights"]
     # Each one names a fight that exists in its run, on the floor it says.
     for o in occ:
@@ -163,15 +164,24 @@ def test_occurrences_lead_back_to_runs_and_fights(client):
     assert client.get("/api/batches/sample/occurrences", params={"kind": "bogus", "id": "x"}).status_code == 400
 
 
-def test_tanky_runs_are_left_out_of_stats_by_default(client):
+def test_augmented_runs_are_left_out_of_stats_by_default(client):
     runs = client.get("/api/batches/sample/runs").json()["runs"]
-    tanky = sum(r["tanky"] for r in runs)
-    assert tanky > 0, "the fixture should have a tanky run"
-    assert all(p in ("random", "greedy") for p in {r["policy"] for r in runs})
-    b = client.get("/api/batches/sample/stats/overview").json()["baseline"]
-    assert b["n"] == len(runs) - tanky and b["tanky"] == 0 and b["tanky_excluded"] == tanky
-    b = client.get("/api/batches/sample/stats/overview", params={"tanky": "include"}).json()["baseline"]
-    assert b["n"] == len(runs) and b["tanky_excluded"] == 0
-    assert client.get("/api/batches/sample/stats/overview", params={"tanky": "only"}).json()["baseline"]["n"] == tanky
-    assert client.get("/api/batches/sample/runs", params={"tanky": "exclude"}).json()["total"] == len(runs) - tanky
-    assert client.get("/api/batches/sample/stats/overview", params={"tanky": "bogus"}).status_code == 400
+    aug = [r for r in runs if r["augmented"]]
+    assert aug and all(r["augments"] == ["tanky"] and r["hp_invalid"] for r in aug), "the fixture's mix should have a tanky run"
+    assert all(r["policy"] in ("random", "greedy") for r in runs)
+    n = len(runs)
+    b = client.get("/api/batches/sample/stats/overview").json()
+    assert b["baseline"]["n"] == n - len(aug) and b["baseline"]["augmented"] == 0 and b["baseline"]["augmented_excluded"] == len(aug)
+    assert b["facets"]["augments"] == ["tanky"]
+    b = client.get("/api/batches/sample/stats/overview", params={"augmented": "include"}).json()["baseline"]
+    assert b["n"] == n and b["augmented_excluded"] == 0 and b["hp_invalid"] == len(aug)
+    assert client.get("/api/batches/sample/stats/overview", params={"augmented": "only"}).json()["baseline"]["n"] == len(aug)
+    assert client.get("/api/batches/sample/runs", params={"augmented": "exclude"}).json()["total"] == n - len(aug)
+    assert client.get("/api/batches/sample/stats/overview", params={"augmented": "bogus"}).status_code == 400
+
+
+def test_hp_numbers_ignore_runs_whose_augments_make_hp_meaningless(client):
+    # Including augmented runs must not let a 2,000,000 HP pool into HP lost.
+    rows = client.get("/api/batches/sample/stats/fights", params={"augmented": "include"}).json()["rows"]
+    assert all(r["hp_lost"] is None or r["hp_lost"] < 1000 for r in rows)
+    assert all(r["hp_n"] <= r["fights"] for r in rows)

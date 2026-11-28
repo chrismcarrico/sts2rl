@@ -14,9 +14,9 @@ from .store import NotFound, RunFilter, Store, Unsupported
 WEB_DIST = Path(__file__).resolve().parents[2] / "web" / "dist"
 
 
-def _tanky(v: str) -> str:
+def _augmented(v: str) -> str:
     if v not in ("exclude", "include", "only"):
-        raise HTTPException(400, "tanky is exclude, include or only")
+        raise HTTPException(400, "augmented is exclude, include or only")
     return v
 
 
@@ -48,13 +48,13 @@ def create_app(logdir: Path, serve_web: bool = True) -> FastAPI:
         policy: str | None = None,
         ascension: int | None = None,
         seed: str | None = None,
-        tanky: str = "include",
+        augmented: str = "include",
         sort: str = "run_id",
         desc: bool = False,
         limit: int = Query(500, ge=1, le=5000),
         offset: int = Query(0, ge=0),
     ):
-        flt = RunFilter(outcome=outcome, character=character, policy=policy, ascension=ascension, seed=seed, tanky=_tanky(tanky))
+        flt = RunFilter(outcome=outcome, character=character, policy=policy, ascension=ascension, seed=seed, augmented=_augmented(augmented))
         return store.runs(batch, flt, sort=sort, desc=desc, limit=limit, offset=offset)
 
     @app.get("/api/batches/{batch}/occurrences")
@@ -66,12 +66,12 @@ def create_app(logdir: Path, serve_web: bool = True) -> FastAPI:
         policy: str | None = None,
         ascension: int | None = None,
         players: int | None = None,
-        tanky: str = "exclude",
+        augmented: str = "exclude",
     ):
         if kind not in ("card", "relic", "encounter"):
             raise HTTPException(400, "kind is card, relic or encounter")
         f = store.facts(batch)
-        sel = stats.Selection(character=character, policy=policy, ascension=ascension, players=players, tanky=_tanky(tanky))
+        sel = stats.Selection(character=character, policy=policy, ascension=ascension, players=players, augmented=_augmented(augmented))
         with f.lock:
             return stats.occurrences(f.con, sel, kind, id)
 
@@ -83,13 +83,13 @@ def create_app(logdir: Path, serve_web: bool = True) -> FastAPI:
         policy: str | None = None,
         ascension: int | None = None,
         players: int | None = None,
-        tanky: str = "exclude",
+        augmented: str = "exclude",
     ):
         fn = stats.VIEWS.get(view)
         if fn is None:
             raise HTTPException(404, f"no view {view!r}; one of {sorted(stats.VIEWS)}")
         f = store.facts(batch)
-        sel = stats.Selection(character=character, policy=policy, ascension=ascension, players=players, tanky=_tanky(tanky))
+        sel = stats.Selection(character=character, policy=policy, ascension=ascension, players=players, augmented=_augmented(augmented))
         with f.lock:
             out = fn(f.con, sel)
             out["facets"] = stats.facets(f.con)

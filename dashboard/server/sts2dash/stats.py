@@ -24,16 +24,16 @@ class Selection:
     policy: str | None = None
     ascension: int | None = None
     players: int | None = None
-    # Tanky runs (a huge HP pool: a test setting, not a way of playing): `exclude` (the default),
-    # `include` or `only`.
-    tanky: str = "exclude"
+    # Augmented runs (test settings, not ways of playing): `exclude` (the default), `include` or
+    # `only`. HP numbers always leave out runs whose augments make HP incomparable.
+    augmented: str = "exclude"
 
     def cte(self) -> tuple[str, list[Any]]:
         where, args = [], []
-        if self.tanky == "exclude":
-            where.append("NOT r.tanky")
-        elif self.tanky == "only":
-            where.append("r.tanky")
+        if self.augmented == "exclude":
+            where.append("NOT r.augmented")
+        elif self.augmented == "only":
+            where.append("r.augmented")
         if self.character:
             where.append("s.character = ?")
             args.append(self.character)
@@ -48,7 +48,7 @@ class Selection:
             args.append(self.players)
         cond = f"WHERE {' AND '.join(where)}" if where else ""
         sql = (
-            "sel AS (SELECT s.run_id, s.seat, s.character, r.victory, r.floor, r.act, r.tanky, r.policy "
+            "sel AS (SELECT s.run_id, s.seat, s.character, r.victory, r.floor, r.act, r.augmented, r.hp_invalid, r.policy "
             f"FROM seats s JOIN runs r USING (run_id) {cond})"
         )
         return sql, args
@@ -65,13 +65,13 @@ def baseline(con, sel: Selection) -> dict[str, Any]:
     out = _rows(
         con,
         f"WITH {cte} SELECT count(*) AS n, avg(victory::INTEGER) AS win_rate, avg(floor) AS avg_floor, "
-        "count(*) FILTER (WHERE tanky) AS tanky FROM sel",
+        "count(*) FILTER (WHERE augmented) AS augmented, count(*) FILTER (WHERE hp_invalid) AS hp_invalid FROM sel",
         args,
     )[0]
-    # How many tanky player-runs the filter left out.
-    other = Selection(sel.character, sel.policy, sel.ascension, sel.players, tanky="only")
+    # How many augmented player-runs the filter left out.
+    other = Selection(sel.character, sel.policy, sel.ascension, sel.players, augmented="only")
     cte2, args2 = other.cte()
-    out["tanky_excluded"] = con.execute(f"WITH {cte2} SELECT count(*) FROM sel", args2).fetchone()[0] if sel.tanky == "exclude" else 0
+    out["augmented_excluded"] = con.execute(f"WITH {cte2} SELECT count(*) FROM sel", args2).fetchone()[0] if sel.augmented == "exclude" else 0
     return out
 
 
@@ -171,9 +171,9 @@ def fights(con, sel: Selection) -> dict[str, Any]:
     SELECT f.encounter AS id, n.name, any_value(f.room) AS room, min(f.act) AS act, count(*) AS fights,
            count(*) FILTER (WHERE f.result = 'loss') AS losses, avg((f.result = 'loss')::INTEGER) AS loss_rate,
            avg(f.rounds) AS rounds,
-           avg(f.hp_start - f.hp_end) FILTER (WHERE NOT sel.tanky) AS hp_lost,
-           avg((f.hp_start - f.hp_end) / nullif(f.max_hp, 0)) FILTER (WHERE NOT sel.tanky) AS hp_lost_pct,
-           count(*) FILTER (WHERE NOT sel.tanky) AS hp_n,
+           avg(f.hp_start - f.hp_end) FILTER (WHERE NOT sel.hp_invalid) AS hp_lost,
+           avg((f.hp_start - f.hp_end) / nullif(f.max_hp, 0)) FILTER (WHERE NOT sel.hp_invalid) AS hp_lost_pct,
+           count(*) FILTER (WHERE NOT sel.hp_invalid) AS hp_n,
            avg(f.damage_dealt) AS damage_dealt
     FROM fights f JOIN sel USING (run_id, seat) LEFT JOIN name n ON n.kind = 'encounter' AND n.id = f.encounter
     GROUP BY f.encounter, n.name
@@ -189,17 +189,17 @@ def choices(con, sel: Selection) -> dict[str, Any]:
         f"""WITH {cte}
         SELECT o.option_id AS id, count(*) AS offered, count(*) FILTER (WHERE o.picked) AS picked,
                avg(o.picked::INTEGER) AS pick_rate,
-               avg(o.picked::INTEGER) FILTER (WHERE NOT sel.tanky AND o.hp < 0.5 * o.max_hp) AS pick_rate_low_hp
+               avg(o.picked::INTEGER) FILTER (WHERE NOT sel.hp_invalid AND o.hp < 0.5 * o.max_hp) AS pick_rate_low_hp
         FROM offers o JOIN sel USING (run_id, seat) WHERE o.decision = 'Map' GROUP BY 1 ORDER BY offered DESC""",
         args,
     )
-    # Rest-site picks by HP when deciding (tanky runs have no meaningful HP).
+    # Rest-site picks by HP when deciding (runs whose augments make HP meaningless are left out).
     rest = _rows(
         con,
         f"""WITH {cte}
         SELECT least(3, floor(4.0 * o.hp / nullif(o.max_hp, 0)))::INTEGER AS bucket, o.option_id AS id, count(*) AS picked
         FROM offers o JOIN sel USING (run_id, seat)
-        WHERE o.decision = 'RestSite' AND o.picked AND NOT sel.tanky GROUP BY 1, 2 ORDER BY 1, 3 DESC""",
+        WHERE o.decision = 'RestSite' AND o.picked AND NOT sel.hp_invalid GROUP BY 1, 2 ORDER BY 1, 3 DESC""",
         args,
     )
     rest_offered = _rows(
@@ -228,7 +228,7 @@ def occurrences(con, sel: Selection, kind: str, id: str) -> dict[str, Any]:
             con,
             f"""WITH {cte}
             SELECT f.run_id, f.seat, sel.character, f.idx, f.fi, f.floor, f.result, f.rounds,
-                   CASE WHEN sel.tanky THEN NULL ELSE f.hp_start - f.hp_end END AS hp_lost, f.damage_dealt,
+                   CASE WHEN sel.hp_invalid THEN NULL ELSE f.hp_start - f.hp_end END AS hp_lost, f.damage_dealt,
                    sel.victory, sel.floor AS run_floor
             FROM fights f JOIN sel USING (run_id, seat) WHERE f.encounter = ?
             ORDER BY (f.result = 'loss') DESC, hp_lost DESC NULLS LAST, f.run_id LIMIT 500""",
@@ -273,4 +273,5 @@ def facets(con) -> dict[str, list[Any]]:
         "policy": one("SELECT DISTINCT policy FROM runs ORDER BY 1"),
         "ascension": one("SELECT DISTINCT ascension FROM runs ORDER BY 1"),
         "players": one("SELECT DISTINCT players FROM runs ORDER BY 1"),
+        "augments": one("SELECT DISTINCT unnest(augments) FROM runs ORDER BY 1"),
     }

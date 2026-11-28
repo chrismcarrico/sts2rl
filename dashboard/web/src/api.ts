@@ -16,7 +16,11 @@ export interface RunRow {
   ascension: number;
   characters: string[];
   policy: string;
-  tanky: boolean;
+  /** Augment names (test settings); `augmented` if any. */
+  augments: string[];
+  augmented: boolean;
+  /** Some augment makes HP incomparable. */
+  hp_invalid: boolean;
   outcome: string;
   floor: number;
   act: number;
@@ -104,8 +108,8 @@ export function useRun(batch: string, runId: number) {
 }
 
 export interface StatsFilter {
-  /** Tanky runs (huge HP pool): "" = excluded (the default), "include" or "only". */
-  tanky?: string;
+  /** Augmented runs (test settings): "" = left out (the default), "include" or "only". */
+  augmented?: string;
   character?: string;
   policy?: string;
   ascension?: string;
@@ -129,14 +133,16 @@ export interface Baseline {
   n: number;
   win_rate: number | null;
   avg_floor: number | null;
-  tanky: number;
-  /** Tanky player-runs the filter left out. */
-  tanky_excluded: number;
+  /** Augmented player-runs included, and how many of them have incomparable HP. */
+  augmented: number;
+  hp_invalid: number;
+  /** Augmented player-runs the filter left out. */
+  augmented_excluded: number;
 }
 
 export interface StatsCommon {
   baseline: Baseline;
-  facets: { character: string[]; policy: string[]; ascension: number[]; players: number[] };
+  facets: { character: string[]; policy: string[]; ascension: number[]; players: number[]; augments: string[] };
   loaded: number;
 }
 

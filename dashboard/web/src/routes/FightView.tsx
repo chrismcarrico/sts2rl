@@ -4,12 +4,13 @@ import { scaleLinear } from "d3-scale";
 import { line } from "d3-shape";
 import { useRun } from "../api";
 import Board from "../components/Board";
+import { hpInvalid as hpInvalidOf } from "../derive/augments";
 import { actionDeltas, actionLabel, allCombats, codeLabel, creatureNames, describeEvents, fightSeries, findCombat, pilesAt } from "../derive/fight";
 import { name, roomName } from "../derive/names";
 import type { Combat, RunDoc } from "../schema.gen";
 
 /** Your HP and the enemies' total HP before each action; click to jump. */
-function HpStrip({ c, seat, index, onSelect, tanky }: { c: Combat; seat: number; index: number; onSelect: (i: number) => void; tanky: boolean }) {
+function HpStrip({ c, seat, index, onSelect, hpInvalid }: { c: Combat; seat: number; index: number; onSelect: (i: number) => void; hpInvalid: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(600);
   useEffect(() => {
@@ -26,7 +27,7 @@ function HpStrip({ c, seat, index, onSelect, tanky }: { c: Combat; seat: number;
   const H = 30;
   const x = scaleLinear().domain([0, Math.max(1, n - 1)]).range([LEFT, Math.max(LEFT + 10, w - 8)]);
   const rows: { label: string; v: (d: { hp: number; enemyHp: number }) => number; skip?: boolean }[] = [
-    { label: "Your HP", v: (d) => d.hp, skip: tanky },
+    { label: "Your HP", v: (d) => d.hp, skip: hpInvalid },
     { label: "Enemy HP", v: (d) => d.enemyHp },
   ];
   const shown = rows.filter((r) => !r.skip);
@@ -162,7 +163,7 @@ function Fight({ doc, c, floorIndex }: { doc: RunDoc; c: Combat; floorIndex: num
   }, [index]);
 
   const seat = a.player;
-  const tanky = !!doc.policy.tanky;
+  const hpInvalid = hpInvalidOf(doc);
   const p0 = c.players[seat];
   const sections = describeEvents(a.events, g, names, actionLabel(a, g, names));
   const roundHp = (r: { from: number; to: number }) => {
@@ -182,7 +183,7 @@ function Fight({ doc, c, floorIndex }: { doc: RunDoc; c: Combat; floorIndex: num
           <span>
             <b className="num">{c.rounds}</b> rounds · <b className="num">{n}</b> actions
           </span>
-          {!tanky && (
+          {!hpInvalid && (
             <span className="num">
               HP {p0.hp_start} → {p0.hp_end}
             </span>
@@ -208,7 +209,7 @@ function Fight({ doc, c, floorIndex }: { doc: RunDoc; c: Combat; floorIndex: num
                 <div className={`rhead${k === ri ? " cur" : ""}`} onClick={() => select(r.from)}>
                   <span>Round {r.round}</span>
                   <span className="faint num">
-                    {r.to - r.from + 1} {r.to === r.from ? "action" : "actions"} {!tanky && d !== 0 && <span className={d < 0 ? "bad" : "good"}>{d > 0 ? `+${d}` : `−${-d}`} HP</span>}
+                    {r.to - r.from + 1} {r.to === r.from ? "action" : "actions"} {!hpInvalid && d !== 0 && <span className={d < 0 ? "bad" : "good"}>{d > 0 ? `+${d}` : `−${-d}`} HP</span>}
                   </span>
                 </div>
                 {k === ri &&
@@ -222,7 +223,7 @@ function Fight({ doc, c, floorIndex }: { doc: RunDoc; c: Combat; floorIndex: num
           })}
         </div>
         <div className="fight-main">
-          <HpStrip c={c} seat={seat} index={index} onSelect={select} tanky={tanky} />
+          <HpStrip c={c} seat={seat} index={index} onSelect={select} hpInvalid={hpInvalid} />
           <div className="step-head">
             <span className="label num">
               Action {index + 1} of {n} · round {a.round} · step {a.step}
@@ -236,7 +237,7 @@ function Fight({ doc, c, floorIndex }: { doc: RunDoc; c: Combat; floorIndex: num
             </button>
           </div>
           <div className="label">Before · badges show what this action changes</div>
-          <Board a={a} g={g} names={names} onPiles={setPiles} deltas={actionDeltas(c, index)} tanky={tanky} />
+          <Board a={a} g={g} names={names} onPiles={setPiles} deltas={actionDeltas(c, index)} hpInvalid={hpInvalid} />
           <div className="label" style={{ marginTop: 12 }}>
             {a.choice ? `${a.choice.title}${a.choice.prompt ? ` · ${a.choice.prompt}` : ""}` : "Options"}
           </div>

@@ -432,5 +432,5 @@ table.grid.clickable tbody tr { cursor: pointer; }
 .fact-v { margin-top: 2px; }
 .batch-head .tabs { margin: 0 -28px; }
 @media (max-width: 1200px) { .bh-body { grid-template-columns: 1fr; } }
-.tanky-mark { color: var(--warn); font-weight: 700; margin-left: 1px; }
+.aug-mark { color: var(--warn); font-weight: 700; margin-left: 1px; }
 .note.footnote { margin-top: 14px; }

@@ -43,8 +43,8 @@ const COLS: Col[] = [
     render: (r) => (
       <>
         {r.run_id}
-        {r.tanky && (
-          <sup className="tanky-mark" title="Tanky: a huge HP pool (a test setting)">
+        {r.augmented && (
+          <sup className="aug-mark" title={`Augmented (test settings): ${r.augments.join(", ")}`}>
             *
           </sup>
         )}
@@ -89,7 +89,7 @@ const COLS: Col[] = [
         </>
       ),
   },
-  { key: "hp", label: "HP", right: true, sort: "hp", render: (r) => (r.tanky ? <span className="faint">—</span> : `${r.hp}/${r.max_hp}`) },
+  { key: "hp", label: "HP", right: true, sort: "hp", render: (r) => (r.hp_invalid ? <span className="faint">—</span> : `${r.hp}/${r.max_hp}`) },
   { key: "deck_size", label: "Deck", right: true, sort: "deck_size", render: (r) => r.deck_size },
   { key: "relics", label: "Relics", right: true, sort: "relics", render: (r) => r.relics },
   { key: "steps", label: "Steps", right: true, sort: "steps", render: (r) => r.steps.toLocaleString() },
@@ -202,10 +202,11 @@ function RunsTable({ batch }: { batch: BatchInfo }) {
           </tbody>
         </table>
         {runs.data && rows.length === 0 && <div className="empty">No runs match.</div>}
-        {rows.some((r) => r.tanky) && (
+        {rows.some((r) => r.augmented) && (
           <p className="note footnote">
-            <span className="tanky-mark">*</span> Tanky: the player had a huge HP pool, a test setting that lets weak policies reach the later acts. Its HP is
-            not shown, and it is left out of the Overview, Cards, Relics, Fights and Choices tabs unless you include it there.
+            <span className="aug-mark">*</span> Augmented: the run's setup was changed by a test setting, not by how it was played (here:{" "}
+            {[...new Set(rows.flatMap((r) => r.augments))].join(", ")}). Augmented runs are left out of the Overview, Cards, Relics, Fights and Choices tabs
+            unless you include them there, and HP is not shown where an augment makes it incomparable.
           </p>
         )}
       </div>
@@ -233,9 +234,9 @@ function BatchHead({ batch, view }: { batch: BatchInfo; view?: string }) {
   const m = batch.manifest;
   const base = `/b/${encodeURIComponent(batch.name)}`;
   const all = useRuns(batch.name, { sort: "run_id" }).data;
-  // Win rate and floor describe real play: tanky runs (a huge HP pool) are left out.
-  const rows = (all?.runs ?? []).filter((r) => !r.tanky);
-  const tanky = (all?.runs.length ?? 0) - rows.length;
+  // Win rate and floor describe real play: augmented runs (test settings) are left out.
+  const rows = (all?.runs ?? []).filter((r) => !r.augmented);
+  const augmented = (all?.runs.length ?? 0) - rows.length;
   const wins = rows.filter((r) => r.outcome === "victory").length;
   const floor = rows.length ? rows.reduce((a, r) => a + r.floor, 0) / rows.length : null;
   const policies = all?.facets.policy ?? [];
@@ -279,9 +280,10 @@ function BatchHead({ batch, view }: { batch: BatchInfo; view?: string }) {
             <div className="hl-v num">{floor == null ? "—" : floor.toFixed(1)}</div>
             <div className="hl-l">average floor</div>
           </div>
-          {tanky > 0 && (
+          {augmented > 0 && (
             <div className="hl-note">
-              <span className="tanky-mark">*</span> {tanky.toLocaleString()} tanky runs (huge HP pool) not counted in the win rate and floor
+              <span className="aug-mark">*</span> {augmented.toLocaleString()} augmented runs ({[...new Set((all?.runs ?? []).flatMap((r) => r.augments))].join(", ")}) not counted in
+              the win rate and floor
             </div>
           )}
         </div>

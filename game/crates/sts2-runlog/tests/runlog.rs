@@ -3,22 +3,25 @@
 use std::collections::HashMap;
 
 use sts2::CharacterId;
+use sts2_runlog::augments::AugmentSpec;
 use sts2_runlog::policy::{self, Recorded, Replay};
 use sts2_runlog::*;
 
 const CHARS: [CharacterId; 5] = [CharacterId::Ironclad, CharacterId::Silent, CharacterId::Defect, CharacterId::Necrobinder, CharacterId::Regent];
 
 fn spec(run_id: u64, characters: Vec<CharacterId>) -> RunSpec {
-    RunSpec { run_id, seed: format!("RUNLOG{run_id}"), characters, ascension: 0, max_steps: 20_000, max_wall: None }
+    RunSpec { run_id, seed: format!("RUNLOG{run_id}"), characters, ascension: 0, max_steps: 20_000, max_wall: None, augments: Vec::new() }
 }
 
 fn run(policy: &str, run_id: u64, characters: Vec<CharacterId>) -> RunDoc {
-    run_with(policy, false, run_id, characters)
+    run_with(policy, &[], run_id, characters)
 }
 
-fn run_with(policy: &str, tanky: bool, run_id: u64, characters: Vec<CharacterId>) -> RunDoc {
-    let mut p = policy::by_name(policy, tanky).unwrap();
-    play("test", &spec(run_id, characters), p.as_mut(), Options::default())
+fn run_with(policy: &str, augments: &[&str], run_id: u64, characters: Vec<CharacterId>) -> RunDoc {
+    let mut p = policy::by_name(policy).unwrap();
+    let mut s = spec(run_id, characters);
+    s.augments = augments.iter().map(|a| AugmentSpec::parse(a).unwrap()).collect();
+    play("test", &s, p.as_mut(), Options::default())
 }
 
 /// Every step, wherever it was filed, as (step, player, legal, taken).
@@ -166,8 +169,10 @@ fn coop_runs_follow_the_format() {
 
 #[test]
 fn a_long_run_reaches_later_acts() {
-    let d = run_with("greedy", true, 1, vec![CharacterId::Silent]);
-    assert!(d.header.policy.tanky && d.header.policy.name == "greedy");
+    let d = run_with("greedy", &["tanky"], 1, vec![CharacterId::Silent]);
+    assert_eq!(d.header.policy.name, "greedy");
+    assert_eq!(d.header.augments.len(), 1);
+    assert_eq!((d.header.augments[0].name.as_str(), d.header.augments[0].affects.clone()), ("tanky", vec!["hp".to_string()]));
     check(&d);
     assert!(d.acts.len() >= 2, "tanky run stayed in act {}", d.acts.len());
     // The map choice that led to a floor is that floor's first item (the run's first floor is
@@ -179,9 +184,10 @@ fn a_long_run_reaches_later_acts() {
 
 #[test]
 fn replay_reproduces_the_document() {
-    for (id, policy, chars) in [(2, "random", vec![CharacterId::Regent]), (5, "greedy", vec![CharacterId::Ironclad, CharacterId::Necrobinder])] {
+    for (id, policy, chars) in [(2, "random", vec![CharacterId::Regent]), (5, "greedy", vec![CharacterId::Ironclad, CharacterId::Necrobinder]), (7, "mix", vec![CharacterId::Defect])] {
         let want = run(policy, id, chars.clone());
-        let rec = Recorded { policy: want.header.policy.clone(), actions: want.actions.clone() };
+        let augments = want.header.augments.iter().map(|a| AugmentSpec::from_record(a).unwrap()).collect();
+        let rec = Recorded { policy: want.header.policy.clone(), augments, actions: want.actions.clone() };
         let mut p = Replay::new(HashMap::from([(id, rec)]));
         let mut s = spec(id, chars);
         s.max_steps = want.summary.steps;
@@ -189,4 +195,12 @@ fn replay_reproduces_the_document() {
         got.summary.wall_ms = want.summary.wall_ms;
         assert_eq!(got, want, "run {id}");
     }
+}
+
+#[test]
+fn mix_makes_one_run_in_eight_tanky() {
+    let d = run("mix", 7, vec![CharacterId::Defect]);
+    assert_eq!(d.header.policy.name, "greedy");
+    assert_eq!(d.header.augments.iter().map(|a| a.name.as_str()).collect::<Vec<_>>(), vec!["tanky"]);
+    assert!(run("mix", 6, vec![CharacterId::Defect]).header.augments.is_empty());
 }

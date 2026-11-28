@@ -76,8 +76,8 @@ function BaselineNote({ b, what, policies }: { b: Baseline; what: string; polici
       )}
       <p className="note">
       {b.n.toLocaleString()} player-runs · win rate {pct(b.win_rate, 1)} · average floor {num(b.avg_floor)}
-      {b.tanky_excluded > 0 && <> · {b.tanky_excluded} tanky left out</>}
-      {b.tanky > 0 && <> · {b.tanky} tanky included (left out of HP numbers)</>}. {what} Win rates "with" are correlations, not effects: a run that lasts
+      {b.augmented_excluded > 0 && <> · {b.augmented_excluded} augmented left out</>}
+      {b.augmented > 0 && <> · {b.augmented} augmented included{b.hp_invalid > 0 && <> ({b.hp_invalid} left out of HP numbers)</>}</>}. {what} Win rates "with" are correlations, not effects: a run that lasts
       longer collects more of everything. Rates from fewer than {MIN_N} samples are faint. Click a row for the runs behind it.
       </p>
     </>
@@ -324,7 +324,7 @@ function FightsView({ batch, f }: { batch: string; f: StatsFilter }) {
     { key: "fights", label: "Fights", right: true },
     { key: "losses", label: "Deaths", right: true },
     { key: "loss_rate", label: "Death rate", right: true, render: (r) => <Rate v={r.loss_rate} n={r.fights} /> },
-    { key: "hp_lost", label: "HP lost", right: true, title: "Average HP lost (tanky runs left out)", render: (r) => <span className={r.hp_n < MIN_N ? "lown" : ""}>{num(r.hp_lost)}</span> },
+    { key: "hp_lost", label: "HP lost", right: true, title: "Average HP lost (runs whose augments make HP incomparable are left out)", render: (r) => <span className={r.hp_n < MIN_N ? "lown" : ""}>{num(r.hp_lost)}</span> },
     { key: "hp_lost_pct", label: "% of max HP", right: true, render: (r) => <span className={r.hp_n < MIN_N ? "lown" : ""}>{pct(r.hp_lost_pct)}</span> },
     { key: "rounds", label: "Rounds", right: true, render: (r) => num(r.rounds) },
     { key: "damage_dealt", label: "Dmg dealt", right: true, render: (r) => num(r.damage_dealt, 0) },
@@ -402,7 +402,7 @@ function ChoicesView({ batch, f }: { batch: string; f: StatsFilter }) {
         </div>
         <div className="card-block">
           <h3>Rest sites by HP</h3>
-          <div className="sub">What was done at rest sites, by HP when deciding (tanky runs left out)</div>
+          <div className="sub">What was done at rest sites, by HP when deciding (runs with incomparable HP left out)</div>
           <ShareBars groups={groups} series={series} minN={MIN_N} />
           <table className="grid" style={{ marginTop: 10 }}>
             <thead>
@@ -455,7 +455,7 @@ export default function Stats({ batch, view }: { batch: string; view: string }) 
     policy: sp.get("policy") ?? "",
     ascension: sp.get("ascension") ?? "",
     players: sp.get("players") ?? "",
-    tanky: sp.get("tanky") ?? "",
+    augmented: sp.get("augmented") ?? "",
   };
   const facets = useStats<object>(batch, "overview", {}).data?.facets;
   const set = (k: string, v: string) => {
@@ -484,9 +484,9 @@ export default function Stats({ batch, view }: { batch: string; view: string }) 
         {sel("policy", "Policy", facets?.policy)}
         {sel("ascension", "Ascension", facets?.ascension)}
         {(facets?.players?.length ?? 0) > 1 && sel("players", "Players", facets?.players)}
-        <label className="dim" title="Runs with a huge HP pool (a test setting, not a way of playing)">
-          Tanky runs{" "}
-          <select value={f.tanky ?? ""} onChange={(e) => set("tanky", e.target.value)}>
+        <label className="dim" title={`Runs with augments: test settings, not ways of playing${facets?.augments?.length ? ` (${facets.augments.join(", ")})` : ""}`}>
+          Augmented runs{" "}
+          <select value={f.augmented ?? ""} onChange={(e) => set("augmented", e.target.value)}>
             <option value="">left out</option>
             <option value="include">included</option>
             <option value="only">only</option>

@@ -34,7 +34,7 @@ function signed(n: number): string {
 }
 
 /** What changed for one player: HP, gold, cards, relics, potions. */
-export function ChangeChips({ c, g, tanky }: { c: Changes; g: Glossary; tanky?: boolean }) {
+export function ChangeChips({ c, g, hpInvalid }: { c: Changes; g: Glossary; hpInvalid?: boolean }) {
   const chips: React.ReactNode[] = [];
   const delta = (k: string, n: number, label: string) =>
     n !== 0 &&
@@ -43,7 +43,7 @@ export function ChangeChips({ c, g, tanky }: { c: Changes; g: Glossary; tanky?: 
         {signed(n)} {label}
       </span>,
     );
-  if (!tanky) delta("hp", c.hp ?? 0, "HP");
+  if (!hpInvalid) delta("hp", c.hp ?? 0, "HP");
   delta("max", c.max_hp ?? 0, "max HP");
   delta("gold", c.gold ?? 0, "gold");
   const item = (key: string, sign: string, cls: string, kind: string, id: string) => (

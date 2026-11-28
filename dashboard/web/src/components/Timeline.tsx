@@ -27,7 +27,7 @@ function compact(n: number): string {
 type Series = { label: string; value: (p: FloorPoint) => number; second?: (p: FloorPoint) => number; secondLabel?: string; step?: boolean; area?: boolean };
 
 /** HP, gold and deck size per floor: small multiples on one floor axis (never two y-scales). */
-export default function Timeline({ points, selected, onSelect, tanky }: { points: FloorPoint[]; selected: number; onSelect: (i: number) => void; tanky: boolean }) {
+export default function Timeline({ points, selected, onSelect, hpInvalid }: { points: FloorPoint[]; selected: number; onSelect: (i: number) => void; hpInvalid: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(800);
   const [hover, setHover] = useState<number | null>(null);
@@ -42,11 +42,11 @@ export default function Timeline({ points, selected, onSelect, tanky }: { points
 
   const series: Series[] = useMemo(
     () => [
-      { label: tanky ? "HP (tanky pool)" : "HP", value: (p) => p.hp, second: (p) => p.maxHp, secondLabel: "max", area: true },
+      { label: hpInvalid ? "HP (not comparable)" : "HP", value: (p) => p.hp, second: (p) => p.maxHp, secondLabel: "max", area: true },
       { label: "Gold", value: (p) => p.gold },
       { label: "Deck", value: (p) => p.deck, step: true },
     ],
-    [tanky],
+    [hpInvalid],
   );
   const n = points.length;
   const x = scaleLinear().domain([0, Math.max(1, n - 1)]).range([LEFT, width - RIGHT]);
@@ -134,7 +134,7 @@ export default function Timeline({ points, selected, onSelect, tanky }: { points
           <div className="row num">
             <span className="dim">HP</span>
             <span>
-              {tanky ? compact(hp.hp) : hp.hp}/{tanky ? compact(hp.maxHp) : hp.maxHp}
+              {hpInvalid ? compact(hp.hp) : hp.hp}/{hpInvalid ? compact(hp.maxHp) : hp.maxHp}
             </span>
           </div>
           <div className="row num">

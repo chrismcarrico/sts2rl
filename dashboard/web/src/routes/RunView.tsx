@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { useRun, useRuns } from "../api";
 import StoryView from "../components/StoryView";
+import { augmentLabel, hpInvalid } from "../derive/augments";
 import DeckDrawer from "../components/DeckDrawer";
 import FloorPanel from "../components/FloorPanel";
 import MapView from "../components/MapView";
@@ -83,7 +84,11 @@ function Header({
           seed <span className="mono">{doc.seed}</span> · asc {doc.ascension} · {doc.policy.name}
         </span>
         <span className="num">{s.steps.toLocaleString()} steps</span>
-        {doc.policy.tanky && <span className="tag warn" title="Player HP was raised to a huge pool: HP numbers are not comparable">tanky HP pool</span>}
+        {(doc.augments ?? []).map((a) => (
+          <span key={a.name} className="tag warn" title={`Augment: a test setting, not part of the game${a.affects?.length ? `; makes ${a.affects.join(", ")} incomparable` : ""}`}>
+            * {augmentLabel(a)}
+          </span>
+        ))}
         {(s.unported?.length ?? 0) > 0 && (
           <span className="tag warn" title={s.unported!.join(", ")}>
             {s.unported!.length} unported
@@ -193,7 +198,7 @@ function Run({ doc }: { doc: RunDoc }) {
         </div>
       </div>
       )}
-      <Timeline points={points} selected={index} onSelect={select} tanky={!!doc.policy.tanky} />
+      <Timeline points={points} selected={index} onSelect={select} hpInvalid={hpInvalid(doc)} />
       {deck && <DeckDrawer doc={doc} seat={seat} onSelect={select} onClose={() => setDeck(false)} />}
     </div>
   );

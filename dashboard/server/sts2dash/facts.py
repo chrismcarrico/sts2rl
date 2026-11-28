@@ -24,7 +24,7 @@ import duckdb
 # name -> column definitions. Every table has `run_id` first.
 TABLES: dict[str, str] = {
     "runs": "run_id UBIGINT, outcome VARCHAR, victory BOOLEAN, floor INTEGER, act INTEGER, policy VARCHAR, "
-    "tanky BOOLEAN, ascension INTEGER, players INTEGER, combats INTEGER, combats_won INTEGER, unported INTEGER",
+    "augmented BOOLEAN, augments VARCHAR[], hp_invalid BOOLEAN, ascension INTEGER, players INTEGER, combats INTEGER, combats_won INTEGER, unported INTEGER",
     "seats": "run_id UBIGINT, seat INTEGER, character VARCHAR, alive BOOLEAN, hp INTEGER, max_hp INTEGER, deck_size INTEGER",
     # Every option of every decision, picked or not.
     "offers": "run_id UBIGINT, d INTEGER, seat INTEGER, fi INTEGER, floor INTEGER, act INTEGER, decision VARCHAR, option_kind VARCHAR, "
@@ -72,10 +72,11 @@ def extract(doc: dict[str, Any]) -> dict[str, list[tuple]]:
     """The rows one run contributes to each table."""
     rid = doc["run_id"]
     s = doc["summary"]
-    tanky = bool(doc["policy"].get("tanky"))
+    augs = doc.get("augments", [])
+    hp_invalid = any("hp" in a.get("affects", []) for a in augs)
     out: dict[str, list[tuple]] = {t: [] for t in TABLES}
     out["runs"].append(
-        (rid, s["outcome"], s["outcome"] == "victory", s["floor"], s["act"], doc["policy"]["name"], tanky,
+        (rid, s["outcome"], s["outcome"] == "victory", s["floor"], s["act"], doc["policy"]["name"], bool(augs), [a["name"] for a in augs], hp_invalid,
          doc["ascension"], len(doc["characters"]), s["combats"], s["combats_won"], len(s.get("unported", [])))
     )
     for p in s["players"]:

@@ -21,7 +21,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-pub const SCHEMA_VERSION: u32 = 2;
+pub const SCHEMA_VERSION: u32 = 3;
 
 fn is_false(b: &bool) -> bool {
     !*b
@@ -57,9 +57,9 @@ pub struct BatchSpec {
     pub max_steps: u64,
     /// Wall-clock budget per run (0: none).
     pub max_run_secs: f64,
-    /// Every run got the huge HP pool (`--tanky`; `mix` gives it to one run in eight anyway).
+    /// Augments every run got (`--augment` specs; a policy can add its own, see `RunHeader`).
     #[serde(default)]
-    pub tanky: bool,
+    pub augments: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -112,6 +112,24 @@ pub struct RunHeader {
     /// Characters by seat.
     pub characters: Vec<String>,
     pub policy: PolicyInfo,
+    /// Changes to the run's setup that are not part of the game (test settings), in the order
+    /// applied. Empty for an ordinary run.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub augments: Vec<Augment>,
+}
+
+/// One augment of a run (see `crate::augments`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct Augment {
+    /// `tanky`, ...
+    pub name: String,
+    /// Its settings (`{"hp": 2000000}` for tanky).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub params: Option<serde_json::Value>,
+    /// The measures it makes incomparable with ordinary runs (`hp`, ...).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub affects: Vec<String>,
 }
 
 /// What played the run.
@@ -121,10 +139,6 @@ pub struct PolicyInfo {
     pub name: String,
     /// `scripted`, or later `agent`.
     pub kind: String,
-    /// Player HP was raised to a huge pool so that a weak policy reaches later acts. HP numbers
-    /// of such runs are not comparable with normal ones.
-    #[serde(default, skip_serializing_if = "is_false")]
-    pub tanky: bool,
     /// Anything else the policy wants to note (an agent's checkpoint, say).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub details: Option<serde_json::Value>,

@@ -6,10 +6,10 @@ import { type CreatureDelta, incoming } from "../derive/fight";
 const NONE: CreatureDelta = { hp: 0, block: 0, powers: new Map(), died: false };
 
 /** What the action does to this creature: HP, block, death. */
-function DeltaBadges({ d, tanky }: { d: CreatureDelta; tanky?: boolean }) {
+function DeltaBadges({ d, hpInvalid }: { d: CreatureDelta; hpInvalid?: boolean }) {
   const parts: React.ReactNode[] = [];
   if (d.died) parts.push(<span key="d" className="dbadge bad">dies</span>);
-  else if (d.hp && !tanky) parts.push(<span key="h" className={`dbadge ${d.hp < 0 ? "bad" : "good"}`}>{d.hp > 0 ? `+${d.hp}` : `−${-d.hp}`} HP</span>);
+  else if (d.hp && !hpInvalid) parts.push(<span key="h" className={`dbadge ${d.hp < 0 ? "bad" : "good"}`}>{d.hp > 0 ? `+${d.hp}` : `−${-d.hp}`} HP</span>);
   if (d.block && !d.died) parts.push(<span key="b" className="dbadge blk">{d.block > 0 ? `+${d.block}` : `−${-d.block}`} block</span>);
   if (!parts.length) return null;
   return <div className="dbadges" title="What this action changes (by the next action; an end of turn includes the enemy turn)">{parts}</div>;
@@ -95,7 +95,7 @@ function Player({
   onPiles,
   delta,
   inc,
-  tanky,
+  hpInvalid,
 }: {
   p: CombatPlayerState;
   g: Glossary;
@@ -104,7 +104,7 @@ function Player({
   onPiles: () => void;
   delta: CreatureDelta;
   inc: { total: number; through: number } | null;
-  tanky: boolean;
+  hpInvalid: boolean;
 }) {
   return (
     <div className={`creature player${acting ? " acting" : ""}`}>
@@ -113,7 +113,7 @@ function Player({
         {p.ended_turn && <span className="tag" style={{ marginLeft: 6 }}>ended turn</span>}
       </div>
       <HpBar hp={p.hp} max={p.max_hp} block={p.block} />
-      <DeltaBadges d={delta} tanky={tanky} />
+      <DeltaBadges d={delta} hpInvalid={hpInvalid} />
       {inc && inc.total > 0 && (
         <div className="incoming num" title="The enemies' intended damage this turn against your block (before anything else you play)">
           Incoming <b>{inc.total}</b> · block {p.block} → <b className={inc.through > 0 ? "bad" : "good"}>{inc.through > 0 ? `up to ${inc.through} through` : "all blocked"}</b>
@@ -169,14 +169,14 @@ export default function Board({
   names,
   onPiles,
   deltas,
-  tanky,
+  hpInvalid,
 }: {
   a: CombatAction;
   g: Glossary;
   names: Map<number, string>;
   onPiles: (seat: number) => void;
   deltas: Map<number, CreatureDelta>;
-  tanky: boolean;
+  hpInvalid: boolean;
 }) {
   const s: CombatState = a.state;
   const me = s.players.find((p) => p.seat === a.player);
@@ -200,7 +200,7 @@ export default function Board({
             delta={deltas.get(p.seat) ?? NONE}
             // Intents are computed against the first player.
             inc={p.seat === 0 ? incoming(s, p.block) : null}
-            tanky={tanky}
+            hpInvalid={hpInvalid}
           />
         ))}
         {(s.pets ?? []).map((pet) => (

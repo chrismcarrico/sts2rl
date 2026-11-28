@@ -75,11 +75,13 @@ cd ../server && uv run sts2-dash            # --logdir DIR, --port N, --host H
   that). Every rate shows its sample size on hover, and rates from fewer than 10 samples are
   faint.
 
-**Tanky runs** (marked `*`) had a huge HP pool: a test setting (`sts2-runlog run --tanky`, and one
-run in eight of `--policy mix`) that lets weak policies reach the later acts. It is not a way of
-playing, so it is not a policy: the run's policy is what actually played (greedy, say). Their HP
-shows as `—`, the batch summary's win rate and floor leave them out, and the cross-run tabs leave
-them out unless "Tanky runs" is set to included or only.
+**Augmented runs** (marked `*`) had their setup changed by a test setting, not by how they were
+played: an *augment* (`sts2-runlog run --augment NAME`; see the recorder's README). The one so far
+is `tanky`, a huge HP pool that lets weak policies reach the later acts (`--policy mix` gives it
+to one run in eight). Each run records its augments and the measures they make incomparable. The
+batch summary's win rate and floor leave augmented runs out, and so do the cross-run tabs unless
+"Augmented runs" is set to included or only. HP shows as `—`, and stays out of HP numbers even
+when augmented runs are included, wherever an augment makes it incomparable.
 
 ## Development
 

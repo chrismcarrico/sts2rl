@@ -19,7 +19,7 @@ import duckdb
 from .facts import Facts
 
 # Run-log schema versions this server understands.
-SCHEMA_VERSIONS = {2}
+SCHEMA_VERSIONS = {3}
 
 _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
@@ -39,7 +39,11 @@ _COLUMNS: dict[str, str] = {
     "ascension": "CAST(j->>'$.ascension' AS INTEGER)",
     "characters": "CAST(j->'$.characters' AS VARCHAR[])",
     "policy": "j->>'$.policy.name'",
-    "tanky": "COALESCE(CAST(j->>'$.policy.tanky' AS BOOLEAN), false)",
+    # Augments (test settings): their names, whether there are any, and whether one makes HP
+    # incomparable (`affects` contains `hp`).
+    "augments": "coalesce(list_transform(CAST(j->'$.augments' AS JSON[]), lambda x: x->>'name'), [])",
+    "augmented": "coalesce(json_array_length(j->'$.augments'), 0) > 0",
+    "hp_invalid": "coalesce(list_contains(flatten(list_transform(CAST(j->'$.augments' AS JSON[]), lambda x: coalesce(CAST(x->'affects' AS VARCHAR[]), []))), 'hp'), false)",
     "outcome": "j->>'$.summary.outcome'",
     "floor": "CAST(j->>'$.summary.floor' AS INTEGER)",
     "act": "CAST(j->>'$.summary.act' AS INTEGER)",
@@ -61,7 +65,7 @@ _COLUMNS: dict[str, str] = {
     "file": "j->>'$.file'",
 }
 
-SORTABLE = set(_COLUMNS) - {"characters", "file"}
+SORTABLE = set(_COLUMNS) - {"characters", "augments", "file"}
 
 
 @dataclass
@@ -71,8 +75,9 @@ class RunFilter:
     policy: str | None = None
     ascension: int | None = None
     seed: str | None = None
-    # Tanky runs (a huge HP pool): `include` (the default here), `exclude` or `only`.
-    tanky: str = "include"
+    # Augmented runs (test settings, see sts2-runlog's augments): `include` (the default here),
+    # `exclude` or `only`.
+    augmented: str = "include"
 
 
 def _complete_lines(path: Path) -> list[str]:
@@ -195,10 +200,10 @@ class Store:
         if flt.seed:
             where.append("seed ILIKE ?")
             args.append(f"%{flt.seed}%")
-        if flt.tanky == "exclude":
-            where.append("NOT tanky")
-        elif flt.tanky == "only":
-            where.append("tanky")
+        if flt.augmented == "exclude":
+            where.append("NOT augmented")
+        elif flt.augmented == "only":
+            where.append("augmented")
         cond = f"WHERE {' AND '.join(where)}" if where else ""
         total = con.execute(f"SELECT count(*) FROM runs {cond}", args).fetchone()[0]
         order = f"{sort} {'DESC' if desc else 'ASC'} NULLS LAST, run_id"
@@ -225,6 +230,7 @@ class Store:
             "character": facet("SELECT DISTINCT unnest(characters) FROM runs ORDER BY 1"),
             "policy": facet("SELECT DISTINCT policy FROM runs ORDER BY 1"),
             "ascension": facet("SELECT DISTINCT ascension FROM runs ORDER BY 1"),
+            "augments": facet("SELECT DISTINCT unnest(augments) FROM runs ORDER BY 1"),
         }
         con.close()
         return {"total": total, "count": len(lines), "runs": rows, "facets": facets}

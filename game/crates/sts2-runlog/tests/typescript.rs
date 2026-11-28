@@ -21,6 +21,7 @@ fn export_typescript() {
         decl::<RunDoc>(&cfg),
         decl::<RunHeader>(&cfg),
         decl::<PolicyInfo>(&cfg),
+        decl::<Augment>(&cfg),
         decl::<RunSummary>(&cfg),
         decl::<Death>(&cfg),
         decl::<PlayerEnd>(&cfg),

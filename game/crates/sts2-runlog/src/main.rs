@@ -1,7 +1,7 @@
 //! Plays batches of runs and records them as run logs (see the `sts2-runlog` crate).
 //!
 //! ```text
-//! sts2-runlog run [--policy random|greedy|mix] [--tanky] [--runs N] [--first-seed S] [--seed-prefix P]
+//! sts2-runlog run [--policy random|greedy|mix] [--augment NAME[=VALUE]]... [--runs N] [--first-seed S] [--seed-prefix P]
 //!                 [--players N] [--characters all|Ironclad,Silent,...] [--ascension A|A..B]
 //!                 [--max-steps N] [--max-run-secs S] [--threads N] [--name NAME] [--out DIR]
 //!                 [--check] [--force]
@@ -10,9 +10,10 @@
 //! sts2-runlog summary <batch-dir>
 //! ```
 //!
-//! `run` writes `<out>/<name>/` (default: `runlogs/<name>` at the repository root). `--tanky`
-//! gives every run a huge HP pool so that weak policies reach the later acts (`mix` already does
-//! for one run in eight); it is a test setting, recorded beside the policy. Run `i` plays
+//! `run` writes `<out>/<name>/` (default: `runlogs/<name>` at the repository root). `--augment`
+//! changes every run's setup with a test setting (`tanky`: a huge HP pool, so that weak policies
+//! reach the later acts; `mix` already makes one run in eight tanky); see `augments.rs`. Run
+//! documents list their augments. Run `i` plays
 //! seed `<prefix><i>`; seat `k` gets character `chars[(i + 2k) % len]` and the ascension is
 //! `ascensions[(i / len) % count]`, so a batch covers every pairing evenly.
 //!
@@ -25,6 +26,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use sts2::CharacterId;
+use sts2_runlog::augments::AugmentSpec;
 use sts2_runlog::policy::{self, Recorded, Replay};
 use sts2_runlog::writer::{self, write_manifest};
 use sts2_runlog::*;
@@ -115,6 +117,7 @@ fn spec_for(i: u64, prefix: &str, chars: &[CharacterId], ascs: &[u8], players: u
         ascension: ascs[((i as usize) / n) % ascs.len()],
         max_steps,
         max_wall,
+        augments: Vec::new(),
     }
 }
 
@@ -161,7 +164,10 @@ fn run_parallel(ids: &[u64], threads: usize, make: &(dyn Fn() -> Box<dyn Policy>
 
 fn cmd_run(mut a: Args, argv: Vec<String>) {
     let policy_name = a.value("--policy").unwrap_or_else(|| "mix".into());
-    let tanky = a.flag("--tanky");
+    let mut augments: Vec<AugmentSpec> = Vec::new();
+    while let Some(spec) = a.value("--augment") {
+        augments.push(AugmentSpec::parse(&spec).unwrap_or_else(|e| die(&e)));
+    }
     let runs: u64 = a.parsed("--runs", 100);
     let first: u64 = a.parsed("--first-seed", 0);
     let prefix = a.value("--seed-prefix").unwrap_or_else(|| "RUN".into());
@@ -173,7 +179,8 @@ fn cmd_run(mut a: Args, argv: Vec<String>) {
     let max_wall = (max_secs > 0.0).then(|| Duration::from_secs_f64(max_secs));
     let threads: usize = a.parsed("--threads", std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4));
     let out = a.value("--out").map(PathBuf::from).unwrap_or_else(default_out);
-    let name = a.value("--name").unwrap_or_else(|| format!("{policy_name}{}-p{players}-{}", if tanky { "-tanky" } else { "" }, now_unix()));
+    let suffix: String = augments.iter().map(|a| format!("-{}", a.record().name)).collect();
+    let name = a.value("--name").unwrap_or_else(|| format!("{policy_name}{suffix}-p{players}-{}", now_unix()));
     let opts = Options { check: a.flag("--check") };
     let force = a.flag("--force");
     a.done();
@@ -181,9 +188,9 @@ fn cmd_run(mut a: Args, argv: Vec<String>) {
         die("--players is 1..4");
     }
     if policy_name == "tanky" {
-        die("tanky is not a policy any more: use --policy greedy --tanky (a huge HP pool on top of a policy)");
+        die("tanky is not a policy: use --policy greedy --augment tanky (a huge HP pool on top of a policy)");
     }
-    if policy::by_name(&policy_name, tanky).is_none() {
+    if policy::by_name(&policy_name).is_none() {
         die(&format!("unknown policy {policy_name}; one of random, greedy, mix"));
     }
 
@@ -204,7 +211,7 @@ fn cmd_run(mut a: Args, argv: Vec<String>) {
             ascensions: ascs.clone(),
             max_steps,
             max_run_secs: max_secs.max(0.0),
-            tanky,
+            augments: augments.iter().map(|a| a.spec()).collect(),
         },
         status: BatchStatus::default(),
     };
@@ -216,8 +223,12 @@ fn cmd_run(mut a: Args, argv: Vec<String>) {
     let crashed = run_parallel(
         &ids,
         threads,
-        &|| policy::by_name(&policy_name, tanky).unwrap(),
-        &|i, p| play(&name, &spec_for(i, &prefix, &chars, &ascs, players, max_steps, max_wall), p, opts),
+        &|| policy::by_name(&policy_name).unwrap(),
+        &|i, p| {
+            let mut spec = spec_for(i, &prefix, &chars, &ascs, players, max_steps, max_wall);
+            spec.augments = augments.clone();
+            play(&name, &spec, p, opts)
+        },
         &|doc| {
             let enc = writer::Encoded::new(doc).unwrap_or_else(|e| die(&e.to_string()));
             tx.lock().unwrap().send(enc).expect("writer gone")
@@ -268,7 +279,13 @@ fn cmd_replay(mut a: Args) {
         let d = writer::read_doc(&dir.join(&e.file)).unwrap_or_else(|err| die(&format!("{}: {err}", e.file)));
         docs.insert(e.header.run_id, d);
     }
-    let recorded: HashMap<u64, Recorded> = docs.iter().map(|(&id, d)| (id, Recorded { policy: d.header.policy.clone(), actions: d.actions.clone() })).collect();
+    let recorded: HashMap<u64, Recorded> = docs
+        .iter()
+        .map(|(&id, d)| {
+            let augments = d.header.augments.iter().map(|a| AugmentSpec::from_record(a).unwrap_or_else(|e| die(&format!("run {id}: {e}")))).collect();
+            (id, Recorded { policy: d.header.policy.clone(), augments, actions: d.actions.clone() })
+        })
+        .collect();
     let mut ids: Vec<u64> = docs.keys().copied().collect();
     ids.sort();
     let chars = parse_characters(&manifest.spec.characters.join(","));

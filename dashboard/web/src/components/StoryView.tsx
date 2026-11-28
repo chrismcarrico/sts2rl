@@ -1,5 +1,6 @@
 import type { Decision, Floor, Glossary, RunDoc } from "../schema.gen";
 import { groupItems } from "../derive/blocks";
+import { hpInvalid as hpInvalidOf } from "../derive/augments";
 import { name, roomGlyph, roomName } from "../derive/names";
 import { ChangeChips } from "./bits";
 
@@ -18,7 +19,7 @@ function choiceNotes(f: Floor, seat: number): string[] {
   return out;
 }
 
-function FightNote({ f, seat, tanky }: { f: Floor; seat: number; tanky: boolean }) {
+function FightNote({ f, seat, hpInvalid }: { f: Floor; seat: number; hpInvalid: boolean }) {
   const fights = f.items.filter((it) => it.type === "combat");
   if (!fights.length) return null;
   return (
@@ -30,7 +31,7 @@ function FightNote({ f, seat, tanky }: { f: Floor; seat: number; tanky: boolean 
         return (
           <span key={i} className={`snote ${c.result === "win" ? "" : "bad"}`}>
             {c.result === "win" ? "won" : c.result === "loss" ? "lost" : "unfinished"} in {c.rounds} {c.rounds === 1 ? "round" : "rounds"}
-            {!tanky && lost !== 0 && <span className={lost > 0 ? "bad" : "good"}> {lost > 0 ? `−${lost}` : `+${-lost}`} HP</span>}
+            {!hpInvalid && lost !== 0 && <span className={lost > 0 ? "bad" : "good"}> {lost > 0 ? `−${lost}` : `+${-lost}`} HP</span>}
           </span>
         );
       })}
@@ -41,7 +42,7 @@ function FightNote({ f, seat, tanky }: { f: Floor; seat: number; tanky: boolean 
 /** One line per floor: where, what happened, what changed. Click a floor to open it. */
 export default function StoryView({ doc, seat, selected, onOpen }: { doc: RunDoc; seat: number; selected: number; onOpen: (i: number) => void }) {
   const g: Glossary = doc.glossary;
-  const tanky = !!doc.policy.tanky;
+  const hpInvalid = hpInvalidOf(doc);
   return (
     <div className="story">
       {doc.floors.map((f, i) => {
@@ -70,7 +71,7 @@ export default function StoryView({ doc, seat, selected, onOpen }: { doc: RunDoc
                 {where && <span className="dim"> · {where}</span>}
               </span>
               <span className="shp num">
-                {tanky ? (
+                {hpInvalid ? (
                   <span className="faint">—</span>
                 ) : (
                   <>
@@ -83,13 +84,13 @@ export default function StoryView({ doc, seat, selected, onOpen }: { doc: RunDoc
               </span>
               <span className="sgold num">{x.gold}g</span>
               <span className="swhat">
-                <FightNote f={f} seat={seat} tanky={tanky} />
+                <FightNote f={f} seat={seat} hpInvalid={hpInvalid} />
                 {notes.map((n, k) => (
                   <span key={k} className="snote">
                     {n}
                   </span>
                 ))}
-                {ch && <ChangeChips c={{ ...ch, hp: 0, gold: 0 }} g={g} tanky={tanky} />}
+                {ch && <ChangeChips c={{ ...ch, hp: 0, gold: 0 }} g={g} hpInvalid={hpInvalid} />}
               </span>
             </div>
           </div>

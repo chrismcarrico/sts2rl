@@ -1,7 +1,7 @@
 // Generated from game/crates/sts2-runlog/src/schema.rs by `cargo test -p sts2-runlog --features ts`.
 // Do not edit.
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export type JsonValue = number | string | boolean | null | Array<JsonValue> | { [key in string]?: JsonValue };
 
@@ -21,9 +21,9 @@ export type BatchSpec = { runs: number, first_seed: number, seed_prefix: string,
  */
 max_run_secs: number, 
 /**
- * Every run got the huge HP pool (`--tanky`; `mix` gives it to one run in eight anyway).
+ * Augments every run got (`--augment` specs; a policy can add its own, see `RunHeader`).
  */
-tanky: boolean, };
+augments: Array<string>, };
 
 export type BatchStatus = { finished: boolean, completed: number, 
 /**
@@ -39,7 +39,12 @@ file: string, batch_id: string, run_id: number, seed: string, ascension: number,
 /**
  * Characters by seat.
  */
-characters: Array<string>, policy: PolicyInfo, };
+characters: Array<string>, policy: PolicyInfo, 
+/**
+ * Changes to the run's setup that are not part of the game (test settings), in the order
+ * applied. Empty for an ordinary run.
+ */
+augments?: Array<Augment>, };
 
 export type RunDoc = { schema_version: number, summary: RunSummary, 
 /**
@@ -57,13 +62,23 @@ actions: Array<[number, string]>, glossary: Glossary, batch_id: string, run_id: 
 /**
  * Characters by seat.
  */
-characters: Array<string>, policy: PolicyInfo, };
+characters: Array<string>, policy: PolicyInfo, 
+/**
+ * Changes to the run's setup that are not part of the game (test settings), in the order
+ * applied. Empty for an ordinary run.
+ */
+augments?: Array<Augment>, };
 
 export type RunHeader = { batch_id: string, run_id: number, seed: string, ascension: number, 
 /**
  * Characters by seat.
  */
-characters: Array<string>, policy: PolicyInfo, };
+characters: Array<string>, policy: PolicyInfo, 
+/**
+ * Changes to the run's setup that are not part of the game (test settings), in the order
+ * applied. Empty for an ordinary run.
+ */
+augments?: Array<Augment>, };
 
 export type PolicyInfo = { name: string, 
 /**
@@ -71,14 +86,23 @@ export type PolicyInfo = { name: string,
  */
 kind: string, 
 /**
- * Player HP was raised to a huge pool so that a weak policy reaches later acts. HP numbers
- * of such runs are not comparable with normal ones.
- */
-tanky?: boolean, 
-/**
  * Anything else the policy wants to note (an agent's checkpoint, say).
  */
 details?: JsonValue | null, };
+
+export type Augment = { 
+/**
+ * `tanky`, ...
+ */
+name: string, 
+/**
+ * Its settings (`{"hp": 2000000}` for tanky).
+ */
+params?: JsonValue | null, 
+/**
+ * The measures it makes incomparable with ordinary runs (`hp`, ...).
+ */
+affects?: Array<string>, };
 
 export type RunSummary = { 
 /**

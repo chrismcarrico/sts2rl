@@ -12,7 +12,8 @@ cargo run --release -p sts2-runlog -- cat ../runlogs/my-batch 3    # one run as 
 cargo run --release -p sts2-runlog -- summary ../runlogs/my-batch
 ```
 
-`run` options: `--policy random|greedy|mix`, `--runs N`, `--first-seed S`, `--seed-prefix P`,
+`run` options: `--policy random|greedy|mix`, `--augment NAME[=VALUE]` (repeatable; see
+[Augments](#augments)), `--runs N`, `--first-seed S`, `--seed-prefix P`,
 `--players 1..4`, `--characters all|Ironclad,Silent,...`, `--ascension A|A..B`, `--max-steps N`,
 `--max-run-secs S`, `--threads N`, `--out DIR` (default `runlogs/` at the repository root),
 `--check` (engine invariants after every step), `--force` (overwrite the batch).
@@ -35,7 +36,8 @@ The Rust types in `src/schema.rs` are the reference; this is a map of them.
 
 ```text
 RunDoc
-├─ batch_id, run_id, seed, ascension, characters[seat], policy {name, kind, tanky}
+├─ batch_id, run_id, seed, ascension, characters[seat], policy {name, kind},
+│  augments[] {name, params, affects}
 ├─ summary      outcome (victory | defeat | truncated | stuck), floor, act, bosses/elites slain,
 │               combats, death {floor, room, encounter|event}, steps, final_state_hash,
 │               players[seat] {hp, gold, deck, relics, potions, damage dealt/taken, cards played,
@@ -98,7 +100,7 @@ RunDoc
 
 ### Examples
 
-These come from a recorded run, trimmed. That run was tanky (a 2,000,000 HP pool, `--tanky`),
+These come from a recorded run, trimmed. That run was tanky (a 2,000,000 HP pool, `--augment tanky`),
 so the HP numbers here are scaled down to a normal pool for readability.
 
 A card reward:
@@ -183,6 +185,21 @@ given at the party level.
 **Unported content** does nothing in play. It is marked `"unported": true` in the glossary and
 listed in `summary.unported` as `kind:Id`, so skewed runs can be filtered out. Today
 `sts2::unported()` is empty, so nothing is marked.
+
+## Augments
+
+An augment changes a run's setup with something that is not part of the game: a test setting,
+applied before the first step. Each run lists its augments in `augments`, each with its
+`params` and the measures it `affects` (makes incomparable with ordinary runs). A reader can set
+augmented runs apart without knowing every augment.
+
+| name | `--augment` | params | affects | what it does |
+|---|---|---|---|---|
+| `tanky` | `tanky` or `tanky=HP` | `{"hp": 2000000}` | `hp` | the players start with a huge HP pool, so weak policies reach the later acts |
+
+`--augment` applies to every run of a batch. A policy can add its own per run: `mix` makes one
+run in eight tanky (played by greedy). `replay` re-applies each run's recorded augments. New
+augments go in `src/augments.rs`.
 
 ## Guarantees
 

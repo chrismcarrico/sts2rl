@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router";
 import type { Combat, Decision, Floor, Glossary, Item, OptionInfo, RunDoc, SourceStat, Step } from "../schema.gen";
 import { type Block, groupItems } from "../derive/blocks";
+import { hpInvalid as hpInvalidOf } from "../derive/augments";
 import { KIND_LABEL, entry, kindClass, name, rarityClass, roomName } from "../derive/names";
 import { ChangeChips, Named, TipBox } from "./bits";
 
@@ -40,7 +41,7 @@ function OptionChip({ o, g, picked, left }: { o: OptionInfo; g: Glossary; picked
   );
 }
 
-function DecisionRow({ d, g, coop, tanky }: { d: Decision; g: Glossary; coop: boolean; tanky: boolean }) {
+function DecisionRow({ d, g, coop, hpInvalid }: { d: Decision; g: Glossary; coop: boolean; hpInvalid: boolean }) {
   const picked = new Set(d.picked);
   // Leaving a rewards screen or a shop: nothing picked, the rest left behind.
   if (d.skipped && (d.kind === "Rewards" || d.kind === "Shop")) {
@@ -78,7 +79,7 @@ function DecisionRow({ d, g, coop, tanky }: { d: Decision; g: Glossary; coop: bo
         {d.changes.map((c) => (
             <div key={c.seat} style={{ display: "flex", gap: 6, alignItems: "center" }}>
               {coop && <span className="seat-badge">P{c.seat + 1}</span>}
-              <ChangeChips c={c} g={g} tanky={tanky} />
+              <ChangeChips c={c} g={g} hpInvalid={hpInvalid} />
             </div>
           ))}
       </div>
@@ -136,7 +137,7 @@ function SourceTable({ rows, g, enemy }: { rows: SourceStat[]; g: Glossary; enem
   );
 }
 
-function CombatCard({ c, g, seat, coop, tanky }: { c: Combat; g: Glossary; seat: number; coop: boolean; tanky: boolean }) {
+function CombatCard({ c, g, seat, coop, hpInvalid }: { c: Combat; g: Glossary; seat: number; coop: boolean; hpInvalid: boolean }) {
   const [enemy, setEnemy] = useState(false);
   const { batch, run } = useParams();
   const p = c.players[seat];
@@ -150,7 +151,7 @@ function CombatCard({ c, g, seat, coop, tanky }: { c: Combat; g: Glossary; seat:
           <span className="t">{c.encounter ? name(g, "encounter", c.encounter) : roomName(c.room)}</span>
           <span className={c.result === "win" ? "" : "bad"}>{result}</span>
           <span className="dim num">{c.rounds} rounds</span>
-          {!tanky && (
+          {!hpInvalid && (
             <span className={`num ${lost > 0 ? "bad" : lost < 0 ? "good" : "dim"}`}>
               {lost > 0 ? `−${lost}` : lost < 0 ? `+${-lost}` : "±0"} HP
             </span>
@@ -222,7 +223,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-function RewardsBlock({ b, g, coop, tanky }: { b: Extract<Block, { kind: "rewards" }>; g: Glossary; coop: boolean; tanky: boolean }) {
+function RewardsBlock({ b, g, coop, hpInvalid }: { b: Extract<Block, { kind: "rewards" }>; g: Glossary; coop: boolean; hpInvalid: boolean }) {
   const cards = b.taken.filter((t) => t.option.kind === "card_reward");
   const other = b.taken.filter((t) => t.option.kind !== "card_reward");
   const steps = b.items.filter((x): x is Extract<Item, { type: "step" }> => x.type === "step");
@@ -271,7 +272,7 @@ function RewardsBlock({ b, g, coop, tanky }: { b: Extract<Block, { kind: "reward
         {b.changes.map((c) => (
           <div key={c.seat} style={{ display: "flex", gap: 6, alignItems: "center" }}>
             {coop && <span className="seat-badge">P{c.seat + 1}</span>}
-            <ChangeChips c={c} g={g} tanky={tanky} />
+            <ChangeChips c={c} g={g} hpInvalid={hpInvalid} />
           </div>
         ))}
       </div>
@@ -279,7 +280,7 @@ function RewardsBlock({ b, g, coop, tanky }: { b: Extract<Block, { kind: "reward
   );
 }
 
-function ShopBlock({ b, g, coop, tanky }: { b: Extract<Block, { kind: "shop" }>; g: Glossary; coop: boolean; tanky: boolean }) {
+function ShopBlock({ b, g, coop, hpInvalid }: { b: Extract<Block, { kind: "shop" }>; g: Glossary; coop: boolean; hpInvalid: boolean }) {
   return (
     <div className="item">
       <div className="kind">Shop</div>
@@ -308,7 +309,7 @@ function ShopBlock({ b, g, coop, tanky }: { b: Extract<Block, { kind: "shop" }>;
         {b.changes.map((c) => (
           <div key={c.seat} style={{ display: "flex", gap: 6, alignItems: "center" }}>
             {coop && <span className="seat-badge">P{c.seat + 1}</span>}
-            <ChangeChips c={c} g={g} tanky={tanky} />
+            <ChangeChips c={c} g={g} hpInvalid={hpInvalid} />
           </div>
         ))}
       </div>
@@ -316,29 +317,29 @@ function ShopBlock({ b, g, coop, tanky }: { b: Extract<Block, { kind: "shop" }>;
   );
 }
 
-function BlockView({ b, g, seat, coop, tanky }: { b: Block; g: Glossary; seat: number; coop: boolean; tanky: boolean }) {
+function BlockView({ b, g, seat, coop, hpInvalid }: { b: Block; g: Glossary; seat: number; coop: boolean; hpInvalid: boolean }) {
   switch (b.kind) {
     case "map":
       return <MapLine d={b.d} coop={coop} />;
     case "rewards":
-      return <RewardsBlock b={b} g={g} coop={coop} tanky={tanky} />;
+      return <RewardsBlock b={b} g={g} coop={coop} hpInvalid={hpInvalid} />;
     case "shop":
-      return <ShopBlock b={b} g={g} coop={coop} tanky={tanky} />;
+      return <ShopBlock b={b} g={g} coop={coop} hpInvalid={hpInvalid} />;
     case "decision":
-      return <DecisionRow d={b.d} g={g} coop={coop} tanky={tanky} />;
+      return <DecisionRow d={b.d} g={g} coop={coop} hpInvalid={hpInvalid} />;
     case "combat":
-      return <CombatCard c={b.c} g={g} seat={seat} coop={coop} tanky={tanky} />;
+      return <CombatCard c={b.c} g={g} seat={seat} coop={coop} hpInvalid={hpInvalid} />;
     case "step":
       return <StepRow s={b.s} coop={coop} />;
   }
 }
 
-function Res({ k, a, b, tanky }: { k: string; a: number; b: number; tanky?: boolean }) {
+function Res({ k, a, b, hpInvalid }: { k: string; a: number; b: number; hpInvalid?: boolean }) {
   const d = b - a;
   return (
     <span className="num">
       <span className="k">{k}</span>
-      {tanky ? "—" : a === b ? a : <>{a} → {b} <span className={d > 0 ? "good" : "bad"}>({d > 0 ? `+${d}` : `−${-d}`})</span></>}
+      {hpInvalid ? "—" : a === b ? a : <>{a} → {b} <span className={d > 0 ? "good" : "bad"}>({d > 0 ? `+${d}` : `−${-d}`})</span></>}
     </span>
   );
 }
@@ -347,7 +348,7 @@ export default function FloorPanel({ doc, index, seat, onSelect }: { doc: RunDoc
   const f: Floor = doc.floors[index];
   const g = doc.glossary;
   const coop = doc.characters.length > 1;
-  const tanky = !!doc.policy.tanky;
+  const hpInvalid = hpInvalidOf(doc);
   const e = f.enter[seat];
   const x = f.exit[seat] ?? e;
   const where = f.encounter ? name(g, "encounter", f.encounter) : f.event ? name(g, "event", f.event) : null;
@@ -370,20 +371,20 @@ export default function FloorPanel({ doc, index, seat, onSelect }: { doc: RunDoc
         </div>
       </div>
       <div className="res">
-        <Res k="HP" a={e.hp} b={x.hp} tanky={tanky} />
-        <Res k="Max HP" a={e.max_hp} b={x.max_hp} tanky={tanky} />
+        <Res k="HP" a={e.hp} b={x.hp} hpInvalid={hpInvalid} />
+        <Res k="Max HP" a={e.max_hp} b={x.max_hp} hpInvalid={hpInvalid} />
         <Res k="Gold" a={e.gold} b={x.gold} />
         <Res k="Deck" a={e.deck.length} b={x.deck.length} />
         <Res k="Relics" a={e.relics.length} b={x.relics.length} />
       </div>
       {myChanges && (
         <div style={{ marginBottom: 12 }}>
-          <ChangeChips c={myChanges} g={g} tanky={tanky} />
+          <ChangeChips c={myChanges} g={g} hpInvalid={hpInvalid} />
         </div>
       )}
       <div className="items">
         {groupItems(f.items).map((b, i) => (
-          <BlockView key={i} b={b} g={g} seat={seat} coop={coop} tanky={tanky} />
+          <BlockView key={i} b={b} g={g} seat={seat} coop={coop} hpInvalid={hpInvalid} />
         ))}
         {f.items.length === 0 && <div className="dim">Nothing happened here.</div>}
       </div>
