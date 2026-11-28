@@ -1023,8 +1023,10 @@ dependencies = [
  "numpy",
  "pyo3",
  "pythonize",
+ "serde_json",
  "sts2",
  "sts2-agent",
+ "sts2-runlog",
 ]
 
 [[package]]

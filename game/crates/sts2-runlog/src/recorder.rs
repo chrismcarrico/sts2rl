@@ -19,7 +19,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use sts2::core::exec::Cause;
+use sts2::core::exec::{Cause, LogMeta};
 use sts2::core::view::run_summary;
 use sts2::*;
 use sts2_tui::text;
@@ -270,6 +270,12 @@ impl Recorder {
     /// Call right after the step.
     pub fn after(&mut self, sim: &mut Sim) {
         let raw = sim.drain_log();
+        self.after_log(sim, raw);
+    }
+
+    /// [`Recorder::after`] with the step's log drained by the caller (which may need the events
+    /// too, as the Python binding does for reward functions).
+    pub fn after_log(&mut self, sim: &Sim, raw: Vec<(LogEvent, LogMeta)>) {
         let g = &sim.g;
         let mut events: Vec<Event> = Vec::with_capacity(raw.len());
         // The call number of each event's source (0: none), for counting triggers.
@@ -639,6 +645,8 @@ impl Recorder {
         let g = &sim.g;
         let (victory, finished) = match sim.context() {
             Context::RunOver { victory } => (victory, true),
+            // A sandbox fight (one staged fight, no run) ends with the fight.
+            Context::CombatOver { victory } if g.run.is_none() => (victory, true),
             Context::GameOver | Context::CombatOver { .. } => (false, g.lost || sim.acting_players().is_empty()),
             _ => (false, false),
         };

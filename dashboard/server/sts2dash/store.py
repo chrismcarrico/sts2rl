@@ -39,6 +39,7 @@ _COLUMNS: dict[str, str] = {
     "ascension": "CAST(j->>'$.ascension' AS INTEGER)",
     "characters": "CAST(j->'$.characters' AS VARCHAR[])",
     "policy": "j->>'$.policy.name'",
+    "policy_kind": "j->>'$.policy.kind'",
     # Augments (test settings): their names, whether there are any, and whether one makes HP
     # incomparable (`affects` contains `hp`).
     "augments": "coalesce(list_transform(CAST(j->'$.augments' AS JSON[]), lambda x: x->>'name'), [])",

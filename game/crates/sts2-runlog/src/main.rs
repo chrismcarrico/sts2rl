@@ -279,16 +279,24 @@ fn cmd_replay(mut a: Args) {
         let d = writer::read_doc(&dir.join(&e.file)).unwrap_or_else(|err| die(&format!("{}: {err}", e.file)));
         docs.insert(e.header.run_id, d);
     }
-    let recorded: HashMap<u64, Recorded> = docs
-        .iter()
-        .map(|(&id, d)| {
-            let augments = d.header.augments.iter().map(|a| AugmentSpec::from_record(a).unwrap_or_else(|e| die(&format!("run {id}: {e}")))).collect();
-            (id, Recorded { policy: d.header.policy.clone(), augments, actions: d.actions.clone() })
-        })
-        .collect();
-    let mut ids: Vec<u64> = docs.keys().copied().collect();
+    // Runs whose augments replay cannot re-create (a staged fight) are skipped.
+    let mut skipped = Vec::new();
+    let mut recorded: HashMap<u64, Recorded> = HashMap::new();
+    for (&id, d) in &docs {
+        match d.header.augments.iter().map(AugmentSpec::from_record).collect::<Result<Vec<_>, _>>() {
+            Ok(augments) => {
+                recorded.insert(id, Recorded { policy: d.header.policy.clone(), augments, actions: d.actions.clone() });
+            }
+            Err(e) => skipped.push((id, e)),
+        }
+    }
+    if !skipped.is_empty() {
+        skipped.sort();
+        eprintln!("skipping {} runs replay cannot set up ({})", skipped.len(), skipped[0].1);
+    }
+    let mut ids: Vec<u64> = recorded.keys().copied().collect();
     ids.sort();
-    let chars = parse_characters(&manifest.spec.characters.join(","));
+    let chars = if manifest.spec.characters.is_empty() { PLAYABLE.to_vec() } else { parse_characters(&manifest.spec.characters.join(",")) };
     let mismatches = std::sync::Mutex::new(Vec::<String>::new());
     let ok = AtomicU64::new(0);
     let crashed = run_parallel(
@@ -299,14 +307,19 @@ fn cmd_replay(mut a: Args) {
         &|i, p| {
             let want = &docs[&i];
             // Same step count as recorded (a run cut short by the wall-clock budget stops there too).
+            // The run's own seed, characters and ascension (the batch spec may not say how they
+            // were chosen: the RL environment picks them at random).
             let mut spec = spec_for(i, &manifest.spec.seed_prefix, &chars, &manifest.spec.ascensions, manifest.spec.players, want.summary.steps, None);
             spec.seed = want.header.seed.clone();
+            spec.characters = parse_characters(&want.header.characters.join(","));
+            spec.ascension = want.header.ascension;
             play(&manifest.batch_id, &spec, p, Options::default())
         },
         &|mut got| {
             let want = &docs[&got.header.run_id];
             got.summary.wall_ms = want.summary.wall_ms;
-            if got == *want {
+            // What an agent thought cannot be replayed; the game must be.
+            if without_policy_outputs(&got) == without_policy_outputs(want) {
                 ok.fetch_add(1, Ordering::Relaxed);
             } else {
                 let what = if got.summary != want.summary { "summary" } else if got.floors != want.floors { "floors" } else { "maps, actions or glossary" };
@@ -326,6 +339,21 @@ fn cmd_replay(mut a: Args) {
     if !bad.is_empty() {
         std::process::exit(1);
     }
+}
+
+/// `doc` without the policy's view of its steps (probabilities, value estimates).
+fn without_policy_outputs(doc: &RunDoc) -> RunDoc {
+    let mut d = doc.clone();
+    for f in &mut d.floors {
+        for it in &mut f.items {
+            match it {
+                Item::Decision(x) => x.steps.iter_mut().for_each(|s| s.policy = None),
+                Item::Combat(c) => c.actions.iter_mut().for_each(|a| a.info.policy = None),
+                Item::Step(s) => s.info.policy = None,
+            }
+        }
+    }
+    d
 }
 
 fn cmd_cat(a: Args) {

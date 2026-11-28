@@ -146,3 +146,20 @@ minutes to seconds in testing.
 Random agent over full runs, one core: about 10,000 steps/s through `Sts2Sim`, 6,000 through
 `Sts2Env` (which encodes every observation). Run setup dominates short random runs; the Rust
 side alone does about 235,000 steps/s inside combat.
+
+## Recording episodes for the dashboard
+
+Set `env.recorder` to a `sts2rl.record.RunRecorder` and every episode is recorded as a run log
+(`runlogs/<name>/`, read by `dashboard/`): every engine step, and for the steps the policy
+chose, its action probabilities and value estimate (`RunRecorder.act` before each `env.step`).
+A combat-mode episode is recorded as a staged fight, with its setup as a `scenario` augment.
+
+```
+uv run python examples/train_ppo.py --mode combat --iterations 20 --save /tmp/ppo-combat
+uv run python examples/record_agent.py --checkpoint /tmp/ppo-combat --mode combat --runs 50 --name ppo-combat
+uv run python examples/record_agent.py --random --mode run --runs 50 --name uniform-run   # a baseline
+```
+
+`record_agent.py` samples from the agent's distribution (as in training); `--greedy` takes the
+most likely action. Co-op (multi-agent) recording is not supported yet.
+

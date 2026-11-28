@@ -197,8 +197,12 @@ augmented runs apart without knowing every augment.
 |---|---|---|---|---|
 | `tanky` | `tanky` or `tanky=HP` | `{"hp": 2000000}` | `hp` | the players start with a huge HP pool, so weak policies reach the later acts |
 
+| `scenario` | (recorded by the RL environment) | the staged fight's setup | `run` | a combat-mode episode: one fight in a sandbox, no run around it |
+
 `--augment` applies to every run of a batch. A policy can add its own per run: `mix` makes one
-run in eight tanky (played by greedy). `replay` re-applies each run's recorded augments. New
+run in eight tanky (played by greedy). `replay` re-applies each run's recorded augments (and skips runs with a `scenario`, which it
+cannot set up), uses each run's own characters and ascension, and compares everything but a
+policy's recorded view (probabilities, values), which cannot be replayed. New
 augments go in `src/augments.rs`.
 
 ## Guarantees

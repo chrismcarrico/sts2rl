@@ -16,6 +16,8 @@ export interface RunRow {
   ascension: number;
   characters: string[];
   policy: string;
+  /** `scripted` or `agent`. */
+  policy_kind: string;
   /** Augment names (test settings); `augmented` if any. */
   augments: string[];
   augmented: boolean;

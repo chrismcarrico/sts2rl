@@ -204,3 +204,46 @@ fn mix_makes_one_run_in_eight_tanky() {
     assert_eq!(d.header.augments.iter().map(|a| a.name.as_str()).collect::<Vec<_>>(), vec!["tanky"]);
     assert!(run("mix", 6, vec![CharacterId::Defect]).header.augments.is_empty());
 }
+
+/// A staged fight with no run around it (the RL environment's combat mode): one floor, no map,
+/// and the outcome is the fight's.
+#[test]
+fn sandbox_fights_are_recorded() {
+    use sts2::*;
+    let mut wins = 0;
+    for seed in 0..6u64 {
+        let mut sim = Sim::sandbox(&SandboxSpec::new(&format!("SANDBOX{seed}"), CharacterId::Ironclad));
+        sim.start_combat(SandboxCombat::Encounter(EncounterId::NibbitsWeak));
+        let mut rec = Recorder::new("test", seed, &mut sim);
+        let mut steps = 0u64;
+        // Play a card when possible (so the fight usually ends), otherwise anything.
+        while steps < 2_000 && !matches!(sim.context(), Context::CombatOver { .. } | Context::GameOver) {
+            let who = sim.default_actor();
+            let legal = sim.legal_actions_for(who).to_vec();
+            if legal.is_empty() {
+                break;
+            }
+            let plays: Vec<_> = legal.iter().copied().filter(|a| matches!(a, Action::PlayCard { .. })).collect();
+            let a = if plays.is_empty() { legal[(steps as usize * 7) % legal.len()] } else { plays[(steps as usize * 3) % plays.len()] };
+            rec.before(&sim, who, &legal, &a, steps);
+            sim.step_as(who, a);
+            steps += 1;
+            rec.after(&mut sim);
+        }
+        let policy = PolicyInfo { name: "test".into(), kind: "scripted".into(), details: None };
+        let d = rec.finish(&sim, policy, Vec::new(), steps, 0.0);
+        check(&d);
+        assert!(d.acts.is_empty(), "a sandbox has no map");
+        assert_eq!(d.floors.len(), 1);
+        let fight = d.floors[0].items.iter().find_map(|it| if let Item::Combat(c) = it { Some(c) } else { None }).expect("the fight");
+        match d.summary.outcome.as_str() {
+            "victory" => {
+                assert_eq!(fight.result, "win");
+                wins += 1;
+            }
+            "defeat" => assert_eq!(fight.result, "loss"),
+            o => panic!("seed {seed}: unexpected outcome {o} (fight {})", fight.result),
+        }
+    }
+    assert!(wins > 0, "a starter Ironclad should beat a weak Nibbit sometimes");
+}

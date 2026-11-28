@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 import type { Combat, Decision, Floor, Glossary, Item, OptionInfo, RunDoc, SourceStat, Step } from "../schema.gen";
 import { type Block, groupItems } from "../derive/blocks";
 import { hpInvalid as hpInvalidOf } from "../derive/augments";
+import { UNLIKELY, pct, probOf, valueOf } from "../derive/policy";
 import { KIND_LABEL, entry, kindClass, name, rarityClass, roomName } from "../derive/names";
 import { ChangeChips, Named, TipBox } from "./bits";
 
@@ -31,10 +32,16 @@ function OptionChip({ o, g, picked, left }: { o: OptionInfo; g: Glossary; picked
   const hasTip = ref || text;
   const tint = ref ? kindClass(g, ref[0], ref[1]) : o.kind === "gold" ? "k-gold" : "";
   const rar = ref && ref[0] === "card" ? rarityClass(g, ref[1]) : "";
+  const p = probOf(o);
+  const unlikely = picked && p !== undefined && p < UNLIKELY;
   return (
-    <span className={`chip ${tint}${hasTip ? " tip" : ""}${picked ? " picked" : ""}${left ? " left" : o.disabled ? " disabled" : ""}`}>
+    <span
+      className={`chip ${tint}${hasTip ? " tip" : ""}${picked ? " picked" : ""}${unlikely ? " unlikely" : ""}${left ? " left" : o.disabled ? " disabled" : ""}`}
+      title={unlikely ? `The agent gave this only ${pct(p!)}` : undefined}
+    >
       {rar && <span className={`rar ${rar}`} />}
       {o.label}
+      {p !== undefined && <span className="prob num">{pct(p)}</span>}
       {o.cost != null && <span className="cost num">{o.cost}g</span>}
       {hasTip && (ref ? <TipBox g={g} kind={ref[0]} id={ref[1]} extra={text || null} /> : <TipBox g={g} kind="" id="" extra={text} />)}
     </span>
@@ -69,6 +76,11 @@ function DecisionRow({ d, g, coop, hpInvalid }: { d: Decision; g: Glossary; coop
           {d.prompt && d.prompt !== title && <span className="dim">{d.prompt}</span>}
           {sourceName(g, d.source) && <span className="faint">from {sourceName(g, d.source)}</span>}
           {d.skipped && <span className="tag">skipped</span>}
+          {valueOf(d) !== undefined && (
+            <span className="faint num" title="The agent's value estimate here">
+              value {valueOf(d)!.toFixed(2)}
+            </span>
+          )}
           {d.unfinished && <span className="tag warn">unfinished</span>}
         </div>
         <div className="chips">
@@ -201,13 +213,17 @@ function StepRow({ s, coop }: { s: Step; coop: boolean }) {
 function MapLine({ d, coop }: { d: Decision; coop: boolean }) {
   const chosen = d.options[d.picked[0]];
   const others = d.options.filter((_, i) => !d.picked.includes(i));
+  const withP = (o: OptionInfo) => {
+    const p = probOf(o);
+    return p === undefined ? roomName(o.id ?? o.label) : `${roomName(o.id ?? o.label)} ${pct(p)}`;
+  };
   return (
     <div className="item quiet">
       <div className="kind">Path</div>
       <div className="body">
         <span>
-          {coop && <span className="seat-badge">P{d.player + 1}</span>} {coop ? "Voted for" : "Went to"} <b>{chosen ? roomName(chosen.id ?? chosen.label) : "?"}</b>
-          {others.length > 0 && <span className="faint"> · over {others.map((o) => roomName(o.id ?? o.label)).join(", ")}</span>}
+          {coop && <span className="seat-badge">P{d.player + 1}</span>} {coop ? "Voted for" : "Went to"} <b>{chosen ? withP(chosen) : "?"}</b>
+          {others.length > 0 && <span className="faint"> · over {others.map(withP).join(", ")}</span>}
         </span>
       </div>
     </div>

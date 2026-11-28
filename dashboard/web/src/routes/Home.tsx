@@ -57,7 +57,12 @@ const COLS: Col[] = [
     key: "policy",
     label: "Policy",
     sort: "policy",
-    render: (r) => r.policy,
+    render: (r) => (
+      <>
+        {r.policy}
+        {r.policy_kind === "agent" && <span className="tag agent">agent</span>}
+      </>
+    ),
   },
   { key: "ascension", label: "Asc", right: true, sort: "ascension", render: (r) => r.ascension },
   {
@@ -227,9 +232,13 @@ function BatchHead({ batch, view }: { batch: BatchInfo; view?: string }) {
   const m = batch.manifest;
   const base = `/b/${encodeURIComponent(batch.name)}`;
   const all = useRuns(batch.name, { sort: "run_id" }).data;
-  // Win rate and floor describe real play: augmented runs (test settings) are left out.
-  const rows = (all?.runs ?? []).filter((r) => !r.augmented);
-  const augmented = (all?.runs.length ?? 0) - rows.length;
+  // Win rate and floor describe real play: augmented runs (test settings) are left out, unless
+  // the batch has nothing else (a batch of staged fights).
+  const everything = all?.runs ?? [];
+  const ordinary = everything.filter((r) => !r.augmented);
+  const rows = ordinary.length ? ordinary : everything;
+  const augmented = ordinary.length ? everything.length - ordinary.length : 0;
+  const agent = everything.some((r) => r.policy_kind === "agent");
   const wins = rows.filter((r) => r.outcome === "victory").length;
   const floor = rows.length ? rows.reduce((a, r) => a + r.floor, 0) / rows.length : null;
   const policies = all?.facets.policy ?? [];
@@ -283,6 +292,7 @@ function BatchHead({ batch, view }: { batch: BatchInfo; view?: string }) {
         <div className="facts-grid">
           <Fact label="Policy">
             {m.policy}
+            {agent && <span className="tag agent">agent</span>}
             {m.policy === "mix" && policies.length > 0 && <span className="dim"> ({policies.join(", ")})</span>}
           </Fact>
           <Fact label="Players">{m.spec.players}</Fact>

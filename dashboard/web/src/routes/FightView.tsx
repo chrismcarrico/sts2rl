@@ -5,6 +5,7 @@ import { line } from "d3-shape";
 import { useRun } from "../api";
 import Board from "../components/Board";
 import { hpInvalid as hpInvalidOf } from "../derive/augments";
+import { UNLIKELY, pct } from "../derive/policy";
 import { actionDeltas, actionLabel, allCombats, codeLabel, creatureNames, describeEvents, fightSeries, findCombat, pilesAt } from "../derive/fight";
 import { name, roomName } from "../derive/names";
 import type { Combat, RunDoc } from "../schema.gen";
@@ -216,6 +217,7 @@ function Fight({ doc, c, floorIndex }: { doc: RunDoc; c: Combat; floorIndex: num
                   c.actions.slice(r.from, r.to + 1).map((x, j) => (
                     <div key={j} className={`act${r.from + j === index ? " sel" : ""}`} onClick={() => select(r.from + j)}>
                       {doc.characters.length > 1 && <span className="seat-badge">P{x.player + 1}</span>} {actionLabel(x, g, names)}
+                      {x.policy?.probs && <span className={`act-p num${x.policy.probs[x.taken] < UNLIKELY ? " unlikely" : ""}`}>{pct(x.policy.probs[x.taken])}</span>}
                     </div>
                   ))}
               </div>
@@ -228,6 +230,11 @@ function Fight({ doc, c, floorIndex }: { doc: RunDoc; c: Combat; floorIndex: num
             <span className="label num">
               Action {index + 1} of {n} · round {a.round} · step {a.step}
             </span>
+            {a.policy?.value != null && (
+              <span className="num value-est" title="The agent's value estimate before this action">
+                value {a.policy.value.toFixed(2)}
+              </span>
+            )}
             <span style={{ flex: 1 }} />
             <button disabled={index === 0} onClick={() => select(index - 1)} title="Previous action (←, Shift+← for the round)">
               ←
@@ -244,10 +251,11 @@ function Fight({ doc, c, floorIndex }: { doc: RunDoc; c: Combat; floorIndex: num
           <div className="chips" style={{ margin: "4px 0 12px" }}>
             {a.legal.map((code, i) => {
               const prob = a.policy?.probs?.[i];
+              const unlikely = i === a.taken && prob !== undefined && prob < UNLIKELY;
               return (
-                <span key={i} className={`chip${i === a.taken ? " picked" : ""}`}>
+                <span key={i} className={`chip${i === a.taken ? " picked" : ""}${unlikely ? " unlikely" : ""}`} title={unlikely ? `The agent gave this only ${pct(prob!)}` : undefined}>
                   {codeLabel(code, a, g, names)}
-                  {prob !== undefined && <span className="faint num">{(prob * 100).toFixed(0)}%</span>}
+                  {prob !== undefined && <span className="prob num">{pct(prob)}</span>}
                 </span>
               );
             })}

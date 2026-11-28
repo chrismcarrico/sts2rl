@@ -15,8 +15,8 @@ WEB_DIST = Path(__file__).resolve().parents[2] / "web" / "dist"
 
 
 def _augmented(v: str) -> str:
-    if v not in ("exclude", "include", "only"):
-        raise HTTPException(400, "augmented is exclude, include or only")
+    if v not in ("auto", "exclude", "include", "only"):
+        raise HTTPException(400, "augmented is auto, exclude, include or only")
     return v
 
 
@@ -66,13 +66,13 @@ def create_app(logdir: Path, serve_web: bool = True) -> FastAPI:
         policy: str | None = None,
         ascension: int | None = None,
         players: int | None = None,
-        augmented: str = "exclude",
+        augmented: str = "auto",
     ):
         if kind not in ("card", "relic", "encounter"):
             raise HTTPException(400, "kind is card, relic or encounter")
         f = store.facts(batch)
-        sel = stats.Selection(character=character, policy=policy, ascension=ascension, players=players, augmented=_augmented(augmented))
         with f.lock:
+            sel = stats.Selection(character, policy, ascension, players, augmented=stats.resolve_augmented(f.con, _augmented(augmented)))
             return stats.occurrences(f.con, sel, kind, id)
 
     @app.get("/api/batches/{batch}/stats/{view}")
@@ -83,16 +83,17 @@ def create_app(logdir: Path, serve_web: bool = True) -> FastAPI:
         policy: str | None = None,
         ascension: int | None = None,
         players: int | None = None,
-        augmented: str = "exclude",
+        augmented: str = "auto",
     ):
         fn = stats.VIEWS.get(view)
         if fn is None:
             raise HTTPException(404, f"no view {view!r}; one of {sorted(stats.VIEWS)}")
         f = store.facts(batch)
-        sel = stats.Selection(character=character, policy=policy, ascension=ascension, players=players, augmented=_augmented(augmented))
         with f.lock:
+            sel = stats.Selection(character, policy, ascension, players, augmented=stats.resolve_augmented(f.con, _augmented(augmented)))
             out = fn(f.con, sel)
             out["facets"] = stats.facets(f.con)
+            out["augmented_mode"] = sel.augmented
         out["loaded"] = len(f.loaded)
         return out
 

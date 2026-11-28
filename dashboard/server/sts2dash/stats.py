@@ -60,6 +60,15 @@ def _rows(con: duckdb.DuckDBPyConnection, sql: str, args: list[Any]) -> list[dic
     return [dict(zip(names, r)) for r in cur.fetchall()]
 
 
+def resolve_augmented(con, value: str) -> str:
+    """`auto`: augmented runs are left out when the batch also has ordinary runs, and kept when
+    it has nothing else (a batch of staged fights)."""
+    if value != "auto":
+        return value
+    has_ordinary = con.execute("SELECT count(*) FROM runs WHERE NOT augmented").fetchone()[0] > 0
+    return "exclude" if has_ordinary else "include"
+
+
 def baseline(con, sel: Selection) -> dict[str, Any]:
     cte, args = sel.cte()
     out = _rows(

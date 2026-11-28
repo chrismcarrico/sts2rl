@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router";
 import { useRun, useRuns } from "../api";
 import StoryView from "../components/StoryView";
 import { augmentLabel, hpInvalid } from "../derive/augments";
+import { indexPolicy } from "../derive/policy";
 import DeckDrawer from "../components/DeckDrawer";
 import FloorPanel from "../components/FloorPanel";
 import MapView from "../components/MapView";
@@ -83,6 +84,11 @@ function Header({
         <span>
           seed <span className="mono">{doc.seed}</span> · asc {doc.ascension} · {doc.policy.name}
         </span>
+        {doc.policy.kind === "agent" && (
+          <span className="tag agent" title={doc.policy.details ? JSON.stringify(doc.policy.details, null, 1) : "a trained agent"}>
+            agent{(doc.policy.details as { greedy?: boolean } | undefined)?.greedy ? " · greedy" : ""}
+          </span>
+        )}
         <span className="num">{s.steps.toLocaleString()} steps</span>
         {(doc.augments ?? []).map((a) => (
           <span key={a.name} className="tag warn" title={`Augment: a test setting, not part of the game${a.affects?.length ? `; makes ${a.affects.join(", ")} incomparable` : ""}`}>
@@ -100,6 +106,7 @@ function Header({
 }
 
 function Run({ doc }: { doc: RunDoc }) {
+  indexPolicy(doc);
   const [sp, setSp] = useSearchParams();
   const navigate = useNavigate();
   const { batch } = useParams();
@@ -182,7 +189,8 @@ function Run({ doc }: { doc: RunDoc }) {
           />
         </div>
       ) : (
-      <div className="run-body">
+      <div className={`run-body${doc.acts.length ? "" : " no-map"}`}>
+        {doc.acts.length > 0 && (
         <div className="map-col">
           <div className="act-tabs">
             {doc.acts.map((a) => (
@@ -193,12 +201,14 @@ function Run({ doc }: { doc: RunDoc }) {
           </div>
           <div className="map-scroll">{map ? <MapView act={map} floors={doc.floors} selected={index} onSelect={select} /> : <div className="dim">No map.</div>}</div>
         </div>
+        )}
         <div className="floor-col">
           <FloorPanel doc={doc} index={index} seat={seat} onSelect={select} />
         </div>
       </div>
       )}
-      <Timeline points={points} selected={index} onSelect={select} hpInvalid={hpInvalid(doc)} />
+      {/* Per-floor charts need more than one floor (a staged fight has one). */}
+      {doc.floors.length > 1 && <Timeline points={points} selected={index} onSelect={select} hpInvalid={hpInvalid(doc)} />}
       {deck && <DeckDrawer doc={doc} seat={seat} onSelect={select} onClose={() => setDeck(false)} />}
     </div>
   );

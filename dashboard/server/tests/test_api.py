@@ -14,7 +14,7 @@ FIXTURES = Path(__file__).parent / "fixtures"
 
 @pytest.fixture
 def logdir(tmp_path: Path) -> Path:
-    for b in ("sample", "coop"):
+    for b in ("sample", "coop", "agent"):
         shutil.copytree(FIXTURES / b, tmp_path / b)
     return tmp_path
 
@@ -27,13 +27,13 @@ def client(logdir: Path) -> TestClient:
 def test_lists_batches(client):
     r = client.get("/api/batches").json()
     names = {b["name"]: b for b in r["batches"]}
-    assert set(names) == {"sample", "coop"}
+    assert set(names) == {"sample", "coop", "agent"}
     assert names["sample"]["runs"] == 3 and names["sample"]["supported"]
 
 
 def test_ignores_directories_without_a_manifest(logdir, client):
     (logdir / "junk").mkdir()
-    assert {b["name"] for b in client.get("/api/batches").json()["batches"]} == {"sample", "coop"}
+    assert {b["name"] for b in client.get("/api/batches").json()["batches"]} == {"sample", "coop", "agent"}
 
 
 def test_runs_table_sorts_and_filters(client):
@@ -185,3 +185,15 @@ def test_hp_numbers_ignore_runs_whose_augments_make_hp_meaningless(client):
     rows = client.get("/api/batches/sample/stats/fights", params={"augmented": "include"}).json()["rows"]
     assert all(r["hp_lost"] is None or r["hp_lost"] < 1000 for r in rows)
     assert all(r["hp_n"] <= r["fights"] for r in rows)
+
+
+def test_a_batch_of_staged_fights_is_not_emptied_by_default(client):
+    runs = client.get("/api/batches/agent/runs").json()["runs"]
+    assert runs and all(r["augmented"] and r["augments"] == ["scenario"] and r["policy_kind"] == "agent" for r in runs)
+    # Nothing but augmented runs: the default keeps them.
+    b = client.get("/api/batches/agent/stats/overview").json()
+    assert b["augmented_mode"] == "include" and b["baseline"]["n"] == len(runs)
+    # A batch with ordinary runs too leaves them out.
+    assert client.get("/api/batches/sample/stats/overview").json()["augmented_mode"] == "exclude"
+    fights = client.get("/api/batches/agent/stats/fights").json()["rows"]
+    assert sum(f["fights"] for f in fights) == len(runs)

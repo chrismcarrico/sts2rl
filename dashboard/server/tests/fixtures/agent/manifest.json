@@ -1,0 +1,47 @@
+{
+  "schema_version": 3,
+  "batch_id": "agent",
+  "created_unix": 1795847868,
+  "git_sha": "6233da0",
+  "command": [
+    "examples/record_agent.py",
+    "--random",
+    "--mode",
+    "combat",
+    "--runs",
+    "3",
+    "--seed",
+    "3",
+    "--out",
+    "../dashboard/server/tests/fixtures",
+    "--name",
+    "agent",
+    "--force"
+  ],
+  "policy": "uniform",
+  "spec": {
+    "runs": 3,
+    "first_seed": 3,
+    "seed_prefix": "",
+    "players": 1,
+    "characters": [
+      "Ironclad",
+      "Silent",
+      "Defect",
+      "Necrobinder",
+      "Regent"
+    ],
+    "ascensions": [
+      0
+    ],
+    "max_steps": 10000,
+    "max_run_secs": 0.0,
+    "augments": []
+  },
+  "status": {
+    "finished": true,
+    "completed": 3,
+    "crashed": [],
+    "wall_s": 0.02368617057800293
+  }
+}

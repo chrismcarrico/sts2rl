@@ -83,6 +83,13 @@ batch summary's win rate and floor leave augmented runs out, and so do the cross
 "Augmented runs" is set to included or only. HP shows as `—`, and stays out of HP numbers even
 when augmented runs are included, wherever an augment makes it incomparable.
 
+**Agent runs** (recorded by `env/examples/record_agent.py`) show what the agent thought:
+each option of a decision and each fight option carries the probability the agent gave it, picks
+it gave under 10% are outlined, and its value estimate is shown on decisions and in the fight
+view. The fight's action list shows the probability of each action taken. A combat-mode batch
+(staged fights, each with a `scenario` augment) has no map; since it has nothing but augmented
+runs, the cross-run tabs include them by default.
+
 ## Development
 
 ```sh

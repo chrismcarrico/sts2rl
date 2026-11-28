@@ -10,8 +10,15 @@ use sts2::Sim;
 
 use crate::schema::Augment;
 
-/// The known augments: name, what `NAME=VALUE` takes, and what it does.
+/// The augments `--augment` applies: name, what `NAME=VALUE` takes, and what it does.
 pub const KNOWN: &[(&str, &str, &str)] = &[("tanky", "HP (default 2000000)", "the players start with a huge HP pool, so weak policies reach the later acts")];
+
+/// Augments that are recorded but applied by someone else (the RL environment), so `--augment`
+/// and `replay` cannot apply them: name and what it means.
+pub const RECORDED_ONLY: &[(&str, &str)] = &[(
+    "scenario",
+    "a staged fight (the RL environment's combat mode): params are its setup (character, deck, relics, HP, encounter); affects `run`, since there is no run around it",
+)];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AugmentSpec {
@@ -40,6 +47,7 @@ impl AugmentSpec {
                 };
                 Ok(AugmentSpec::Tanky { hp })
             }
+            n if RECORDED_ONLY.iter().any(|(r, _)| *r == n) => Err(format!("augment {n:?} is applied by the RL environment, not by --augment")),
             _ => Err(format!("unknown augment {name:?}; known: {}", known_list())),
         }
     }
@@ -73,6 +81,7 @@ impl AugmentSpec {
                 let hp = a.params.as_ref().and_then(|p| p.get("hp")).and_then(|h| h.as_i64()).unwrap_or(Self::TANKY_HP as i64);
                 Ok(AugmentSpec::Tanky { hp: hp as i32 })
             }
+            n if RECORDED_ONLY.iter().any(|(r, _)| *r == n) => Err(format!("augment {n:?} cannot be re-created here (it is applied by the RL environment)")),
             n => Err(format!("unknown augment {n:?} in the run document")),
         }
     }

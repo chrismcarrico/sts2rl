@@ -457,7 +457,9 @@ export default function Stats({ batch, view }: { batch: string; view: string }) 
     players: sp.get("players") ?? "",
     augmented: sp.get("augmented") ?? "",
   };
-  const facets = useStats<object>(batch, "overview", {}).data?.facets;
+  const overview = useStats<object>(batch, "overview", {}).data;
+  const facets = overview?.facets;
+  const autoMode = (overview as { augmented_mode?: string } | undefined)?.augmented_mode;
   const set = (k: string, v: string) => {
     const n = new URLSearchParams(sp);
     if (v) n.set(k, v);
@@ -487,7 +489,8 @@ export default function Stats({ batch, view }: { batch: string; view: string }) 
         <label className="dim" title={`Runs with augments: test settings, not ways of playing${facets?.augments?.length ? ` (${facets.augments.join(", ")})` : ""}`}>
           Augmented runs{" "}
           <select value={f.augmented ?? ""} onChange={(e) => set("augmented", e.target.value)}>
-            <option value="">left out</option>
+            <option value="">{autoMode === "include" ? "included (nothing else here)" : "left out"}</option>
+            <option value="exclude">left out</option>
             <option value="include">included</option>
             <option value="only">only</option>
           </select>
