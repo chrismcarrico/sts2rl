@@ -46,6 +46,24 @@ cd ../server && uv run sts2-dash            # --logdir DIR, --port N, --host H
   - Your HP and the enemies' HP across the fight along the top; click to jump.
   - `←` / `→` step through actions, `Shift+←` / `Shift+→` jump a round, `Esc` goes back to the floor.
 
+- **Across runs** (the tabs next to "Runs" on a batch: `/b/<batch>/stats/<view>`), filtered by
+  character, policy, ascension and player count:
+  - **Overview**: win rate, floor reached (where runs ended), the deadliest fights, and win rate
+    by character and by policy.
+  - **Cards**: per card, how often it was offered as a reward and picked, bought in shops, in
+    final decks (and the win rate and floor of those runs), plays, damage and block per play,
+    upgrades and removals.
+  - **Relics**: offered and taken, runs that had it and how they did, and what it did per run
+    (triggers, damage, block, heal, amounts modified).
+  - **Fights**: per encounter, death rate, HP lost (absolute and as a share of max HP), rounds.
+  - **Choices**: which room types get taken from the map (and below half HP), card rewards
+    skipped, and rest-site choices by HP.
+
+  Win rates "with" a card or relic are correlations: runs that last longer collect more of
+  everything, and a batch that mixes policies mostly measures the policy (the page warns about
+  that). Every rate shows its sample size on hover, and rates from fewer than 10 samples are
+  faint.
+
 Tanky runs (huge HP pool) show HP as `—`, since their numbers mean nothing.
 
 ## Development
@@ -57,7 +75,10 @@ cd dashboard/web && npm run dev                   # http://localhost:5173, /api 
 
 - `server/`: FastAPI. `sts2dash/store.py` reads the log directory: batch discovery, the runs
   table (DuckDB over `index.jsonl`, re-read on every request), and run files, which are sent
-  gzipped as they are on disk for the browser to decompress. Tests: `uv run pytest`.
+  gzipped as they are on disk for the browser to decompress. `sts2dash/facts.py` flattens run
+  documents into tables (offers, final decks and relics, per-source stats, fights, floors) in an
+  in-memory DuckDB per batch, loading new runs as they appear (about 1 s per 500 runs). The
+  cross-run views are SQL over those tables, in `sts2dash/stats.py`. Tests: `uv run pytest`.
 - `web/`: React + TypeScript + Vite. `src/schema.gen.ts` is generated from the Rust schema.
   After changing `game/crates/sts2-runlog/src/schema.rs`, run
   `cargo test -p sts2-runlog --features ts` and commit the result. Pure functions over a run

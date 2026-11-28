@@ -7,6 +7,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse
 
+from . import stats
 from .store import NotFound, RunFilter, Store, Unsupported
 
 # The web app's build output (`npm run build` in dashboard/web).
@@ -48,6 +49,26 @@ def create_app(logdir: Path, serve_web: bool = True) -> FastAPI:
     ):
         flt = RunFilter(outcome=outcome, character=character, policy=policy, ascension=ascension, seed=seed)
         return store.runs(batch, flt, sort=sort, desc=desc, limit=limit, offset=offset)
+
+    @app.get("/api/batches/{batch}/stats/{view}")
+    def batch_stats(
+        batch: str,
+        view: str,
+        character: str | None = None,
+        policy: str | None = None,
+        ascension: int | None = None,
+        players: int | None = None,
+    ):
+        fn = stats.VIEWS.get(view)
+        if fn is None:
+            raise HTTPException(404, f"no view {view!r}; one of {sorted(stats.VIEWS)}")
+        f = store.facts(batch)
+        sel = stats.Selection(character=character, policy=policy, ascension=ascension, players=players)
+        with f.lock:
+            out = fn(f.con, sel)
+            out["facets"] = stats.facets(f.con)
+        out["loaded"] = len(f.loaded)
+        return out
 
     @app.get("/api/batches/{batch}/runs/{run_id}")
     def run(batch: str, run_id: int):

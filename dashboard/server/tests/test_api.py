@@ -95,3 +95,50 @@ def test_runs_written_later_show_up_and_partial_lines_are_skipped(logdir, client
     r = client.get("/api/batches/sample/runs").json()
     assert r["total"] == 4 and 99 in [x["run_id"] for x in r["runs"]]
     assert {b["name"]: b for b in client.get("/api/batches").json()["batches"]}["sample"]["runs"] == 4
+
+
+@pytest.mark.parametrize("view", ["overview", "cards", "relics", "fights", "choices"])
+def test_stats_views(client, view):
+    r = client.get(f"/api/batches/sample/stats/{view}")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["baseline"]["n"] == 3 and body["loaded"] == 3
+    assert "character" in body["facets"]
+
+
+def test_stats_filters_and_numbers(client):
+    all_ = client.get("/api/batches/sample/stats/overview").json()
+    assert sum(r["n"] for r in all_["by_character"]) == 3
+    assert sum(f["ended"] + f["won"] for f in all_["floors"]) == 3
+    ch = all_["facets"]["character"][0]
+    one = client.get("/api/batches/sample/stats/overview", params={"character": ch}).json()
+    assert one["baseline"]["n"] == 1
+    cards = client.get("/api/batches/sample/stats/cards").json()["rows"]
+    # Every pick of a card reward is one of its offers, and rates stay in [0, 1].
+    assert all(r["picked"] <= r["offered"] for r in cards)
+    assert all(r["pick_rate"] is None or 0 <= r["pick_rate"] <= 1 for r in cards)
+    # Starter cards end up in every final deck that kept them.
+    assert any(r["runs_with"] > 0 for r in cards)
+    fights = client.get("/api/batches/sample/stats/fights").json()["rows"]
+    runs = client.get("/api/batches/sample/runs").json()["runs"]
+    assert sum(f["fights"] for f in fights) == sum(r["combats"] for r in runs)
+    assert sum(f["losses"] for f in fights) == sum(1 for r in runs if r["outcome"] == "defeat" and r["death_encounter"])
+
+
+def test_stats_pick_up_new_runs(logdir, client):
+    assert client.get("/api/batches/sample/stats/overview").json()["loaded"] == 3
+    # A run recorded after the first request: its file, then its index line.
+    idx = logdir / "sample" / "index.jsonl"
+    line = json.loads(idx.read_text().splitlines()[0])
+    src = logdir / "sample" / line["file"]
+    line["run_id"] = 77
+    doc = json.loads(gzip.decompress(src.read_bytes()))
+    doc["run_id"] = 77
+    (logdir / "sample" / "runs" / "000077.json.gz").write_bytes(gzip.compress(json.dumps(doc).encode()))
+    with idx.open("a") as f:
+        f.write(json.dumps(line) + "\n")
+    assert client.get("/api/batches/sample/stats/overview").json()["loaded"] == 4
+
+
+def test_unknown_view_is_404(client):
+    assert client.get("/api/batches/sample/stats/nope").status_code == 404

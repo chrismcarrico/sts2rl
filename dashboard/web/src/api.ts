@@ -100,3 +100,36 @@ export function useRun(batch: string, runId: number) {
     staleTime: Infinity,
   });
 }
+
+export interface StatsFilter {
+  character?: string;
+  policy?: string;
+  ascension?: string;
+  players?: string;
+}
+
+/** A stats view of a batch (`sts2dash/stats.py`); refreshed while the batch records. */
+export function useStats<T>(batch: string, view: string, f: StatsFilter) {
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(f)) if (v) params.set(k, v);
+  return useQuery({
+    queryKey: ["stats", batch, view, params.toString()],
+    queryFn: () => getJSON<T & StatsCommon>(`/api/batches/${encodeURIComponent(batch)}/stats/${view}?${params}`),
+    refetchInterval: 5000,
+    // Keep showing the last result while filters change, but never another view's data.
+    placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[2] === view && prevQuery?.queryKey[1] === batch ? prev : undefined),
+  });
+}
+
+export interface Baseline {
+  n: number;
+  win_rate: number | null;
+  avg_floor: number | null;
+  tanky: number;
+}
+
+export interface StatsCommon {
+  baseline: Baseline;
+  facets: { character: string[]; policy: string[]; ascension: number[]; players: number[] };
+  loaded: number;
+}

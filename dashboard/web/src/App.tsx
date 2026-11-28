@@ -61,6 +61,7 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Shell><Home /></Shell>} />
       <Route path="/b/:batch" element={<Shell><Home /></Shell>} />
+      <Route path="/b/:batch/stats/:view" element={<Shell><Home /></Shell>} />
       <Route path="/b/:batch/r/:run" element={<Shell><RunView /></Shell>} />
       <Route path="/b/:batch/r/:run/fight/:fight" element={<Shell><FightView /></Shell>} />
       <Route path="*" element={<Shell><div className="empty">Nothing here.</div></Shell>} />

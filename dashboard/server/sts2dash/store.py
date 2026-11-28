@@ -13,7 +13,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import threading
+
 import duckdb
+
+from .facts import Facts
 
 # Run-log schema versions this server understands.
 SCHEMA_VERSIONS = {2}
@@ -85,6 +89,21 @@ def _complete_lines(path: Path) -> list[str]:
 class Store:
     def __init__(self, root: Path):
         self.root = Path(root).resolve()
+        self._facts: dict[str, Facts] = {}
+        self._facts_lock = threading.Lock()
+
+    # ---------------------------------------------------------------- facts
+
+    def facts(self, name: str) -> Facts:
+        """The batch's fact tables, with every run written so far loaded."""
+        self.check_schema(name)
+        d = self.batch_dir(name)
+        with self._facts_lock:
+            f = self._facts.setdefault(name, Facts())
+        ids = [json.loads(line)["run_id"] for line in _complete_lines(d / "index.jsonl")]
+        with f.lock:
+            f.update(d / "runs", ids)
+        return f
 
     # ---------------------------------------------------------------- batches
 

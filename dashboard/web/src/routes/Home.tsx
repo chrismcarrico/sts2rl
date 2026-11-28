@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import { type BatchInfo, type RunRow, type RunsQuery, useBatches, useRuns } from "../api";
 import { humanize, roomName } from "../derive/names";
+import Stats, { VIEWS } from "./Stats";
 
 function age(unix: number): string {
   const s = Date.now() / 1000 - unix;
@@ -135,25 +136,10 @@ function RunsTable({ batch }: { batch: BatchInfo }) {
     const floor = rows.reduce((a, r) => a + r.floor, 0) / n;
     return { wins, winRate: (100 * wins) / n, floor };
   }, [rows]);
-  const m = batch.manifest;
   const f = runs.data?.facets;
   return (
-    <section className="runs">
-      <div className="runs-head">
-        <h1>
-          {batch.name}{" "}
-          {!m.status.finished && (
-            <span className="tag" style={{ verticalAlign: "middle" }}>
-              <span className="live-dot" /> recording
-            </span>
-          )}
-        </h1>
-        <div className="dim">
-          {m.policy} policy · {m.spec.players} player{m.spec.players > 1 ? "s" : ""} · {m.spec.characters.map(humanize).join(", ")} · ascension{" "}
-          {m.spec.ascensions.join(", ")} · {new Date(m.created_unix * 1000).toLocaleString()}
-          {m.git_sha && <> · <span className="mono">{m.git_sha}</span></>}
-          {m.status.crashed.length > 0 && <span className="warn"> · {m.status.crashed.length} runs crashed</span>}
-        </div>
+    <>
+      <div className="runs-head" style={{ paddingTop: 10 }}>
         <div className="filters">
           <Select label="Outcome" value={q.outcome ?? ""} options={f?.outcome ?? []} onChange={(v) => set("outcome", v)} />
           <Select label="Character" value={q.character ?? ""} options={f?.character ?? []} onChange={(v) => set("character", v)} />
@@ -207,12 +193,45 @@ function RunsTable({ batch }: { batch: BatchInfo }) {
         </table>
         {runs.data && rows.length === 0 && <div className="empty">No runs match.</div>}
       </div>
-    </section>
+    </>
+  );
+}
+
+function BatchHead({ batch, view }: { batch: BatchInfo; view?: string }) {
+  const m = batch.manifest;
+  const base = `/b/${encodeURIComponent(batch.name)}`;
+  return (
+    <div className="runs-head" style={{ paddingBottom: 0 }}>
+      <h1>
+        {batch.name}{" "}
+        {!m.status.finished && (
+          <span className="tag" style={{ verticalAlign: "middle" }}>
+            <span className="live-dot" /> recording
+          </span>
+        )}
+      </h1>
+      <div className="dim">
+        {m.policy} policy · {m.spec.players} player{m.spec.players > 1 ? "s" : ""} · {m.spec.characters.map(humanize).join(", ")} · ascension{" "}
+        {m.spec.ascensions.join(", ")} · {new Date(m.created_unix * 1000).toLocaleString()}
+        {m.git_sha && <> · <span className="mono">{m.git_sha}</span></>}
+        {m.status.crashed.length > 0 && <span className="warn"> · {m.status.crashed.length} runs crashed</span>}
+      </div>
+      <nav className="tabs">
+        <Link to={base} className={!view ? "on" : ""}>
+          Runs <span className="faint num">{batch.runs}</span>
+        </Link>
+        {VIEWS.map((v) => (
+          <Link key={v.key} to={`${base}/stats/${v.key}`} className={view === v.key ? "on" : ""}>
+            {v.label}
+          </Link>
+        ))}
+      </nav>
+    </div>
   );
 }
 
 export default function Home() {
-  const { batch } = useParams();
+  const { batch, view } = useParams();
   const batches = useBatches();
   if (batches.error) return <div className="error">Can't reach the server: {String((batches.error as Error).message)}</div>;
   if (!batches.data) return <div className="empty">Loading…</div>;
@@ -233,7 +252,10 @@ export default function Home() {
       <BatchRail batches={list} active={batch} />
       {current ? (
         current.supported ? (
-          <RunsTable batch={current} />
+          <section className="runs">
+            <BatchHead batch={current} view={view} />
+            {view ? <Stats batch={current.name} view={view} /> : <RunsTable batch={current} />}
+          </section>
         ) : (
           <div className="error">This batch uses run-log schema {current.manifest.schema_version}; record it again with the current sts2-runlog.</div>
         )

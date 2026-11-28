@@ -330,3 +330,33 @@ table.src td.zero { color: var(--ink-3); }
 .evline.dim { color: var(--ink-3); }
 .evline .evby { color: var(--ink-3); font-size: 12px; }
 .evline .evby::before { content: "· "; }
+
+/* ---------------------------------------------------------------- batch stats */
+:root { --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; --series-other: #5a5a5a; }
+:root[data-theme="light"] { --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600; --series-other: #b4b4b4; }
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--hairline); margin: 0 -18px; padding: 0 18px; }
+.tabs a { padding: 6px 12px; color: var(--ink-2); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs a:hover { color: var(--ink); }
+.tabs a.on { color: var(--ink); border-bottom-color: var(--accent); }
+.stats-body { flex: 1; overflow: auto; padding: 12px 18px 30px; }
+.tiles { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+.tile { background: var(--surface); border: 1px solid var(--hairline); border-radius: 8px; padding: 10px 14px; min-width: 150px; }
+.tile .v { font-size: 22px; font-weight: 600; }
+.tile .l { color: var(--ink-2); font-size: 12px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; }
+.card-block { background: var(--surface); border: 1px solid var(--hairline); border-radius: 8px; padding: 12px 14px; min-width: 0; }
+.card-block h3 { margin: 0 0 2px; font-size: 13px; font-weight: 600; }
+.card-block .sub { color: var(--ink-3); font-size: 12px; margin-bottom: 8px; }
+.note { color: var(--ink-3); font-size: 12px; max-width: 900px; margin: 0 0 10px; }
+.lown { color: var(--ink-3); }
+.ratebar { display: inline-block; height: 4px; border-radius: 2px; background: var(--accent); vertical-align: middle; margin-left: 6px; }
+.delta-up { color: var(--good); }
+.delta-down { color: var(--bad); }
+.chart text { fill: var(--ink-2); font-size: 11px; }
+.chart .gridline { stroke: var(--grid); }
+.chart .axis { stroke: var(--axis); }
+.chart .bar:hover { opacity: 0.8; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--ink-2); margin-bottom: 6px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.chart-wrap { position: relative; }
+.note.warn { color: var(--warn); }
