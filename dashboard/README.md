@@ -33,6 +33,18 @@ cd ../server && uv run sts2-dash            # --logdir DIR, --port N, --host H
   - **Deck & relics** (or `D`): the final deck, relics and potions, and every change with the
     floor and decision that made it.
   - `←` / `→` move between floors. In co-op, the P1/P2 buttons switch whose numbers are shown.
+- **A fight** (`/b/<batch>/r/<id>/fight/<n>?a=<action>`, from "Step through" on any fight):
+  - The actions on the left, by round: each round's HP change, with the selected round expanded.
+  - The board *before* the selected action: enemies (HP, block, intent with its real damage,
+    next move, powers), the players (energy, powers, orbs, potions, pile sizes; click those for
+    the piles' contents), and the hand (cost, unplayable cards dimmed, the played card and its
+    target highlighted).
+  - The options the player had, with the one taken marked (and an agent's probabilities, once
+    agent runs are recorded).
+  - What it did, line by line with each effect's source; an end of turn also shows the enemy
+    turn and the next turn's start.
+  - Your HP and the enemies' HP across the fight along the top; click to jump.
+  - `←` / `→` step through actions, `Shift+←` / `Shift+→` jump a round, `Esc` goes back to the floor.
 
 Tanky runs (huge HP pool) show HP as `—`, since their numbers mean nothing.
 

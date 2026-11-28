@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link, useParams } from "react-router";
 import type { Combat, Decision, Floor, Glossary, Item, OptionInfo, RunDoc, SourceStat, Step } from "../schema.gen";
 import { KIND_LABEL, entry, name, roomName } from "../derive/names";
 import { ChangeChips, Named, TipBox } from "./bits";
@@ -132,6 +133,7 @@ function SourceTable({ rows, g, enemy }: { rows: SourceStat[]; g: Glossary; enem
 
 function CombatCard({ c, g, seat, coop, tanky }: { c: Combat; g: Glossary; seat: number; coop: boolean; tanky: boolean }) {
   const [enemy, setEnemy] = useState(false);
+  const { batch, run } = useParams();
   const p = c.players[seat];
   const lost = p.hp_start - p.hp_end;
   const result = c.result === "win" ? "Won" : c.result === "loss" ? "Lost" : "Unfinished";
@@ -152,6 +154,11 @@ function CombatCard({ c, g, seat, coop, tanky }: { c: Combat; g: Glossary; seat:
             {p.damage_dealt} dealt · {p.damage_taken} taken · {p.damage_blocked} blocked · {p.cards_played} cards · {p.potions_used} potions
           </span>
           <span className="faint">vs {c.enemies.map((m) => name(g, "monster", m)).join(", ")}</span>
+          {c.actions.length > 0 && (
+            <Link className="steplink" to={`/b/${encodeURIComponent(batch!)}/r/${run}/fight/${c.idx}`}>
+              Step through {c.actions.length} actions →
+            </Link>
+          )}
         </div>
         {coop && (
           <div className="dim">

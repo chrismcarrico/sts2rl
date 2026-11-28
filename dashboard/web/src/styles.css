@@ -274,3 +274,59 @@ table.src td.zero { color: var(--ink-3); }
 .hist-row .via { color: var(--ink-3); font-size: 12px; margin-left: auto; }
 
 .map .node text.floor-num { fill: var(--ink-3); font-weight: 400; }
+
+/* ---------------------------------------------------------------- fight view */
+.steplink { margin-left: auto; color: var(--accent); }
+.steplink:hover { text-decoration: underline; }
+.fight { display: grid; grid-template-rows: auto 1fr; height: 100%; min-height: 0; }
+.fight-body { display: grid; grid-template-columns: 290px 1fr; min-height: 0; }
+.actlist { overflow: auto; border-right: 1px solid var(--hairline); background: var(--surface); padding: 6px 0 20px; }
+.rhead { display: flex; justify-content: space-between; padding: 4px 12px; cursor: pointer; color: var(--ink-2); font-size: 12px; }
+.rhead:hover { background: var(--surface-hover); }
+.rhead.cur { color: var(--ink); font-weight: 600; }
+.act { padding: 3px 12px 3px 22px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.act:hover { background: var(--surface-hover); }
+.act.sel { background: var(--accent-wash); box-shadow: inset 2px 0 0 var(--accent); }
+.fight-main { overflow: auto; padding: 10px 18px 30px; min-width: 0; }
+.hpstrip { margin-bottom: 8px; }
+.hpstrip svg { display: block; }
+.hpstrip .series-label { font-size: 11px; fill: var(--ink-2); }
+.hpstrip .tick { font-size: 10px; fill: var(--ink-3); font-variant-numeric: tabular-nums; }
+.hpstrip .gridline { stroke: var(--grid); }
+.hpstrip .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.hpstrip .selected { stroke: var(--accent); stroke-width: 1.5; }
+.hpstrip .dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.step-head { display: flex; align-items: center; gap: 6px; margin: 4px 0 8px; }
+
+.board { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
+.board .side { display: flex; flex-wrap: wrap; gap: 8px; align-content: flex-start; }
+.board .enemies { grid-column: 2; grid-row: 1; justify-content: flex-end; }
+.board .allies { grid-column: 1; grid-row: 1; }
+.board .hand { grid-column: 1 / 3; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.creature { background: var(--surface); border: 1px solid var(--hairline); border-radius: 8px; padding: 8px 10px; width: 230px; display: flex; flex-direction: column; gap: 5px; }
+.creature.targeted { border-color: var(--bad); box-shadow: 0 0 0 1px var(--bad); }
+.creature.acting { border-color: var(--accent); }
+.cname { font-weight: 600; }
+.hpbar { position: relative; height: 18px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--hairline); overflow: hidden; }
+.hpbar .fill { position: absolute; inset: 0 auto 0 0; background: var(--bad); opacity: 0.35; }
+.hpbar .txt { position: relative; padding: 0 6px; font-size: 12px; line-height: 16px; }
+.hpbar .blk { color: var(--accent); font-weight: 600; }
+.intent { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.chip.attack { border-color: var(--bad); color: var(--ink); }
+.chip.power b { font-weight: 600; }
+.chip.power.debuff { border-style: dashed; }
+.pstats { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.pstats .k { color: var(--ink-3); margin-right: 4px; }
+.hcard { width: 112px; min-height: 64px; padding: 6px 8px; border-radius: 7px; border: 1px solid var(--hairline); background: var(--surface); display: flex; flex-direction: column; gap: 2px; }
+.hcard.played { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: var(--accent-wash); }
+.hcard.unplayable { opacity: 0.5; }
+.hcard .hcost { font-size: 11px; color: var(--ink-3); }
+.hcard .hname { font-weight: 500; line-height: 1.2; }
+.hcard .htype { font-size: 11px; color: var(--ink-3); margin-top: auto; }
+.evsec { margin-top: 12px; }
+.evtitle { font-weight: 600; margin: 2px 0 4px; }
+.evline { display: flex; gap: 10px; padding: 1px 0; }
+.evline.bad > span:first-child { color: var(--ink); }
+.evline.dim { color: var(--ink-3); }
+.evline .evby { color: var(--ink-3); font-size: 12px; }
+.evline .evby::before { content: "· "; }
