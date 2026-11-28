@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Link, Route, Routes, useParams } from "react-router";
 import Home from "./routes/Home";
 import RunView from "./routes/RunView";
@@ -25,21 +24,6 @@ function Crumbs() {
   );
 }
 
-function ThemeToggle() {
-  const [theme, setTheme] = useState(() => document.documentElement.dataset.theme ?? "dark");
-  const flip = () => {
-    const t = theme === "dark" ? "light" : "dark";
-    document.documentElement.dataset.theme = t;
-    localStorage.setItem("theme", t);
-    setTheme(t);
-  };
-  return (
-    <button onClick={flip} title="Switch theme">
-      {theme === "dark" ? "Light" : "Dark"}
-    </button>
-  );
-}
-
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="app">
@@ -49,7 +33,6 @@ function Shell({ children }: { children: React.ReactNode }) {
         </Link>
         <Crumbs />
         <div className="spacer" />
-        <ThemeToggle />
       </header>
       <div className="main">{children}</div>
     </div>

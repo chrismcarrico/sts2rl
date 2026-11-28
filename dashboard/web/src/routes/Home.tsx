@@ -147,10 +147,10 @@ function RunsTable({ batch }: { batch: BatchInfo }) {
           <Select label="Ascension" value={q.ascension ?? ""} options={f?.ascension ?? []} onChange={(v) => set("ascension", v)} />
           <input placeholder="Seed" value={q.seed ?? ""} onChange={(e) => set("seed", e.target.value)} style={{ width: 120 }} />
         </div>
-        {runs.data && (
+        {runs.data && runs.data.total !== runs.data.count && (
           <div className="stats">
             <span>
-              <b className="num">{runs.data.total.toLocaleString()}</b> {runs.data.total === runs.data.count ? "runs" : `of ${runs.data.count.toLocaleString()} runs`}
+              Showing <b className="num">{runs.data.total.toLocaleString()}</b> of {runs.data.count.toLocaleString()} runs
             </span>
             <span>
               <b className="num">{stats.wins}</b> wins ({stats.winRate.toFixed(1)}%)
@@ -197,24 +197,103 @@ function RunsTable({ batch }: { batch: BatchInfo }) {
   );
 }
 
+function duration(sec: number): string {
+  if (sec < 60) return `${sec.toFixed(1)} s`;
+  if (sec < 3600) return `${Math.round(sec / 60)} min`;
+  return `${(sec / 3600).toFixed(1)} h`;
+}
+
+function Fact({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="fact">
+      <div className="fact-l">{label}</div>
+      <div className="fact-v">{children}</div>
+    </div>
+  );
+}
+
+/** The batch at a glance: its status, how it was made, and its headline numbers. */
 function BatchHead({ batch, view }: { batch: BatchInfo; view?: string }) {
   const m = batch.manifest;
   const base = `/b/${encodeURIComponent(batch.name)}`;
+  const all = useRuns(batch.name, { sort: "run_id" }).data;
+  const rows = all?.runs ?? [];
+  const wins = rows.filter((r) => r.outcome === "victory").length;
+  const floor = rows.length ? rows.reduce((a, r) => a + r.floor, 0) / rows.length : null;
+  const tanky = rows.filter((r) => r.tanky).length;
+  const policies = all?.facets.policy ?? [];
+  const done = batch.runs;
+  const planned = m.spec.runs;
+  const crashed = m.status.crashed.length;
+  const last = m.spec.first_seed + planned - 1;
   return (
-    <div className="runs-head" style={{ paddingBottom: 0 }}>
-      <h1>
-        {batch.name}{" "}
-        {!m.status.finished && (
-          <span className="tag" style={{ verticalAlign: "middle" }}>
-            <span className="live-dot" /> recording
+    <div className="batch-head">
+      <div className="bh-title">
+        <h1>{batch.name}</h1>
+        {m.status.finished ? (
+          <span className="status done">
+            Finished · {done.toLocaleString()} of {planned.toLocaleString()} runs
+          </span>
+        ) : (
+          <span className="status live">
+            <span className="live-dot" /> Recording · {done.toLocaleString()} of {planned.toLocaleString()} runs
+            <span className="progress">
+              <span style={{ width: `${Math.min(100, (100 * done) / Math.max(1, planned))}%` }} />
+            </span>
           </span>
         )}
-      </h1>
-      <div className="dim">
-        {m.policy} policy · {m.spec.players} player{m.spec.players > 1 ? "s" : ""} · {m.spec.characters.map(humanize).join(", ")} · ascension{" "}
-        {m.spec.ascensions.join(", ")} · {new Date(m.created_unix * 1000).toLocaleString()}
-        {m.git_sha && <> · <span className="mono">{m.git_sha}</span></>}
-        {m.status.crashed.length > 0 && <span className="warn"> · {m.status.crashed.length} runs crashed</span>}
+        {crashed > 0 && (
+          <span className="status warn" title={`Runs that hit an engine bug: ${m.status.crashed.join(", ")}`}>
+            {crashed} crashed
+          </span>
+        )}
+      </div>
+      <div className="bh-body">
+        <div className="headline">
+          <div className="hl">
+            <div className="hl-v num">{done.toLocaleString()}</div>
+            <div className="hl-l">runs</div>
+          </div>
+          <div className="hl">
+            <div className="hl-v num">{rows.length ? `${((100 * wins) / rows.length).toFixed(1)}%` : "—"}</div>
+            <div className="hl-l">won ({wins.toLocaleString()})</div>
+          </div>
+          <div className="hl">
+            <div className="hl-v num">{floor == null ? "—" : floor.toFixed(1)}</div>
+            <div className="hl-l">average floor</div>
+          </div>
+          {tanky > 0 && (
+            <div className="hl">
+              <div className="hl-v num">{tanky.toLocaleString()}</div>
+              <div className="hl-l">tanky (huge HP pool)</div>
+            </div>
+          )}
+        </div>
+        <div className="facts-grid">
+          <Fact label="Policy">
+            {m.policy}
+            {m.policy === "mix" && policies.length > 0 && <span className="dim"> ({policies.join(", ")})</span>}
+          </Fact>
+          <Fact label="Players">{m.spec.players}</Fact>
+          <Fact label="Characters">{m.spec.characters.map(humanize).join(", ")}</Fact>
+          <Fact label="Ascension">{m.spec.ascensions.join(", ")}</Fact>
+          <Fact label="Seeds">
+            <span className="mono">
+              {m.spec.seed_prefix}
+              {m.spec.first_seed}
+              {planned > 1 && `–${m.spec.seed_prefix}${last}`}
+            </span>
+          </Fact>
+          <Fact label="Recorded">
+            {new Date(m.created_unix * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+            {m.status.finished && m.status.wall_s > 0 && <span className="dim"> · took {duration(m.status.wall_s)}</span>}
+          </Fact>
+          {m.git_sha && (
+            <Fact label="Engine">
+              <span className="mono">{m.git_sha}</span>
+            </Fact>
+          )}
+        </div>
       </div>
       <nav className="tabs">
         <Link to={base} className={!view ? "on" : ""}>
