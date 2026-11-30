@@ -183,6 +183,8 @@ def fights(con, sel: Selection) -> dict[str, Any]:
            avg(f.hp_start - f.hp_end) FILTER (WHERE NOT sel.hp_invalid) AS hp_lost,
            avg((f.hp_start - f.hp_end) / nullif(f.max_hp, 0)) FILTER (WHERE NOT sel.hp_invalid) AS hp_lost_pct,
            count(*) FILTER (WHERE NOT sel.hp_invalid) AS hp_n,
+           -- Unblocked damage taken means the same whatever the HP pool: every run counts.
+           avg(f.damage_taken) AS damage_taken,
            avg(f.damage_dealt) AS damage_dealt
     FROM fights f JOIN sel USING (run_id, seat) LEFT JOIN name n ON n.kind = 'encounter' AND n.id = f.encounter
     GROUP BY f.encounter, n.name

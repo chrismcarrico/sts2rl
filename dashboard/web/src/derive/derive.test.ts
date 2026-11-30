@@ -82,3 +82,14 @@ it("does not double-count a card added and upgraded on the same floor", () => {
   expect(h.entries.map((e) => `${e.how} ${e.id} ${e.via}`)).toEqual(["add BattleTrance Card reward", "upgrade BattleTrance+ Rewards"]);
   expect(replayDeck(h)).toEqual(["BattleTrance+", "Strike"]);
 });
+
+describe("damage taken per floor", () => {
+  it("sums the floor's fights for the seat", () => {
+    for (const d of docs()) {
+      for (let seat = 0; seat < d.characters.length; seat++) {
+        const t = timeline(d, seat).reduce((s, p) => s + p.taken, 0);
+        expect(t).toBe(d.summary.players[seat].damage_taken);
+      }
+    }
+  });
+});

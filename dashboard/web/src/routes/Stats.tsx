@@ -284,6 +284,7 @@ export interface FightRow {
   hp_lost: number | null;
   hp_lost_pct: number | null;
   hp_n: number;
+  damage_taken: number;
   damage_dealt: number;
 }
 
@@ -300,6 +301,7 @@ function FightsView({ batch, f }: { batch: string; f: StatsFilter }) {
     { key: "loss_rate", label: "Death rate", right: true, render: (r) => <Rate v={r.loss_rate} n={r.fights} /> },
     { key: "hp_lost", label: "HP lost", right: true, title: "Average HP lost (runs whose augments make HP incomparable are left out)", render: (r) => <span className={r.hp_n < MIN_N ? "lown" : ""}>{num(r.hp_lost)}</span> },
     { key: "hp_lost_pct", label: "% of max HP", right: true, render: (r) => <span className={r.hp_n < MIN_N ? "lown" : ""}>{pct(r.hp_lost_pct)}</span> },
+    { key: "damage_taken", label: "Dmg taken", right: true, title: "Average unblocked damage taken: every run counts, augmented ones too", render: (r) => <span className={r.fights < MIN_N ? "lown" : ""}>{num(r.damage_taken, 0)}</span> },
     { key: "rounds", label: "Rounds", right: true, render: (r) => num(r.rounds) },
     { key: "damage_dealt", label: "Dmg dealt", right: true, render: (r) => num(r.damage_dealt, 0) },
   ];
