@@ -84,6 +84,7 @@ export default function DeckDrawer({ doc, seat, onSelect, onClose }: { doc: RunD
               className={`chip ${kindClass(g, tab, id)}`}
               aria-pressed={tab === "card" ? openKey === id : undefined}
               onClick={tab === "card" ? () => setOpenKey(openKey === id ? null : id) : undefined}
+              data-action={tab === "card" ? "" : undefined}
               style={tab === "card" ? { cursor: "pointer" } : undefined}
               title={tab === "card" ? "Follow these copies through the run" : undefined}
             >

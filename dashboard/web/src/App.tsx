@@ -1,4 +1,6 @@
+import { useEffect } from "react";
 import { Link, Route, Routes, useParams } from "react-router";
+import { installTips } from "./tips";
 import Home from "./routes/Home";
 import RunView from "./routes/RunView";
 import FightView from "./routes/FightView";
@@ -40,6 +42,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
+  useEffect(() => installTips(), []);
   return (
     <Routes>
       <Route path="/" element={<Shell><Home /></Shell>} />

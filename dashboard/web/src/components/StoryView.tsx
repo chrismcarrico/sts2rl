@@ -2,6 +2,7 @@ import type { Decision, Floor, Glossary, RunDoc } from "../schema.gen";
 import { groupItems } from "../derive/blocks";
 import { hpInvalid as hpInvalidOf } from "../derive/augments";
 import { name, roomGlyph, roomName } from "../derive/names";
+import { hasIcon, Icon } from "./Icon";
 import { ChangeChips } from "./bits";
 
 /** The choices on a floor worth a word: event options, rest-site and similar picks, shop totals. */
@@ -61,10 +62,10 @@ export default function StoryView({ doc, seat, selected, onOpen }: { doc: RunDoc
                 {act && <span className="faint"> · {name(g, "act", act.id)}</span>}
               </div>
             )}
-            <div className={`story-row${i === selected ? " sel" : ""}`} onClick={() => onOpen(i)}>
+            <div className={`story-row${i === selected ? " sel" : ""}`} data-action="" onClick={() => onOpen(i)}>
               <span className="sfloor num">{f.floor}</span>
               <span className={`sglyph room-${f.room}`} title={roomName(f.room)}>
-                {roomGlyph(f.room)}
+                {hasIcon(f.room) ? <Icon name={f.room} size={15} /> : roomGlyph(f.room)}
               </span>
               <span className="swhere">
                 <span>{roomName(f.room)}</span>

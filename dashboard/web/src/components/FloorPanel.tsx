@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 import type { Combat, Decision, Floor, Glossary, Item, OptionInfo, RunDoc, SourceStat, Step } from "../schema.gen";
 import { type Block, groupItems } from "../derive/blocks";
 import { hpInvalid as hpInvalidOf } from "../derive/augments";
+import { Icon } from "./Icon";
 import { UNLIKELY, pct, probOf, valueOf } from "../derive/policy";
 import { KIND_LABEL, entry, kindClass, name, rarityClass, roomName } from "../derive/names";
 import { ChangeChips, Named, TipBox } from "./bits";
@@ -388,7 +389,9 @@ export default function FloorPanel({ doc, index, seat, onSelect }: { doc: RunDoc
     <div className="floor">
       <div className="floor-title">
         <h2 className="num">Floor {f.floor}</h2>
-        <span>{roomName(f.room)}</span>
+        <span>
+          <Icon name={f.room} /> {roomName(f.room)}
+        </span>
         {f.point === "Unknown" && <span className="faint">(? room)</span>}
         {where && <span className="dim">{where}</span>}
         <span className="faint">act {f.act}</span>

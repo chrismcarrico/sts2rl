@@ -243,7 +243,19 @@ table.src td.zero { color: var(--ink-3); }
   padding: 6px 8px; font-size: 12px; font-weight: 400; color: var(--ink); text-decoration: none;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
 }
-.tip:hover > .tipbox { display: block; }
+@media (hover: hover) { .tip:hover > .tipbox { display: block; } }
+.tip:focus-visible > .tipbox, .tip.pinned > .tipbox { display: block; }
+.tip:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
+.tip.pinned { outline: 1px solid var(--accent); outline-offset: 1px; }
+.tip > .tipbox.flip-x { left: auto; right: 0; }
+.tip > .tipbox.flip-y { top: auto; bottom: calc(100% + 4px); }
+/* Touch and narrow screens: a pinned tip is a sheet along the bottom. */
+@media (hover: none), (max-width: 700px) {
+  .tip.pinned > .tipbox, .tip.pinned > .tipbox.flip-x, .tip.pinned > .tipbox.flip-y {
+    position: fixed; left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; max-width: none;
+    max-height: 45vh; overflow: auto; z-index: 60; font-size: 14px;
+  }
+}
 .tipbox .tt { font-weight: 600; margin-bottom: 2px; }
 .tipbox .meta { color: var(--ink-3); font-size: 11px; margin-bottom: 3px; }
 
@@ -451,3 +463,8 @@ table.grid.clickable tbody tr { cursor: pointer; }
 .chip.used-up { opacity: 0.45; text-decoration: line-through; }
 .copies { margin: 0 0 12px; padding: 6px 8px; border-left: 2px solid var(--ink-3); }
 .copies .copy + .copy { margin-top: 8px; }
+.map .node .glyph { color: var(--ink-3); pointer-events: none; }
+.map .node.visited .glyph { color: var(--ink); }
+.map .node.selected .glyph { color: #fff !important; }
+.icon { vertical-align: -0.15em; flex: none; }
+.intent-icon { margin-right: 4px; }
