@@ -988,11 +988,21 @@ pub fn modify_hp_lost(
 }
 
 pub fn modify_max_energy(g: &Game, player: PlayerId, amount: Dec) -> Dec {
+    modify_max_energy_mods(g, player, amount).0
+}
+
+/// [`modify_max_energy`] with the models that changed it (for the log).
+pub fn modify_max_energy_mods(g: &Game, player: PlayerId, amount: Dec) -> (Dec, Modifiers) {
     let mut num = amount;
+    let mut mods = Modifiers::new();
     each!(g, G, modify_max_energy, |l| {
+        let before = num;
         num = call_hook!(g, l, modify_max_energy(player, num));
+        if before.trunc_i32() != num.trunc_i32() {
+            mods.push(l);
+        }
     });
-    num
+    (num, mods)
 }
 
 pub fn modify_odds_increase_for_unrolled_room_type(g: &Game, room_type: RoomType, odds_increase: f32) -> f32 {

@@ -1,8 +1,8 @@
 {
   "schema_version": 4,
   "batch_id": "coop",
-  "created_unix": 1796067673,
-  "git_sha": "54fcd13",
+  "created_unix": 1796068693,
+  "git_sha": "87b8d98",
   "command": [
     "./game/target/release/sts2-runlog",
     "run",
@@ -44,6 +44,6 @@
     "finished": true,
     "completed": 1,
     "crashed": [],
-    "wall_s": 0.06321861
+    "wall_s": 0.053829205
   }
 }

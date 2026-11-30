@@ -505,6 +505,7 @@ impl Recorder {
             LogEvent::OrbChanneled { orb } => Ev::Channel { orb: gl.orb_id(*orb) },
             LogEvent::OrbEvoked { orb } => Ev::Evoke { orb: gl.orb_id(*orb) },
             LogEvent::MaxHpChanged { target, delta } => Ev::MaxHp { tgt: target.0, delta: *delta },
+            LogEvent::HandDraw { player, count } => Ev::HandDraw { seat: player.0, count: *count },
         }
     }
 
@@ -849,6 +850,9 @@ fn tally(rec: &mut Combat, triggers: &HashMap<Source, u32>) {
     let start = rec.start_events.iter().map(|e| (None, e));
     let acts = rec.actions.iter().flat_map(|a| a.events.iter().map(move |e| (Some(a.player), e)));
     for (actor, e) in start.chain(acts) {
+        for m in &e.mods {
+            stat(&mut stats, m).modified += 1;
+        }
         match e.ev {
             Ev::Damage { src, tgt, blocked, unblocked, killed } => {
                 if is_player(tgt) {
@@ -872,17 +876,11 @@ fn tally(rec: &mut Combat, triggers: &HashMap<Source, u32>) {
                         st.kills += killed as u32;
                     }
                 }
-                for m in &e.mods {
-                    stat(&mut stats, m).modified += 1;
-                }
             }
             Ev::Block { tgt, amount } if is_player(tgt) => {
                 players[tgt as usize].block_gained += amount as i64;
                 if let Some(b) = &e.by {
                     stat(&mut stats, b).block += amount as i64;
-                }
-                for m in &e.mods {
-                    stat(&mut stats, m).modified += 1;
                 }
             }
             Ev::Heal { tgt, amount } if is_player(tgt) => {

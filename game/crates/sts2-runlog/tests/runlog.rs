@@ -282,3 +282,18 @@ fn sandbox_fights_are_recorded() {
     }
     assert!(wins > 0, "a starter Ironclad should beat a weak Nibbit sometimes");
 }
+
+/// Relics that only change a number the engine asks for (Ring of the Snake's extra draws) show as
+/// modifiers of the event they changed.
+#[test]
+fn modifier_only_relics_are_credited() {
+    let d = run("greedy", 4, vec![CharacterId::Silent]);
+    check(&d);
+    let fight = d.floors.iter().flat_map(|f| &f.items).find_map(|it| if let Item::Combat(c) = it { Some(c) } else { None }).expect("a fight");
+    let ring = |s: &Source| s.kind == "relic" && s.id == "RingOfTheSnake";
+    let draw = fight.start_events.iter().chain(fight.actions.iter().flat_map(|a| &a.events)).find(|e| matches!(e.ev, Ev::HandDraw { .. })).expect("a modified hand draw");
+    assert!(matches!(draw.ev, Ev::HandDraw { seat: 0, count: 7 }), "{:?}", draw.ev);
+    assert!(draw.mods.iter().any(ring), "{:?}", draw.mods);
+    let stat = d.summary.players[0].sources.iter().find(|s| s.kind == "relic" && s.id == "RingOfTheSnake").expect("Ring of the Snake in the run's sources");
+    assert!(stat.modified as usize >= d.summary.combats as usize, "{stat:?}");
+}

@@ -337,6 +337,9 @@ pub enum LogEvent {
     OrbEvoked { orb: crate::gen::OrbId },
     /// Display only: a creature's maximum HP changed by `delta`.
     MaxHpChanged { target: CreatureId, delta: i32 },
+    /// Display only: how many cards a player's turn-start draw is, logged (with what changed it)
+    /// when something changed it.
+    HandDraw { player: PlayerId, count: i32 },
 }
 
 /// Stages of a root that are run early when a choice pauses a hook-context flow

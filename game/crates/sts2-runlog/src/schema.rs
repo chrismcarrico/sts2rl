@@ -742,7 +742,8 @@ pub struct Event {
     /// The card, relic, power, potion, orb or monster whose effect this was.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub by: Option<Source>,
-    /// What changed the amount (damage and block): Strength, Vulnerable, a relic, ...
+    /// What changed the amount (damage, block, energy, gold, a turn's draw): Strength,
+    /// Vulnerable, a relic, ...
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mods: Vec<Source>,
 }
@@ -786,7 +787,7 @@ pub struct SourceStat {
     /// Times it ran and did something (a card play, a relic or power going off).
     #[serde(default, skip_serializing_if = "is_zero_u32")]
     pub triggers: u32,
-    /// Damage or block amounts it changed.
+    /// Amounts it changed: damage, block, energy, gold, a turn's draw.
     #[serde(default, skip_serializing_if = "is_zero_u32")]
     pub modified: u32,
 }
@@ -822,6 +823,8 @@ pub enum Ev {
     /// A monster performed a move (its display name).
     MonsterMove { cid: u16, monster: String, name: String },
     Energy { delta: i32 },
+    /// A player's turn-start draw is `count` cards; only logged when something changed it (see `mods`).
+    HandDraw { seat: u8, count: i32 },
     Stars { delta: i32 },
     Gold { delta: i32 },
     /// A side's turn began (`player` or `enemy`).

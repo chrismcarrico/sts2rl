@@ -151,7 +151,8 @@ A fight action (trimmed):
 
 Event types (`t`): `play`, `draw`, `move`, `shuffle`, `damage` (src, tgt, blocked, unblocked,
 killed), `block`, `heal`, `max_hp`, `power` (amount changed, new total), `power_removed`, `died`,
-`spawn`, `monster_move`, `energy`, `stars`, `gold`, `turn` (side, round), `combat_start`,
+`spawn`, `monster_move`, `energy`, `hand_draw` (seat, count: only when something changed the
+turn's draw), `stars`, `gold`, `turn` (side, round), `combat_start`,
 `combat_end`, `potion`, `relic`, `channel`, `evoke`, `text`.
 
 ## Attribution
@@ -176,12 +177,12 @@ is the creature (a power's owner, a monster).
   play is the relic; the card's own damage is the card.
 - A **power** works for the player who applied it. Poison ticking on an enemy is the Silent's,
   and Thorns that Defect gave an ally is Defect's.
-- `mods` lists the models that changed a damage or block amount (Strength, Vulnerable, Weak,
-  relics that add damage).
+- `mods` lists the models that changed an amount: damage and block (Strength, Vulnerable, Weak,
+  relics that add damage), energy gained or refilled (Ectoplasm, energy-gain modifiers), gold
+  gained, and the turn's draw (a `hand_draw` event, e.g. Ring of the Snake).
 - Game rules have no source: the turn's draw, the energy refill, end-of-turn discards, the co-op
-  revive. Every hit and every block has one.
-- Relics that only change a number the engine asks for (Ring of the Snake's extra draws, an
-  energy-gain modifier) don't show as triggers. Their effect is part of the normal turn flow.
+  revive. Every hit and every block has one. Relics that only change such a number show up in
+  `mods` (and in `modified`), not as triggers.
 
 Per fight, each `players[].sources[]` entry is a `SourceStat`: `damage` (to enemies),
 `damage_to_players`, `block` (given), `heal`, `kills`, `triggers` (times it went off and did

@@ -9,8 +9,6 @@ reintroduced.
 ### Recording
 - [ ] Co-op agent recording: `examples/record_agent.py` only drives the single-agent `Sts2Env`;
       the multi-agent env (`sts2rl/ma_env.py`) needs per-player policy outputs.
-- [ ] Relics that only change a number the engine asks for (Ring of the Snake's extra draws,
-      energy-gain modifiers) don't show as triggers.
 
 ### Dashboard
 - [ ] Compare batches side by side (two agent checkpoints): win rate, floor, pick rates, death
@@ -37,6 +35,11 @@ reintroduced.
       every run (about 1 s per 500 runs).
 
 ## Fixed (log)
+- Relics that only change a number the engine asks for were invisible. The engine now logs the
+  models that changed max energy (with the refill), energy gained, gold gained, and the turn's
+  draw (a new `HandDraw` log event, only when modified); they count as `modified` in the source
+  stats. The single-player digest was re-recorded for the new log event (state unchanged: the
+  digest matched with `HandDraw` filtered out).
 - Event decisions record their page text (`page`) and the text the event closed with
   (`closing`). An event whose last option opens a card selection only finishes after that
   selection, so its closing is filled in later on the same floor. Ancients end in dialogue and

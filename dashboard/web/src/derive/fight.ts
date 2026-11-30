@@ -119,7 +119,9 @@ export function describeEvents(events: Event[], g: Glossary, names: Map<number, 
     draws = null;
   };
   for (const e of events) {
-    const by = e.by ? name(g, e.by.kind, e.by.id) : undefined;
+    // A rule with no source (the turn's draw, the energy refill) is credited to what changed it.
+    const mods = e.mods?.length ? e.mods.map((m) => name(g, m.kind, m.id)).join(", ") : undefined;
+    const by = e.by ? name(g, e.by.kind, e.by.id) : mods;
     const push = (text: string, tone: Tone = "") => {
       flushDraws();
       cur.lines.push({ text, by, tone });
@@ -185,6 +187,9 @@ export function describeEvents(events: Event[], g: Glossary, names: Map<number, 
         break;
       case "energy":
         push(`Energy ${signed(e.delta)}`, "dim");
+        break;
+      case "hand_draw":
+        push(`Draws ${e.count} cards this turn`, "dim");
         break;
       case "stars":
         push(`Stars ${signed(e.delta)}`, "dim");
