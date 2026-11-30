@@ -320,7 +320,7 @@ function BatchHead({ batch, view }: { batch: BatchInfo; view?: string }) {
         <Link to={base} className={!view ? "on" : ""}>
           Runs <span className="faint num">{batch.runs}</span>
         </Link>
-        {VIEWS.map((v) => (
+        {VIEWS.filter((v) => v.key !== "agent" || agent || view === "agent").map((v) => (
           <Link key={v.key} to={`${base}/stats/${v.key}`} className={view === v.key ? "on" : ""}>
             {v.label}
           </Link>

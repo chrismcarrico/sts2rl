@@ -18,6 +18,7 @@ import SortTable, { type Column } from "../components/SortTable";
 import Occurrences from "../components/Occurrences";
 import { humanize, roomName } from "../derive/names";
 import { MIN_N, num, pct, Rate, WinWith } from "../components/rates";
+import AgentView from "./AgentStats";
 
 export function NameCell({ name, id, sub, text }: { name: string | null; id: string; sub?: string | null; text?: string | null }) {
   return (
@@ -418,6 +419,7 @@ export const VIEWS: { key: string; label: string }[] = [
   { key: "relics", label: "Relics" },
   { key: "fights", label: "Fights" },
   { key: "choices", label: "Choices" },
+  { key: "agent", label: "Agent" },
 ];
 
 /** The cross-run views of a batch, with the filters they share. */
@@ -474,6 +476,7 @@ export default function Stats({ batch, view }: { batch: string; view: string }) 
       {view === "relics" && <RelicsView batch={batch} f={f} />}
       {view === "fights" && <FightsView batch={batch} f={f} />}
       {view === "choices" && <ChoicesView batch={batch} f={f} />}
+      {view === "agent" && <AgentView batch={batch} f={f} />}
     </div>
   );
 }

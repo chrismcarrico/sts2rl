@@ -211,3 +211,53 @@ def test_compare_two_batches(client):
     cards = client.get("/api/compare/cards", params={"a": "sample", "b": "coop"}).json()
     assert cards["a"]["rows"] and cards["b"]["rows"]
     assert client.get("/api/compare/nope", params={"a": "sample", "b": "coop"}).status_code == 404
+
+
+def test_agent_view(client):
+    d = client.get("/api/batches/agent/stats/agent").json()
+    assert d["steps"] > 0 and d["valued"] == 0  # the uniform agent has no value estimates
+    kinds = {r["kind"]: r for r in d["by_kind"]}
+    assert "play" in kinds
+    for r in d["by_kind"]:
+        # A uniform agent: every legal action as likely, so entropy 1 and p_max = 1/n.
+        assert abs(r["entropy"] - 1) < 1e-6
+        assert 0 <= r["unlikely_rate"] <= 1
+    assert d["values"] == []
+    # A scripted batch has nothing to show.
+    s = client.get("/api/batches/sample/stats/agent").json()
+    assert s["steps"] == 0 and s["by_kind"] == []
+
+
+def test_agent_steps_extracted():
+    from sts2dash.facts import step_row
+
+    f = {"floor": 3, "act": 1}
+    st = {"legal": ["a", "b", "c", "d"], "taken": 3, "policy": {"probs": [0.7, 0.1, 0.15, 0.05], "value": 0.4}}
+    row = step_row(1, 0, 2, f, "decision", "CardReward", st)
+    assert row[:8] == (1, 0, 2, 3, 1, "decision", "CardReward", 4)
+    assert row[8] == 0.05 and row[9] == 0.7 and row[10] is False and row[12] == 0.4
+    assert 0 < row[11] < 1
+    assert step_row(1, 0, 2, f, "fight", "play", {"legal": ["x"], "taken": 0, "policy": {"probs": [1.0]}}) is None
+    assert step_row(1, 0, 2, f, "fight", "play", {"legal": ["x", "y"], "taken": 0}) is None
+
+
+def test_agent_values_follow_outcomes():
+    from sts2dash import stats
+    from sts2dash.facts import Facts
+
+    f = Facts()
+    con = f.con
+    # 40 runs: the agent's value is high in the ones it won.
+    for rid in range(40):
+        won = rid % 2 == 0
+        con.execute("INSERT INTO runs VALUES (?, ?, ?, 10, 1, 'ppo', false, [], false, 0, 1, 1, 1, 0)", [rid, "victory" if won else "defeat", won])
+        con.execute("INSERT INTO seats VALUES (?, 0, 'Ironclad', ?, 10, 80, 10)", [rid, won])
+        for k in range(5):
+            v = (0.8 if won else 0.2) + 0.01 * k
+            con.execute("INSERT INTO steps VALUES (?, 0, 0, 1, 1, 'fight', 'play', 3, 0.5, 0.5, true, 0.9, ?)", [rid, v])
+    d = stats.agent(con, stats.Selection())
+    assert d["valued"] == 200
+    bins = d["values"]
+    assert len(bins) == stats.VALUE_BINS
+    assert bins[0]["win_rate"] == 0 and bins[-1]["win_rate"] == 1
+    assert all(b["runs"] <= 40 for b in bins)

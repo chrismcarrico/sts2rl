@@ -7,12 +7,14 @@ import { joinRows, type Pair, rateDiff, type RateDiff } from "../derive/compare"
 import { differs } from "../derive/interval";
 import { humanize, roomName } from "../derive/names";
 import { type CardRow, type FightRow, Loading, NameCell, type Overview, type RelicRow } from "./Stats";
+import { type AgentData, type KindRow, kindName } from "./AgentStats";
 
 export const COMPARE_VIEWS = [
   { key: "overview", label: "Overview" },
   { key: "cards", label: "Cards" },
   { key: "relics", label: "Relics" },
   { key: "fights", label: "Fights" },
+  { key: "agent", label: "Agent" },
 ];
 
 type Q = { a: string; b: string; f: StatsFilter };
@@ -302,6 +304,41 @@ function FightsCompare({ q }: { q: Q }) {
   );
 }
 
+function AgentCompare({ q }: { q: Q }) {
+  const r = useBoth<AgentData>(q, "agent");
+  const keyed = (rs: KindRow[]) => rs.map((x) => ({ ...x, id: `${x.place}:${x.kind}`, name: kindName(x) }));
+  const rows = useMemo(() => (r.data ? joinRows(keyed(r.data.a.by_kind), keyed(r.data.b.by_kind)) : []), [r.data]);
+  if (!r.data) return <Loading q={r} />;
+  const { a, b } = r.data;
+  if (!a.steps && !b.steps) return <div className="empty">Neither batch has agent steps (probabilities recorded with the runs).</div>;
+  type K = ReturnType<typeof keyed>[number];
+  const top = (p: Pair<K>) => rateDiff(p, (x) => x.top_rate, (x) => x.n);
+  const unlikely = (p: Pair<K>) => rateDiff(p, (x) => x.unlikely_rate, (x) => x.n);
+  const cols: Column<Pair<K>>[] = [
+    { key: "name", label: "Decision", value: (p) => (p.a ?? p.b)!.name, render: (p) => (p.a ?? p.b)!.name },
+    { key: "n", label: "Steps A/B", right: true, value: (p) => (p.a?.n ?? 0) + (p.b?.n ?? 0), render: (p) => `${p.a?.n ?? 0}/${p.b?.n ?? 0}` },
+    {
+      key: "p_max",
+      label: "Top probability A/B",
+      right: true,
+      title: "Median probability of its favourite action",
+      value: (p) => (p.b?.p_max_median ?? 0) - (p.a?.p_max_median ?? 0),
+      render: (p) => `${pct(p.a?.p_max_median)} / ${pct(p.b?.p_max_median)}`,
+    },
+    ...rateCols("top", "Took favourite", top),
+    ...rateCols("unlikely", `Under ${pct(a.unlikely)}`, unlikely),
+  ];
+  return (
+    <>
+      <Heads a={a.batch} b={b.batch} />
+      <p className="note">
+        Steps with a choice: A {a.steps.toLocaleString()}, B {b.steps.toLocaleString()}. Intervals count steps, which overstates the certainty.
+      </p>
+      <Filtered rows={rows} cols={cols} initial={{ key: "n", desc: true }} differsOn={(p) => top(p).real || unlikely(p).real} />
+    </>
+  );
+}
+
 // ------------------------------------------------------------------ page
 
 /** Two batches side by side (`/compare?a=&b=&view=`), e.g. two agent checkpoints. */
@@ -389,6 +426,8 @@ export default function Compare() {
           <OverviewCompare q={q} />
         ) : view === "fights" ? (
           <FightsCompare q={q} />
+        ) : view === "agent" ? (
+          <AgentCompare q={q} />
         ) : (
           <CardsCompare q={q} kind={view as "cards" | "relics"} />
         )}
