@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 import { Link, Route, Routes, useParams } from "react-router";
 import { installTips } from "./tips";
+import { installKeys } from "./keys";
+import Overlays from "./components/Overlays";
 import Home from "./routes/Home";
 import RunView from "./routes/RunView";
 import FightView from "./routes/FightView";
@@ -35,14 +37,19 @@ function Shell({ children }: { children: React.ReactNode }) {
         </Link>
         <Crumbs />
         <div className="spacer" />
+        <span className="faint" title="Keyboard shortcuts: ?">
+          <kbd>?</kbd> keys · <kbd>Ctrl</kbd>+<kbd>K</kbd> jump
+        </span>
       </header>
       <div className="main">{children}</div>
+      <Overlays />
     </div>
   );
 }
 
 export default function App() {
   useEffect(() => installTips(), []);
+  useEffect(() => installKeys(), []);
   return (
     <Routes>
       <Route path="/" element={<Shell><Home /></Shell>} />

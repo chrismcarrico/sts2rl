@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useKeys } from "../keys";
 import { Link } from "react-router";
 import { type StatsFilter, useOccurrences } from "../api";
 import { humanize } from "../derive/names";
@@ -20,11 +20,7 @@ export default function Occurrences({
   onClose: () => void;
 }) {
   const q = useOccurrences(batch, kind, id, f);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useKeys("Runs drawer", [{ keys: ["Escape"], label: "Close the drawer", run: onClose }]);
   const base = `/b/${encodeURIComponent(batch)}/r`;
   const rows = q.data?.rows ?? [];
   const seatQ = (seat: number) => (seat ? `&seat=${seat}` : "");

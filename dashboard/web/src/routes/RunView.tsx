@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { useRun, useRuns } from "../api";
 import StoryView from "../components/StoryView";
@@ -10,6 +10,7 @@ import MapView from "../components/MapView";
 import Timeline from "../components/Timeline";
 import { humanize, name, roomName } from "../derive/names";
 import { timeline } from "../derive/timeline";
+import { useKeys } from "../keys";
 import type { RunDoc } from "../schema.gen";
 
 function Header({
@@ -153,22 +154,15 @@ function Run({ doc }: { doc: RunDoc }) {
   const map = doc.acts.find((a) => a.act === act);
   const points = useMemo(() => timeline(doc, seat), [doc, seat]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
-      if (e.key === "ArrowRight") select(index + 1);
-      else if (e.key === "ArrowLeft") select(index - 1);
-      else if (e.key === "d" || e.key === "D") setDeck(!deck);
-      else if (e.key === "s" || e.key === "S") setStory(!story);
-      else if (e.key === "[" && prev) prev();
-      else if (e.key === "]" && next) next();
-      else if (e.key === "Escape") setDeck(false);
-      else return;
-      e.preventDefault();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [index, select, deck, setDeck, story, prev, next]);
+  useKeys("Run", [
+    { keys: ["ArrowRight"], label: "Next floor", run: () => select(index + 1) },
+    { keys: ["ArrowLeft"], label: "Previous floor", run: () => select(index - 1) },
+    { keys: ["d"], label: "Deck and relics", run: () => setDeck(!deck) },
+    { keys: ["s"], label: "Map and floor / one line per floor", run: () => setStory(!story) },
+    { keys: ["["], label: "Previous run in the list", run: () => (prev ? prev() : false) },
+    { keys: ["]"], label: "Next run in the list", run: () => (next ? next() : false) },
+    { keys: ["Escape"], label: "Close the deck", run: () => (deck ? setDeck(false) : false) },
+  ]);
 
   const firstOfAct = (a: number) => doc.floors.findIndex((f) => f.act === a);
   return (
