@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import math
 import os
 import tempfile
 import threading
@@ -38,6 +39,11 @@ TABLES: dict[str, str] = {
     "result VARCHAR, rounds INTEGER, hp_start INTEGER, hp_end INTEGER, max_hp INTEGER, damage_dealt BIGINT, damage_taken BIGINT",
     "floors": "run_id UBIGINT, i INTEGER, seat INTEGER, floor INTEGER, act INTEGER, room VARCHAR, point VARCHAR, "
     "hp_enter INTEGER, hp_exit INTEGER, max_hp INTEGER, gold_enter INTEGER, gold_exit INTEGER",
+    # Every agent step with a choice (two or more legal actions) and the policy's view of it:
+    # `kind` is the decision kind or, in a fight, the action taken (`play`, `end_turn`, ...).
+    # `entropy` is normalised by log(n_legal), so 1 is uniform.
+    "steps": "run_id UBIGINT, seat INTEGER, fi INTEGER, floor INTEGER, act INTEGER, place VARCHAR, kind VARCHAR, n_legal INTEGER, "
+    "p_taken DOUBLE, p_max DOUBLE, top BOOLEAN, entropy DOUBLE, value DOUBLE",
     # Display names from the glossaries.
     "names": "run_id UBIGINT, kind VARCHAR, id VARCHAR, name VARCHAR, text VARCHAR, rarity VARCHAR, card_type VARCHAR",
 }
@@ -66,6 +72,26 @@ def base_card(key: str) -> tuple[str, bool]:
     """`Bash+` -> (`Bash`, True)."""
     i = key.find("+")
     return (key, False) if i < 0 else (key[:i], True)
+
+
+def step_row(rid: int, seat: int, fi: int, f: dict, place: str, kind: str, st: dict) -> tuple | None:
+    """A `steps` row for a step the policy chose among several actions, else None."""
+    pol = st.get("policy")
+    n = len(st["legal"])
+    if not pol or n < 2:
+        return None
+    probs = pol.get("probs")
+    value = pol.get("value")
+    p_taken = p_max = entropy = None
+    top = None
+    if probs and len(probs) == n:
+        p_taken = float(probs[st["taken"]])
+        p_max = float(max(probs))
+        top = p_taken >= p_max
+        entropy = -sum(p * math.log(p) for p in probs if p > 0) / math.log(n)
+    if p_taken is None and value is None:
+        return None
+    return (rid, seat, fi, f["floor"], f["act"], place, kind, n, p_taken, p_max, top, entropy, value)
 
 
 def extract(doc: dict[str, Any]) -> dict[str, list[tuple]]:
@@ -104,6 +130,9 @@ def extract(doc: dict[str, Any]) -> dict[str, list[tuple]]:
             )
         for it in f["items"]:
             if it["type"] == "decision":
+                for st in it["steps"]:
+                    if (row := step_row(rid, it["player"], i, f, "decision", it["kind"], st)) is not None:
+                        out["steps"].append(row)
                 d += 1
                 picked = set(it["picked"])
                 for k, o in enumerate(it["options"]):
@@ -124,6 +153,9 @@ def extract(doc: dict[str, Any]) -> dict[str, list[tuple]]:
                          it["skipped"], o.get("cost"), it["hp"], it["max_hp"], it["gold"])
                     )
             elif it["type"] == "combat":
+                for a in it["actions"]:
+                    if (row := step_row(rid, a["player"], i, f, "fight", a["kind"], a)) is not None:
+                        out["steps"].append(row)
                 for p in it["players"]:
                     out["fights"].append(
                         (rid, it["idx"], p["seat"], i, f["floor"], f["act"], it.get("encounter"), it["room"], it["result"],

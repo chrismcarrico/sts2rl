@@ -14,6 +14,15 @@ export interface FloorPoint {
   /** On arriving. */
   enter: { hp: number; maxHp: number; gold: number; deck: number };
   fight?: "win" | "loss" | "unfinished";
+  /** Unblocked damage taken in the floor's fights: comparable even when the HP pool is not. */
+  taken: number;
+}
+
+/** Unblocked damage player `seat` took in floor `f`'s fights. */
+export function damageTaken(f: Floor, seat: number): number {
+  let n = 0;
+  for (const it of f.items) if (it.type === "combat") n += it.players.find((p) => p.seat === seat)?.damage_taken ?? 0;
+  return n;
 }
 
 export function fightResult(f: Floor): FloorPoint["fight"] {
@@ -37,6 +46,7 @@ export function timeline(doc: RunDoc, seat: number): FloorPoint[] {
       deck: x.deck.length,
       enter: { hp: e.hp, maxHp: e.max_hp, gold: e.gold, deck: e.deck.length },
       fight: fightResult(f),
+      taken: damageTaken(f, seat),
     };
   });
 }

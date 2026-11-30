@@ -320,11 +320,14 @@ function BatchHead({ batch, view }: { batch: BatchInfo; view?: string }) {
         <Link to={base} className={!view ? "on" : ""}>
           Runs <span className="faint num">{batch.runs}</span>
         </Link>
-        {VIEWS.map((v) => (
+        {VIEWS.filter((v) => v.key !== "agent" || agent || view === "agent").map((v) => (
           <Link key={v.key} to={`${base}/stats/${v.key}`} className={view === v.key ? "on" : ""}>
             {v.label}
           </Link>
         ))}
+        <Link to={`/compare?a=${encodeURIComponent(batch.name)}${view && view !== "choices" ? `&view=${view}` : ""}`} title="Put this batch beside another">
+          Compare…
+        </Link>
       </nav>
     </div>
   );

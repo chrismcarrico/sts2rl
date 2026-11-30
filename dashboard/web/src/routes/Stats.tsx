@@ -17,36 +17,10 @@ import { HBars, ShareBars, StackedColumns } from "../components/charts";
 import SortTable, { type Column } from "../components/SortTable";
 import Occurrences from "../components/Occurrences";
 import { humanize, roomName } from "../derive/names";
+import { MIN_N, num, pct, Rate, WinWith } from "../components/rates";
+import AgentView from "./AgentStats";
 
-// Rates over fewer than this many samples are shown faint.
-const MIN_N = 10;
-
-const pct = (v: number | null | undefined, digits = 0) => (v == null ? "—" : `${(100 * v).toFixed(digits)}%`);
-const num = (v: number | null | undefined, digits = 1) => (v == null ? "—" : v.toFixed(digits));
-
-function Rate({ v, n, bar = true }: { v: number | null | undefined; n: number; bar?: boolean }) {
-  if (v == null) return <span className="faint">—</span>;
-  return (
-    <span className={n < MIN_N ? "lown" : ""} title={`${n} samples`}>
-      {pct(v)}
-      {bar && <span className="ratebar" style={{ width: Math.round(40 * v), opacity: n < MIN_N ? 0.35 : 1 }} />}
-    </span>
-  );
-}
-
-/** A win rate, and how far it is from the selection's. */
-function WinWith({ v, n, base }: { v: number | null | undefined; n: number; base: number | null }) {
-  if (v == null || n === 0) return <span className="faint">—</span>;
-  const d = base == null ? 0 : v - base;
-  return (
-    <span className={n < MIN_N ? "lown" : ""} title={`${n} player-runs; the selection wins ${pct(base, 1)}`}>
-      {pct(v)}{" "}
-      {n >= MIN_N && Math.abs(d) >= 0.005 && <span className={d > 0 ? "delta-up" : "delta-down"}>({d > 0 ? "+" : "−"}{Math.abs(100 * d).toFixed(0)})</span>}
-    </span>
-  );
-}
-
-function NameCell({ name, id, sub, text }: { name: string | null; id: string; sub?: string | null; text?: string | null }) {
+export function NameCell({ name, id, sub, text }: { name: string | null; id: string; sub?: string | null; text?: string | null }) {
   return (
     <span className="tip" style={{ cursor: text ? "help" : undefined }}>
       {name ?? humanize(id)}
@@ -78,7 +52,7 @@ function BaselineNote({ b, what, policies }: { b: Baseline; what: string; polici
       {b.n.toLocaleString()} player-runs · win rate {pct(b.win_rate, 1)} · average floor {num(b.avg_floor)}
       {b.augmented_excluded > 0 && <> · {b.augmented_excluded} augmented left out</>}
       {b.augmented > 0 && <> · {b.augmented} augmented included{b.hp_invalid > 0 && <> ({b.hp_invalid} left out of HP numbers)</>}</>}. {what} Win rates "with" are correlations, not effects: a run that lasts
-      longer collects more of everything. Rates from fewer than {MIN_N} samples are faint. Click a row for the runs behind it.
+      longer collects more of everything. Bars carry a 95% interval; a difference is coloured only when it is beyond chance, and rates from fewer than {MIN_N} samples are faint. Click a row for the runs behind it.
       </p>
     </>
   );
@@ -86,14 +60,14 @@ function BaselineNote({ b, what, policies }: { b: Baseline; what: string; polici
 
 // ------------------------------------------------------------------ overview
 
-interface Group {
+export interface Group {
   key: string;
   n: number;
   wins: number;
   win_rate: number;
   avg_floor: number;
 }
-interface Overview {
+export interface Overview {
   by_character: Group[];
   by_policy: Group[];
   floors: { floor: number; ended: number; won: number }[];
@@ -178,7 +152,7 @@ function OverviewView({ batch, f }: { batch: string; f: StatsFilter }) {
 
 // ------------------------------------------------------------------ cards
 
-interface CardRow {
+export interface CardRow {
   id: string;
   name: string | null;
   rarity: string | null;
@@ -220,7 +194,7 @@ function CardsView({ batch, f }: { batch: string; f: StatsFilter }) {
     { key: "pick_rate", label: "Pick rate", right: true, render: (r) => <Rate v={r.pick_rate} n={r.offered} /> },
     { key: "bought", label: "Bought", right: true, title: "Bought in a shop / times on sale", render: (r) => (r.shop_offered ? `${r.bought}/${r.shop_offered}` : <span className="faint">—</span>) },
     { key: "runs_with", label: "In final decks", right: true },
-    { key: "win_with", label: "Win rate with", right: true, title: "Win rate of player-runs that ended with it (and the difference from the selection's)", render: (r) => <WinWith v={r.win_with} n={r.runs_with} base={b.win_rate} /> },
+    { key: "win_with", label: "Win rate with", right: true, title: "Win rate of player-runs that ended with it (and the difference from the selection's)", render: (r) => <WinWith v={r.win_with} n={r.runs_with} base={b.win_rate} baseN={b.n} /> },
     { key: "floor_with", label: "Floor with", right: true, render: (r) => <span className={r.runs_with < MIN_N ? "lown" : ""}>{num(r.floor_with)}</span> },
     { key: "plays", label: "Plays", right: true },
     { key: "damage_per_play", label: "Dmg/play", right: true, render: (r) => num(r.damage_per_play) },
@@ -242,7 +216,7 @@ function CardsView({ batch, f }: { batch: string; f: StatsFilter }) {
 
 // ------------------------------------------------------------------ relics
 
-interface RelicRow {
+export interface RelicRow {
   id: string;
   name: string | null;
   rarity: string | null;
@@ -276,7 +250,7 @@ function RelicsView({ batch, f }: { batch: string; f: StatsFilter }) {
     { key: "pick_rate", label: "Taken", right: true, render: (r) => <Rate v={r.pick_rate} n={r.offered} /> },
     { key: "bought", label: "Bought", right: true, render: (r) => (r.shop_offered ? `${r.bought}/${r.shop_offered}` : <span className="faint">—</span>) },
     { key: "runs_with", label: "Runs with", right: true },
-    { key: "win_with", label: "Win rate with", right: true, render: (r) => <WinWith v={r.win_with} n={r.runs_with} base={b.win_rate} /> },
+    { key: "win_with", label: "Win rate with", right: true, render: (r) => <WinWith v={r.win_with} n={r.runs_with} base={b.win_rate} baseN={b.n} /> },
     { key: "floor_with", label: "Floor with", right: true, render: (r) => <span className={r.runs_with < MIN_N ? "lown" : ""}>{num(r.floor_with)}</span> },
     { key: "triggers_per_run", label: "Triggers/run", right: true, title: "Times it went off and did something, per run that had it", render: (r) => per(r.triggers_per_run) },
     { key: "damage_per_run", label: "Dmg/run", right: true, render: (r) => per(r.damage_per_run) },
@@ -298,7 +272,7 @@ function RelicsView({ batch, f }: { batch: string; f: StatsFilter }) {
 
 // ------------------------------------------------------------------ fights
 
-interface FightRow {
+export interface FightRow {
   id: string | null;
   name: string | null;
   room: string;
@@ -310,6 +284,7 @@ interface FightRow {
   hp_lost: number | null;
   hp_lost_pct: number | null;
   hp_n: number;
+  damage_taken: number;
   damage_dealt: number;
 }
 
@@ -326,6 +301,7 @@ function FightsView({ batch, f }: { batch: string; f: StatsFilter }) {
     { key: "loss_rate", label: "Death rate", right: true, render: (r) => <Rate v={r.loss_rate} n={r.fights} /> },
     { key: "hp_lost", label: "HP lost", right: true, title: "Average HP lost (runs whose augments make HP incomparable are left out)", render: (r) => <span className={r.hp_n < MIN_N ? "lown" : ""}>{num(r.hp_lost)}</span> },
     { key: "hp_lost_pct", label: "% of max HP", right: true, render: (r) => <span className={r.hp_n < MIN_N ? "lown" : ""}>{pct(r.hp_lost_pct)}</span> },
+    { key: "damage_taken", label: "Dmg taken", right: true, title: "Average unblocked damage taken: every run counts, augmented ones too", render: (r) => <span className={r.fights < MIN_N ? "lown" : ""}>{num(r.damage_taken, 0)}</span> },
     { key: "rounds", label: "Rounds", right: true, render: (r) => num(r.rounds) },
     { key: "damage_dealt", label: "Dmg dealt", right: true, render: (r) => num(r.damage_dealt, 0) },
   ];
@@ -343,7 +319,7 @@ function FightsView({ batch, f }: { batch: string; f: StatsFilter }) {
 // ------------------------------------------------------------------ choices
 
 interface Choices {
-  path: { id: string; offered: number; picked: number; pick_rate: number; pick_rate_low_hp: number | null }[];
+  path: { id: string; offered: number; picked: number; pick_rate: number; pick_rate_low_hp: number | null; offered_low_hp: number }[];
   rest: { bucket: number; id: string; picked: number }[];
   rest_offered: { id: string; offered: number; picked: number }[];
   card_skips: { skipped: number; rewards: number };
@@ -380,7 +356,7 @@ function ChoicesView({ batch, f }: { batch: string; f: StatsFilter }) {
     { key: "offered", label: "Offered", right: true, title: "Times it was one of the next rooms on the map" },
     { key: "picked", label: "Taken", right: true },
     { key: "pick_rate", label: "Taken when offered", right: true, render: (r) => <Rate v={r.pick_rate} n={r.offered} /> },
-    { key: "pick_rate_low_hp", label: "…below half HP", right: true, render: (r) => <Rate v={r.pick_rate_low_hp} n={r.offered} /> },
+    { key: "pick_rate_low_hp", label: "…below half HP", right: true, render: (r) => <Rate v={r.pick_rate_low_hp} n={r.offered_low_hp} /> },
   ];
   const sk = d.card_skips;
   return (
@@ -434,7 +410,7 @@ function ChoicesView({ batch, f }: { batch: string; f: StatsFilter }) {
 
 // ------------------------------------------------------------------ shell
 
-function Loading({ q }: { q: { error: unknown } }) {
+export function Loading({ q }: { q: { error: unknown } }) {
   if (q.error) return <div className="error">{String((q.error as Error).message)}</div>;
   return <div className="empty">Reading the batch's runs…</div>;
 }
@@ -445,6 +421,7 @@ export const VIEWS: { key: string; label: string }[] = [
   { key: "relics", label: "Relics" },
   { key: "fights", label: "Fights" },
   { key: "choices", label: "Choices" },
+  { key: "agent", label: "Agent" },
 ];
 
 /** The cross-run views of a batch, with the filters they share. */
@@ -501,6 +478,7 @@ export default function Stats({ batch, view }: { batch: string; view: string }) 
       {view === "relics" && <RelicsView batch={batch} f={f} />}
       {view === "fights" && <FightsView batch={batch} f={f} />}
       {view === "choices" && <ChoicesView batch={batch} f={f} />}
+      {view === "agent" && <AgentView batch={batch} f={f} />}
     </div>
   );
 }

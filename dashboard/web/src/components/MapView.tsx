@@ -1,5 +1,6 @@
 import type { ActMap, Floor } from "../schema.gen";
 import { roomGlyph, roomName } from "../derive/names";
+import { hasIcon, IconAt } from "./Icon";
 
 const DX = 46;
 const DY = 34;
@@ -58,9 +59,15 @@ export default function MapView({ act, floors, selected, onSelect }: { act: ActM
           <g key={i} className={cls} onClick={() => fi !== undefined && onSelect(fi)} style={{ cursor: fi === undefined ? "default" : "pointer" }}>
             <title>{label}</title>
             <circle cx={x(p.col)} cy={y(p.row)} r={boss ? 13 : 10} />
-            <text x={x(p.col)} y={y(p.row)} style={fi === selected ? undefined : { fill: `var(${ROOM_VAR[room] ?? "--ink-2"})` }}>
-              {roomGlyph(room)}
-            </text>
+            {hasIcon(room) ? (
+              <g className="glyph" style={fi === selected ? undefined : { color: `var(${ROOM_VAR[room] ?? "--ink-2"})` }}>
+                <IconAt name={room} x={x(p.col)} y={y(p.row)} size={boss ? 16 : 13} />
+              </g>
+            ) : (
+              <text x={x(p.col)} y={y(p.row)} style={fi === selected ? undefined : { fill: `var(${ROOM_VAR[room] ?? "--ink-2"})` }}>
+                {roomGlyph(room)}
+              </text>
+            )}
             {f && (
               <text className="floor-num" x={x(p.col) + (boss ? 17 : 14)} y={y(p.row)} style={{ textAnchor: "start" }}>
                 {f.floor}

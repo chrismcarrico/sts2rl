@@ -6,24 +6,16 @@ reintroduced.
 
 ## Open
 
-### Dashboard
-- [ ] Compare batches side by side (two agent checkpoints): win rate, floor, pick rates, death
-      rates, with the differences highlighted.
-- [ ] Cross-run views of agent behaviour: how confident it is per decision kind, how often it
-      takes picks it rated as unlikely, value estimate vs actual outcome.
-- [ ] Hover tooltips: click to pin, keyboard access, narrow/touch screens.
-- [ ] Simple SVG icons for intents (attack/block/buff) and room types.
-- [ ] `?` keyboard-help overlay; Ctrl-K to jump to a batch or run.
-- [ ] Confidence intervals on rates instead of only fading low-sample ones.
-- [ ] Augmented runs with incomparable HP (tanky): show HP lost per floor or fight instead of
-      the flat HP chart.
+Nothing planned: see the known issues.
 
 ## Known issues
-- [ ] Hover tooltips have only been checked in code, never in a real browser (screenshots were
-      headless).
-- [ ] The schema v4 views (event text, relic counters on the board, co-op intent damage on hover,
-      the card-copy panel in the deck drawer) are covered by tests and the API but have not been
-      looked at in a browser.
+- [ ] Not yet looked at in a browser (covered by tests and the API only): the schema v4 views
+      (event text, relic counters on the board, co-op intent damage on hover, the card-copy panel),
+      the tip controller (pinning, focus, flipping, the touch sheet), the icons, the `?` and Ctrl-K
+      overlays, Compare, the Agent tab and the damage-taken timeline.
+- [ ] Agent view: intervals count steps, but steps of one run are not independent, so they
+      overstate the certainty (the page says so); a per-run bootstrap would be honest.
+- [ ] The tip controller has no automated test: the web tests run without a DOM (no jsdom).
 - [ ] Agent batches recorded during development point at a checkpoint in a temporary folder
       (`policy.details.checkpoint`); the link breaks once it's cleaned up.
 - [ ] `game/crates/sts2-agent/src/play.rs` has its own copy of the old "1 run in 8 is tanky"
@@ -34,6 +26,7 @@ reintroduced.
       every run (about 1 s per 500 runs).
 
 ## Fixed (log)
+- The below-half-HP map pick rate used every offer as its sample size; it has its own count now.
 - Co-op agent recording: `Sts2MultiAgentEnv` takes a `recorder`, `record_agent.py --players N`
   plays it (and loads a co-op checkpoint's `shared` module, or `--module-id`), and a policy
   output can name its player so it goes to that player's step.

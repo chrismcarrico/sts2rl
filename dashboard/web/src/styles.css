@@ -243,7 +243,19 @@ table.src td.zero { color: var(--ink-3); }
   padding: 6px 8px; font-size: 12px; font-weight: 400; color: var(--ink); text-decoration: none;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
 }
-.tip:hover > .tipbox { display: block; }
+@media (hover: hover) { .tip:hover > .tipbox { display: block; } }
+.tip:focus-visible > .tipbox, .tip.pinned > .tipbox { display: block; }
+.tip:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
+.tip.pinned { outline: 1px solid var(--accent); outline-offset: 1px; }
+.tip > .tipbox.flip-x { left: auto; right: 0; }
+.tip > .tipbox.flip-y { top: auto; bottom: calc(100% + 4px); }
+/* Touch and narrow screens: a pinned tip is a sheet along the bottom. */
+@media (hover: none), (max-width: 700px) {
+  .tip.pinned > .tipbox, .tip.pinned > .tipbox.flip-x, .tip.pinned > .tipbox.flip-y {
+    position: fixed; left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; max-width: none;
+    max-height: 45vh; overflow: auto; z-index: 60; font-size: 14px;
+  }
+}
 .tipbox .tt { font-weight: 600; margin-bottom: 2px; }
 .tipbox .meta { color: var(--ink-3); font-size: 11px; margin-bottom: 3px; }
 
@@ -336,7 +348,12 @@ table.src td.zero { color: var(--ink-3); }
 .card-block .sub { color: var(--ink-3); font-size: 12px; margin-bottom: 8px; }
 .note { color: var(--ink-3); font-size: 13px; max-width: 980px; margin: 0 0 14px; }
 .lown { color: var(--ink-3); }
-.ratebar { display: inline-block; height: 4px; border-radius: 2px; background: var(--accent); vertical-align: middle; margin-left: 6px; }
+.ratebar-wrap { display: inline-block; position: relative; height: 8px; vertical-align: middle; margin-left: 6px; }
+.ratebar { position: absolute; left: 0; top: 2px; height: 4px; border-radius: 2px; background: var(--accent); }
+.ratewhisker { position: absolute; top: 3.5px; height: 1px; background: var(--ink-2); }
+.ratewhisker::before, .ratewhisker::after { content: ""; position: absolute; top: -3px; width: 1px; height: 7px; background: var(--ink-2); }
+.ratewhisker::before { left: 0; }
+.ratewhisker::after { right: 0; }
 .delta-up { color: var(--good); }
 .delta-down { color: var(--bad); }
 .chart text { fill: var(--ink-2); font-size: 11px; }
@@ -451,3 +468,22 @@ table.grid.clickable tbody tr { cursor: pointer; }
 .chip.used-up { opacity: 0.45; text-decoration: line-through; }
 .copies { margin: 0 0 12px; padding: 6px 8px; border-left: 2px solid var(--ink-3); }
 .copies .copy + .copy { margin-top: 8px; }
+.map .node .glyph { color: var(--ink-3); pointer-events: none; }
+.map .node.visited .glyph { color: var(--ink); }
+.map .node.selected .glyph { color: #fff !important; }
+.icon { vertical-align: -0.15em; flex: none; }
+.intent-icon { margin-right: 4px; }
+
+/* Keyboard help and the jump palette */
+.overlay { position: fixed; inset: 0; z-index: 70; background: rgba(0, 0, 0, 0.45); display: flex; align-items: flex-start; justify-content: center; padding-top: 10vh; }
+.overlay-box { background: var(--surface); border: 1px solid var(--hairline); border-radius: 10px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4); padding: 16px 20px; width: min(560px, 92vw); max-height: 75vh; overflow: auto; }
+.overlay-box h2 { margin: 0 0 10px; font-size: 16px; }
+.keys-group { margin-bottom: 12px; }
+.keys-row { display: grid; grid-template-columns: 170px 1fr; gap: 10px; padding: 3px 0; align-items: baseline; }
+kbd { display: inline-block; min-width: 1.4em; padding: 0 5px; margin-right: 3px; border: 1px solid var(--hairline); border-bottom-width: 2px; border-radius: 4px; font: 11px/1.6 ui-monospace, monospace; text-align: center; color: var(--ink); background: var(--surface-2); }
+.palette input { width: 100%; font-size: 15px; padding: 8px 10px; margin-bottom: 8px; box-sizing: border-box; }
+.palette-list { display: flex; flex-direction: column; }
+.palette-item { display: flex; justify-content: space-between; gap: 12px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.palette-item .faint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palette-item.sel { background: var(--surface-2); outline: 1px solid var(--accent); }
+@media (max-width: 700px) { .topbar kbd, .topbar .faint[title^="Keyboard"] { display: none; } }

@@ -8,6 +8,7 @@ import { hpInvalid as hpInvalidOf } from "../derive/augments";
 import { UNLIKELY, pct } from "../derive/policy";
 import { actionDeltas, actionLabel, allCombats, codeLabel, creatureNames, describeEvents, fightSeries, findCombat, pilesAt, relicsAt } from "../derive/fight";
 import { name, roomName } from "../derive/names";
+import { useKeys } from "../keys";
 import type { Combat, RunDoc } from "../schema.gen";
 
 /** Your HP and the enemies' total HP before each action; click to jump. */
@@ -143,20 +144,13 @@ function Fight({ doc, c, floorIndex }: { doc: RunDoc; c: Combat; floorIndex: num
   }, [c]);
   const ri = rounds.findIndex((r) => index >= r.from && index <= r.to);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
-      if (e.key === "ArrowRight" && e.shiftKey) select(rounds[Math.min(rounds.length - 1, ri + 1)].from);
-      else if (e.key === "ArrowLeft" && e.shiftKey) select(rounds[Math.max(0, index === rounds[ri].from ? ri - 1 : ri)].from);
-      else if (e.key === "ArrowRight") select(index + 1);
-      else if (e.key === "ArrowLeft") select(index - 1);
-      else if (e.key === "Escape") piles !== null ? setPiles(null) : navigate(runUrl);
-      else return;
-      e.preventDefault();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [index, ri, rounds, select, navigate, runUrl, piles]);
+  useKeys("Fight", [
+    { keys: ["ArrowRight"], label: "Next action", run: () => select(index + 1) },
+    { keys: ["ArrowLeft"], label: "Previous action", run: () => select(index - 1) },
+    { keys: ["Shift+ArrowRight"], label: "Next round", run: () => select(rounds[Math.min(rounds.length - 1, ri + 1)].from) },
+    { keys: ["Shift+ArrowLeft"], label: "Start of the round (or the one before)", run: () => select(rounds[Math.max(0, index === rounds[ri].from ? ri - 1 : ri)].from) },
+    { keys: ["Escape"], label: "Close the piles, else back to the run", run: () => (piles !== null ? setPiles(null) : navigate(runUrl)) },
+  ]);
 
   const listRef = useRef<HTMLDivElement>(null);
   useEffect(() => {

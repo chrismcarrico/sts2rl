@@ -1,6 +1,7 @@
 import type { CombatAction, CombatPlayerState, CombatState, CreatureState, Glossary, IntentState, PowerState, RelicState } from "../schema.gen";
 import { cardTypeClass, entry, name, rarityClass } from "../derive/names";
 import { TipBox } from "./bits";
+import { Icon } from "./Icon";
 import { type CreatureDelta, incoming, intentDamage } from "../derive/fight";
 
 const NONE: CreatureDelta = { hp: 0, block: 0, powers: new Map(), died: false };
@@ -84,6 +85,7 @@ function Enemy({ e, g, label, targeted, delta, seat, players }: { e: CreatureSta
       <div className="intent">
         {(e.intents ?? []).map((i, k) => (
           <span key={k} className={`chip${i.kind === "attack" || i.kind === "death_blow" ? " attack" : ""}`} title={perPlayer(i, players)}>
+            <Icon name={i.kind} className="intent-icon" />
             {intentText(i, seat)}
             {perPlayer(i, players) && <span className="faint"> *</span>}
           </span>

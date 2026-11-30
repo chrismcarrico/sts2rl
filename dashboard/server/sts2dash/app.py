@@ -97,6 +97,34 @@ def create_app(logdir: Path, serve_web: bool = True) -> FastAPI:
         out["loaded"] = len(f.loaded)
         return out
 
+    @app.get("/api/compare/{view}")
+    def compare(
+        view: str,
+        a: str,
+        b: str,
+        character: str | None = None,
+        ascension: int | None = None,
+        players: int | None = None,
+        augmented: str = "auto",
+    ):
+        """One stats view of two batches with the same filters (the policy filter is left out:
+        comparing two policies is the point). The client joins the rows."""
+        fn = stats.VIEWS.get(view)
+        if fn is None:
+            raise HTTPException(404, f"no view {view!r}; one of {sorted(stats.VIEWS)}")
+        out: dict = {"view": view}
+        for side, name in (("a", a), ("b", b)):
+            f = store.facts(name)
+            with f.lock:
+                sel = stats.Selection(character, None, ascension, players, augmented=stats.resolve_augmented(f.con, _augmented(augmented)))
+                res = fn(f.con, sel)
+                res["facets"] = stats.facets(f.con)
+                res["augmented_mode"] = sel.augmented
+            res["batch"] = name
+            res["loaded"] = len(f.loaded)
+            out[side] = res
+        return out
+
     @app.get("/api/batches/{batch}/runs/{run_id}")
     def run(batch: str, run_id: int):
         # The gzipped document goes out as is; the browser decompresses it.

@@ -183,6 +183,8 @@ def fights(con, sel: Selection) -> dict[str, Any]:
            avg(f.hp_start - f.hp_end) FILTER (WHERE NOT sel.hp_invalid) AS hp_lost,
            avg((f.hp_start - f.hp_end) / nullif(f.max_hp, 0)) FILTER (WHERE NOT sel.hp_invalid) AS hp_lost_pct,
            count(*) FILTER (WHERE NOT sel.hp_invalid) AS hp_n,
+           -- Unblocked damage taken means the same whatever the HP pool: every run counts.
+           avg(f.damage_taken) AS damage_taken,
            avg(f.damage_dealt) AS damage_dealt
     FROM fights f JOIN sel USING (run_id, seat) LEFT JOIN name n ON n.kind = 'encounter' AND n.id = f.encounter
     GROUP BY f.encounter, n.name
@@ -198,7 +200,8 @@ def choices(con, sel: Selection) -> dict[str, Any]:
         f"""WITH {cte}
         SELECT o.option_id AS id, count(*) AS offered, count(*) FILTER (WHERE o.picked) AS picked,
                avg(o.picked::INTEGER) AS pick_rate,
-               avg(o.picked::INTEGER) FILTER (WHERE NOT sel.hp_invalid AND o.hp < 0.5 * o.max_hp) AS pick_rate_low_hp
+               avg(o.picked::INTEGER) FILTER (WHERE NOT sel.hp_invalid AND o.hp < 0.5 * o.max_hp) AS pick_rate_low_hp,
+               count(*) FILTER (WHERE NOT sel.hp_invalid AND o.hp < 0.5 * o.max_hp) AS offered_low_hp
         FROM offers o JOIN sel USING (run_id, seat) WHERE o.decision = 'Map' GROUP BY 1 ORDER BY offered DESC""",
         args,
     )
@@ -272,7 +275,56 @@ def occurrences(con, sel: Selection, kind: str, id: str) -> dict[str, Any]:
     return {"kind": kind, "id": id, "rows": rows}
 
 
-VIEWS = {"overview": overview, "cards": cards, "relics": relics, "fights": fights, "choices": choices}
+# A step "against" the policy: it took an action it gave less than this probability.
+UNLIKELY = 0.1
+VALUE_BINS = 10
+
+
+def agent(con, sel: Selection) -> dict[str, Any]:
+    """What the agent thought: how sure it is by decision kind, how often it took an action it rated
+    unlikely, and whether its value estimates track how runs went. Only steps with a choice count."""
+    cte, args = sel.cte()
+    have = con.execute(f"WITH {cte} SELECT count(*), count(st.value) FROM steps st JOIN sel USING (run_id, seat)", args).fetchone()
+    out: dict[str, Any] = {"baseline": baseline(con, sel), "steps": have[0], "valued": have[1], "unlikely": UNLIKELY}
+    if not have[0]:
+        return {**out, "by_kind": [], "values": [], "examples": []}
+    out["by_kind"] = _rows(
+        con,
+        f"""WITH {cte}
+        SELECT st.place, st.kind, count(*) AS n, count(DISTINCT (st.run_id, st.seat)) AS runs,
+               median(st.p_max) AS p_max_median, avg(st.entropy) AS entropy, avg(st.n_legal) AS n_legal,
+               avg(st.top::INTEGER) AS top_rate,
+               avg((st.p_taken < {UNLIKELY})::INTEGER) AS unlikely_rate,
+               avg((st.p_taken < {UNLIKELY / 2})::INTEGER) AS very_unlikely_rate
+        FROM steps st JOIN sel USING (run_id, seat) WHERE st.p_taken IS NOT NULL
+        GROUP BY 1, 2 ORDER BY n DESC""",
+        args,
+    )
+    # Value estimates in deciles (over the selection, per act: values drift along a run), with
+    # how the runs went. Steps of one run are not independent: `runs` is the sample size to trust.
+    out["values"] = _rows(
+        con,
+        f"""WITH {cte},
+        v AS (SELECT st.act, st.value, st.run_id, st.seat, sel.victory, sel.floor AS run_floor,
+                     ntile({VALUE_BINS}) OVER (PARTITION BY st.act ORDER BY st.value) AS bin
+              FROM steps st JOIN sel USING (run_id, seat) WHERE st.value IS NOT NULL)
+        SELECT act, bin, count(*) AS n, count(DISTINCT (run_id, seat)) AS runs, min(value) AS lo, max(value) AS hi,
+               avg(value) AS value, avg(victory::INTEGER) AS win_rate, avg(run_floor) AS run_floor
+        FROM v GROUP BY 1, 2 ORDER BY 1, 2""",
+        args,
+    )
+    out["examples"] = _rows(
+        con,
+        f"""WITH {cte}
+        SELECT st.run_id, st.seat, st.fi, st.floor, st.place, st.kind, st.p_taken, st.p_max, st.n_legal, sel.victory
+        FROM steps st JOIN sel USING (run_id, seat) WHERE st.p_taken < {UNLIKELY}
+        ORDER BY st.p_taken, st.run_id, st.fi LIMIT 60""",
+        args,
+    )
+    return out
+
+
+VIEWS = {"overview": overview, "cards": cards, "relics": relics, "fights": fights, "choices": choices, "agent": agent}
 
 
 def facets(con) -> dict[str, list[Any]]:

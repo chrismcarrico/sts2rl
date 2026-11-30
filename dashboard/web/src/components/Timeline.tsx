@@ -42,7 +42,10 @@ export default function Timeline({ points, selected, onSelect, hpInvalid }: { po
 
   const series: Series[] = useMemo(
     () => [
-      { label: hpInvalid ? "HP (not comparable)" : "HP", value: (p) => p.hp, second: (p) => p.maxHp, secondLabel: "max", area: true },
+      // A huge HP pool (an augment) flattens the HP line: show what each floor's fights cost instead.
+      hpInvalid
+        ? { label: "Damage taken", value: (p) => p.taken, area: true, step: true }
+        : { label: "HP", value: (p) => p.hp, second: (p) => p.maxHp, secondLabel: "max", area: true },
       { label: "Gold", value: (p) => p.gold },
       { label: "Deck", value: (p) => p.deck, step: true },
     ],
@@ -131,12 +134,19 @@ export default function Timeline({ points, selected, onSelect, hpInvalid }: { po
             <b className="num">Floor {hp.floor}</b> <span className="dim">{roomName(hp.room)}</span>
             {hp.fight && <span className={hp.fight === "loss" ? "bad" : "dim"}> · fight {hp.fight}</span>}
           </div>
-          <div className="row num">
-            <span className="dim">HP</span>
-            <span>
-              {hpInvalid ? compact(hp.hp) : hp.hp}/{hpInvalid ? compact(hp.maxHp) : hp.maxHp}
-            </span>
-          </div>
+          {hpInvalid ? (
+            <div className="row num" title="Unblocked damage taken in this floor's fights (HP is not comparable: an augment)">
+              <span className="dim">Damage taken</span>
+              <span>{hp.taken}</span>
+            </div>
+          ) : (
+            <div className="row num">
+              <span className="dim">HP</span>
+              <span>
+                {hp.hp}/{hp.maxHp}
+              </span>
+            </div>
+          )}
           <div className="row num">
             <span className="dim">Gold</span>
             <span>{hp.gold}</span>

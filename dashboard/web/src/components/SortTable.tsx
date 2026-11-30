@@ -66,7 +66,7 @@ export default function SortTable<R>({
         </thead>
         <tbody>
           {shown.map((r) => (
-            <tr key={rowKey(r)} onClick={onRow ? () => onRow(r) : undefined} style={onRow ? undefined : { cursor: "default" }}>
+            <tr key={rowKey(r)} data-action={onRow ? "" : undefined} onClick={onRow ? () => onRow(r) : undefined} style={onRow ? undefined : { cursor: "default" }}>
               {cols.map((c) => (
                 <td key={c.key} className={c.right ? "r" : ""}>
                   {c.render ? c.render(r) : String((r as Record<string, unknown>)[c.key] ?? "")}

@@ -20,9 +20,9 @@ cd ../server && uv run sts2-dash            # --logdir DIR, --port N, --host H
   of runs you can sort and filter (outcome, character, policy, ascension, seed). Click a run to
   open it.
 - **A run** (`/b/<batch>/r/<id>?f=<floor index>`):
-  - The act map on the left: the path in bold with floor numbers, the room type as a glyph
-    (M monster, E elite, B boss, ? unknown, $ merchant, R rest site, T treasure, A ancient). A
-    visited `?` shows what it turned out to be.
+  - The act map on the left: the path in bold with floor numbers, the room type as an icon
+    (monster, elite, boss, unknown, merchant, rest site, treasure, ancient). A visited `?` shows
+    what it turned out to be.
   - The selected floor on the right: HP/gold/deck on arriving → leaving, and what changed, then
     everything that happened in order. The map choice that led there is one line. A rewards
     screen is one block (what was taken, the card picked and the ones passed over, what was
@@ -35,7 +35,8 @@ cd ../server && uv run sts2-dash            # --logdir DIR, --port N, --host H
     results, choices and what changed. Click a floor to open it on the map.
   - `[` / `]` (or the ‹ run › buttons) go to the previous or next run of the batch.
   - HP, gold and deck size per floor along the bottom, with act boundaries and fights marked
-    (red: the fight that was lost). Click to jump to a floor.
+    (red: the fight that was lost). Click to jump to a floor. A run whose augments make HP
+    meaningless (tanky) shows the damage taken in each floor's fights instead of HP.
   - **Deck & relics** (or `D`): the final deck, relics and potions, and every change with the
     floor and decision that made it. Click a card to follow each copy of it through the run
     (when it was added, upgraded, enchanted, and how often it was played on each floor).
@@ -64,17 +65,34 @@ cd ../server && uv run sts2-dash            # --logdir DIR, --port N, --host H
     upgrades and removals.
   - **Relics**: offered and taken, runs that had it and how they did, and what it did per run
     (triggers, damage, block, heal, amounts modified).
-  - **Fights**: per encounter, death rate, HP lost (absolute and as a share of max HP), rounds.
+  - **Fights**: per encounter, death rate, HP lost (absolute and as a share of max HP), damage
+    taken (which counts augmented runs too), rounds.
   - **Choices**: which room types get taken from the map (and below half HP), card rewards
     skipped, and rest-site choices by HP.
+  - **Agent** (batches recorded with an agent's probabilities): by decision kind, how sure it is
+    (its favourite's probability, entropy) and how often it took its favourite or an action it
+    rated under 10% / 5%; its value estimates in tenths per act against the win rate and floor
+    of their runs; and the least likely actions it took, linked to their floors.
 
   Click a row in Cards, Relics or Fights for the runs (or fights) behind it, each linking to
   that run's floor or straight to the fight.
 
   Win rates "with" a card or relic are correlations: runs that last longer collect more of
   everything, and a batch that mixes policies mostly measures the policy (the page warns about
-  that). Every rate shows its sample size on hover, and rates from fewer than 10 samples are
-  faint.
+  that). Rate bars carry a 95% interval (Wilson) as a whisker, with the range and sample size
+  on hover; a difference from the selection is coloured only when it is beyond chance, and rates
+  from fewer than 10 samples are faint.
+
+- **Compare** (`/compare?a=<batch>&b=<batch>&view=`, from "Compare…" on a batch, or Ctrl-K):
+  two batches side by side under the same filters, such as two agent checkpoints. Overview (win
+  rate, where runs ended, what ended them), Cards and Relics (pick rate, win rate with), Fights
+  (death rate) and Agent, each as A, B and B − A; differences beyond chance are coloured, and a
+  checkbox keeps only those.
+
+- **Everywhere**: `?` lists the keys of the page you are on, and Ctrl-K (⌘K) jumps to a batch,
+  a stats view, or a run by number, seed or character. Card, relic and power tips open on hover,
+  on keyboard focus (Tab) or on a click or Enter, which pins them until Esc or a click
+  elsewhere; on touch and narrow screens a pinned tip opens along the bottom of the screen.
 
 **Augmented runs** (marked `*`; hover it for the augments) had their setup changed by a test setting, not by how they were
 played: an *augment* (`sts2-runlog run --augment NAME`; see the recorder's README). The one so far
