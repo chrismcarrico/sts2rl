@@ -17,34 +17,7 @@ import { HBars, ShareBars, StackedColumns } from "../components/charts";
 import SortTable, { type Column } from "../components/SortTable";
 import Occurrences from "../components/Occurrences";
 import { humanize, roomName } from "../derive/names";
-
-// Rates over fewer than this many samples are shown faint.
-const MIN_N = 10;
-
-const pct = (v: number | null | undefined, digits = 0) => (v == null ? "—" : `${(100 * v).toFixed(digits)}%`);
-const num = (v: number | null | undefined, digits = 1) => (v == null ? "—" : v.toFixed(digits));
-
-function Rate({ v, n, bar = true }: { v: number | null | undefined; n: number; bar?: boolean }) {
-  if (v == null) return <span className="faint">—</span>;
-  return (
-    <span className={n < MIN_N ? "lown" : ""} title={`${n} samples`}>
-      {pct(v)}
-      {bar && <span className="ratebar" style={{ width: Math.round(40 * v), opacity: n < MIN_N ? 0.35 : 1 }} />}
-    </span>
-  );
-}
-
-/** A win rate, and how far it is from the selection's. */
-function WinWith({ v, n, base }: { v: number | null | undefined; n: number; base: number | null }) {
-  if (v == null || n === 0) return <span className="faint">—</span>;
-  const d = base == null ? 0 : v - base;
-  return (
-    <span className={n < MIN_N ? "lown" : ""} title={`${n} player-runs; the selection wins ${pct(base, 1)}`}>
-      {pct(v)}{" "}
-      {n >= MIN_N && Math.abs(d) >= 0.005 && <span className={d > 0 ? "delta-up" : "delta-down"}>({d > 0 ? "+" : "−"}{Math.abs(100 * d).toFixed(0)})</span>}
-    </span>
-  );
-}
+import { MIN_N, num, pct, Rate, WinWith } from "../components/rates";
 
 function NameCell({ name, id, sub, text }: { name: string | null; id: string; sub?: string | null; text?: string | null }) {
   return (
@@ -78,7 +51,7 @@ function BaselineNote({ b, what, policies }: { b: Baseline; what: string; polici
       {b.n.toLocaleString()} player-runs · win rate {pct(b.win_rate, 1)} · average floor {num(b.avg_floor)}
       {b.augmented_excluded > 0 && <> · {b.augmented_excluded} augmented left out</>}
       {b.augmented > 0 && <> · {b.augmented} augmented included{b.hp_invalid > 0 && <> ({b.hp_invalid} left out of HP numbers)</>}</>}. {what} Win rates "with" are correlations, not effects: a run that lasts
-      longer collects more of everything. Rates from fewer than {MIN_N} samples are faint. Click a row for the runs behind it.
+      longer collects more of everything. Bars carry a 95% interval; a difference is coloured only when it is beyond chance, and rates from fewer than {MIN_N} samples are faint. Click a row for the runs behind it.
       </p>
     </>
   );
@@ -220,7 +193,7 @@ function CardsView({ batch, f }: { batch: string; f: StatsFilter }) {
     { key: "pick_rate", label: "Pick rate", right: true, render: (r) => <Rate v={r.pick_rate} n={r.offered} /> },
     { key: "bought", label: "Bought", right: true, title: "Bought in a shop / times on sale", render: (r) => (r.shop_offered ? `${r.bought}/${r.shop_offered}` : <span className="faint">—</span>) },
     { key: "runs_with", label: "In final decks", right: true },
-    { key: "win_with", label: "Win rate with", right: true, title: "Win rate of player-runs that ended with it (and the difference from the selection's)", render: (r) => <WinWith v={r.win_with} n={r.runs_with} base={b.win_rate} /> },
+    { key: "win_with", label: "Win rate with", right: true, title: "Win rate of player-runs that ended with it (and the difference from the selection's)", render: (r) => <WinWith v={r.win_with} n={r.runs_with} base={b.win_rate} baseN={b.n} /> },
     { key: "floor_with", label: "Floor with", right: true, render: (r) => <span className={r.runs_with < MIN_N ? "lown" : ""}>{num(r.floor_with)}</span> },
     { key: "plays", label: "Plays", right: true },
     { key: "damage_per_play", label: "Dmg/play", right: true, render: (r) => num(r.damage_per_play) },
@@ -276,7 +249,7 @@ function RelicsView({ batch, f }: { batch: string; f: StatsFilter }) {
     { key: "pick_rate", label: "Taken", right: true, render: (r) => <Rate v={r.pick_rate} n={r.offered} /> },
     { key: "bought", label: "Bought", right: true, render: (r) => (r.shop_offered ? `${r.bought}/${r.shop_offered}` : <span className="faint">—</span>) },
     { key: "runs_with", label: "Runs with", right: true },
-    { key: "win_with", label: "Win rate with", right: true, render: (r) => <WinWith v={r.win_with} n={r.runs_with} base={b.win_rate} /> },
+    { key: "win_with", label: "Win rate with", right: true, render: (r) => <WinWith v={r.win_with} n={r.runs_with} base={b.win_rate} baseN={b.n} /> },
     { key: "floor_with", label: "Floor with", right: true, render: (r) => <span className={r.runs_with < MIN_N ? "lown" : ""}>{num(r.floor_with)}</span> },
     { key: "triggers_per_run", label: "Triggers/run", right: true, title: "Times it went off and did something, per run that had it", render: (r) => per(r.triggers_per_run) },
     { key: "damage_per_run", label: "Dmg/run", right: true, render: (r) => per(r.damage_per_run) },
@@ -343,7 +316,7 @@ function FightsView({ batch, f }: { batch: string; f: StatsFilter }) {
 // ------------------------------------------------------------------ choices
 
 interface Choices {
-  path: { id: string; offered: number; picked: number; pick_rate: number; pick_rate_low_hp: number | null }[];
+  path: { id: string; offered: number; picked: number; pick_rate: number; pick_rate_low_hp: number | null; offered_low_hp: number }[];
   rest: { bucket: number; id: string; picked: number }[];
   rest_offered: { id: string; offered: number; picked: number }[];
   card_skips: { skipped: number; rewards: number };
@@ -380,7 +353,7 @@ function ChoicesView({ batch, f }: { batch: string; f: StatsFilter }) {
     { key: "offered", label: "Offered", right: true, title: "Times it was one of the next rooms on the map" },
     { key: "picked", label: "Taken", right: true },
     { key: "pick_rate", label: "Taken when offered", right: true, render: (r) => <Rate v={r.pick_rate} n={r.offered} /> },
-    { key: "pick_rate_low_hp", label: "…below half HP", right: true, render: (r) => <Rate v={r.pick_rate_low_hp} n={r.offered} /> },
+    { key: "pick_rate_low_hp", label: "…below half HP", right: true, render: (r) => <Rate v={r.pick_rate_low_hp} n={r.offered_low_hp} /> },
   ];
   const sk = d.card_skips;
   return (

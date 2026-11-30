@@ -348,7 +348,12 @@ table.src td.zero { color: var(--ink-3); }
 .card-block .sub { color: var(--ink-3); font-size: 12px; margin-bottom: 8px; }
 .note { color: var(--ink-3); font-size: 13px; max-width: 980px; margin: 0 0 14px; }
 .lown { color: var(--ink-3); }
-.ratebar { display: inline-block; height: 4px; border-radius: 2px; background: var(--accent); vertical-align: middle; margin-left: 6px; }
+.ratebar-wrap { display: inline-block; position: relative; height: 8px; vertical-align: middle; margin-left: 6px; }
+.ratebar { position: absolute; left: 0; top: 2px; height: 4px; border-radius: 2px; background: var(--accent); }
+.ratewhisker { position: absolute; top: 3.5px; height: 1px; background: var(--ink-2); }
+.ratewhisker::before, .ratewhisker::after { content: ""; position: absolute; top: -3px; width: 1px; height: 7px; background: var(--ink-2); }
+.ratewhisker::before { left: 0; }
+.ratewhisker::after { right: 0; }
 .delta-up { color: var(--good); }
 .delta-down { color: var(--bad); }
 .chart text { fill: var(--ink-2); font-size: 11px; }

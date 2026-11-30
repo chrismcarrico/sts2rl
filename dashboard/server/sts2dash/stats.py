@@ -198,7 +198,8 @@ def choices(con, sel: Selection) -> dict[str, Any]:
         f"""WITH {cte}
         SELECT o.option_id AS id, count(*) AS offered, count(*) FILTER (WHERE o.picked) AS picked,
                avg(o.picked::INTEGER) AS pick_rate,
-               avg(o.picked::INTEGER) FILTER (WHERE NOT sel.hp_invalid AND o.hp < 0.5 * o.max_hp) AS pick_rate_low_hp
+               avg(o.picked::INTEGER) FILTER (WHERE NOT sel.hp_invalid AND o.hp < 0.5 * o.max_hp) AS pick_rate_low_hp,
+               count(*) FILTER (WHERE NOT sel.hp_invalid AND o.hp < 0.5 * o.max_hp) AS offered_low_hp
         FROM offers o JOIN sel USING (run_id, seat) WHERE o.decision = 'Map' GROUP BY 1 ORDER BY offered DESC""",
         args,
     )
