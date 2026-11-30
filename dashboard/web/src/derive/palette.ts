@@ -27,6 +27,7 @@ const STATS = [
 /** Every place: the batches, the current batch's stats views and runs. */
 export function paletteItems(batches: string[], batch: string | undefined, runs: PaletteRun[], statsViews: readonly string[] = STATS.map((s) => s[0])): PaletteItem[] {
   const out: PaletteItem[] = batches.map((b) => ({ label: b, hint: "batch", to: `/b/${encodeURIComponent(b)}` }));
+  out.push({ label: "Compare batches", hint: batch ?? "", to: batch ? `/compare?a=${encodeURIComponent(batch)}` : "/compare" });
   if (batch) {
     const b = encodeURIComponent(batch);
     for (const [key, label] of STATS) if (statsViews.includes(key)) out.push({ label: `${label} stats`, hint: batch, to: `/b/${b}/stats/${key}` });

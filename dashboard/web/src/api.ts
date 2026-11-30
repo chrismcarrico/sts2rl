@@ -125,9 +125,23 @@ export function useStats<T>(batch: string, view: string, f: StatsFilter) {
   return useQuery({
     queryKey: ["stats", batch, view, params.toString()],
     queryFn: () => getJSON<T & StatsCommon>(`/api/batches/${encodeURIComponent(batch)}/stats/${view}?${params}`),
+    enabled: !!batch,
     refetchInterval: 5000,
     // Keep showing the last result while filters change, but never another view's data.
     placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[2] === view && prevQuery?.queryKey[1] === batch ? prev : undefined),
+  });
+}
+
+/** One stats view of two batches under the same filters (the policy filter does not apply). */
+export function useCompare<T>(a: string, b: string, view: string, f: StatsFilter) {
+  const params = new URLSearchParams({ a, b });
+  for (const [k, v] of Object.entries(f)) if (v && k !== "policy") params.set(k, v);
+  return useQuery({
+    queryKey: ["compare", view, params.toString()],
+    queryFn: () => getJSON<{ a: T & StatsCommon & { batch: string }; b: T & StatsCommon & { batch: string } }>(`/api/compare/${view}?${params}`),
+    enabled: !!a && !!b,
+    refetchInterval: 5000,
+    placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[1] === view ? prev : undefined),
   });
 }
 

@@ -19,7 +19,7 @@ import Occurrences from "../components/Occurrences";
 import { humanize, roomName } from "../derive/names";
 import { MIN_N, num, pct, Rate, WinWith } from "../components/rates";
 
-function NameCell({ name, id, sub, text }: { name: string | null; id: string; sub?: string | null; text?: string | null }) {
+export function NameCell({ name, id, sub, text }: { name: string | null; id: string; sub?: string | null; text?: string | null }) {
   return (
     <span className="tip" style={{ cursor: text ? "help" : undefined }}>
       {name ?? humanize(id)}
@@ -59,14 +59,14 @@ function BaselineNote({ b, what, policies }: { b: Baseline; what: string; polici
 
 // ------------------------------------------------------------------ overview
 
-interface Group {
+export interface Group {
   key: string;
   n: number;
   wins: number;
   win_rate: number;
   avg_floor: number;
 }
-interface Overview {
+export interface Overview {
   by_character: Group[];
   by_policy: Group[];
   floors: { floor: number; ended: number; won: number }[];
@@ -151,7 +151,7 @@ function OverviewView({ batch, f }: { batch: string; f: StatsFilter }) {
 
 // ------------------------------------------------------------------ cards
 
-interface CardRow {
+export interface CardRow {
   id: string;
   name: string | null;
   rarity: string | null;
@@ -215,7 +215,7 @@ function CardsView({ batch, f }: { batch: string; f: StatsFilter }) {
 
 // ------------------------------------------------------------------ relics
 
-interface RelicRow {
+export interface RelicRow {
   id: string;
   name: string | null;
   rarity: string | null;
@@ -271,7 +271,7 @@ function RelicsView({ batch, f }: { batch: string; f: StatsFilter }) {
 
 // ------------------------------------------------------------------ fights
 
-interface FightRow {
+export interface FightRow {
   id: string | null;
   name: string | null;
   room: string;
@@ -407,7 +407,7 @@ function ChoicesView({ batch, f }: { batch: string; f: StatsFilter }) {
 
 // ------------------------------------------------------------------ shell
 
-function Loading({ q }: { q: { error: unknown } }) {
+export function Loading({ q }: { q: { error: unknown } }) {
   if (q.error) return <div className="error">{String((q.error as Error).message)}</div>;
   return <div className="empty">Reading the batch's runs…</div>;
 }

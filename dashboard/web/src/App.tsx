@@ -6,6 +6,7 @@ import Overlays from "./components/Overlays";
 import Home from "./routes/Home";
 import RunView from "./routes/RunView";
 import FightView from "./routes/FightView";
+import Compare from "./routes/Compare";
 
 function Crumbs() {
   const { batch, run, fight } = useParams();
@@ -55,6 +56,7 @@ export default function App() {
       <Route path="/" element={<Shell><Home /></Shell>} />
       <Route path="/b/:batch" element={<Shell><Home /></Shell>} />
       <Route path="/b/:batch/stats/:view" element={<Shell><Home /></Shell>} />
+      <Route path="/compare" element={<Shell><Compare /></Shell>} />
       <Route path="/b/:batch/r/:run" element={<Shell><RunView /></Shell>} />
       <Route path="/b/:batch/r/:run/fight/:fight" element={<Shell><FightView /></Shell>} />
       <Route path="*" element={<Shell><div className="empty">Nothing here.</div></Shell>} />

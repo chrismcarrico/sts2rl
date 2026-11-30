@@ -197,3 +197,17 @@ def test_a_batch_of_staged_fights_is_not_emptied_by_default(client):
     assert client.get("/api/batches/sample/stats/overview").json()["augmented_mode"] == "exclude"
     fights = client.get("/api/batches/agent/stats/fights").json()["rows"]
     assert sum(f["fights"] for f in fights) == len(runs)
+
+
+def test_compare_two_batches(client):
+    r = client.get("/api/compare/overview", params={"a": "sample", "b": "agent"})
+    assert r.status_code == 200
+    d = r.json()
+    assert d["a"]["batch"] == "sample" and d["b"]["batch"] == "agent"
+    # The sample's tanky run is left out by default.
+    assert d["a"]["baseline"]["n"] == 2 and d["a"]["baseline"]["augmented_excluded"] == 1
+    # The agent batch is staged fights only: its augmented runs are kept.
+    assert d["b"]["augmented_mode"] == "include" and d["b"]["baseline"]["n"] == 3
+    cards = client.get("/api/compare/cards", params={"a": "sample", "b": "coop"}).json()
+    assert cards["a"]["rows"] and cards["b"]["rows"]
+    assert client.get("/api/compare/nope", params={"a": "sample", "b": "coop"}).status_code == 404

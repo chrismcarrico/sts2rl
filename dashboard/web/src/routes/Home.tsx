@@ -325,6 +325,9 @@ function BatchHead({ batch, view }: { batch: BatchInfo; view?: string }) {
             {v.label}
           </Link>
         ))}
+        <Link to={`/compare?a=${encodeURIComponent(batch.name)}${view && view !== "choices" ? `&view=${view}` : ""}`} title="Put this batch beside another">
+          Compare…
+        </Link>
       </nav>
     </div>
   );
