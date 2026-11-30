@@ -37,7 +37,8 @@ cd ../server && uv run sts2-dash            # --logdir DIR, --port N, --host H
   - HP, gold and deck size per floor along the bottom, with act boundaries and fights marked
     (red: the fight that was lost). Click to jump to a floor.
   - **Deck & relics** (or `D`): the final deck, relics and potions, and every change with the
-    floor and decision that made it.
+    floor and decision that made it. Click a card to follow each copy of it through the run
+    (when it was added, upgraded, enchanted, and how often it was played on each floor).
   - `←` / `→` move between floors. In co-op, the P1/P2 buttons switch whose numbers are shown.
 - **A fight** (`/b/<batch>/r/<id>/fight/<n>?a=<action>`, from "Step through" on any fight):
   - The actions on the left, by round: each round's HP change, with the selected round expanded.

@@ -6,7 +6,7 @@ import { useRun } from "../api";
 import Board from "../components/Board";
 import { hpInvalid as hpInvalidOf } from "../derive/augments";
 import { UNLIKELY, pct } from "../derive/policy";
-import { actionDeltas, actionLabel, allCombats, codeLabel, creatureNames, describeEvents, fightSeries, findCombat, pilesAt } from "../derive/fight";
+import { actionDeltas, actionLabel, allCombats, codeLabel, creatureNames, describeEvents, fightSeries, findCombat, pilesAt, relicsAt } from "../derive/fight";
 import { name, roomName } from "../derive/names";
 import type { Combat, RunDoc } from "../schema.gen";
 
@@ -244,7 +244,7 @@ function Fight({ doc, c, floorIndex }: { doc: RunDoc; c: Combat; floorIndex: num
             </button>
           </div>
           <div className="label">Before · badges show what this action changes</div>
-          <Board a={a} g={g} names={names} onPiles={setPiles} deltas={actionDeltas(c, index)} hpInvalid={hpInvalid} />
+          <Board a={a} g={g} names={names} onPiles={setPiles} deltas={actionDeltas(c, index)} hpInvalid={hpInvalid} relics={relicsAt(c, index)} />
           <div className="label" style={{ marginTop: 12 }}>
             {a.choice ? `${a.choice.title}${a.choice.prompt ? ` · ${a.choice.prompt}` : ""}` : "Options"}
           </div>

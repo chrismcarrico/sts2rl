@@ -21,6 +21,9 @@ reintroduced.
 ## Known issues
 - [ ] Hover tooltips have only been checked in code, never in a real browser (screenshots were
       headless).
+- [ ] The schema v4 views (event text, relic counters on the board, co-op intent damage on hover,
+      the card-copy panel in the deck drawer) are covered by tests and the API but have not been
+      looked at in a browser.
 - [ ] Agent batches recorded during development point at a checkpoint in a temporary folder
       (`policy.details.checkpoint`); the link breaks once it's cleaned up.
 - [ ] `game/crates/sts2-agent/src/play.rs` has its own copy of the old "1 run in 8 is tanky"

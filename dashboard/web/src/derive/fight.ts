@@ -1,4 +1,4 @@
-import type { Combat, CombatAction, Event, Glossary, IntentState, RunDoc } from "../schema.gen";
+import type { Combat, CombatAction, Event, Glossary, IntentState, RelicState, RunDoc } from "../schema.gen";
 import { name } from "./names";
 
 /** The fight with index `idx` and the floor it is on. */
@@ -306,4 +306,12 @@ export function intentDamage(i: IntentState, seat: number): number {
 export function incoming(state: CombatAction["state"], block: number, seat = 0): { total: number; through: number } {
   const total = state.enemies.reduce((s, e) => s + (e.intents ?? []).reduce((t, i) => t + intentDamage(i, seat) * (i.hits ?? 1), 0), 0);
   return { total, through: Math.max(0, total - block) };
+}
+
+/** Each player's relics as of action `index` (an action records them only when they changed). */
+export function relicsAt(c: Combat, index: number): Map<number, RelicState[]> {
+  const out = new Map<number, RelicState[]>();
+  for (let i = 0; i <= index && i < c.actions.length; i++)
+    for (const p of c.actions[i].state.players) if (p.relics) out.set(p.seat, p.relics);
+  return out;
 }

@@ -448,3 +448,6 @@ table.grid.clickable tbody tr { cursor: pointer; }
 .event-text { color: var(--ink-2); font-style: italic; white-space: pre-line; margin: 2px 0 6px; max-width: 72ch; }
 .event-text.closing { margin: 6px 0 0; }
 .event-text summary { cursor: pointer; white-space: normal; }
+.chip.used-up { opacity: 0.45; text-decoration: line-through; }
+.copies { margin: 0 0 12px; padding: 6px 8px; border-left: 2px solid var(--ink-3); }
+.copies .copy + .copy { margin-top: 8px; }

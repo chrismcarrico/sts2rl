@@ -1,4 +1,4 @@
-import type { CombatAction, CombatPlayerState, CombatState, CreatureState, Glossary, IntentState, PowerState } from "../schema.gen";
+import type { CombatAction, CombatPlayerState, CombatState, CreatureState, Glossary, IntentState, PowerState, RelicState } from "../schema.gen";
 import { cardTypeClass, entry, name, rarityClass } from "../derive/names";
 import { TipBox } from "./bits";
 import { type CreatureDelta, incoming, intentDamage } from "../derive/fight";
@@ -105,7 +105,9 @@ function Player({
   delta,
   inc,
   hpInvalid,
+  relics,
 }: {
+  relics: RelicState[];
   p: CombatPlayerState;
   g: Glossary;
   label: string;
@@ -144,6 +146,19 @@ function Player({
         </button>
       </div>
       <Powers list={p.powers} g={g} delta={delta} />
+      {relics.some((r) => r.counter != null || r.used_up) && (
+        <div className="chips" title="Relics with a counter, or used up">
+          {relics
+            .filter((r) => r.counter != null || r.used_up)
+            .map((r, i) => (
+              <span key={i} className={`chip tip${r.used_up ? " used-up" : ""}`}>
+                {name(g, "relic", r.key)}
+                {r.counter != null && <b className="num"> {r.counter}</b>}
+                <TipBox g={g} kind="relic" id={r.key} />
+              </span>
+            ))}
+        </div>
+      )}
       {!!p.orbs?.length && (
         <div className="chips">
           <span className="faint">orbs {p.orbs.length}/{p.orb_slots ?? 0}</span>
@@ -179,7 +194,9 @@ export default function Board({
   onPiles,
   deltas,
   hpInvalid,
+  relics,
 }: {
+  relics: Map<number, RelicState[]>;
   a: CombatAction;
   g: Glossary;
   names: Map<number, string>;
@@ -209,6 +226,7 @@ export default function Board({
             onPiles={() => onPiles(p.seat)}
             delta={deltas.get(p.seat) ?? NONE}
             inc={incoming(s, p.block, p.seat)}
+            relics={relics.get(p.seat) ?? []}
             hpInvalid={hpInvalid}
           />
         ))}
