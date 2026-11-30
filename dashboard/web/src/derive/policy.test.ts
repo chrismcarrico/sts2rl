@@ -39,3 +39,19 @@ it("gives each option of an agent's decision its probability", () => {
             }
   expect(checked).toBeGreaterThan(0);
 });
+
+it("has every co-op player's view on its own fight actions", () => {
+  const docs = load("coopagent");
+  expect(docs.every(hasPolicy)).toBe(true);
+  const seats = new Set<number>();
+  for (const d of docs)
+    for (const f of d.floors)
+      for (const item of f.items)
+        if (item.type === "combat")
+          for (const a of item.actions)
+            if (a.policy?.probs) {
+              expect(a.policy.probs.length).toBe(a.legal.length);
+              seats.add(a.player);
+            }
+  expect([...seats].sort()).toEqual([0, 1]);
+});

@@ -117,3 +117,68 @@ def test_record_agent_script_with_the_random_agent(tmp_path):
     assert "3 runs" in out.stdout
     d = docs(tmp_path / "s")
     assert len(d) == 3 and d[0]["policy"]["name"] == "uniform" and d[0]["policy"]["details"]["mode"] == "combat"
+
+
+def player_of(doc):
+    """Every recorded step as (player, step info)."""
+    for f in doc["floors"]:
+        for it in f["items"]:
+            if it["type"] == "decision":
+                yield from ((it["player"], s) for s in it["steps"])
+            elif it["type"] == "combat":
+                yield from ((a["player"], a) for a in it["actions"])
+            else:
+                yield it["player"], it
+
+
+@pytest.mark.parametrize("mode", ["run", "combat"])
+def test_coop_episodes_record_each_players_policy_outputs(tmp_path, mode):
+    from sts2rl.ma_env import Sts2MultiAgentEnv
+
+    rec = RunRecorder(tmp_path, f"c-{mode}", {"name": "uniform", "kind": "agent"}, runs=2, players=2)
+    env = Sts2MultiAgentEnv({"mode": mode, "players": 2, "max_steps": 300})
+    env.recorder = rec
+    rng = np.random.default_rng(3)
+    for ep in range(2):
+        obs, _ = env.reset(seed=ep)
+        while obs:
+            ((aid, o),) = obs.items()
+            seat = int(aid[1:])
+            mask = o["action_mask"].astype(np.float64)
+            # A value that says whose step it was.
+            rec.act(env.sim, mask / mask.sum(), value=float(seat), player=seat)
+            obs, _, terms, truncs, _ = env.step({aid: int(rng.choice(len(mask), p=mask / mask.sum()))})
+            if terms["__all__"] or truncs["__all__"]:
+                break
+    assert rec.close() == 2
+    seats = set()
+    for d in docs(tmp_path / f"c-{mode}"):
+        assert len(d["characters"]) == 2
+        for player, s in player_of(d):
+            if s.get("policy"):
+                assert s["policy"]["value"] == player, "the output went to another player's step"
+                seats.add(player)
+    assert seats == {0, 1}
+
+
+def test_a_policy_output_for_a_missing_player_is_refused():
+    from sts2rl.sim import Sts2Sim
+
+    sim = Sts2Sim()
+    sim.reset("WAIT", ascension=0, characters=["Ironclad", "Silent"])
+    with pytest.raises(Exception):
+        sim.native.set_policy_output(None, 1.0, None, 5)
+
+
+def test_record_agent_script_plays_coop(tmp_path):
+    out = subprocess.run(
+        [sys.executable, str(EXAMPLES / "record_agent.py"), "--random", "--players", "2", "--mode", "combat", "--runs", "2", "--out", str(tmp_path), "--name", "c"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "2 runs" in out.stdout
+    d = docs(tmp_path / "c")
+    assert len(d) == 2 and len(d[0]["characters"]) == 2
+    assert json.loads((tmp_path / "c" / "manifest.json").read_text())["spec"]["players"] == 2
+    assert {p for doc in d for p, s in player_of(doc) if s.get("policy")} == {0, 1}

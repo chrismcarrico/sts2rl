@@ -108,12 +108,13 @@ class RunRecorder:
         return run_id
 
     @staticmethod
-    def act(sim, probs: Optional[Sequence[float]] = None, value: Optional[float] = None, extra: Optional[Mapping[str, Any]] = None) -> None:
+    def act(sim, probs: Optional[Sequence[float]] = None, value: Optional[float] = None, extra: Optional[Mapping[str, Any]] = None, player: Optional[int] = None) -> None:
         """What the policy thinks of the step about to be taken: `probs` over the action layout
-        (as the env's action space), a `value` estimate, anything else in `extra`."""
+        (as the env's action space), a `value` estimate, anything else in `extra`. In co-op, pass
+        the acting `player`: the output then goes to that player's next step."""
         native = sim.native if hasattr(sim, "native") else sim
         p = None if probs is None else [float(x) for x in probs]
-        native.set_policy_output(p, None if value is None else float(value), None if extra is None else _jsonable(dict(extra)))
+        native.set_policy_output(p, None if value is None else float(value), None if extra is None else _jsonable(dict(extra)), None if player is None else int(player))
 
     def end(self, sim) -> bool:
         """Writes `sim`'s run if it is being recorded; returns whether it was."""

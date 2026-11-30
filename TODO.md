@@ -6,10 +6,6 @@ reintroduced.
 
 ## Open
 
-### Recording
-- [ ] Co-op agent recording: `examples/record_agent.py` only drives the single-agent `Sts2Env`;
-      the multi-agent env (`sts2rl/ma_env.py`) needs per-player policy outputs.
-
 ### Dashboard
 - [ ] Compare batches side by side (two agent checkpoints): win rate, floor, pick rates, death
       rates, with the differences highlighted.
@@ -35,6 +31,9 @@ reintroduced.
       every run (about 1 s per 500 runs).
 
 ## Fixed (log)
+- Co-op agent recording: `Sts2MultiAgentEnv` takes a `recorder`, `record_agent.py --players N`
+  plays it (and loads a co-op checkpoint's `shared` module, or `--module-id`), and a policy
+  output can name its player so it goes to that player's step.
 - Relics that only change a number the engine asks for were invisible. The engine now logs the
   models that changed max energy (with the refill), energy gained, gold gained, and the turn's
   draw (a new `HandDraw` log event, only when modified); they count as `modified` in the source

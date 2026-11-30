@@ -158,8 +158,14 @@ A combat-mode episode is recorded as a staged fight, with its setup as a `scenar
 uv run python examples/train_ppo.py --mode combat --iterations 20 --save /tmp/ppo-combat
 uv run python examples/record_agent.py --checkpoint /tmp/ppo-combat --mode combat --runs 50 --name ppo-combat
 uv run python examples/record_agent.py --random --mode run --runs 50 --name uniform-run   # a baseline
+uv run python examples/train_ppo.py --mode combat --players 2 --iterations 20 --save /tmp/ppo-coop
+uv run python examples/record_agent.py --checkpoint /tmp/ppo-coop --players 2 --mode combat --runs 50
 ```
 
 `record_agent.py` samples from the agent's distribution (as in training); `--greedy` takes the
-most likely action. Co-op (multi-agent) recording is not supported yet.
+most likely action. With `--players N` it plays co-op through `Sts2MultiAgentEnv` (which takes
+`env.recorder` the same way), driving every player with the checkpoint's module (`shared` for a
+co-op checkpoint; `--module-id` picks another). In co-op, pass the acting player to
+`RunRecorder.act(sim, probs, value, player=k)`: the output then goes to that player's next step,
+whatever other players step in between.
 

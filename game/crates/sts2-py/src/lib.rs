@@ -76,6 +76,8 @@ struct Recording {
 
 /// What the policy thought of the next step: probabilities over the action layout, a value.
 struct NextOutput {
+    /// The player whose step it is for (`None`: whoever steps next).
+    player: Option<u8>,
     probs: Option<Vec<f32>>,
     value: Option<f32>,
     extra: Option<serde_json::Value>,
@@ -130,8 +132,11 @@ impl Sim {
             return Err(err(format!("illegal action {a:?} for player {} in {:?}", who.0, self.sim.context())));
         }
         // The policy's view applies to this step only (steps taken for it, like a single legal
-        // action, have none).
-        let out = self.next_output.take();
+        // action, have none). One meant for another player waits for that player's step.
+        let out = match &self.next_output {
+            Some(o) if o.player.is_some_and(|p| p != who.0) => None,
+            _ => self.next_output.take(),
+        };
         let Some(r) = self.recording.as_mut() else {
             self.sim.step_as(who, a);
             return Ok(());
@@ -470,14 +475,18 @@ impl Sim {
     }
 
     /// What the policy thinks of the next step, recorded with it: `probs` over the action layout
-    /// (`layout()["actions"]`), a `value` estimate, anything else in `extra`.
-    #[pyo3(signature = (probs=None, value=None, extra=None))]
-    fn set_policy_output(&mut self, probs: Option<Vec<f32>>, value: Option<f32>, extra: Option<&Bound<'_, PyAny>>) -> PyResult<()> {
+    /// (`layout()["actions"]`), a `value` estimate, anything else in `extra`. With `player`, it is
+    /// for that player's next step (co-op: other players' steps in between don't take it).
+    #[pyo3(signature = (probs=None, value=None, extra=None, player=None))]
+    fn set_policy_output(&mut self, probs: Option<Vec<f32>>, value: Option<f32>, extra: Option<&Bound<'_, PyAny>>, player: Option<u8>) -> PyResult<()> {
+        if let Some(p) = player.filter(|&p| p as usize >= self.sim.players()) {
+            return Err(err(format!("no player {p} (the game has {})", self.sim.players())));
+        }
         let extra = match extra {
             Some(x) => Some(depythonize::<serde_json::Value>(x).map_err(|e| err(format!("extra: {e}")))?),
             None => None,
         };
-        self.next_output = Some(NextOutput { probs, value, extra });
+        self.next_output = Some(NextOutput { player, probs, value, extra });
         Ok(())
     }
 
