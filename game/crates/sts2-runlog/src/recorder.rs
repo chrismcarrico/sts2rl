@@ -90,6 +90,9 @@ pub struct Recorder {
     combat: Option<OpenCombat>,
     combats: u32,
     decision: Option<OpenDecision>,
+    /// An event decision filed before its event finished (its last option opened a card
+    /// selection, say): the floor it is on, to give it the closing text once there is one.
+    closing_wanted: Option<(i32, i32)>,
     /// Co-op map votes that have not travelled yet: they go to the floor the last vote leads to.
     votes: Vec<Item>,
     pending: Option<Pending>,
@@ -127,6 +130,7 @@ impl Recorder {
             combat: None,
             combats: 0,
             decision: None,
+            closing_wanted: None,
             votes: Vec::new(),
             pending: None,
             actions: Vec::new(),
@@ -225,6 +229,8 @@ impl Recorder {
                         title: snap::title(g, req),
                         prompt: snap::prompt(g, req),
                         source: snap::source(g, req),
+                        page: snap::event_page(g, req),
+                        closing: None,
                         hp: cr.hp,
                         max_hp: cr.max_hp,
                         gold: p.gold,
@@ -248,6 +254,8 @@ impl Recorder {
                             title: "Map".into(),
                             prompt: None,
                             source: None,
+                            page: None,
+                            closing: None,
                             hp: cr.hp,
                             max_hp: cr.max_hp,
                             gold: p.gold,
@@ -354,6 +362,10 @@ impl Recorder {
                 if done {
                     if let Some(mut d) = self.decision.take() {
                         d.rec.changes = snap::all_changes(&d.before, &now);
+                        if d.rec.kind == "Event" {
+                            d.rec.closing = snap::event_closing(g);
+                            self.closing_wanted = if d.rec.closing.is_none() { d.home } else { None };
+                        }
                         self.file_decision(d, false);
                     }
                 }
@@ -365,6 +377,7 @@ impl Recorder {
             None => {}
         }
 
+        self.find_closing(g);
         if started {
             self.open_combat(g, start_events);
             if let Some(c) = self.combat.as_mut() {
@@ -379,6 +392,24 @@ impl Recorder {
             }
         }
         self.prev = now;
+    }
+
+    /// Gives the waiting event decision its closing text once the event has one.
+    fn find_closing(&mut self, g: &Game) {
+        let Some(home) = self.closing_wanted else { return };
+        if self.floor_key() != Some(home) {
+            self.closing_wanted = None;
+            return;
+        }
+        let Some(text) = snap::event_closing(g) else { return };
+        self.closing_wanted = None;
+        let last = self.floor.as_mut().and_then(|f| f.items.iter_mut().rev().find_map(|it| match it {
+            Item::Decision(d) if d.kind == "Event" => Some(d),
+            _ => None,
+        }));
+        if let Some(d) = last {
+            d.closing = Some(text);
+        }
     }
 
     fn file_decision(&mut self, mut d: OpenDecision, unfinished: bool) {

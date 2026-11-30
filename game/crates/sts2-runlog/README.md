@@ -51,7 +51,8 @@ RunDoc
 │   ├─ changes[]                  per seat: hp/gold/max_hp deltas, cards added/removed/upgraded/
 │   │                             modded, relics and potions added/removed
 │   └─ items[] in order, each one of:
-│       ├─ decision   kind, title, prompt, source, hp/gold before, options[], picked[], skipped,
+│       ├─ decision   kind, title, prompt, source, page/closing (event text), hp/gold before,
+│       │             options[], picked[], skipped,
 │       │             changes[], steps[] {step, legal[], taken, policy?}, events[]
 │       ├─ combat     encounter, enemies, result (win | loss | unfinished), rounds,
 │       │             players[] totals + sources[], enemy_sources[], creatures[] (cid -> who),

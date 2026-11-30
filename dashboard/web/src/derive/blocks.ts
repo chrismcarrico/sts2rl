@@ -26,7 +26,7 @@ export type Block =
   | { kind: "combat"; c: Combat }
   | { kind: "step"; s: Step };
 
-const LIST_KEYS = ["cards_added", "cards_removed", "cards_upgraded", "relics_added", "relics_removed", "potions_added", "potions_removed"] as const;
+const LIST_KEYS = ["cards_added", "cards_removed", "cards_upgraded", "cards_modded", "relics_added", "relics_removed", "potions_added", "potions_removed"] as const;
 
 /** The per-seat sum of several decisions' changes. */
 export function mergeChanges(all: Changes[][]): Changes[] {

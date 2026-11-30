@@ -79,6 +79,9 @@ fn check(d: &RunDoc) {
                         }
                     }
                     assert!(x.picked.iter().all(|&i| (i as usize) < x.options.len()));
+                    // Event pages have their text.
+                    assert_eq!(x.kind == "Event", x.page.is_some(), "floor {}: {} page", f.floor, x.kind);
+                    assert!(x.closing.is_none() || x.kind == "Event");
                     assert!(!(x.skipped && !x.picked.is_empty()));
                 }
                 Item::Combat(c) => {

@@ -9,8 +9,6 @@ reintroduced.
 ### Recording
 - [ ] Co-op agent recording: `examples/record_agent.py` only drives the single-agent `Sts2Env`;
       the multi-agent env (`sts2rl/ma_env.py`) needs per-player policy outputs.
-- [ ] Event text: record the event page text and how it closed (`text::event_page_for`,
-      `text::event_closing`); an event's outcome is only a before/after diff today.
 - [ ] Relics that only change a number the engine asks for (Ring of the Snake's extra draws,
       energy-gain modifiers) don't show as triggers.
 
@@ -39,6 +37,10 @@ reintroduced.
       every run (about 1 s per 500 runs).
 
 ## Fixed (log)
+- Event decisions record their page text (`page`) and the text the event closed with
+  (`closing`). An event whose last option opens a card selection only finishes after that
+  selection, so its closing is filled in later on the same floor. Ancients end in dialogue and
+  have no closing text.
 - Schema v4: deck cards carry a per-run `copy` number (kept through upgrades, linked from hand
   cards and plays) and their enchantments/afflictions; relics carry their counter and used-up
   state; intent damage is given against each player, not only player 0.

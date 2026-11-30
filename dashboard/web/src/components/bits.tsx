@@ -56,6 +56,7 @@ export function ChangeChips({ c, g, hpInvalid }: { c: Changes; g: Glossary; hpIn
   );
   c.cards_added?.forEach((id, i) => chips.push(item(`ca${i}`, "+", "good", "card", id)));
   c.cards_upgraded?.forEach((id, i) => chips.push(item(`cu${i}`, "↑", "", "card", id)));
+  c.cards_modded?.forEach((id, i) => chips.push(item(`cm${i}`, "✦", "", "card", id)));
   c.cards_removed?.forEach((id, i) => chips.push(item(`cr${i}`, "−", "bad", "card", id)));
   c.relics_added?.forEach((id, i) => chips.push(item(`ra${i}`, "+", "good", "relic", id)));
   c.relics_removed?.forEach((id, i) => chips.push(item(`rr${i}`, "−", "bad", "relic", id)));

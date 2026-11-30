@@ -48,6 +48,19 @@ function OptionChip({ o, g, picked, left }: { o: OptionInfo; g: Glossary; picked
   );
 }
 
+/** An event page's (or its closing) text: the first line, the rest on request. */
+function EventText({ text, closing }: { text: string; closing?: boolean }) {
+  const [first, ...rest] = text.split(/\n+/);
+  const cls = `event-text${closing ? " closing" : ""}`;
+  if (rest.length === 0 && first.length <= 160) return <div className={cls}>{first}</div>;
+  return (
+    <details className={cls}>
+      <summary>{first.length > 160 ? `${first.slice(0, 160)}…` : first}</summary>
+      {text}
+    </details>
+  );
+}
+
 function DecisionRow({ d, g, coop, hpInvalid }: { d: Decision; g: Glossary; coop: boolean; hpInvalid: boolean }) {
   const picked = new Set(d.picked);
   // Leaving a rewards screen or a shop: nothing picked, the rest left behind.
@@ -83,6 +96,7 @@ function DecisionRow({ d, g, coop, hpInvalid }: { d: Decision; g: Glossary; coop
           )}
           {d.unfinished && <span className="tag warn">unfinished</span>}
         </div>
+        {d.page && <EventText text={d.page} />}
         <div className="chips">
           {d.options.map((o, i) => (
             <OptionChip key={i} o={o} g={g} picked={picked.has(i)} />
@@ -94,6 +108,7 @@ function DecisionRow({ d, g, coop, hpInvalid }: { d: Decision; g: Glossary; coop
               <ChangeChips c={c} g={g} hpInvalid={hpInvalid} />
             </div>
           ))}
+        {d.closing && <EventText text={d.closing} closing />}
       </div>
     </div>
   );

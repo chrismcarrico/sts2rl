@@ -391,6 +391,12 @@ pub struct Decision {
     /// What asked: the event, relic or card, by id.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
+    /// An event page's text (each page of an event is its own decision).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page: Option<String>,
+    /// The text an event closed with, on the decision that ended it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub closing: Option<String>,
     /// The deciding player just before deciding.
     pub hp: i32,
     pub max_hp: i32,

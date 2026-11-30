@@ -263,6 +263,14 @@ title: string, prompt?: string | null,
  */
 source?: string | null, 
 /**
+ * An event page's text (each page of an event is its own decision).
+ */
+page?: string | null, 
+/**
+ * The text an event closed with, on the decision that ended it.
+ */
+closing?: string | null, 
+/**
  * The deciding player just before deciding.
  */
 hp: number, max_hp: number, gold: number, options: Array<OptionInfo>, 

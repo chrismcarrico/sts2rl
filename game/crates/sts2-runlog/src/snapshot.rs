@@ -258,6 +258,16 @@ fn plain(segs: &[fmt::Seg]) -> Option<String> {
     (!s.is_empty()).then(|| s.to_string())
 }
 
+/// An event page's text.
+pub fn event_page(g: &Game, req: &ChoiceRequest) -> Option<String> {
+    (req.kind == SelectKind::Event).then(|| plain(&text::event_page_for(g, req))).flatten()
+}
+
+/// The text of the event that has just finished.
+pub fn event_closing(g: &Game) -> Option<String> {
+    text::event_closing(g).and_then(|(_, segs)| plain(&segs))
+}
+
 pub fn title(g: &Game, req: &ChoiceRequest) -> String {
     text::choice_title(g, req)
 }
