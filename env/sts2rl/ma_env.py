@@ -94,12 +94,19 @@ class Sts2MultiAgentEnv(MultiAgentEnv):
         self._current: Optional[int] = None
         self._last: int = -1
         self._steps = 0
+        #: A `sts2rl.record.RunRecorder`, or None. Call `recorder.act(env.sim, ...)` before
+        #: `step` to attach the acting agent's policy output to its step.
+        self.recorder = None
 
     # ---- RLlib API
 
     def reset(self, *, seed: Optional[int] = None, options: Optional[dict] = None):
         if seed is not None:
             self._rng = np.random.default_rng(seed)
+        if self.recorder is not None and self.sim._sim is not None:
+            # An episode cut short by this reset is written as it stands (truncated).
+            self.recorder.end(self.sim)
+        scenario = None
         game_seed = f"{int(self._rng.integers(0, 2**62)):X}"
         if self.party:
             party = list(self.party)
@@ -113,11 +120,15 @@ class Sts2MultiAgentEnv(MultiAgentEnv):
             scenario.setdefault("ascension", ascension)
             self.sim.reset(game_seed, mode="combat", scenario=scenario, characters=party)
         self.sim.log_enabled = self._needs_events
+        if self.recorder is not None:
+            self.recorder.begin(self.sim, scenario)
         self._steps = 0
         self._last = -1
         if self.guard is not None:
             self.guard.reset()
         self._advance()
+        if self.recorder is not None and self._current is None:
+            self.recorder.end(self.sim)
         return self._obs(), self._infos()
 
     def step(self, action_dict: dict):
@@ -133,6 +144,8 @@ class Sts2MultiAgentEnv(MultiAgentEnv):
         self._advance()
         terminated = self._current is None
         truncated = not terminated and self._steps >= self.max_steps
+        if self.recorder is not None and (terminated or truncated):
+            self.recorder.end(self.sim)
         after = self._team_stats()
         info = rewards.StepInfo(before, after, terminated, truncated, self.sim.victory, self.sim.events() if self._needs_events else None)
         r = float(self.reward_fn(info))

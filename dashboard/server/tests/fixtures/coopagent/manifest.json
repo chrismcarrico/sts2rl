@@ -1,0 +1,49 @@
+{
+  "schema_version": 4,
+  "batch_id": "coopagent",
+  "created_unix": 1796068820,
+  "git_sha": "217334b",
+  "command": [
+    "examples/record_agent.py",
+    "--random",
+    "--players",
+    "2",
+    "--mode",
+    "combat",
+    "--runs",
+    "2",
+    "--seed",
+    "5",
+    "--out",
+    "../dashboard/server/tests/fixtures",
+    "--name",
+    "coopagent",
+    "--force"
+  ],
+  "policy": "uniform",
+  "spec": {
+    "runs": 2,
+    "first_seed": 5,
+    "seed_prefix": "",
+    "players": 2,
+    "characters": [
+      "Ironclad",
+      "Silent",
+      "Defect",
+      "Necrobinder",
+      "Regent"
+    ],
+    "ascensions": [
+      0
+    ],
+    "max_steps": 10000,
+    "max_run_secs": 0.0,
+    "augments": []
+  },
+  "status": {
+    "finished": true,
+    "completed": 2,
+    "crashed": [],
+    "wall_s": 0.01742267608642578
+  }
+}

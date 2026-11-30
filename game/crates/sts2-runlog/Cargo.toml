@@ -1,0 +1,21 @@
+[package]
+name = "sts2-runlog"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "sts2-runlog"
+path = "src/main.rs"
+
+[dependencies]
+sts2 = { path = "../sts2" }
+# Display names and descriptions (localization tables and text formatting).
+sts2-tui = { path = "../sts2-tui" }
+serde.workspace = true
+serde_json.workspace = true
+flate2 = "1"
+# TypeScript types for the dashboard (`cargo test -p sts2-runlog --features ts`).
+ts-rs = { version = "12", optional = true, features = ["serde-json-impl"] }
+
+[features]
+ts = ["dep:ts-rs"]

@@ -50,6 +50,10 @@ class Sts2Env(gym.Env):
       backed out of with nothing changed, until the screen is left (see `sts2rl.guard`; default
       false).
 
+    Set `env.recorder` to a `sts2rl.record.RunRecorder` to record every episode as a run log for
+    the dashboard: each reset starts a run (before the steps taken on the agent's behalf), the end
+    of an episode writes it.
+
     The action is an index into the fixed layout `layout()["actions"]`; `obs["action_mask"]`
     marks the legal ones. An illegal index raises `ValueError`.
     """
@@ -79,13 +83,19 @@ class Sts2Env(gym.Env):
         self.sim = Sts2Sim()
         self._steps = 0
         self._overflow = 0
+        #: A `sts2rl.record.RunRecorder`, or None.
+        self.recorder = None
 
     # ---- gym API
 
     def reset(self, *, seed: Optional[int] = None, options: Optional[dict] = None):
         super().reset(seed=seed)
+        if self.recorder is not None and self.sim._sim is not None:
+            # An episode cut short by this reset is written as it stands (truncated).
+            self.recorder.end(self.sim)
         rng = self.np_random
         game_seed = f"{int(rng.integers(0, 2**62)):X}"
+        scenario = None
         if self.mode == "run":
             character = self.characters[int(rng.integers(len(self.characters)))]
             ascension = int(rng.integers(self.ascension[0], self.ascension[1] + 1))
@@ -94,11 +104,15 @@ class Sts2Env(gym.Env):
             scenario = self.scenario(rng) if callable(self.scenario) else self.scenario
             self.sim.reset(game_seed, mode="combat", scenario=scenario)
         self.sim.log_enabled = self._needs_events
+        if self.recorder is not None:
+            self.recorder.begin(self.sim, scenario)
         self._steps = 0
         self._overflow = 0
         if self.guard is not None:
             self.guard.reset()
         self._advance()
+        if self.recorder is not None and self.sim.done:
+            self.recorder.end(self.sim)
         obs = self._observe()
         return obs, self._info()
 
@@ -109,6 +123,8 @@ class Sts2Env(gym.Env):
         self._advance()
         terminated = self.sim.done
         truncated = not terminated and self._steps >= self.max_steps
+        if self.recorder is not None and (terminated or truncated):
+            self.recorder.end(self.sim)
         after = self.sim.stats()
         info = rewards.StepInfo(before, after, terminated, truncated, self.sim.victory, self.sim.events() if self._needs_events else None)
         reward = float(self.reward_fn(info))

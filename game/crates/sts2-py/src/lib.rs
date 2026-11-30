@@ -11,13 +11,15 @@ use numpy::{PyArray1, PyArrayMethods};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyDict};
-use pythonize::pythonize;
+use pythonize::{depythonize, pythonize};
 
 use sts2::core::api::SandboxSpawn;
 use sts2::*;
 use sts2_agent::encode::{self, Encoded};
 use sts2::core::state::PlayerId;
 use sts2_agent::{actions, observe_for};
+use sts2_runlog::schema::{Augment, Manifest, PolicyInfo, PolicyOutput, RunDoc};
+use sts2_runlog::Recorder;
 
 type Triple = (String, Option<i64>, Option<i64>);
 
@@ -63,10 +65,34 @@ fn from_triple(t: &Triple) -> PyResult<Action> {
     })
 }
 
+/// A run being recorded (`Sim.record_start`).
+struct Recording {
+    rec: Recorder,
+    policy: PolicyInfo,
+    augments: Vec<Augment>,
+    steps: u64,
+    started: std::time::Instant,
+}
+
+/// What the policy thought of the next step: probabilities over the action layout, a value.
+struct NextOutput {
+    /// The player whose step it is for (`None`: whoever steps next).
+    player: Option<u8>,
+    probs: Option<Vec<f32>>,
+    value: Option<f32>,
+    extra: Option<serde_json::Value>,
+}
+
 #[pyclass(module = "sts2rl._native")]
 struct Sim {
     sim: sts2::Sim,
     enc: Encoded,
+    recording: Option<Recording>,
+    next_output: Option<NextOutput>,
+    /// Whether Python asked for the event log (the recorder needs it on regardless).
+    user_log: bool,
+    /// The log the recorder drained, kept for `drain_events` while `user_log`.
+    events_buf: Vec<LogEvent>,
 }
 
 impl Sim {
@@ -74,7 +100,21 @@ impl Sim {
         sim.log_enabled = false;
         // What run setup logged (Neow's heal, ...) is not part of any step.
         sim.drain_events();
-        Sim { sim, enc: Encoded::new() }
+        Sim { sim, enc: Encoded::new(), recording: None, next_output: None, user_log: false, events_buf: Vec::new() }
+    }
+
+    /// Ends the recording and builds the run document.
+    fn finish_recording(&mut self, wall_ms: Option<f64>) -> PyResult<RunDoc> {
+        let r = self.recording.take().ok_or_else(|| err("not recording (call record_start first)"))?;
+        self.sim.log_enabled = self.user_log;
+        let wall = wall_ms.unwrap_or_else(|| r.started.elapsed().as_secs_f64() * 1e3);
+        Ok(r.rec.finish(&self.sim, r.policy, r.augments, r.steps, wall))
+    }
+
+    /// A copy or a restored save: keeps its log setting, records nothing.
+    fn wrap_keep_log(sim: sts2::Sim) -> Sim {
+        let user_log = sim.log_enabled;
+        Sim { sim, enc: Encoded::new(), recording: None, next_output: None, user_log, events_buf: Vec::new() }
     }
 
     /// `player`, or the player the game is waiting on.
@@ -87,10 +127,34 @@ impl Sim {
     }
 
     fn take(&mut self, who: PlayerId, a: Action) -> PyResult<()> {
-        if !self.sim.legal_actions_for(who).contains(&a) {
+        let legal: Vec<Action> = self.sim.legal_actions_for(who).to_vec();
+        if !legal.contains(&a) {
             return Err(err(format!("illegal action {a:?} for player {} in {:?}", who.0, self.sim.context())));
         }
+        // The policy's view applies to this step only (steps taken for it, like a single legal
+        // action, have none). One meant for another player waits for that player's step.
+        let out = match &self.next_output {
+            Some(o) if o.player.is_some_and(|p| p != who.0) => None,
+            _ => self.next_output.take(),
+        };
+        let Some(r) = self.recording.as_mut() else {
+            self.sim.step_as(who, a);
+            return Ok(());
+        };
+        // Probabilities over the action layout, re-indexed by the engine's legal actions.
+        let policy = out.map(|o| PolicyOutput {
+            probs: o.probs.map(|p| legal.iter().map(|x| actions::encode(&self.sim.g, who, *x).and_then(|i| p.get(i).copied()).unwrap_or(0.0)).collect()),
+            value: o.value,
+            extra: o.extra,
+        });
+        r.rec.before_with(&self.sim, who, &legal, &a, r.steps, policy);
         self.sim.step_as(who, a);
+        r.steps += 1;
+        let log = self.sim.drain_log();
+        if self.user_log {
+            self.events_buf.extend(log.iter().map(|(e, _)| e.clone()));
+        }
+        r.rec.after_log(&self.sim, log);
         Ok(())
     }
 }
@@ -304,8 +368,8 @@ impl Sim {
     fn step_index(&mut self, index: usize, player: Option<u8>) -> PyResult<()> {
         let who = self.who(player)?;
         let a = actions::decode(&mut self.sim, who, index).ok_or_else(|| err(format!("action {index} is not legal for player {} in {:?}", who.0, self.sim.context())))?;
-        self.sim.step_as(who, a);
-        Ok(())
+        // Through `take`, like every step, so that a recording sees it.
+        self.take(who, a)
     }
 
     #[pyo3(signature = (index, player=None))]
@@ -366,16 +430,72 @@ impl Sim {
     /// Whether the event log is recorded (off by default: it costs time).
     #[getter]
     fn get_log_enabled(&self) -> bool {
-        self.sim.log_enabled
+        if self.recording.is_some() {
+            self.user_log
+        } else {
+            self.sim.log_enabled
+        }
     }
     #[setter]
     fn set_log_enabled(&mut self, on: bool) {
-        self.sim.log_enabled = on;
+        self.user_log = on;
+        // While recording, the recorder keeps the engine's log on and shares what it drains.
+        if self.recording.is_none() {
+            self.sim.log_enabled = on;
+        }
     }
 
     /// What happened since the last call (needs `log_enabled`).
     fn drain_events<'py>(&mut self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
-        pythonize(py, &self.sim.drain_events()).map_err(|e| err(e.to_string()))
+        let events = if self.recording.is_some() { std::mem::take(&mut self.events_buf) } else { self.sim.drain_events() };
+        pythonize(py, &events).map_err(|e| err(e.to_string()))
+    }
+
+    // ---- recording runs for the dashboard (see `sts2-runlog`)
+
+    /// Starts recording this game as run `run_id` of batch `batch_id`. `policy` is
+    /// `{"name", "kind", "details"}`; `augments` lists `{"name", "params", "affects"}` (a staged
+    /// fight's setup, say). Call right after creating the game, before any step.
+    #[pyo3(signature = (batch_id, run_id, policy, augments=None))]
+    fn record_start(&mut self, batch_id: &str, run_id: u64, policy: &Bound<'_, PyAny>, augments: Option<&Bound<'_, PyAny>>) -> PyResult<()> {
+        let policy: PolicyInfo = depythonize(policy).map_err(|e| err(format!("policy: {e}")))?;
+        let augments: Vec<Augment> = match augments {
+            Some(a) => depythonize(a).map_err(|e| err(format!("augments: {e}")))?,
+            None => Vec::new(),
+        };
+        let rec = Recorder::new(batch_id, run_id, &mut self.sim);
+        self.events_buf.clear();
+        self.recording = Some(Recording { rec, policy, augments, steps: 0, started: std::time::Instant::now() });
+        Ok(())
+    }
+
+    #[getter]
+    fn recording(&self) -> bool {
+        self.recording.is_some()
+    }
+
+    /// What the policy thinks of the next step, recorded with it: `probs` over the action layout
+    /// (`layout()["actions"]`), a `value` estimate, anything else in `extra`. With `player`, it is
+    /// for that player's next step (co-op: other players' steps in between don't take it).
+    #[pyo3(signature = (probs=None, value=None, extra=None, player=None))]
+    fn set_policy_output(&mut self, probs: Option<Vec<f32>>, value: Option<f32>, extra: Option<&Bound<'_, PyAny>>, player: Option<u8>) -> PyResult<()> {
+        if let Some(p) = player.filter(|&p| p as usize >= self.sim.players()) {
+            return Err(err(format!("no player {p} (the game has {})", self.sim.players())));
+        }
+        let extra = match extra {
+            Some(x) => Some(depythonize::<serde_json::Value>(x).map_err(|e| err(format!("extra: {e}")))?),
+            None => None,
+        };
+        self.next_output = Some(NextOutput { player, probs, value, extra });
+        Ok(())
+    }
+
+    /// Ends the recording and returns the run document as JSON (`RunLogWriter.add` writes it
+    /// instead).
+    #[pyo3(signature = (wall_ms=None))]
+    fn record_finish(&mut self, wall_ms: Option<f64>) -> PyResult<String> {
+        let doc = self.finish_recording(wall_ms)?;
+        serde_json::to_string(&doc).map_err(|e| err(e.to_string()))
     }
 
     fn state_hash(&self) -> u64 {
@@ -383,7 +503,7 @@ impl Sim {
     }
 
     fn clone(&self) -> Sim {
-        Sim { sim: self.sim.clone(), enc: Encoded::new() }
+        Sim::wrap_keep_log(self.sim.clone())
     }
 
     fn to_bytes<'py>(&self, py: Python<'py>) -> Bound<'py, PyBytes> {
@@ -394,7 +514,7 @@ impl Sim {
     fn from_bytes(data: &[u8]) -> PyResult<Sim> {
         sts2::init();
         let sim = sts2::Sim::from_bytes(data).map_err(err)?;
-        Ok(Sim { sim, enc: Encoded::new() })
+        Ok(Sim::wrap_keep_log(sim))
     }
 
     fn __reduce__<'py>(slf: &Bound<'py, Self>) -> PyResult<(Bound<'py, PyAny>, (Bound<'py, PyBytes>,))> {
@@ -484,10 +604,62 @@ fn act_encounters(act: usize, room: &str) -> PyResult<Vec<&'static str>> {
     Ok(id.def().encounters.iter().filter(|e| e.def().room == want).map(|e| e.name()).collect())
 }
 
+/// Writes a batch of recorded runs (the same files as `sts2-runlog run`): `manifest.json`,
+/// `index.jsonl` and `runs/<id>.json.gz`, read by the dashboard.
+#[pyclass(module = "sts2rl._native")]
+struct RunLogWriter {
+    writer: Option<sts2_runlog::BatchWriter>,
+    tx: Option<std::sync::mpsc::Sender<sts2_runlog::writer::Encoded>>,
+    manifest: Manifest,
+    dir: std::path::PathBuf,
+}
+
+#[pymethods]
+impl RunLogWriter {
+    /// Creates `dir` (which must not exist unless `force`) and writes `manifest` (a dict of
+    /// `sts2_runlog::schema::Manifest`).
+    #[new]
+    #[pyo3(signature = (dir, manifest, force=false))]
+    fn new(dir: &str, manifest: &Bound<'_, PyAny>, force: bool) -> PyResult<RunLogWriter> {
+        let manifest: Manifest = depythonize(manifest).map_err(|e| err(format!("manifest: {e}")))?;
+        let dir = std::path::PathBuf::from(dir);
+        let writer = sts2_runlog::BatchWriter::create(&dir, &manifest, force).map_err(|e| err(e.to_string()))?;
+        let tx = writer.sender();
+        Ok(RunLogWriter { writer: Some(writer), tx: Some(tx), manifest, dir })
+    }
+
+    /// Ends `sim`'s recording and writes the run.
+    #[pyo3(signature = (sim, wall_ms=None))]
+    fn add(&mut self, mut sim: PyRefMut<'_, Sim>, wall_ms: Option<f64>) -> PyResult<()> {
+        let doc = sim.finish_recording(wall_ms)?;
+        let enc = sts2_runlog::writer::Encoded::new(doc).map_err(|e| err(e.to_string()))?;
+        self.tx.as_ref().ok_or_else(|| err("the writer is finished"))?.send(enc).map_err(|_| err("the writer thread stopped"))?;
+        Ok(())
+    }
+
+    /// Waits for every run to be written and marks the batch finished; returns how many were.
+    #[pyo3(signature = (wall_s, crashed=Vec::new()))]
+    fn finish(&mut self, wall_s: f64, crashed: Vec<u64>) -> PyResult<u64> {
+        drop(self.tx.take());
+        let w = self.writer.take().ok_or_else(|| err("the writer is finished"))?;
+        let n = w.finish().map_err(|e| err(e.to_string()))?;
+        self.manifest.status = sts2_runlog::schema::BatchStatus { finished: true, completed: n, crashed, wall_s };
+        sts2_runlog::writer::write_manifest(&self.dir, &self.manifest).map_err(|e| err(e.to_string()))?;
+        Ok(n)
+    }
+
+    #[getter]
+    fn dir(&self) -> String {
+        self.dir.display().to_string()
+    }
+}
+
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     sts2::init();
     m.add_class::<Sim>()?;
+    m.add_class::<RunLogWriter>()?;
+    m.add("RUNLOG_SCHEMA_VERSION", sts2_runlog::schema::SCHEMA_VERSION)?;
     m.add_function(wrap_pyfunction!(layout, m)?)?;
     m.add_function(wrap_pyfunction!(names, m)?)?;
     m.add_function(wrap_pyfunction!(act_encounters, m)?)?;

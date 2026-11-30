@@ -10,6 +10,9 @@ crate-type = ["cdylib"]
 [dependencies]
 sts2 = { path = "../sts2" }
 sts2-agent = { path = "../sts2-agent" }
+# Recording runs for the dashboard (`Sim.record_start`, `RunLogWriter`).
+sts2-runlog = { path = "../sts2-runlog" }
+serde_json.workspace = true
 pyo3 = { version = "0.29", features = ["abi3-py310"] }
 numpy = "0.29"
 pythonize = "0.29"

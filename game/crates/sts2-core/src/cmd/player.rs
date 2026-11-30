@@ -20,7 +20,7 @@ pub fn gain_energy(cx: &mut Cx, p: PlayerId, amount: Dec) -> R {
         let (v, mods) = hook::modify_energy_gain(cx.g, p, amount);
         hook::after_modifying_energy_gain(cx, &mods)?;
         if v > Dec::ZERO {
-            combat::gain_energy(cx, p, v);
+            combat::gain_energy_with(cx, p, v, &mods);
         }
     }
     Ok(())
@@ -87,7 +87,7 @@ pub fn gain_gold(cx: &mut Cx, p: PlayerId, amount: Dec) -> R {
         return Ok(());
     }
     cx.player_mut(p).gold += amount.trunc_i32();
-    cx.log(LogEvent::GoldChanged { delta: amount.trunc_i32() });
+    cx.log_with(LogEvent::GoldChanged { delta: amount.trunc_i32() }, &mods, None);
     hook::after_gold_gained(cx, p)
 }
 

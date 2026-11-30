@@ -3,11 +3,17 @@ with RLlib's new API stack.
 
     uv run python examples/train_ppo.py --iterations 20 --mode combat
     uv run python examples/train_ppo.py --iterations 20 --mode combat --players 2
+    uv run python examples/train_ppo.py --iterations 20 --mode combat --save /tmp/ppo-combat
+
+`--save DIR` writes a checkpoint at the end; `examples/record_agent.py --checkpoint DIR` plays it
+and records its episodes for the dashboard.
 """
 
 from __future__ import annotations
 
 import argparse
+
+from pathlib import Path
 
 from sts2rl.rllib.ppo import build_config, build_ma_config
 
@@ -20,6 +26,7 @@ def main() -> None:
     p.add_argument("--gpus", type=int, default=0)
     p.add_argument("--train-batch", type=int, default=4000)
     p.add_argument("--players", type=int, default=1, help="2 to 4: co-op, one shared policy for every player")
+    p.add_argument("--save", type=Path, help="write a checkpoint to this directory at the end")
     args = p.parse_args()
 
     if args.players > 1:
@@ -31,6 +38,10 @@ def main() -> None:
         result = algo.train()
         runners = result.get("env_runners", {})
         print(f"iter {i + 1}: return {runners.get('episode_return_mean')}  length {runners.get('episode_len_mean')}  steps {result.get('num_env_steps_sampled_lifetime')}")
+    if args.save:
+        args.save.mkdir(parents=True, exist_ok=True)
+        algo.save(str(args.save.resolve()))
+        print(f"checkpoint: {args.save.resolve()}")
     algo.stop()
 
 

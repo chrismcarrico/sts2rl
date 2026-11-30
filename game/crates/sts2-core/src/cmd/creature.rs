@@ -110,6 +110,7 @@ pub fn damage(cx: &mut Cx, targets: &[CreatureId], amount: Dec, props: ValueProp
             continue;
         }
         let (modified, mods) = hook::modify_damage(cx.g, Some(original), dealer, amount, props, card_source, DamageHooks::ALL, CardPreviewMode::None);
+        let damage_mods = if cx.x.log_enabled { mods.clone() } else { Default::default() };
         hook::after_modifying_damage_amount(cx, card_source, &mods)?;
         hook::before_damage_received(cx, original, modified, props, dealer, card_source)?;
         // A pet's hits are absorbed by its owner's block.
@@ -147,13 +148,11 @@ pub fn damage(cx: &mut Cx, targets: &[CreatureId], amount: Dec, props: ValueProp
                 // `DamageReceivedEntry.Actor` is the receiver.
                 cx.history_add(Some(item.receiver), HistoryKind::DamageReceived { result: *item, dealer, card: card_source });
             }
-            cx.log(LogEvent::Damage {
-                target: item.receiver,
-                blocked: item.blocked_damage,
-                unblocked: item.unblocked_damage,
-                killed: item.was_target_killed,
-                dealer,
-            });
+            cx.log_with(
+                LogEvent::Damage { target: item.receiver, blocked: item.blocked_damage, unblocked: item.unblocked_damage, killed: item.was_target_killed, dealer },
+                &damage_mods,
+                card_source.map(ModelRef::Card),
+            );
         }
         results.extend(batch);
     }
@@ -324,7 +323,7 @@ pub fn gain_block(cx: &mut Cx, creature: CreatureId, amount: Dec, props: ValuePr
     if modified > Dec::ZERO {
         gain_block_internal(cx.g, creature, modified);
         cx.history_add(Some(creature), HistoryKind::BlockGained { receiver: creature, amount: modified.trunc_i32(), props, card, play: play.map(|p| p.serial) });
-        cx.log(LogEvent::BlockGained { target: creature, amount: modified.trunc_i32() });
+        cx.log_with(LogEvent::BlockGained { target: creature, amount: modified.trunc_i32() }, &mods, card.map(ModelRef::Card));
     }
     hook::after_block_gained(cx, creature, modified, props, card)?;
     Ok(modified)

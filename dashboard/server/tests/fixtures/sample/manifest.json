@@ -1,0 +1,49 @@
+{
+  "schema_version": 4,
+  "batch_id": "sample",
+  "created_unix": 1796068693,
+  "git_sha": "87b8d98",
+  "command": [
+    "./game/target/release/sts2-runlog",
+    "run",
+    "--policy",
+    "mix",
+    "--runs",
+    "3",
+    "--first-seed",
+    "6",
+    "--seed-prefix",
+    "FIX",
+    "--out",
+    "dashboard/server/tests/fixtures",
+    "--name",
+    "sample",
+    "--force"
+  ],
+  "policy": "mix",
+  "spec": {
+    "runs": 3,
+    "first_seed": 6,
+    "seed_prefix": "FIX",
+    "players": 1,
+    "characters": [
+      "Ironclad",
+      "Silent",
+      "Defect",
+      "Necrobinder",
+      "Regent"
+    ],
+    "ascensions": [
+      0
+    ],
+    "max_steps": 40000,
+    "max_run_secs": 60.0,
+    "augments": []
+  },
+  "status": {
+    "finished": true,
+    "completed": 3,
+    "crashed": [],
+    "wall_s": 0.192461135
+  }
+}

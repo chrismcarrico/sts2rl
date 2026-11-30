@@ -1,2 +1,7 @@
 .reference
 target/
+dashboard/server/.venv/
+dashboard/web/node_modules/
+dashboard/web/dist/
+__pycache__/
+runlogs/

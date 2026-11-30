@@ -33,10 +33,15 @@ pub fn lose_energy(cx: &mut Cx, p: PlayerId, amount: Dec) {
 
 /// `PlayerCombatState.GainEnergy`
 pub fn gain_energy(cx: &mut Cx, p: PlayerId, amount: Dec) {
+    gain_energy_with(cx, p, amount, &[]);
+}
+
+/// [`gain_energy`], logged with the models that changed the amount.
+pub fn gain_energy_with(cx: &mut Cx, p: PlayerId, amount: Dec, mods: &[ModelRef]) {
     let before = cx.pc(p).energy;
     let v = (Dec::from_i32(before) + amount).max(Dec::ZERO).min(Dec::from_i32(CAP)).trunc_i32();
     cx.pc_mut(p).energy = v;
-    cx.log(LogEvent::EnergyChanged { delta: v - before });
+    cx.log_with(LogEvent::EnergyChanged { delta: v - before }, mods, None);
 }
 
 fn set_stars(cx: &mut Cx, p: PlayerId, v: i32) {
@@ -645,19 +650,24 @@ fn setup_player_turn(cx: &mut Cx, p: PlayerId) -> R {
     if cx.is_dead(p.creature()) {
         return Ok(());
     }
-    let max = max_energy(cx.g, p);
+    // What changed the max energy is logged with the refill (Ectoplasm, Philosopher's Stone, ...).
+    let (max, max_mods) = hook::modify_max_energy_mods(cx.g, p, Dec::from_i32(cx.g.player(p).max_energy));
+    let max = max.trunc_i32();
     if hook::should_player_reset_energy(cx.g, p) {
         let before = cx.pc(p).energy;
         cx.pc_mut(p).energy = max;
-        cx.log(LogEvent::EnergyChanged { delta: max - before });
+        cx.log_with(LogEvent::EnergyChanged { delta: max - before }, &max_mods, None);
     } else {
         cx.pc_mut(p).energy += max;
-        cx.log(LogEvent::EnergyChanged { delta: max });
+        cx.log_with(LogEvent::EnergyChanged { delta: max }, &max_mods, None);
     }
     hook::after_energy_reset(cx, p)?;
     hook::before_hand_draw(cx, p)?;
     let (mut hand_draw, mods) = hook::modify_hand_draw(cx.g, p, Dec::from_i32(BASE_HAND_DRAW_COUNT));
     hook::after_modifying_hand_draw(cx, &mods)?;
+    if !mods.is_empty() {
+        cx.log_with(LogEvent::HandDraw { player: p, count: hand_draw.trunc_i32() }, &mods, None);
+    }
     if cx.combat().turn_number == 1 {
         let pile: Vec<CardUid> = cx.pc(p).draw.clone();
         let bottom: Vec<CardUid> = pile

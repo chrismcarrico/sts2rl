@@ -107,7 +107,10 @@ pub fn on_use_wrapper(cx: &mut Cx, me: PotionRef, target: Option<CreatureId>) ->
         combat::begin_card_or_potion_effect(cx.g);
     }
     crate::coverage::hit(crate::coverage::Kind::Potion, p.id as usize);
+    // The potion has left the belt: name it directly.
+    let entered = cx.cause_push(crate::exec::Cause::Potion { owner, id: p.id });
     let r = potion_b(p.id).on_use(cx, p.uid, p.id, target);
+    cx.cause_leave(entered);
     if !matches!(r, Err(crate::exec::Interrupt::Suspend)) && cx.in_combat() {
         combat::end_card_or_potion_effect(cx.g);
     }

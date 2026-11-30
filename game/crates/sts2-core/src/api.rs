@@ -174,6 +174,8 @@ pub struct Sim {
     pub g: Game,
     pub pending: Option<Box<Pending>>,
     log: Vec<LogEvent>,
+    /// Attribution of each `log` entry (not saved: entries restored from a save have none).
+    log_meta: Vec<crate::exec::LogMeta>,
     pub log_enabled: bool,
     /// Check mode (fuzzing): every completed root that involved choices is executed a second time
     /// from its snapshot, with logging off, and must reproduce the same state.
@@ -285,7 +287,7 @@ pub fn add_potion_silently(g: &mut Game, p: PlayerId, id: PotionId) -> bool {
 
 impl Sim {
     fn from_game(g: Game) -> Sim {
-        Sim { g, pending: None, log: Vec::new(), log_enabled: true, verify_replay: false, scratch: None, legal: Vec::new(), legal_valid: false, legal_for: PlayerId::P0 }
+        Sim { g, pending: None, log: Vec::new(), log_meta: Vec::new(), log_enabled: true, verify_replay: false, scratch: None, legal: Vec::new(), legal_valid: false, legal_for: PlayerId::P0 }
     }
 
     /// A game outside of any run: a character with a deck, relics and potions, ready to fight.
@@ -482,7 +484,20 @@ impl Sim {
 
     /// Takes the structured log accumulated since the last call.
     pub fn drain_events(&mut self) -> Vec<LogEvent> {
+        self.log_meta.clear();
         std::mem::take(&mut self.log)
+    }
+
+    /// [`Sim::drain_events`] with each entry's attribution: what caused it and what modified it.
+    pub fn drain_log(&mut self) -> Vec<(LogEvent, crate::exec::LogMeta)> {
+        let mut meta = std::mem::take(&mut self.log_meta);
+        let log = std::mem::take(&mut self.log);
+        // Entries restored from a save come first and have no attribution.
+        if meta.len() < log.len() {
+            let missing = log.len() - meta.len();
+            meta.splice(0..0, std::iter::repeat_n(crate::exec::LogMeta::default(), missing));
+        }
+        log.into_iter().zip(meta).collect()
     }
 
     /// A hash of the complete game state (including any pending choice).
@@ -721,6 +736,7 @@ impl Sim {
                 let mut cx = Cx::new(&mut self.g, &mut x);
                 let _ = crate::potion::discard(&mut cx, who, slot);
                 self.log.append(&mut x.log);
+                self.log_meta.append(&mut x.log_meta);
             }
             Action::EndTurn => self.run_root(Root::EndTurn { player: who }),
             Action::Travel { col, row } => {
@@ -882,6 +898,7 @@ impl Sim {
         let r = Self::execute(&mut cx, &root, &mut base);
         let delivered = x.log.len();
         self.log.append(&mut x.log);
+        self.log_meta.append(&mut x.log_meta);
         match r {
             Ok(()) => {
                 self.scratch = Some(base);
@@ -929,6 +946,7 @@ impl Sim {
         let r = Self::execute(&mut Cx::new(&mut self.g, &mut x), &p.root, &mut p.base);
         p.delivered += x.log.len();
         self.log.append(&mut x.log);
+        self.log_meta.append(&mut x.log_meta);
         match r {
             Ok(()) => {
                 if self.verify_replay {
@@ -958,6 +976,7 @@ impl Sim {
         let mut x = Exec { log_enabled: self.log_enabled, ..Default::default() };
         let r = f(&mut Cx::new(&mut self.g, &mut x));
         self.log.append(&mut x.log);
+        self.log_meta.append(&mut x.log_meta);
         match r {
             Ok(v) => v,
             Err(Interrupt::Suspend) => panic!("with_cx: the closure raised a player choice"),

@@ -1,0 +1,19 @@
+[project]
+name = "sts2dash"
+version = "0.1.0"
+description = "Run dashboard for the Slay the Spire 2 simulator: serves run logs to the web app"
+requires-python = ">=3.11"
+dependencies = ["fastapi>=0.115", "uvicorn>=0.32", "duckdb>=1.1"]
+
+[project.scripts]
+sts2-dash = "sts2dash.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "httpx>=0.27"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

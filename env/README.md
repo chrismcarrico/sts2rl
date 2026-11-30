@@ -146,3 +146,26 @@ minutes to seconds in testing.
 Random agent over full runs, one core: about 10,000 steps/s through `Sts2Sim`, 6,000 through
 `Sts2Env` (which encodes every observation). Run setup dominates short random runs; the Rust
 side alone does about 235,000 steps/s inside combat.
+
+## Recording episodes for the dashboard
+
+Set `env.recorder` to a `sts2rl.record.RunRecorder` and every episode is recorded as a run log
+(`runlogs/<name>/`, read by `dashboard/`): every engine step, and for the steps the policy
+chose, its action probabilities and value estimate (`RunRecorder.act` before each `env.step`).
+A combat-mode episode is recorded as a staged fight, with its setup as a `scenario` augment.
+
+```
+uv run python examples/train_ppo.py --mode combat --iterations 20 --save /tmp/ppo-combat
+uv run python examples/record_agent.py --checkpoint /tmp/ppo-combat --mode combat --runs 50 --name ppo-combat
+uv run python examples/record_agent.py --random --mode run --runs 50 --name uniform-run   # a baseline
+uv run python examples/train_ppo.py --mode combat --players 2 --iterations 20 --save /tmp/ppo-coop
+uv run python examples/record_agent.py --checkpoint /tmp/ppo-coop --players 2 --mode combat --runs 50
+```
+
+`record_agent.py` samples from the agent's distribution (as in training); `--greedy` takes the
+most likely action. With `--players N` it plays co-op through `Sts2MultiAgentEnv` (which takes
+`env.recorder` the same way), driving every player with the checkpoint's module (`shared` for a
+co-op checkpoint; `--module-id` picks another). In co-op, pass the acting player to
+`RunRecorder.act(sim, probs, value, player=k)`: the output then goes to that player's next step,
+whatever other players step in between.
+

@@ -430,7 +430,7 @@ pub fn on_play_wrapper(cx: &mut Cx, card: CardUid, target: Option<CreatureId>, i
     let (result_pile, result_position, mods) =
         hook::modify_card_play_result_pile_type_and_position(cx.g, card, is_auto_play, &resources, default_pile, CardPilePosition::Bottom);
     for m in mods {
-        crate::dispatch::call_hook!(cx, m, after_modifying_card_play_result_pile_or_position(card, result_pile, result_position))?;
+        crate::dispatch::call_attributed!(cx, m, after_modifying_card_play_result_pile_or_position(card, result_pile, result_position))?;
     }
     // GeneratePlayCount
     let (play_count, mods) = hook::modify_card_play_count(cx.g, card, enchanted_replay_count(cx.g, card) + 1, target);
@@ -441,7 +441,9 @@ pub fn on_play_wrapper(cx: &mut Cx, card: CardUid, target: Option<CreatureId>, i
     let id = cx.card(card).id;
     cx.log(LogEvent::CardPlayed { card, id, target });
     combat::begin_card_or_potion_effect(cx.g);
+    let entered = cx.cause_enter(ModelRef::Card(card));
     let r = play_loop(cx, card, target, is_auto_play, resources, result_pile, play_count);
+    cx.cause_leave(entered);
     // `finally`: on a suspension the whole root is replayed from its snapshot, so the depth
     // counter is restored with it; on normal exit (including early return) it is decremented.
     if !matches!(r, Err(crate::exec::Interrupt::Suspend)) {
