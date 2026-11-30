@@ -71,6 +71,8 @@ struct OpenCombat {
     piles_round: Vec<i32>,
     /// How many times each source went off (distinct calls that logged something).
     triggers: HashMap<Source, u32>,
+    /// Per seat, the relics as last recorded.
+    relics: Vec<Option<Vec<RelicState>>>,
 }
 
 /// Records one run; see the module docs.
@@ -78,6 +80,7 @@ pub struct Recorder {
     batch_id: String,
     run_id: u64,
     gl: Glossary,
+    copies: snap::Copies,
     /// Every player after the previous step.
     prev: Vec<PlayerState>,
     floors: Vec<Floor>,
@@ -108,12 +111,14 @@ impl Recorder {
         for p in &sim.g.players {
             gl.character(p.character);
         }
-        let prev = snap::player_states(&sim.g, &mut gl);
+        let mut copies = snap::Copies::default();
+        let prev = snap::player_states(&sim.g, &mut gl, &mut copies);
         let n = sim.g.players.len();
         let mut r = Recorder {
             batch_id: batch_id.to_string(),
             run_id,
             gl,
+            copies,
             prev,
             floors: Vec::new(),
             floor: None,
@@ -150,13 +155,14 @@ impl Recorder {
             // Every player's legal actions, for which of their hand cards are playable.
             let all: Vec<Vec<Action>> = (0..g.players.len()).map(|p| if p == k { legal.to_vec() } else { sim.list_legal_actions_for(PlayerId(p as u8)) }).collect();
             let round = g.combat().round;
-            let piles: Vec<bool> = match self.combat.as_mut() {
-                Some(oc) => oc.piles_round.iter_mut().map(|r| std::mem::replace(r, round) != round).collect(),
-                None => vec![true; g.players.len()],
+            let mut no_relics = vec![None; g.players.len()];
+            let (piles, relics): (Vec<bool>, &mut [Option<Vec<RelicState>>]) = match self.combat.as_mut() {
+                Some(oc) => (oc.piles_round.iter_mut().map(|r| std::mem::replace(r, round) != round).collect(), &mut oc.relics),
+                None => (vec![true; g.players.len()], &mut no_relics),
             };
-            let state = snap::combat_state(g, &mut self.gl, &all, &piles);
+            let state = snap::combat_state(g, &mut self.gl, &self.copies, &all, &piles, relics);
             let pc = &g.combat().pcs[k];
-            let mut ca = CombatAction { player: who.0, round: g.combat().round, kind: String::new(), card: None, uid: None, potion: None, target: None, choice: None, info, state, events: Vec::new() };
+            let mut ca = CombatAction { player: who.0, round: g.combat().round, kind: String::new(), card: None, uid: None, copy: None, potion: None, target: None, choice: None, info, state, events: Vec::new() };
             let potion = |slot: u8, gl: &mut Glossary| g.players[k].potions.get(slot as usize).and_then(|x| x.as_ref()).map(|x| gl.potion(g, x.id));
             match *a {
                 Action::PlayCard { hand, target } => {
@@ -164,6 +170,7 @@ impl Recorder {
                     if let Some(&uid) = pc.hand.get(hand as usize) {
                         ca.card = Some(self.gl.card(g, uid));
                         ca.uid = Some(uid.0);
+                        ca.copy = self.copies.of_combat_card(g, uid);
                     }
                     ca.target = target.map(|t| t.0);
                 }
@@ -295,7 +302,7 @@ impl Recorder {
             events.push(Event { ev, by, mods });
         }
         self.track_map(g);
-        let now = snap::player_states(g, &mut self.gl);
+        let now = snap::player_states(g, &mut self.gl, &mut self.copies);
         self.track_floor(g);
 
         // A fight starting in this step takes the events from `combat_start` on.
@@ -595,6 +602,7 @@ impl Recorder {
             seen: HashSet::new(),
             piles_round: vec![i32::MIN; g.players.len()],
             triggers: HashMap::new(),
+            relics: vec![None; g.players.len()],
         };
         self.combats += 1;
         note_creatures(g, &mut self.gl, &mut oc);
@@ -659,7 +667,7 @@ impl Recorder {
         if self.combat.is_some() {
             self.close_combat(g);
         }
-        self.prev = snap::player_states(g, &mut self.gl);
+        self.prev = snap::player_states(g, &mut self.gl, &mut self.copies);
         self.close_floor();
         if let Some(m) = self.act.take() {
             self.acts.push(m);

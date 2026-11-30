@@ -1,7 +1,7 @@
 // Generated from game/crates/sts2-runlog/src/schema.rs by `cargo test -p sts2-runlog --features ts`.
 // Do not edit.
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export type JsonValue = number | string | boolean | null | Array<JsonValue> | { [key in string]?: JsonValue };
 
@@ -134,7 +134,7 @@ export type Death = { floor: number, room: string, encounter?: string | null,
  */
 event?: string | null, };
 
-export type PlayerEnd = { seat: number, character: string, hp: number, max_hp: number, gold: number, alive: boolean, deck: Array<string>, relics: Array<string>, potions: Array<string | null>, damage_dealt: number, damage_taken: number, cards_played: number, 
+export type PlayerEnd = { seat: number, character: string, hp: number, max_hp: number, gold: number, alive: boolean, deck: Array<DeckCard>, relics: Array<RelicState>, potions: Array<string | null>, damage_dealt: number, damage_taken: number, cards_played: number, 
 /**
  * Its sources summed over the run's fights, most damage first.
  */
@@ -206,19 +206,45 @@ items: Array<Item>, };
 
 export type PlayerState = { seat: number, hp: number, max_hp: number, gold: number, 
 /**
- * Card keys in deck order.
+ * In deck order.
  */
-deck: Array<string>, relics: Array<string>, 
+deck: Array<DeckCard>, relics: Array<RelicState>, 
 /**
  * By belt slot.
  */
 potions: Array<string | null>, };
 
+export type DeckCard = { key: string, 
+/**
+ * Which copy this is: unique within the run, kept through upgrades and enchantments, so one
+ * copy can be followed from the floor it was added on. Fight cards point back at it
+ * ([`HandCard::copy`], [`CombatAction::copy`]).
+ */
+copy: number, 
+/**
+ * Enchantments and afflictions, as shown on the card (`Sharp 2`).
+ */
+mods?: Array<string>, };
+
+export type RelicState = { key: string, 
+/**
+ * The counter shown on it, if it has one.
+ */
+counter?: number | null, 
+/**
+ * Shown as used up (greyed out).
+ */
+used_up?: boolean, };
+
 export type Changes = { seat: number, hp: number, max_hp: number, gold: number, cards_added?: Array<string>, cards_removed?: Array<string>, 
 /**
  * Cards whose upgrade went up, by their new key.
  */
-cards_upgraded?: Array<string>, relics_added?: Array<string>, relics_removed?: Array<string>, potions_added?: Array<string>, potions_removed?: Array<string>, };
+cards_upgraded?: Array<string>, 
+/**
+ * Cards whose enchantments or afflictions changed, by key.
+ */
+cards_modded?: Array<string>, relics_added?: Array<string>, relics_removed?: Array<string>, potions_added?: Array<string>, potions_removed?: Array<string>, };
 
 export type Item = { "type": "decision" } & Decision | { "type": "combat" } & Combat | { "type": "step" } & Step;
 
@@ -416,7 +442,11 @@ kind: string,
 /**
  * The card played (its key and uid).
  */
-card?: string | null, uid?: number | null, potion?: string | null, target?: number | null, 
+card?: string | null, uid?: number | null, 
+/**
+ * The deck copy the played card came from ([`DeckCard::copy`]); none for generated cards.
+ */
+copy?: number | null, potion?: string | null, target?: number | null, 
 /**
  * The open choice, for choice steps.
  */
@@ -456,7 +486,12 @@ draw: number, discard: number, exhaust: number,
  * thousands of generated cards in long fights; the `draw`/`move` events say what changes
  * in between).
  */
-piles?: Piles | null, potions: Array<string | null>, 
+piles?: Piles | null, 
+/**
+ * The relics with their counters, when they differ from the last time they were recorded in
+ * this fight (always on the player's first action); carry the last one forward.
+ */
+relics?: Array<RelicState> | null, potions: Array<string | null>, 
 /**
  * Already ended its turn (co-op: waiting on the others).
  */
@@ -465,6 +500,10 @@ ended_turn?: boolean, };
 export type Piles = { draw: { [key in string]: number }, discard: { [key in string]: number }, exhaust: { [key in string]: number }, };
 
 export type HandCard = { card: string, uid: number, 
+/**
+ * The deck copy it came from ([`DeckCard::copy`]); none for generated cards.
+ */
+copy?: number | null, 
 /**
  * The cost on the card's face (`X`, a number, or empty for unplayable cards; `★` for stars).
  */
@@ -489,9 +528,9 @@ export type IntentState = {
  */
 kind: string, 
 /**
- * Damage per hit against the first player, after modifiers.
+ * Damage per hit after modifiers, against each player by seat (attacks only).
  */
-damage?: number | null, hits?: number | null, 
+damage?: Array<number>, hits?: number | null, 
 /**
  * Status cards it adds.
  */

@@ -1,8 +1,8 @@
 {
-  "schema_version": 3,
+  "schema_version": 4,
   "batch_id": "agent",
-  "created_unix": 1795847868,
-  "git_sha": "6233da0",
+  "created_unix": 1796067344,
+  "git_sha": "0197f9b",
   "command": [
     "examples/record_agent.py",
     "--random",
@@ -42,6 +42,6 @@
     "finished": true,
     "completed": 3,
     "crashed": [],
-    "wall_s": 0.02368617057800293
+    "wall_s": 0.026983261108398438
   }
 }

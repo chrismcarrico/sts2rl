@@ -19,7 +19,7 @@ import duckdb
 from .facts import Facts
 
 # Run-log schema versions this server understands.
-SCHEMA_VERSIONS = {3}
+SCHEMA_VERSIONS = {4}
 
 _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 

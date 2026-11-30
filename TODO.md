@@ -9,15 +9,8 @@ reintroduced.
 ### Recording
 - [ ] Co-op agent recording: `examples/record_agent.py` only drives the single-agent `Sts2Env`;
       the multi-agent env (`sts2rl/ma_env.py`) needs per-player policy outputs.
-- [ ] Follow individual card copies through a run: deck lists are card keys only, so a copy
-      can't be traced (picked on floor 3, played 40 times), and enchantments/afflictions outside
-      the hand aren't recorded (`CardInst.enchant`).
-- [ ] Co-op intents: enemy intent damage is computed against player 0 only
-      (`view::monster_intents`); use `monster_intents_on` per player.
 - [ ] Event text: record the event page text and how it closed (`text::event_page_for`,
       `text::event_closing`); an event's outcome is only a before/after diff today.
-- [ ] Relic counters and used-up state in the snapshots (`view::relic_counter`,
-      `view::relic_used_up`).
 - [ ] Relics that only change a number the engine asks for (Ring of the Snake's extra draws,
       energy-gain modifiers) don't show as triggers.
 
@@ -46,6 +39,10 @@ reintroduced.
       every run (about 1 s per 500 runs).
 
 ## Fixed (log)
+- Schema v4: deck cards carry a per-run `copy` number (kept through upgrades, linked from hand
+  cards and plays) and their enchantments/afflictions; relics carry their counter and used-up
+  state; intent damage is given against each player, not only player 0.
+- The `sandbox_fights_are_recorded` test failed when run on its own: it never called `sts2::init()`.
 - `Sim::step_index` in `sts2-py` called the engine directly instead of going through `take`, so
   recordings had 0 steps. Every step now goes through `take`.
 - `sts2-runlog replay` rebuilt each run's characters from the batch spec, but the RL env picks

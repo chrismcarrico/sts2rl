@@ -40,7 +40,7 @@ describe("history", () => {
     for (const d of docs()) {
       for (let seat = 0; seat < d.characters.length; seat++) {
         const h = history(d, seat);
-        expect(replayDeck(h)).toEqual([...d.summary.players[seat].deck].sort());
+        expect(replayDeck(h)).toEqual(d.summary.players[seat].deck.map((c) => c.key).sort());
       }
     }
   });
@@ -62,7 +62,7 @@ it("humanizes ids", () => {
 });
 
 it("does not double-count a card added and upgraded on the same floor", () => {
-  const p = (deck: string[]) => ({ seat: 0, hp: 1, max_hp: 1, gold: 0, deck, relics: [], potions: [] });
+  const p = (deck: string[]) => ({ seat: 0, hp: 1, max_hp: 1, gold: 0, deck: deck.map((key, copy) => ({ key, copy })), relics: [], potions: [] });
   const dec = (kind: string, changes: object) => ({ type: "decision", kind, title: kind, player: 0, changes: [{ seat: 0, hp: 0, max_hp: 0, gold: 0, ...changes }] });
   const doc = {
     glossary: { events: {} },

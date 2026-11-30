@@ -83,10 +83,10 @@ def extract(doc: dict[str, Any]) -> dict[str, list[tuple]]:
         seat = p["seat"]
         out["seats"].append((rid, seat, p["character"], p["alive"], p["hp"], p["max_hp"], len(p["deck"])))
         for c in p["deck"]:
-            b, up = base_card(c)
+            b, up = base_card(c["key"])
             out["items"].append((rid, seat, "card", b, up))
         for r in p["relics"]:
-            out["items"].append((rid, seat, "relic", r, False))
+            out["items"].append((rid, seat, "relic", r["key"], False))
         for x in p["potions"]:
             if x:
                 out["items"].append((rid, seat, "potion", x, False))

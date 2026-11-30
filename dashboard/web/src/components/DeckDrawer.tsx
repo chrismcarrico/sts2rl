@@ -16,7 +16,7 @@ export default function DeckDrawer({ doc, seat, onSelect, onClose }: { doc: RunD
   const h = useMemo(() => history(doc, seat), [doc, seat]);
   const g = doc.glossary;
   const end = doc.summary.players[seat];
-  const final = tab === "card" ? end.deck : tab === "relic" ? end.relics : end.potions.filter((p): p is string => !!p);
+  const final = tab === "card" ? end.deck.map((c) => c.key) : tab === "relic" ? end.relics.map((r) => r.key) : end.potions.filter((p): p is string => !!p);
   const start = tab === "card" ? h.startDeck : tab === "relic" ? h.startRelics : [];
   const byFloor = new Map<number, typeof h.entries>();
   for (const e of h.entries.filter((e) => e.what === tab)) {

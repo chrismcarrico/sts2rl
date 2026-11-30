@@ -1,4 +1,4 @@
-import type { Combat, CombatAction, Event, Glossary, RunDoc } from "../schema.gen";
+import type { Combat, CombatAction, Event, Glossary, IntentState, RunDoc } from "../schema.gen";
 import { name } from "./names";
 
 /** The fight with index `idx` and the floor it is on. */
@@ -292,8 +292,13 @@ export function actionDeltas(c: Combat, i: number): Map<number, CreatureDelta> {
   return out;
 }
 
-/** Damage the enemies intend this turn (against the first player), and what gets through `block`. */
-export function incoming(state: CombatAction["state"], block: number): { total: number; through: number } {
-  const total = state.enemies.reduce((s, e) => s + (e.intents ?? []).reduce((t, i) => t + (i.damage ?? 0) * (i.hits ?? (i.damage ? 1 : 0)), 0), 0);
+/** An intent's damage per hit against player `seat` (0 for non-attacks). */
+export function intentDamage(i: IntentState, seat: number): number {
+  return i.damage?.[seat] ?? i.damage?.[0] ?? 0;
+}
+
+/** Damage the enemies intend this turn against player `seat`, and what gets through `block`. */
+export function incoming(state: CombatAction["state"], block: number, seat = 0): { total: number; through: number } {
+  const total = state.enemies.reduce((s, e) => s + (e.intents ?? []).reduce((t, i) => t + intentDamage(i, seat) * (i.hits ?? 1), 0), 0);
   return { total, through: Math.max(0, total - block) };
 }

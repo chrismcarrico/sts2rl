@@ -1,7 +1,7 @@
 import type { CombatAction, CombatPlayerState, CombatState, CreatureState, Glossary, IntentState, PowerState } from "../schema.gen";
 import { cardTypeClass, entry, name, rarityClass } from "../derive/names";
 import { TipBox } from "./bits";
-import { type CreatureDelta, incoming } from "../derive/fight";
+import { type CreatureDelta, incoming, intentDamage } from "../derive/fight";
 
 const NONE: CreatureDelta = { hp: 0, block: 0, powers: new Map(), died: false };
 
@@ -55,14 +55,22 @@ function Powers({ list, g, delta }: { list?: PowerState[]; g: Glossary; delta?: 
   );
 }
 
-function intentText(i: IntentState): string {
-  if (i.kind === "attack" || i.kind === "death_blow") return `${i.kind === "death_blow" ? "Death blow" : "Attack"} ${i.damage ?? "?"}${(i.hits ?? 1) > 1 ? `×${i.hits}` : ""}`;
+/** `seat`: whose damage to show (attack damage depends on the target). */
+function intentText(i: IntentState, seat: number): string {
+  if (i.kind === "attack" || i.kind === "death_blow") return `${i.kind === "death_blow" ? "Death blow" : "Attack"} ${i.damage?.length ? intentDamage(i, seat) : "?"}${(i.hits ?? 1) > 1 ? `×${i.hits}` : ""}`;
   if (i.kind === "status") return `Status ${i.cards ?? ""}`.trim();
   return i.kind.replace("_", " ").replace(/^./, (c) => c.toUpperCase());
 }
 
-function Enemy({ e, g, label, targeted, delta }: { e: CreatureState; g: Glossary; label: string; targeted: boolean; delta: CreatureDelta }) {
-  const incoming = (e.intents ?? []).reduce((s, i) => s + (i.damage ?? 0) * (i.hits ?? (i.damage ? 1 : 0)), 0);
+/** Co-op: the damage against each player, when it differs between them. */
+function perPlayer(i: IntentState, names: string[]): string | undefined {
+  const d = i.damage ?? [];
+  if (d.length < 2 || d.every((x) => x === d[0])) return undefined;
+  return d.map((x, k) => `${names[k] ?? `P${k + 1}`}: ${x}`).join(", ");
+}
+
+function Enemy({ e, g, label, targeted, delta, seat, players }: { e: CreatureState; g: Glossary; label: string; targeted: boolean; delta: CreatureDelta; seat: number; players: string[] }) {
+  const incoming = (e.intents ?? []).reduce((s, i) => s + intentDamage(i, seat) * (i.hits ?? 1), 0);
   return (
     <div className={`creature${targeted ? " targeted" : ""}`}>
       <div className="cname">
@@ -75,8 +83,9 @@ function Enemy({ e, g, label, targeted, delta }: { e: CreatureState; g: Glossary
       <DeltaBadges d={delta} />
       <div className="intent">
         {(e.intents ?? []).map((i, k) => (
-          <span key={k} className={`chip${i.kind === "attack" || i.kind === "death_blow" ? " attack" : ""}`}>
-            {intentText(i)}
+          <span key={k} className={`chip${i.kind === "attack" || i.kind === "death_blow" ? " attack" : ""}`} title={perPlayer(i, players)}>
+            {intentText(i, seat)}
+            {perPlayer(i, players) && <span className="faint"> *</span>}
           </span>
         ))}
         {e.next_move && <span className="faint">{e.next_move}</span>}
@@ -180,11 +189,12 @@ export default function Board({
 }) {
   const s: CombatState = a.state;
   const me = s.players.find((p) => p.seat === a.player);
+  const players = s.players.map((p) => names.get(p.seat) ?? `P${p.seat + 1}`);
   return (
     <div className="board">
       <div className="side enemies">
         {s.enemies.map((e) => (
-          <Enemy key={e.cid} e={e} g={g} label={names.get(e.cid) ?? `#${e.cid}`} targeted={a.target === e.cid} delta={deltas.get(e.cid) ?? NONE} />
+          <Enemy key={e.cid} e={e} g={g} label={names.get(e.cid) ?? `#${e.cid}`} targeted={a.target === e.cid} delta={deltas.get(e.cid) ?? NONE} seat={a.player} players={players} />
         ))}
         {s.enemies.length === 0 && <span className="dim">No enemies left.</span>}
       </div>
@@ -198,13 +208,12 @@ export default function Board({
             acting={p.seat === a.player && s.players.length > 1}
             onPiles={() => onPiles(p.seat)}
             delta={deltas.get(p.seat) ?? NONE}
-            // Intents are computed against the first player.
-            inc={p.seat === 0 ? incoming(s, p.block) : null}
+            inc={incoming(s, p.block, p.seat)}
             hpInvalid={hpInvalid}
           />
         ))}
         {(s.pets ?? []).map((pet) => (
-          <Enemy key={pet.cid} e={pet} g={g} label={names.get(pet.cid) ?? `#${pet.cid}`} targeted={a.target === pet.cid} delta={deltas.get(pet.cid) ?? NONE} />
+          <Enemy key={pet.cid} e={pet} g={g} label={names.get(pet.cid) ?? `#${pet.cid}`} targeted={a.target === pet.cid} delta={deltas.get(pet.cid) ?? NONE} seat={a.player} players={players} />
         ))}
       </div>
       {me && (

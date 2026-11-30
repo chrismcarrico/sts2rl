@@ -104,10 +104,25 @@ fn check(d: &RunDoc) {
                     if let Some(a) = c.actions.first() {
                         assert!(a.state.players.iter().all(|p| p.piles.is_some()));
                     }
+                    // The first action has every player's relics.
+                    if let Some(a) = c.actions.first() {
+                        assert!(a.state.players.iter().all(|p| p.relics.is_some()));
+                    }
+                    let deck_copies: Vec<u32> = f.enter.iter().chain(&f.exit).flat_map(|p| p.deck.iter().map(|c| c.copy)).collect();
                     for a in &c.actions {
                         for p in &a.state.players {
                             for h in &p.hand {
                                 assert!(d.glossary.cards.contains_key(&h.card), "{} missing from glossary", h.card);
+                                // A hand card's copy is one of the deck's around the fight.
+                                if let Some(n) = h.copy {
+                                    assert!(deck_copies.contains(&n), "fight {}: hand copy {n} not in the deck", c.idx);
+                                }
+                            }
+                        }
+                        // Attack damage is given against every player.
+                        for e in &a.state.enemies {
+                            for i in &e.intents {
+                                assert!(i.damage.is_empty() || i.damage.len() == a.state.players.len(), "fight {}: {:?}", c.idx, i);
                             }
                         }
                         if a.kind == "play" {
@@ -121,14 +136,30 @@ fn check(d: &RunDoc) {
         }
         for p in f.enter.iter().chain(&f.exit) {
             for c in &p.deck {
-                assert!(d.glossary.cards.contains_key(c), "{c} missing from glossary");
+                assert!(d.glossary.cards.contains_key(&c.key), "{} missing from glossary", c.key);
             }
             for r in &p.relics {
-                assert!(d.glossary.relics.contains_key(r), "{r} missing from glossary");
+                assert!(d.glossary.relics.contains_key(&r.key), "{} missing from glossary", r.key);
             }
         }
     }
     assert_eq!(fights, s.combats);
+
+    // Deck copies: unique within a snapshot, and a copy keeps its card (only upgrades change it).
+    let mut card_of: HashMap<u32, String> = HashMap::new();
+    for f in &d.floors {
+        for p in f.enter.iter().chain(&f.exit) {
+            let mut copies: Vec<u32> = p.deck.iter().map(|c| c.copy).collect();
+            copies.sort_unstable();
+            copies.dedup();
+            assert_eq!(copies.len(), p.deck.len(), "floor {}: a copy number used twice", f.floor);
+            for c in &p.deck {
+                let base = c.key.split('+').next().unwrap().to_string();
+                let was = card_of.entry(c.copy).or_insert_with(|| base.clone());
+                assert_eq!(*was, base, "copy {} changed card", c.copy);
+            }
+        }
+    }
     for p in &s.players {
         assert_eq!(p.sources.iter().map(|x| x.damage).sum::<i64>(), p.damage_dealt, "run sources of seat {}", p.seat);
     }
@@ -210,6 +241,7 @@ fn mix_makes_one_run_in_eight_tanky() {
 #[test]
 fn sandbox_fights_are_recorded() {
     use sts2::*;
+    sts2::init();
     let mut wins = 0;
     for seed in 0..6u64 {
         let mut sim = Sim::sandbox(&SandboxSpec::new(&format!("SANDBOX{seed}"), CharacterId::Ironclad));

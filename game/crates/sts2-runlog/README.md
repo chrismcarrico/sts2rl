@@ -46,16 +46,17 @@ RunDoc
 ├─ acts[]       act map: points {col, row, ty, children}, start, boss, path [{col, row, floor}]
 ├─ floors[]
 │   ├─ floor, act, coord, point (map type), room (what it was), encounter, event, steps [first, last]
-│   ├─ enter[seat], exit[seat]    hp, max_hp, gold, deck, relics, potions
-│   ├─ changes[]                  per seat: hp/gold/max_hp deltas, cards added/removed/upgraded,
-│   │                             relics and potions added/removed
+│   ├─ enter[seat], exit[seat]    hp, max_hp, gold, deck[] {key, copy, mods}, relics[] {key,
+│   │                             counter, used_up}, potions
+│   ├─ changes[]                  per seat: hp/gold/max_hp deltas, cards added/removed/upgraded/
+│   │                             modded, relics and potions added/removed
 │   └─ items[] in order, each one of:
 │       ├─ decision   kind, title, prompt, source, hp/gold before, options[], picked[], skipped,
 │       │             changes[], steps[] {step, legal[], taken, policy?}, events[]
 │       ├─ combat     encounter, enemies, result (win | loss | unfinished), rounds,
 │       │             players[] totals + sources[], enemy_sources[], creatures[] (cid -> who),
 │       │             start_events[],
-│       │             actions[] {player, round, kind, card, target, choice?, step, legal[], taken,
+│       │             actions[] {player, round, kind, card, copy, target, choice?, step, legal[], taken,
 │       │                        policy?, state (the board before), events[] (what it did)}
 │       └─ step       anything else (using a potion on a room screen)
 ├─ actions[]    every step as [player, action code], in order
@@ -121,6 +122,13 @@ A rest site: options carry their text, e.g. `{"label": "Rest", "kind": "rest", "
 "text": "Heal for 30% of your Max HP (24)."}`. A map choice has one option per reachable point:
 `{"label": "Elite", "kind": "map", "id": "Elite", "at": [3, 4]}`.
 
+A deck card is `{"key": "Bash+", "copy": 4, "mods": ["Sharp 2"]}`. `copy` numbers each card copy
+for the whole run and survives upgrades and enchantments, so a copy can be followed from the floor
+it was added on. Fight cards carry the copy they came from (`hand[].copy`, the action's `copy`;
+none for cards generated in the fight). Intent `damage` is per hit against each player, by seat.
+A player's `relics` (with their counters) appear in a fight action when they changed since the
+last time, and always on the player's first action of the fight.
+
 A fight action (trimmed):
 
 ```json
@@ -128,14 +136,14 @@ A fight action (trimmed):
  "legal": ["play:0>1", "play:1", "play:2", "play:3", "play:4", "play:5>1", "play:6>1", "end_turn"], "taken": 2,
  "state": {
    "players": [{"seat": 0, "hp": 58, "max_hp": 66, "block": 0, "energy": 4, "max_energy": 3,
-                "hand": [{"card": "StrikeNecrobinder", "uid": 19, "cost": "1", "playable": true}, "..."],
+                "hand": [{"card": "StrikeNecrobinder", "uid": 19, "copy": 3, "cost": "1", "playable": true}, "..."],
                 "draw": 8, "discard": 0, "exhaust": 0,
                 "piles": {"draw": {"BoneShards": 1, "DefendNecrobinder": 2, "...": 1}, "discard": {}, "exhaust": {}},
-                "potions": [null, null, null]}],
+                "relics": [{"key": "BoundPhylactery"}], "potions": [null, null, null]}],
    "pets": [{"cid": 2, "monster": "Osty", "hp": 1, "max_hp": 1, "block": 0, "powers": [{"id": "DieForYouPower", "amount": 1}]}],
    "enemies": [{"cid": 1, "monster": "SkulkingColony", "hp": 75, "max_hp": 75, "block": 0,
                 "powers": [{"id": "HardenedShellPower", "amount": 20}],
-                "intents": [{"kind": "attack", "damage": 14, "hits": 1}], "next_move": "Zoom"}]},
+                "intents": [{"kind": "attack", "damage": [14], "hits": 1}], "next_move": "Zoom"}]},
  "events": [{"t": "energy", "delta": -1}, {"t": "play", "card": "DefendNecrobinder", "uid": 26, "seat": 0},
             {"t": "block", "tgt": 0, "amount": 5}, {"t": "move", "card": "DefendNecrobinder", "from": "play", "to": "discard"}]}
 ```

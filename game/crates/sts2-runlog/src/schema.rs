@@ -21,7 +21,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-pub const SCHEMA_VERSION: u32 = 3;
+pub const SCHEMA_VERSION: u32 = 4;
 
 fn is_false(b: &bool) -> bool {
     !*b
@@ -193,8 +193,8 @@ pub struct PlayerEnd {
     pub max_hp: i32,
     pub gold: i32,
     pub alive: bool,
-    pub deck: Vec<String>,
-    pub relics: Vec<String>,
+    pub deck: Vec<DeckCard>,
+    pub relics: Vec<RelicState>,
     pub potions: Vec<Option<String>>,
     pub damage_dealt: i64,
     pub damage_taken: i64,
@@ -282,11 +282,38 @@ pub struct PlayerState {
     pub hp: i32,
     pub max_hp: i32,
     pub gold: i32,
-    /// Card keys in deck order.
-    pub deck: Vec<String>,
-    pub relics: Vec<String>,
+    /// In deck order.
+    pub deck: Vec<DeckCard>,
+    pub relics: Vec<RelicState>,
     /// By belt slot.
     pub potions: Vec<Option<String>>,
+}
+
+/// One card in a deck.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct DeckCard {
+    pub key: String,
+    /// Which copy this is: unique within the run, kept through upgrades and enchantments, so one
+    /// copy can be followed from the floor it was added on. Fight cards point back at it
+    /// ([`HandCard::copy`], [`CombatAction::copy`]).
+    pub copy: u32,
+    /// Enchantments and afflictions, as shown on the card (`Sharp 2`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mods: Vec<String>,
+}
+
+/// One relic a player holds.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct RelicState {
+    pub key: String,
+    /// The counter shown on it, if it has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub counter: Option<i32>,
+    /// Shown as used up (greyed out).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub used_up: bool,
 }
 
 /// The difference between two [`PlayerState`]s of one player.
@@ -307,6 +334,9 @@ pub struct Changes {
     /// Cards whose upgrade went up, by their new key.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cards_upgraded: Vec<String>,
+    /// Cards whose enchantments or afflictions changed, by key.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cards_modded: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub relics_added: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -325,6 +355,7 @@ impl Changes {
             && self.cards_added.is_empty()
             && self.cards_removed.is_empty()
             && self.cards_upgraded.is_empty()
+            && self.cards_modded.is_empty()
             && self.relics_added.is_empty()
             && self.relics_removed.is_empty()
             && self.potions_added.is_empty()
@@ -540,6 +571,9 @@ pub struct CombatAction {
     pub card: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub uid: Option<u32>,
+    /// The deck copy the played card came from ([`DeckCard::copy`]); none for generated cards.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub copy: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub potion: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -605,6 +639,10 @@ pub struct CombatPlayerState {
     /// in between).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub piles: Option<Piles>,
+    /// The relics with their counters, when they differ from the last time they were recorded in
+    /// this fight (always on the player's first action); carry the last one forward.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relics: Option<Vec<RelicState>>,
     pub potions: Vec<Option<String>>,
     /// Already ended its turn (co-op: waiting on the others).
     #[serde(default, skip_serializing_if = "is_false")]
@@ -629,6 +667,9 @@ pub struct Piles {
 pub struct HandCard {
     pub card: String,
     pub uid: u32,
+    /// The deck copy it came from ([`DeckCard::copy`]); none for generated cards.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub copy: Option<u32>,
     /// The cost on the card's face (`X`, a number, or empty for unplayable cards; `★` for stars).
     pub cost: String,
     pub playable: bool,
@@ -668,9 +709,9 @@ pub struct IntentState {
     /// `attack`, `death_blow`, `buff`, `debuff`, `defend`, `status`, `summon`, `stun`, `sleep`,
     /// `heal`, `card_debuff`, `escape`, `unknown`.
     pub kind: String,
-    /// Damage per hit against the first player, after modifiers.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub damage: Option<i32>,
+    /// Damage per hit after modifiers, against each player by seat (attacks only).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub damage: Vec<i32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hits: Option<i32>,
     /// Status cards it adds.

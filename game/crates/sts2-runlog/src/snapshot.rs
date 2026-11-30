@@ -1,7 +1,7 @@
 //! Reading the game into records: player resources, the board during a fight, the options of a
 //! choice, and differences between two player states.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use sts2::core::exec::ChoiceItem;
 use sts2::core::monster::Intent;
@@ -17,23 +17,72 @@ use crate::schema::*;
 
 // ------------------------------------------------------------------ players
 
-pub fn player_states(g: &Game, gl: &mut Glossary) -> Vec<PlayerState> {
-    g.players
+/// Numbers the deck cards of a run ([`DeckCard::copy`]). The engine's card uids are arena slots
+/// that a later card can reuse, so a slot keeps its number only while it holds the same card
+/// (same id, added on the same floor) and is in a deck at every snapshot.
+#[derive(Default)]
+pub struct Copies {
+    next: u32,
+    by_uid: HashMap<u32, (CardId, i32, u32)>,
+}
+
+impl Copies {
+    fn number(&mut self, g: &Game, uid: CardUid) -> u32 {
+        let c = g.card(uid);
+        match self.by_uid.get(&uid.0) {
+            Some(&(id, floor, n)) if id == c.id && floor == c.floor_added => n,
+            _ => {
+                let n = self.next;
+                self.next += 1;
+                self.by_uid.insert(uid.0, (c.id, c.floor_added, n));
+                n
+            }
+        }
+    }
+
+    /// The copy a fight card came from (none for generated cards).
+    pub fn of_combat_card(&self, g: &Game, uid: CardUid) -> Option<u32> {
+        let c = g.cards.get(uid.idx())?;
+        let deck = c.deck_version?;
+        let d = g.cards.get(deck.idx())?;
+        self.by_uid.get(&deck.0).filter(|&&(id, floor, _)| id == d.id && floor == d.floor_added).map(|x| x.2)
+    }
+}
+
+pub fn relic_states(g: &Game, gl: &mut Glossary, p: &Player) -> Vec<RelicState> {
+    p.relics.iter().map(|r| RelicState { key: gl.relic(g, r.id), counter: view::relic_counter(g, r.uid), used_up: view::relic_used_up(g, r.uid) }).collect()
+}
+
+pub fn player_states(g: &Game, gl: &mut Glossary, copies: &mut Copies) -> Vec<PlayerState> {
+    let mut seen = HashSet::new();
+    let out = g
+        .players
         .iter()
         .enumerate()
         .map(|(k, p)| {
             let cr = &g.creatures[k];
+            let deck = p
+                .deck
+                .iter()
+                .map(|&c| {
+                    seen.insert(c.0);
+                    DeckCard { key: gl.card(g, c), copy: copies.number(g, c), mods: text::card_mods(g, c) }
+                })
+                .collect();
             PlayerState {
                 seat: k as u8,
                 hp: cr.hp,
                 max_hp: cr.max_hp,
                 gold: p.gold,
-                deck: p.deck.iter().map(|&c| gl.card(g, c)).collect(),
-                relics: p.relics.iter().map(|r| gl.relic(g, r.id)).collect(),
+                deck,
+                relics: relic_states(g, gl, p),
                 potions: p.potions.iter().map(|x| x.as_ref().map(|x| gl.potion(g, x.id))).collect(),
             }
         })
-        .collect()
+        .collect();
+    // A slot that left every deck starts a new copy if it comes back.
+    copies.by_uid.retain(|uid, _| seen.contains(uid));
+    out
 }
 
 /// Multiset difference: (in `b` but not `a`, in `a` but not `b`).
@@ -53,28 +102,27 @@ fn diff<'a>(a: impl IntoIterator<Item = &'a String>, b: impl IntoIterator<Item =
     (added, removed)
 }
 
-fn base_key(s: &str) -> &str {
-    s.split_once('+').map_or(s, |(b, _)| b)
-}
-
 pub fn changes(a: &PlayerState, b: &PlayerState) -> Changes {
-    let (mut cards_added, mut cards_removed) = diff(&a.deck, &b.deck);
-    // `X` removed and `X+` added is an upgrade.
-    let mut cards_upgraded = Vec::new();
-    let mut i = 0;
-    while i < cards_added.len() {
-        let add = &cards_added[i];
-        match cards_removed.iter().position(|r| base_key(r) == base_key(add) && r.len() < add.len()) {
-            Some(j) => {
-                cards_removed.remove(j);
-                cards_upgraded.push(cards_added.remove(i));
+    let before: HashMap<u32, &DeckCard> = a.deck.iter().map(|c| (c.copy, c)).collect();
+    let after: HashSet<u32> = b.deck.iter().map(|c| c.copy).collect();
+    let (mut cards_added, mut cards_upgraded, mut cards_modded) = (Vec::new(), Vec::new(), Vec::new());
+    for c in &b.deck {
+        match before.get(&c.copy) {
+            None => cards_added.push(c.key.clone()),
+            Some(old) => {
+                if old.key != c.key {
+                    cards_upgraded.push(c.key.clone());
+                }
+                if old.mods != c.mods {
+                    cards_modded.push(c.key.clone());
+                }
             }
-            None => i += 1,
         }
     }
-    let (relics_added, relics_removed) = diff(&a.relics, &b.relics);
+    let cards_removed = a.deck.iter().filter(|c| !after.contains(&c.copy)).map(|c| c.key.clone()).collect();
+    let (relics_added, relics_removed) = diff(a.relics.iter().map(|r| &r.key), b.relics.iter().map(|r| &r.key));
     let (potions_added, potions_removed) = diff(a.potions.iter().flatten(), b.potions.iter().flatten());
-    Changes { seat: b.seat, hp: b.hp - a.hp, max_hp: b.max_hp - a.max_hp, gold: b.gold - a.gold, cards_added, cards_removed, cards_upgraded, relics_added, relics_removed, potions_added, potions_removed }
+    Changes { seat: b.seat, hp: b.hp - a.hp, max_hp: b.max_hp - a.max_hp, gold: b.gold - a.gold, cards_added, cards_removed, cards_upgraded, cards_modded, relics_added, relics_removed, potions_added, potions_removed }
 }
 
 /// The non-empty changes between two snapshots of every player.
@@ -116,7 +164,13 @@ fn creature(g: &Game, gl: &mut Glossary, c: CreatureId) -> CreatureState {
     let monster = cr.monster.as_ref().map(|m| m.id);
     let enemy = monster.is_some() && cr.side == CombatSide::Enemy;
     let (intents, next_move) = if enemy {
-        let intents = view::monster_intents(g, c).iter().map(|v| IntentState { kind: intent_kind(&v.intent).into(), damage: v.damage, hits: v.hits, cards: v.cards }).collect();
+        // Damage depends on the target (Vulnerable, relics): one number per player.
+        let per_player: Vec<_> = (0..g.players.len()).map(|k| view::monster_intents_on(g, c, PlayerId(k as u8).creature())).collect();
+        let intents = per_player[0]
+            .iter()
+            .enumerate()
+            .map(|(i, v)| IntentState { kind: intent_kind(&v.intent).into(), damage: per_player.iter().filter_map(|p| p.get(i).and_then(|x| x.damage)).collect(), hits: v.hits, cards: v.cards })
+            .collect();
         let next = view::monster_move_id(g, c).zip(monster).map(|(mv, m)| text::move_name(m, mv));
         (intents, next)
     } else {
@@ -134,8 +188,9 @@ fn counts(g: &Game, gl: &mut Glossary, cards: &[CardUid]) -> BTreeMap<String, u3
 }
 
 /// The board. `legal[k]`: player `k`'s legal actions (for which hand cards are playable);
-/// `piles[k]`: whether to include player `k`'s pile contents.
-pub fn combat_state(g: &Game, gl: &mut Glossary, legal: &[Vec<Action>], piles: &[bool]) -> CombatState {
+/// `piles[k]`: whether to include player `k`'s pile contents; `relics[k]`: the relics last
+/// recorded for player `k` in this fight, updated when they changed (and then included).
+pub fn combat_state(g: &Game, gl: &mut Glossary, copies: &Copies, legal: &[Vec<Action>], piles: &[bool], relics: &mut [Option<Vec<RelicState>>]) -> CombatState {
     let c = g.combat();
     let mut players = Vec::new();
     let mut pets = Vec::new();
@@ -148,9 +203,18 @@ pub fn combat_state(g: &Game, gl: &mut Glossary, legal: &[Vec<Action>], piles: &
             .hand
             .iter()
             .enumerate()
-            .map(|(i, &uid)| HandCard { card: gl.card(g, uid), uid: uid.0, cost: text::card_cost(g, uid), playable: playable(i), mods: text::card_mods(g, uid) })
+            .map(|(i, &uid)| HandCard { card: gl.card(g, uid), uid: uid.0, copy: copies.of_combat_card(g, uid), cost: text::card_cost(g, uid), playable: playable(i), mods: text::card_mods(g, uid) })
             .collect();
         let contents = piles.get(k).copied().unwrap_or(false).then(|| Piles { draw: counts(g, gl, &pc.draw), discard: counts(g, gl, &pc.discard), exhaust: counts(g, gl, &pc.exhaust) });
+        let now = relic_states(g, gl, p);
+        let relic_change = match relics.get_mut(k) {
+            Some(last) if last.as_ref() != Some(&now) => {
+                *last = Some(now.clone());
+                Some(now)
+            }
+            Some(_) => None,
+            None => Some(now),
+        };
         let orbs = pc
             .orbs
             .iter()
@@ -172,6 +236,7 @@ pub fn combat_state(g: &Game, gl: &mut Glossary, legal: &[Vec<Action>], piles: &
             discard: pc.discard.len() as u32,
             exhaust: pc.exhaust.len() as u32,
             piles: contents,
+            relics: relic_change,
             potions: p.potions.iter().map(|x| x.as_ref().map(|x| gl.potion(g, x.id))).collect(),
             ended_turn: pc.ready_to_end_turn,
         });

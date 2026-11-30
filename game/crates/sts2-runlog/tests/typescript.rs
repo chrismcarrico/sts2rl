@@ -30,6 +30,8 @@ fn export_typescript() {
         decl::<PathStep>(&cfg),
         decl::<Floor>(&cfg),
         decl::<PlayerState>(&cfg),
+        decl::<DeckCard>(&cfg),
+        decl::<RelicState>(&cfg),
         decl::<Changes>(&cfg),
         decl::<Item>(&cfg),
         decl::<Decision>(&cfg),

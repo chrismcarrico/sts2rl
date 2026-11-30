@@ -84,7 +84,7 @@ export function history(doc: RunDoc, seat: number): History {
     const enter = f.enter.find((p) => p.seat === seat);
     const exit = f.exit.find((p) => p.seat === seat);
     if (!enter || !exit) return;
-    const state = { deck: [...enter.deck], relics: [...enter.relics], potions: enter.potions.filter((p): p is string => !!p) };
+    const state = { deck: enter.deck.map((c) => c.key), relics: enter.relics.map((r) => r.key), potions: enter.potions.filter((p): p is string => !!p) };
     for (const it of f.items) {
       if (it.type !== "decision") continue;
       const c = seatChanges(it.changes, seat);
@@ -97,7 +97,7 @@ export function history(doc: RunDoc, seat: number): History {
     // What the decisions do not explain.
     const via = f.items.some((it) => it.type === "combat") ? "Fight" : "Floor";
     const push = (what: What, how: How, id: string) => entries.push({ floorIndex, floor: f.floor, what, how, id, via, where });
-    const [cardsIn, cardsOut] = diff(state.deck, exit.deck);
+    const [cardsIn, cardsOut] = diff(state.deck, exit.deck.map((c) => c.key));
     // `X` out and `X+` in is an upgrade.
     for (const id of cardsIn) {
       const j = cardsOut.findIndex((o) => base(o) === base(id) && o.length < id.length);
@@ -107,7 +107,7 @@ export function history(doc: RunDoc, seat: number): History {
       } else push("card", "add", id);
     }
     for (const id of cardsOut) push("card", "remove", id);
-    const [relicsIn, relicsOut] = diff(state.relics, exit.relics);
+    const [relicsIn, relicsOut] = diff(state.relics, exit.relics.map((r) => r.key));
     relicsIn.forEach((id) => push("relic", "add", id));
     relicsOut.forEach((id) => push("relic", "remove", id));
     const [potIn, potOut] = diff(state.potions, exit.potions.filter((p): p is string => !!p));
@@ -115,7 +115,7 @@ export function history(doc: RunDoc, seat: number): History {
     potOut.forEach((id) => push("potion", "remove", id));
   });
   const first = doc.floors[0]?.enter[seat];
-  return { startDeck: first?.deck ?? [], startRelics: first?.relics ?? [], entries };
+  return { startDeck: first?.deck.map((c) => c.key) ?? [], startRelics: first?.relics.map((r) => r.key) ?? [], entries };
 }
 
 /** The key a card had before its last upgrade: `Bash+` -> `Bash`, `X+3` -> `X+2`, `X+2` -> `X+`. */
